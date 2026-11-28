@@ -14,7 +14,7 @@ object OtpDetector {
     )
 
     private val secrecyGuardRegex = Regex(
-        pattern = "(?i)(do\\s+not\\s+share|never\\s+share|don't\\s+share|valid\\s+for\\s+\\d+\\s*(?:min|sec))"
+        pattern = "(?i)(do\\s+not\\s+share|never\\s+share|don't\\s+share)"
     )
 
     private val pureTransactionExclusionRegex = Regex(
@@ -24,6 +24,13 @@ object OtpDetector {
     // Currency prefix directly before a number (e.g., INR 4500, Rs. 500, $1200, £400, €250)
     private val currencyPrefixedTokenRegex = Regex(
         pattern = "(?i)(?:inr|rs\\.?|usd|gbp|eur|cad|\\$|£|€|₹)\\s*[0-9,]+(?:\\.\\d{1,2})?"
+    )
+
+    private val durationTokenRegex = Regex(
+        pattern = "(?i)\\b\\d{1,4}\\s*(?:mins?|minutes?|secs?|seconds?|hrs?|hours?|days?)\\b"
+    )
+    private val phoneNumberTokenRegex = Regex(
+        pattern = "(?:\\+\\d[\\d\\s-]{6,}\\d|\\b\\d{4,5}-\\d{5,8}\\b|\\b\\d{9,15}\\b)"
     )
 
     // Candidate 4-to-8 digit numeric codes or hyphenated 3-3 codes or alphanumeric codes with digits
@@ -47,12 +54,13 @@ object OtpDetector {
             return OtpDetectionResult(false, null)
         }
 
-        // Scrub currency amounts first so "OTP for Rs. 2500 txn is 849201" never extracts "2500"
-        val scrubbedBody = currencyPrefixedTokenRegex.replace(body, " [AMOUNT] ")
+        // Scrub currency amounts, durations, and phone numbers before extracting OTPs
+        var scrubbedBody = currencyPrefixedTokenRegex.replace(body, " [AMOUNT] ")
+        scrubbedBody = durationTokenRegex.replace(scrubbedBody, " [DURATION] ")
+        scrubbedBody = phoneNumberTokenRegex.replace(scrubbedBody, " [PHONE] ")
 
         // 1. Check explicit "OTP is XXXX" / "code: XXXX" pattern first for highest precision
-        val directMatch = alphaNumCodeRegex.find(scrubbedBody)
-        if (directMatch != null) {
+        for (directMatch in alphaNumCodeRegex.findAll(scrubbedBody)) {
             val candidate = directMatch.groupValues[1]
             if (candidate.any { it.isDigit() } && !isLikelyYearOrPhoneFragment(candidate, scrubbedBody)) {
                 return OtpDetectionResult(
@@ -84,8 +92,12 @@ object OtpDetector {
     }
 
     private fun isLikelyYearOrPhoneFragment(token: String, context: String): Boolean {
-        // Avoid treating "ending 1234" or "XX1234" card masks as the OTP when another code exists
-        val maskedCardPattern = Regex("(?i)(?:ending|xx+|\\*+)\\s*${Regex.escape(token)}\\b")
+        if (token.length == 4 && token.all { it.isDigit() }) {
+            val yr = token.toIntOrNull()
+            if (yr != null && yr in 1990..2099) return true
+        }
+        // Avoid treating "ending 1234", "ending in 1234", "ending with 1234", or "XX1234" card masks as OTP
+        val maskedCardPattern = Regex("(?i)(?:ending(?:\\s+(?:in|with))?|xx+|\\*+)\\s*${Regex.escape(token)}\\b")
         if (maskedCardPattern.containsMatchIn(context)) return true
         return false
     }

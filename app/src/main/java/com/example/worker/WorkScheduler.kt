@@ -60,7 +60,7 @@ class WorkScheduler(context: Context) {
         val workManager = runCatching { WorkManager.getInstance(appContext) }.getOrNull() ?: return
         val intervalDays = when (schedule) {
             BackupSchedule.OFF -> 0
-            BackupSchedule.CUSTOM -> customDays.coerceAtLeast(1)
+            BackupSchedule.CUSTOM -> customDays.coerceIn(1, 365)
             else -> schedule.intervalDays
         }
 

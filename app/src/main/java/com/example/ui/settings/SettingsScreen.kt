@@ -119,7 +119,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
-    var customBackupDaysDraft by remember(settings.customBackupDays) {
+    var customBackupDaysDraft by rememberSaveable(settings.customBackupDays) {
         mutableStateOf(settings.customBackupDays.toString())
     }
 
@@ -601,15 +601,15 @@ fun SettingsScreen(
                         ) {
                             OutlinedTextField(
                                 value = customBackupDaysDraft,
-                                onValueChange = { customBackupDaysDraft = it.filter { c -> c.isDigit() } },
+                                onValueChange = { customBackupDaysDraft = it.filter { c -> c.isDigit() }.take(3) },
                                 singleLine = true,
-                                label = { Text("Every N Days (min 1)") },
+                                label = { Text("Every N Days (1–365)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f)
                             )
                             Button(
                                 onClick = {
-                                    val days = customBackupDaysDraft.toIntOrNull()?.coerceAtLeast(1) ?: 7
+                                    val days = customBackupDaysDraft.toIntOrNull()?.coerceIn(1, 365) ?: 7
                                     customBackupDaysDraft = days.toString()
                                     onUpdateBackupSchedule(BackupSchedule.CUSTOM, days)
                                 }

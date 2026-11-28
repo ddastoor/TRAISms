@@ -1,10 +1,8 @@
 package com.example.ui.messages
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -78,10 +76,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +103,7 @@ import com.example.data.sms.SystemSmsHelper
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.ThreadRowItem
+import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.visualStyle
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -175,11 +176,24 @@ fun MessagesScreen(
         }
     }
 
-    var isSearchExpanded by remember { mutableStateOf(false) }
+    var isSearchExpanded by rememberSaveable { mutableStateOf(searchQuery.isNotEmpty()) }
     var overflowExpanded by remember { mutableStateOf(false) }
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
-    var tabDeleteCountDialog by remember { mutableStateOf<Int?>(null) }
+    var tabDeleteCountDialog by remember { mutableStateOf<Pair<SmsCategory, Int>?>(null) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isNotEmpty()) {
+            isSearchExpanded = true
+        }
+    }
+
+    BackHandler(enabled = isSearchExpanded) {
+        isSearchExpanded = false
+        if (searchQuery.isNotEmpty()) {
+            onSearchQueryChange("")
+        }
+    }
 
     fun showReplacingSnackbar(
         message: String,
@@ -348,10 +362,11 @@ fun MessagesScreen(
                                         Icon(Icons.Outlined.DeleteSweep, contentDescription = null)
                                     },
                                     onClick = {
+                                        val targetCat = selectedCategory
                                         overflowExpanded = false
                                         scope.launch {
-                                            val count = onRequestCountInCurrentTab(selectedCategory)
-                                            tabDeleteCountDialog = count
+                                            val count = onRequestCountInCurrentTab(targetCat)
+                                            tabDeleteCountDialog = targetCat to count
                                         }
                                     },
                                     modifier = Modifier.testTag("menu_delete_all_in_tab")
@@ -866,8 +881,7 @@ fun MessagesScreen(
                             showCategoryPill = searchQuery.isNotBlank(),
                             onClick = { onOpenThread(thread.threadKey) },
                             onCopyOtp = { code ->
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("OTP", code))
+                                copyOtpToClipboard(context, code)
                                 showReplacingSnackbar(
                                     message = context.getString(R.string.otp_copied_toast, code),
                                     duration = SnackbarDuration.Short
@@ -914,19 +928,19 @@ fun MessagesScreen(
     }
 
     // Per-Tab "Delete All in [Current Tab]" Confirmation Dialog
-    tabDeleteCountDialog?.let { count ->
+    tabDeleteCountDialog?.let { (targetCat, count) ->
         AlertDialog(
             onDismissRequest = { tabDeleteCountDialog = null },
             title = {
-                Text("Delete all in ${selectedCategory.title}?")
+                Text("Delete all in ${targetCat.title}?")
             },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         if (count == 0) {
-                            "There are currently 0 messages in ${selectedCategory.title}."
+                            "There are currently 0 messages in ${targetCat.title}."
                         } else {
-                            "Permanently delete $count message(s) in ${selectedCategory.title} from both TRAISms and the Android system SMS database?"
+                            "Permanently delete $count message(s) in ${targetCat.title} from both TRAISms and the Android system SMS database?"
                         }
                     )
                 }
@@ -934,11 +948,10 @@ fun MessagesScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val cat = selectedCategory
                         tabDeleteCountDialog = null
                         if (count > 0) {
-                            onDeleteAllInCurrentTab(cat) { deleted ->
-                                showReplacingSnackbar("Deleted $deleted ${cat.title} message(s)")
+                            onDeleteAllInCurrentTab(targetCat) { deleted ->
+                                showReplacingSnackbar("Deleted $deleted ${targetCat.title} message(s)")
                             }
                         }
                     },

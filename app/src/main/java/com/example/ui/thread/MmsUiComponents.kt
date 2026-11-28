@@ -918,7 +918,7 @@ private fun openFileExternally(
     val file = File(filePath)
     if (!file.exists()) return
     runCatching {
-        val uri = systemSmsHelper.buildFileProviderUri(file)
+        val uri = systemSmsHelper.buildExternalShareUri(file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mimeType)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

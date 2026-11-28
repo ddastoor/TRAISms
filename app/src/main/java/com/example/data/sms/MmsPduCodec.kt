@@ -196,10 +196,31 @@ object MmsPduCodec {
         0x03 to "US-ASCII",
         0x04 to "ISO-8859-1",
         0x6A to "UTF-8",
+        0x03E8 to "UTF-16BE",
         0x03EA to "UTF-16BE",
         0x03EB to "UTF-16LE",
+        0x03F5 to "UTF-16BE",
+        0x03F6 to "UTF-16LE",
         0x03F7 to "UTF-16"
     )
+
+    private val CHARSET_NAME_TO_MIB = mapOf(
+        "us-ascii" to 0x03,
+        "ascii" to 0x03,
+        "iso-8859-1" to 0x04,
+        "latin1" to 0x04,
+        "utf-8" to 0x6A,
+        "utf8" to 0x6A,
+        "ucs-2" to 0x03E8,
+        "utf-16be" to 0x03F5,
+        "utf-16le" to 0x03F6,
+        "utf-16" to 0x03F7
+    )
+
+    internal fun charsetForMibEnum(mibEnum: Int): Charset {
+        val name = WELL_KNOWN_CHARSETS[mibEnum] ?: "UTF-8"
+        return runCatching { Charset.forName(name) }.getOrDefault(Charsets.UTF_8)
+    }
 
     fun encodeSendReq(input: MmsSendReqInput): ByteArray {
         val out = ByteArrayOutputStream()
@@ -263,7 +284,9 @@ object MmsPduCodec {
         out.write(if (input.readReport) VALUE_YES else VALUE_NO)
 
         // Build SMIL presentation + payload parts
-        val hasSmilAlready = input.parts.any { it.contentType.equals("application/smil", ignoreCase = true) }
+        val hasSmilAlready = input.parts.any {
+            it.contentType.substringBefore(';').trim().equals("application/smil", ignoreCase = true)
+        }
         val allParts = if (hasSmilAlready || input.parts.isEmpty()) {
             input.parts
         } else {
@@ -280,7 +303,9 @@ object MmsPduCodec {
 
         // Content-Type MUST be the final header before multipart body
         out.write(HEADER_CONTENT_TYPE)
-        if (allParts.any { it.contentType.equals("application/smil", ignoreCase = true) }) {
+        if (allParts.any {
+            it.contentType.substringBefore(';').trim().equals("application/smil", ignoreCase = true)
+        }) {
             val ctBytes = ByteArrayOutputStream()
             // application/vnd.wap.multipart.related = 0x33 -> short-int 0xB3
             ctBytes.write(0x33 or 0x80)
@@ -352,7 +377,9 @@ object MmsPduCodec {
     }
 
     fun buildSmilXml(parts: List<MmsPart>): String {
-        val nonSmil = parts.filterNot { it.contentType.equals("application/smil", ignoreCase = true) }
+        val nonSmil = parts.filterNot {
+            it.contentType.substringBefore(';').trim().equals("application/smil", ignoreCase = true)
+        }
         val bodyElements = StringBuilder()
         var hasImage = false
         var hasText = false
@@ -361,8 +388,9 @@ object MmsPduCodec {
             val src = part.contentLocation?.takeIf { it.isNotBlank() }
                 ?: part.fileName?.takeIf { it.isNotBlank() }
                 ?: "part_$idx"
-            val cidRef = part.contentId?.trim('<', '>')?.let { "cid:$it" } ?: src
-            val mime = part.contentType.lowercase(Locale.ROOT)
+            val cleanCid = part.contentId?.trim()?.trim('<', '>')?.trim()?.takeIf { it.isNotEmpty() }
+            val cidRef = escapeXmlAttr(cleanCid?.let { "cid:$it" } ?: src)
+            val mime = part.contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
             when {
                 mime.startsWith("image/") -> {
                     hasImage = true
@@ -551,8 +579,12 @@ object MmsPduCodec {
     }
 
     fun extractSmilOrderedParts(parts: List<MmsPart>): List<MmsPart> {
-        val smilPart = parts.firstOrNull { it.contentType.equals("application/smil", ignoreCase = true) }
-        val contentParts = parts.filterNot { it.contentType.equals("application/smil", ignoreCase = true) }
+        val smilPart = parts.firstOrNull {
+            it.contentType.substringBefore(';').trim().equals("application/smil", ignoreCase = true)
+        }
+        val contentParts = parts.filterNot {
+            it.contentType.substringBefore(';').trim().equals("application/smil", ignoreCase = true)
+        }
         if (smilPart == null || contentParts.size <= 1) return contentParts
 
         val smilXml = runCatching { smilPart.data.toString(Charsets.UTF_8) }.getOrNull() ?: return contentParts
@@ -561,13 +593,13 @@ object MmsPduCodec {
         val remaining = contentParts.toMutableList()
 
         for (match in srcRegex.findAll(smilXml)) {
-            val rawRef = match.groupValues[1].trim()
-            val cidClean = rawRef.removePrefix("cid:").trim('<', '>')
+            val rawRef = unescapeXmlAttr(match.groupValues[1].trim())
+            val cidClean = rawRef.removePrefix("cid:").trim('<', '>').trim()
             val foundIdx = remaining.indexOfFirst { part ->
-                val pCid = part.contentId?.trim('<', '>')
+                val pCid = part.contentId?.trim()?.trim('<', '>')?.trim()?.takeIf { it.isNotEmpty() }
                 val pLoc = part.contentLocation
                 val pFile = part.fileName
-                pCid == cidClean || pLoc == rawRef || pLoc == cidClean || pFile == rawRef
+                (pCid != null && pCid == cidClean) || pLoc == rawRef || (cidClean.isNotEmpty() && pLoc == cidClean) || pFile == rawRef
             }
             if (foundIdx >= 0) {
                 ordered.add(remaining.removeAt(foundIdx))
@@ -581,10 +613,9 @@ object MmsPduCodec {
         val headerBytes = ByteArrayOutputStream()
         writeContentType(headerBytes, part)
 
-        part.contentId?.trim()?.takeIf { it.isNotEmpty() }?.let { cid ->
+        part.contentId?.trim()?.trim('<', '>')?.trim()?.takeIf { it.isNotEmpty() }?.let { cid ->
             headerBytes.write(PART_HEADER_CONTENT_ID)
-            val normalizedCid = if (cid.startsWith("<")) cid else "<$cid>"
-            writeQuotedString(headerBytes, normalizedCid)
+            writeQuotedString(headerBytes, "<$cid>")
         }
 
         val loc = part.contentLocation?.trim()?.takeIf { it.isNotEmpty() }
@@ -624,7 +655,11 @@ object MmsPduCodec {
 
         if (cleanMime.startsWith("text/")) {
             buf.write(PARAM_CHARSET)
-            buf.write(part.charset or 0x80)
+            if (part.charset in 0..127) {
+                buf.write(part.charset or 0x80)
+            } else {
+                writeLongInteger(buf, part.charset.toLong())
+            }
         }
 
         part.fileName?.trim()?.takeIf { it.isNotEmpty() }?.let { name ->
@@ -638,14 +673,28 @@ object MmsPduCodec {
     }
 
     private fun readMultipartBody(reader: PduReader): List<MmsPart> {
-        val count = reader.readUintvar().coerceIn(0, 64)
+        val count = reader.readUintvar()
+        if (count < 0) {
+            throw IllegalArgumentException("Negative multipart part count: $count")
+        }
+        val maxPossible = (reader.remaining() / 2).coerceAtMost(1024)
+        if (count > maxPossible) {
+            throw IllegalArgumentException("Multipart part count $count exceeds remaining payload (${reader.remaining()} bytes)")
+        }
         val parts = ArrayList<MmsPart>(count)
 
         repeat(count) {
-            if (!reader.hasRemaining()) return@repeat
+            if (!reader.hasRemaining()) {
+                throw IllegalArgumentException("Truncated multipart body before part $it")
+            }
             val headersLen = reader.readUintvar()
             val dataLen = reader.readUintvar()
-            if (headersLen <= 0 || dataLen < 0) return@repeat
+            if (headersLen <= 0 || dataLen < 0) {
+                throw IllegalArgumentException("Invalid multipart part lengths: headers=$headersLen data=$dataLen")
+            }
+            if (headersLen.toLong() + dataLen.toLong() > reader.remaining().toLong()) {
+                throw IllegalArgumentException("Truncated multipart part: need ${headersLen.toLong() + dataLen.toLong()}, remaining ${reader.remaining()}")
+            }
 
             val headerReader = reader.slice(headersLen)
             val (contentType, params) = headerReader.readContentType()
@@ -656,7 +705,7 @@ object MmsPduCodec {
                 val hdr = headerReader.readUnsignedByte() ?: break
                 when (hdr) {
                     PART_HEADER_CONTENT_ID -> {
-                        contentId = headerReader.readTextString().trim('"', '<', '>')
+                        contentId = headerReader.readTextString().trim('"', '<', '>').trim().takeIf { it.isNotEmpty() }
                     }
                     PART_HEADER_CONTENT_LOCATION -> {
                         contentLocation = headerReader.readTextString()
@@ -742,13 +791,14 @@ object MmsPduCodec {
     }
 
     private fun writeLongInteger(out: ByteArrayOutputStream, value: Long) {
-        if (value == 0L) {
+        val safeValue = value.coerceAtLeast(0L)
+        if (safeValue == 0L) {
             out.write(1)
             out.write(0)
             return
         }
         val bytes = mutableListOf<Int>()
-        var remaining = value
+        var remaining = safeValue
         while (remaining > 0L) {
             bytes.add((remaining and 0xFFL).toInt())
             remaining = remaining ushr 8
@@ -783,11 +833,113 @@ object MmsPduCodec {
         }
     }
 
+    private fun escapeXmlAttr(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        for (ch in raw) {
+            when (ch) {
+                '&' -> sb.append("&amp;")
+                '"' -> sb.append("&quot;")
+                '\'' -> sb.append("&apos;")
+                '<' -> sb.append("&lt;")
+                '>' -> sb.append("&gt;")
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun unescapeXmlAttr(escaped: String): String {
+        return escaped
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
+    }
+
+    private val RFC2047_ADJACENT_WS_REGEX = Regex("""(?<=\?=)\s+(?==\?)""")
+    private val RFC2047_WORD_REGEX = Regex("""=\?([^?\s]+)\?([BbQq])\?([^?]*)\?=""")
+
+    private fun decodeRfc2047Words(input: String): String {
+        if (!input.contains("=?")) return input
+        val normalized = RFC2047_ADJACENT_WS_REGEX.replace(input, "")
+        return RFC2047_WORD_REGEX.replace(normalized) { match ->
+            val charsetName = match.groupValues[1].trim()
+            val encoding = match.groupValues[2].uppercase(Locale.ROOT)
+            val payload = match.groupValues[3]
+            val charset = runCatching { Charset.forName(charsetName) }.getOrDefault(Charsets.UTF_8)
+            val decodedBytes = when (encoding) {
+                "B" -> decodeBase64Pure(payload)
+                "Q" -> decodeRfc2047QBytes(payload)
+                else -> null
+            }
+            if (decodedBytes != null) {
+                runCatching { String(decodedBytes, charset) }.getOrElse { match.value }
+            } else {
+                match.value
+            }
+        }
+    }
+
+    private fun decodeRfc2047QBytes(payload: String): ByteArray {
+        val out = ByteArrayOutputStream(payload.length)
+        var i = 0
+        while (i < payload.length) {
+            val c = payload[i]
+            if (c == '_') {
+                out.write(' '.code)
+                i++
+            } else if (c == '=' && i + 2 < payload.length) {
+                val hi = Character.digit(payload[i + 1], 16)
+                val lo = Character.digit(payload[i + 2], 16)
+                if (hi >= 0 && lo >= 0) {
+                    out.write((hi shl 4) or lo)
+                    i += 3
+                } else {
+                    out.write(c.code)
+                    i++
+                }
+            } else {
+                out.write(c.code)
+                i++
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun decodeBase64Pure(input: String): ByteArray? {
+        val clean = input.filterNot { it.isWhitespace() }
+        if (clean.isEmpty()) return ByteArray(0)
+        val out = ByteArrayOutputStream((clean.length * 3) / 4)
+        var acc = 0
+        var bits = 0
+        for (ch in clean) {
+            if (ch == '=') break
+            val v = when (ch) {
+                in 'A'..'Z' -> ch.code - 'A'.code
+                in 'a'..'z' -> ch.code - 'a'.code + 26
+                in '0'..'9' -> ch.code - '0'.code + 52
+                '+' -> 62
+                '/' -> 63
+                else -> return null
+            }
+            acc = (acc shl 6) or v
+            bits += 6
+            if (bits >= 8) {
+                bits -= 8
+                out.write((acc ushr bits) and 0xFF)
+            }
+        }
+        return out.toByteArray()
+    }
+
     private class PduReader(
         private val data: ByteArray,
         private var pos: Int = 0,
         private val limit: Int = data.size
     ) {
+        fun remaining(): Int = (limit - pos).coerceAtLeast(0)
+
         fun hasRemaining(): Boolean = pos < limit
 
         fun peekUnsignedByte(): Int? = if (pos < limit) data[pos].toInt() and 0xFF else null
@@ -795,49 +947,71 @@ object MmsPduCodec {
         fun readUnsignedByte(): Int? = if (pos < limit) data[pos++].toInt() and 0xFF else null
 
         fun skip(count: Int) {
-            pos = (pos + count).coerceAtMost(limit)
+            if (count < 0 || count > remaining()) {
+                throw IllegalArgumentException("Skip count $count out of bounds (remaining=${remaining()})")
+            }
+            pos += count
         }
 
         fun slice(length: Int): PduReader {
-            val safeLen = length.coerceAtLeast(0).coerceAtMost(limit - pos)
+            if (length < 0 || length > remaining()) {
+                throw IllegalArgumentException("Slice length $length out of bounds (remaining=${remaining()})")
+            }
             val start = pos
-            pos += safeLen
-            return PduReader(data, start, start + safeLen)
+            pos += length
+            return PduReader(data, start, start + length)
         }
 
         fun readBytes(length: Int): ByteArray {
-            val safeLen = length.coerceAtLeast(0).coerceAtMost(limit - pos)
-            val copy = data.copyOfRange(pos, pos + safeLen)
-            pos += safeLen
+            if (length < 0 || length > remaining()) {
+                throw IllegalArgumentException("Read length $length out of bounds (remaining=${remaining()})")
+            }
+            val copy = data.copyOfRange(pos, pos + length)
+            pos += length
             return copy
         }
 
         fun readUintvar(): Int {
-            var result = 0
+            var result = 0L
             var count = 0
-            while (pos < limit && count < 5) {
-                val b = data[pos++].toInt() and 0xFF
-                result = (result shl 7) or (b and 0x7F)
+            while (true) {
+                val b = readUnsignedByte()
+                    ?: throw IllegalArgumentException("Unexpected EOF in uintvar")
+                result = (result shl 7) or (b and 0x7F).toLong()
                 count++
+                if (result > Int.MAX_VALUE.toLong()) {
+                    throw IllegalArgumentException("Uintvar overflows 32-bit signed Int")
+                }
                 if ((b and 0x80) == 0) break
+                if (count >= 5) {
+                    throw IllegalArgumentException("Uintvar exceeds maximum 5 octets")
+                }
             }
-            return result
+            return result.toInt()
         }
 
         fun readValueLength(): Int {
-            val first = readUnsignedByte() ?: return 0
+            val first = readUnsignedByte()
+                ?: throw IllegalArgumentException("Unexpected EOF in Value-length")
             return when {
                 first <= 30 -> first
                 first == 31 -> readUintvar()
-                else -> 0
+                else -> throw IllegalArgumentException("Invalid Value-length octet: $first")
             }
         }
 
         fun readLongInteger(): Long {
-            val len = (readUnsignedByte() ?: return 0L).coerceIn(0, 8)
+            val len = readUnsignedByte()
+                ?: throw IllegalArgumentException("Unexpected EOF in Long-integer")
+            if (len !in 0..8) {
+                throw IllegalArgumentException("Invalid Long-integer length: $len")
+            }
+            if (remaining() < len) {
+                throw IllegalArgumentException("Truncated Long-integer (need $len, remaining ${remaining()})")
+            }
             var result = 0L
             repeat(len) {
-                val b = readUnsignedByte() ?: return result
+                val b = data[pos++].toInt() and 0xFF
                 result = (result shl 8) or b.toLong()
             }
             return result
@@ -845,25 +1019,76 @@ object MmsPduCodec {
 
         fun readTextString(charset: Charset = Charsets.UTF_8): String {
             if (pos >= limit) return ""
-            val first = data[pos].toInt() and 0xFF
-            if (first == 0x7F || first == '"'.code) {
-                pos++
+            val isUtf16 = charset == Charsets.UTF_16 ||
+                charset == Charsets.UTF_16BE ||
+                charset == Charsets.UTF_16LE
+            if (!isUtf16) {
+                val first = data[pos].toInt() and 0xFF
+                if (first == 0x7F || first == '"'.code) {
+                    pos++
+                }
+                val start = pos
+                while (pos < limit && data[pos] != 0.toByte()) {
+                    pos++
+                }
+                val end = pos
+                if (pos < limit && data[pos] == 0.toByte()) {
+                    pos++
+                }
+                return if (end > start) String(data, start, end - start, charset) else ""
             }
+
+            if ((data[pos].toInt() and 0xFF) == 0x7F && pos + 2 < limit) {
+                val b1 = data[pos + 1].toInt() and 0xFF
+                val b2 = data[pos + 2].toInt() and 0xFF
+                if ((b1 == 0xFE && b2 == 0xFF) || (b1 == 0xFF && b2 == 0xFE)) {
+                    pos++
+                }
+            }
+
             val start = pos
-            while (pos < limit && data[pos] != 0.toByte()) {
-                pos++
+            while (pos + 1 < limit) {
+                if (data[pos] == 0.toByte() && data[pos + 1] == 0.toByte()) {
+                    break
+                }
+                pos += 2
             }
-            val end = pos
-            if (pos < limit && data[pos] == 0.toByte()) {
+            val end = if (pos + 1 >= limit && pos < limit && data[pos] == 0.toByte()) {
                 pos++
+                pos - 1
+            } else if (pos + 1 >= limit && pos < limit) {
+                pos = limit
+                limit
+            } else {
+                pos
             }
-            return if (end > start) String(data, start, end - start, charset) else ""
+            if (pos + 1 < limit && data[pos] == 0.toByte() && data[pos + 1] == 0.toByte()) {
+                pos += 2
+            }
+
+            val evenLen = (end - start) and 1.inv()
+            if (evenLen <= 0) return ""
+            var decodeStart = start
+            var decodeLen = evenLen
+            var effectiveCharset = charset
+            val b0 = data[decodeStart].toInt() and 0xFF
+            val b1 = data[decodeStart + 1].toInt() and 0xFF
+            if (b0 == 0xFE && b1 == 0xFF) {
+                effectiveCharset = Charsets.UTF_16BE
+                decodeStart += 2
+                decodeLen -= 2
+            } else if (b0 == 0xFF && b1 == 0xFE) {
+                effectiveCharset = Charsets.UTF_16LE
+                decodeStart += 2
+                decodeLen -= 2
+            }
+            return if (decodeLen > 0) String(data, decodeStart, decodeLen, effectiveCharset) else ""
         }
 
         fun readEncodedStringValue(): String {
             val peek = peekUnsignedByte() ?: return ""
             if (peek >= 32) {
-                return readTextString()
+                return decodeRfc2047Words(readTextString())
             }
             val len = readValueLength()
             if (len <= 0) return ""
@@ -872,21 +1097,22 @@ object MmsPduCodec {
             val charset = if (charsetToken >= 0x80) {
                 val mib = (sub.readUnsignedByte() ?: 0xEA) and 0x7F
                 resolveCharset(mib)
-            } else if (charsetToken < 32) {
+            } else if (charsetToken < 31) {
                 val intVal = sub.readIntegerValue()
                 resolveCharset(intVal)
             } else {
                 Charsets.UTF_8
             }
-            return sub.readTextString(charset)
+            return decodeRfc2047Words(sub.readTextString(charset))
         }
 
         fun readIntegerValue(): Int {
-            val peek = peekUnsignedByte() ?: return 0
-            return if (peek >= 0x80) {
-                (readUnsignedByte() ?: 0x80) and 0x7F
-            } else {
-                readLongInteger().toInt()
+            val peek = peekUnsignedByte()
+                ?: throw IllegalArgumentException("Unexpected EOF in Integer-value")
+            return when {
+                peek >= 0x80 -> (readUnsignedByte() ?: 0x80) and 0x7F
+                peek in 0..30 -> readLongInteger().toInt()
+                else -> throw IllegalArgumentException("Invalid Integer-value prefix: $peek")
             }
         }
 
@@ -914,29 +1140,26 @@ object MmsPduCodec {
                     }
                     val params = mutableMapOf<String, String>()
                     while (sub.hasRemaining()) {
-                        val p = sub.readUnsignedByte() ?: break
-                        val pCode = p and 0x7F
-                        when (pCode) {
-                            (PARAM_CHARSET and 0x7F) -> {
-                                val cs = sub.readIntegerValue()
-                                params["charset"] = cs.toString()
+                        val pPeek = sub.peekUnsignedByte() ?: break
+                        if (pPeek >= 0x80) {
+                            val p = sub.readUnsignedByte() ?: break
+                            when (p and 0x7F) {
+                                (PARAM_CHARSET and 0x7F) -> parseCharsetParam(sub, params)
+                                (PARAM_NAME and 0x7F) -> params["name"] = decodeRfc2047Words(sub.readTextString())
+                                (PARAM_FILENAME and 0x7F) -> params["filename"] = decodeRfc2047Words(sub.readTextString())
+                                else -> skipParamValue(sub)
                             }
-                            (PARAM_NAME and 0x7F) -> {
-                                params["name"] = sub.readTextString()
+                        } else if (pPeek in 32..127) {
+                            val paramName = sub.readTextString().trim().lowercase(Locale.ROOT)
+                            if (!sub.hasRemaining()) break
+                            when (paramName) {
+                                "charset" -> parseCharsetParam(sub, params)
+                                "name" -> params["name"] = decodeRfc2047Words(sub.readTextString())
+                                "filename" -> params["filename"] = decodeRfc2047Words(sub.readTextString())
+                                else -> skipParamValue(sub)
                             }
-                            (PARAM_FILENAME and 0x7F) -> {
-                                params["filename"] = sub.readTextString()
-                            }
-                            else -> {
-                                val vPeek = sub.peekUnsignedByte() ?: break
-                                if (vPeek in 32..127) {
-                                    sub.readTextString()
-                                } else if (vPeek >= 0x80) {
-                                    sub.readUnsignedByte()
-                                } else {
-                                    sub.readIntegerValue()
-                                }
-                            }
+                        } else {
+                            break
                         }
                     }
                     mime to params
@@ -944,9 +1167,31 @@ object MmsPduCodec {
             }
         }
 
-        private fun resolveCharset(mibEnum: Int): Charset {
-            val name = WELL_KNOWN_CHARSETS[mibEnum] ?: "UTF-8"
-            return runCatching { Charset.forName(name) }.getOrDefault(Charsets.UTF_8)
+        private fun parseCharsetParam(sub: PduReader, params: MutableMap<String, String>) {
+            val vPeek = sub.peekUnsignedByte() ?: return
+            if (vPeek in 32..127) {
+                val csName = sub.readTextString().trim()
+                val mib = CHARSET_NAME_TO_MIB[csName.lowercase(Locale.ROOT)]
+                if (mib != null) {
+                    params["charset"] = mib.toString()
+                }
+            } else {
+                params["charset"] = sub.readIntegerValue().toString()
+            }
         }
+
+        private fun skipParamValue(sub: PduReader) {
+            val vPeek = sub.peekUnsignedByte() ?: return
+            when {
+                vPeek in 32..127 -> sub.readTextString()
+                vPeek >= 0x80 -> sub.readUnsignedByte()
+                else -> {
+                    val vLen = sub.readValueLength()
+                    if (vLen > 0) sub.skip(vLen)
+                }
+            }
+        }
+
+        private fun resolveCharset(mibEnum: Int): Charset = charsetForMibEnum(mibEnum)
     }
 }

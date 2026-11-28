@@ -42,7 +42,8 @@ class AppContainer(context: Context) {
             pipeline = pipeline,
             contactCache = contactCache,
             systemSmsHelper = systemSmsHelper,
-            notificationHelper = notificationHelper
+            notificationHelper = notificationHelper,
+            database = database
         )
     }
 }

@@ -1,5 +1,11 @@
 package com.example.ui.common
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -124,24 +130,77 @@ fun formatFullDateTime(epochMillis: Long): String {
     return SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(epochMillis))
 }
 
+fun copyOtpToClipboard(context: Context, otpCode: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    val clip = ClipData.newPlainText("OTP", otpCode)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
+    clipboard.setPrimaryClip(clip)
+}
+
+private fun firstCodePointString(text: String): String {
+    if (text.isEmpty()) return ""
+    val cp = text.codePointAt(0)
+    return String(Character.toChars(cp))
+}
+
+private fun takeFirstCodePoints(text: String, maxCodePoints: Int): String {
+    if (text.isEmpty() || maxCodePoints <= 0) return ""
+    val sb = StringBuilder()
+    var i = 0
+    var count = 0
+    while (i < text.length && count < maxCodePoints) {
+        val cp = text.codePointAt(i)
+        sb.appendCodePoint(cp)
+        i += Character.charCount(cp)
+        count++
+    }
+    return sb.toString()
+}
+
+private fun takeLastCodePoints(text: String, maxCodePoints: Int): String {
+    if (text.isEmpty() || maxCodePoints <= 0) return ""
+    val codePoints = ArrayList<Int>()
+    var i = 0
+    while (i < text.length) {
+        val cp = text.codePointAt(i)
+        codePoints.add(cp)
+        i += Character.charCount(cp)
+    }
+    val startIdx = (codePoints.size - maxCodePoints).coerceAtLeast(0)
+    val sb = StringBuilder()
+    for (idx in startIdx until codePoints.size) {
+        sb.appendCodePoint(codePoints[idx])
+    }
+    return sb.toString()
+}
+
 fun buildSenderAvatarLabel(displayTitle: String): String {
     val clean = displayTitle.trim()
     if (clean.isEmpty()) return "?"
-    // Strip TRAI prefix like VM-HDFCBK-T -> HD
-    val traiParts = clean.split('-', '_', ' ').filter { it.isNotBlank() }
-    if (traiParts.size >= 2 && traiParts.first().length == 2 && traiParts.first().all { it.isLetter() }) {
-        return traiParts[1].take(2).uppercase(Locale.ROOT)
-    }
-    val letters = clean.filter { it.isLetter() }
-    if (letters.length >= 2) {
-        val words = clean.split(' ').filter { it.isNotBlank() }
-        return if (words.size >= 2) {
-            "${words[0].first()}${words[1].first()}".uppercase(Locale.ROOT)
-        } else {
-            letters.take(2).uppercase(Locale.ROOT)
+    // Strip TRAI prefix like VM-HDFCBK-T -> HD (strictly hyphen/underscore delimited 2-uppercase-letter prefix)
+    if ('-' in clean || '_' in clean) {
+        val traiParts = clean.split('-', '_').filter { it.isNotBlank() }
+        if (traiParts.size >= 2 &&
+            traiParts[0].length == 2 &&
+            traiParts[0].all { it in 'A'..'Z' }
+        ) {
+            return takeFirstCodePoints(traiParts[1], 2).uppercase(Locale.ROOT)
         }
     }
-    return clean.takeLast(2)
+    val words = clean.split(Regex("\\s+")).filter { it.isNotBlank() }
+    val letters = clean.filter { it.isLetter() }
+    if (letters.length >= 2) {
+        return if (words.size >= 2) {
+            (firstCodePointString(words[0]) + firstCodePointString(words[1])).uppercase(Locale.ROOT)
+        } else {
+            takeFirstCodePoints(letters, 2).uppercase(Locale.ROOT)
+        }
+    }
+    return takeLastCodePoints(clean, 2)
 }
 
 @Composable

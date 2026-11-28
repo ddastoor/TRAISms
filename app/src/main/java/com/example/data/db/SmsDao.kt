@@ -35,14 +35,22 @@ interface SmsDao {
         INNER JOIN (
             SELECT 
                 threadKey,
-                MAX(timestampMillis * 1000000 + id) AS maxSortKey,
                 SUM(CASE WHEN isRead = 0 AND isIncoming = 1 THEN 1 ELSE 0 END) AS unreadCount,
                 COUNT(*) AS messageCount
             FROM sms_messages
             WHERE isArchived = 0 AND category = :category AND isHiddenReaction = 0
             GROUP BY threadKey
-        ) agg ON m.threadKey = agg.threadKey AND (m.timestampMillis * 1000000 + m.id) = agg.maxSortKey
+        ) agg ON m.threadKey = agg.threadKey
         WHERE m.isArchived = 0 AND m.category = :category AND m.isHiddenReaction = 0
+          AND m.id = (
+              SELECT m2.id FROM sms_messages m2
+              WHERE m2.threadKey = m.threadKey
+                AND m2.isArchived = 0
+                AND m2.category = :category
+                AND m2.isHiddenReaction = 0
+              ORDER BY m2.timestampMillis DESC, m2.id DESC
+              LIMIT 1
+          )
         ORDER BY m.timestampMillis DESC, m.id DESC
         """
     )
@@ -72,14 +80,24 @@ interface SmsDao {
         INNER JOIN (
             SELECT 
                 threadKey,
-                MAX(timestampMillis * 1000000 + id) AS maxSortKey,
                 COUNT(*) AS unreadCount,
                 (SELECT COUNT(*) FROM sms_messages all_m WHERE all_m.threadKey = sms_messages.threadKey AND all_m.isArchived = 0 AND all_m.category = :category AND all_m.isHiddenReaction = 0) AS messageCount
             FROM sms_messages
             WHERE isArchived = 0 AND category = :category AND isRead = 0 AND isIncoming = 1 AND isHiddenReaction = 0
             GROUP BY threadKey
-        ) agg ON m.threadKey = agg.threadKey AND (m.timestampMillis * 1000000 + m.id) = agg.maxSortKey
+        ) agg ON m.threadKey = agg.threadKey
         WHERE m.isArchived = 0 AND m.category = :category AND m.isRead = 0 AND m.isIncoming = 1 AND m.isHiddenReaction = 0
+          AND m.id = (
+              SELECT m2.id FROM sms_messages m2
+              WHERE m2.threadKey = m.threadKey
+                AND m2.isArchived = 0
+                AND m2.category = :category
+                AND m2.isRead = 0
+                AND m2.isIncoming = 1
+                AND m2.isHiddenReaction = 0
+              ORDER BY m2.timestampMillis DESC, m2.id DESC
+              LIMIT 1
+          )
         ORDER BY m.timestampMillis DESC, m.id DESC
         """
     )
@@ -109,20 +127,34 @@ interface SmsDao {
         INNER JOIN (
             SELECT 
                 threadKey,
-                MAX(timestampMillis * 1000000 + id) AS maxSortKey,
                 SUM(CASE WHEN isRead = 0 AND isIncoming = 1 THEN 1 ELSE 0 END) AS unreadCount,
                 COUNT(*) AS messageCount
             FROM sms_messages
             WHERE isArchived = 0 AND isHiddenReaction = 0 AND (
-                rawAddress LIKE '%' || :query || '%' OR
-                IFNULL(contactName, '') LIKE '%' || :query || '%' OR
-                body LIKE '%' || :query || '%' OR
-                IFNULL(mmsSubject, '') LIKE '%' || :query || '%' OR
-                IFNULL(extractedOtp, '') LIKE '%' || :query || '%'
+                rawAddress LIKE '%' || :query || '%' ESCAPE '\' OR
+                IFNULL(contactName, '') LIKE '%' || :query || '%' ESCAPE '\' OR
+                body LIKE '%' || :query || '%' ESCAPE '\' OR
+                IFNULL(mmsSubject, '') LIKE '%' || :query || '%' ESCAPE '\' OR
+                IFNULL(extractedOtp, '') LIKE '%' || :query || '%' ESCAPE '\'
             )
             GROUP BY threadKey
-        ) agg ON m.threadKey = agg.threadKey AND (m.timestampMillis * 1000000 + m.id) = agg.maxSortKey
+        ) agg ON m.threadKey = agg.threadKey
         WHERE m.isArchived = 0 AND m.isHiddenReaction = 0
+          AND m.id = (
+              SELECT m2.id FROM sms_messages m2
+              WHERE m2.threadKey = m.threadKey
+                AND m2.isArchived = 0
+                AND m2.isHiddenReaction = 0
+                AND (
+                    m2.rawAddress LIKE '%' || :query || '%' ESCAPE '\' OR
+                    IFNULL(m2.contactName, '') LIKE '%' || :query || '%' ESCAPE '\' OR
+                    m2.body LIKE '%' || :query || '%' ESCAPE '\' OR
+                    IFNULL(m2.mmsSubject, '') LIKE '%' || :query || '%' ESCAPE '\' OR
+                    IFNULL(m2.extractedOtp, '') LIKE '%' || :query || '%' ESCAPE '\'
+                )
+              ORDER BY m2.timestampMillis DESC, m2.id DESC
+              LIMIT 1
+          )
         ORDER BY m.timestampMillis DESC, m.id DESC
         """
     )
@@ -152,14 +184,21 @@ interface SmsDao {
         INNER JOIN (
             SELECT 
                 threadKey,
-                MAX(timestampMillis * 1000000 + id) AS maxSortKey,
                 SUM(CASE WHEN isRead = 0 AND isIncoming = 1 THEN 1 ELSE 0 END) AS unreadCount,
                 COUNT(*) AS messageCount
             FROM sms_messages
             WHERE isArchived = 1 AND isHiddenReaction = 0
             GROUP BY threadKey
-        ) agg ON m.threadKey = agg.threadKey AND (m.timestampMillis * 1000000 + m.id) = agg.maxSortKey
+        ) agg ON m.threadKey = agg.threadKey
         WHERE m.isArchived = 1 AND m.isHiddenReaction = 0
+          AND m.id = (
+              SELECT m2.id FROM sms_messages m2
+              WHERE m2.threadKey = m.threadKey
+                AND m2.isArchived = 1
+                AND m2.isHiddenReaction = 0
+              ORDER BY m2.timestampMillis DESC, m2.id DESC
+              LIMIT 1
+          )
         ORDER BY m.timestampMillis DESC, m.id DESC
         """
     )
@@ -397,6 +436,44 @@ interface SmsDao {
 
     @Query(
         """
+        SELECT systemMmsId FROM sms_messages 
+        WHERE category = 'PROMOTIONAL' 
+          AND isArchived = 0 
+          AND timestampMillis < :cutoffMillis 
+          AND systemMmsId IS NOT NULL
+        """
+    )
+    suspend fun getExpiredPromotionalSystemMmsIds(cutoffMillis: Long): List<Long>
+
+    @Query(
+        """
+        SELECT localFilePath FROM mms_attachments 
+        WHERE localFilePath IS NOT NULL 
+          AND messageId IN (
+              SELECT id FROM sms_messages 
+              WHERE category = 'PROMOTIONAL' 
+                AND isArchived = 0 
+                AND timestampMillis < :cutoffMillis
+          )
+        """
+    )
+    suspend fun getExpiredPromotionalAttachmentPaths(cutoffMillis: Long): List<String>
+
+    @Query(
+        """
+        DELETE FROM mms_attachments 
+        WHERE messageId IN (
+            SELECT id FROM sms_messages 
+            WHERE category = 'PROMOTIONAL' 
+              AND isArchived = 0 
+              AND timestampMillis < :cutoffMillis
+        )
+        """
+    )
+    suspend fun deleteExpiredPromotionalAttachments(cutoffMillis: Long)
+
+    @Query(
+        """
         DELETE FROM sms_messages 
         WHERE category = 'PROMOTIONAL' 
           AND isArchived = 0 
@@ -422,6 +499,44 @@ interface SmsDao {
 
     @Query(
         """
+        SELECT systemMmsId FROM sms_messages 
+        WHERE category = 'OTP' 
+          AND isArchived = 0 
+          AND timestampMillis < :cutoffMillis 
+          AND systemMmsId IS NOT NULL
+        """
+    )
+    suspend fun getExpiredOtpSystemMmsIds(cutoffMillis: Long): List<Long>
+
+    @Query(
+        """
+        SELECT localFilePath FROM mms_attachments 
+        WHERE localFilePath IS NOT NULL 
+          AND messageId IN (
+              SELECT id FROM sms_messages 
+              WHERE category = 'OTP' 
+                AND isArchived = 0 
+                AND timestampMillis < :cutoffMillis
+          )
+        """
+    )
+    suspend fun getExpiredOtpAttachmentPaths(cutoffMillis: Long): List<String>
+
+    @Query(
+        """
+        DELETE FROM mms_attachments 
+        WHERE messageId IN (
+            SELECT id FROM sms_messages 
+            WHERE category = 'OTP' 
+              AND isArchived = 0 
+              AND timestampMillis < :cutoffMillis
+        )
+        """
+    )
+    suspend fun deleteExpiredOtpAttachments(cutoffMillis: Long)
+
+    @Query(
+        """
         DELETE FROM sms_messages 
         WHERE category = 'OTP' 
           AND isArchived = 0 
@@ -430,8 +545,35 @@ interface SmsDao {
     )
     suspend fun deleteExpiredOtpMessages(cutoffMillis: Long): Int
 
+    @Query("SELECT EXISTS(SELECT 1 FROM sms_messages WHERE systemSmsId = :systemSmsId)")
+    suspend fun existsBySystemSmsId(systemSmsId: Long): Boolean
+
+    @Query("SELECT EXISTS(SELECT 1 FROM sms_messages WHERE systemMmsId = :systemMmsId)")
+    suspend fun existsBySystemMmsId(systemMmsId: Long): Boolean
+
+    @Query("SELECT localFilePath FROM mms_attachments WHERE localFilePath IS NOT NULL AND messageId IN (SELECT id FROM sms_messages WHERE threadKey = :threadKey)")
+    suspend fun getAttachmentPathsForThread(threadKey: String): List<String>
+
+    @Query("SELECT localFilePath FROM mms_attachments WHERE localFilePath IS NOT NULL AND messageId IN (SELECT id FROM sms_messages WHERE threadKey IN (:threadKeys))")
+    suspend fun getAttachmentPathsForThreads(threadKeys: List<String>): List<String>
+
+    @Query("SELECT localFilePath FROM mms_attachments WHERE localFilePath IS NOT NULL AND messageId IN (SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0)")
+    suspend fun getAttachmentPathsInActiveCategory(category: SmsCategory): List<String>
+
     @Query("SELECT systemSmsId FROM sms_messages WHERE systemSmsId IS NOT NULL")
     suspend fun getAllSystemIds(): List<Long>
+
+    @Query("SELECT threadKey FROM sms_messages WHERE id = :id LIMIT 1")
+    suspend fun getThreadKeyForMessage(id: Long): String?
+
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE threadKey = :threadKey AND isHiddenReaction = 0")
+    suspend fun countVisibleMessagesInThread(threadKey: String): Int
+
+    @Query("DELETE FROM sms_messages WHERE threadKey = :threadKey AND isHiddenReaction = 1")
+    suspend fun deleteHiddenReactionsForThread(threadKey: String)
+
+    @Query("SELECT DISTINCT threadKey FROM sms_messages WHERE category = :category AND isArchived = 0")
+    suspend fun getThreadKeysInActiveCategory(category: SmsCategory): List<String>
 
     @Query("DELETE FROM sms_messages")
     suspend fun deleteAllMessages()

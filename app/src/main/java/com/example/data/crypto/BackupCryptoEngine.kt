@@ -160,20 +160,26 @@ object BackupCryptoEngine {
             baos.toByteArray()
         }
 
-        return json.decodeFromString(
+        val payload = json.decodeFromString(
             EncryptedBackupPayload.serializer(),
             decompressedBytes.toString(Charsets.UTF_8)
         )
+        if (payload.formatVersion != 1) {
+            throw IllegalArgumentException("Unsupported backup format version: ${payload.formatVersion}")
+        }
+        return payload
     }
 
     private fun deriveAesKey(passphrase: String, salt: ByteArray): SecretKeySpec {
         val chars = passphrase.toCharArray()
         val spec = PBEKeySpec(chars, salt, PBKDF2_ITERATIONS, KEY_LENGTH_BITS)
+        var keyBytes: ByteArray? = null
         return try {
             val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            val keyBytes = factory.generateSecret(spec).encoded
+            keyBytes = factory.generateSecret(spec).encoded
             SecretKeySpec(keyBytes, "AES")
         } finally {
+            keyBytes?.fill(0)
             spec.clearPassword()
             chars.fill('\u0000')
         }

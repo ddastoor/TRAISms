@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -78,6 +80,7 @@ import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RcsInteropCodec
 import com.example.data.sms.SimpleContact
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSmsTextPreferences
 import com.example.ui.theme.smsMessageBodyStyle
@@ -112,6 +115,7 @@ fun ComposeSmsScreen(
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showContactVCardDialog by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
+    var isSending by remember { mutableStateOf(false) }
 
     var contactSuggestions by remember { mutableStateOf<List<SimpleContact>>(emptyList()) }
     val bodyFocusRequester = remember { FocusRequester() }
@@ -158,7 +162,8 @@ fun ComposeSmsScreen(
         }
     }
 
-    val allRecipients = (groupRecipients + listOfNotNull(recipient.trim().takeIf { it.isNotEmpty() })).distinct()
+    val allRecipients = (groupRecipients + listOfNotNull(recipient.trim().takeIf { it.isNotEmpty() }))
+        .distinctBy { PhoneAndSenderNormalizer.normalizeThreadKey(it) }
     val isMmsMode = allRecipients.size > 1 || pendingAttachments.isNotEmpty() || mmsSubject.isNotBlank()
     val segments = ((messageBody.length.coerceAtLeast(1) - 1) / 160) + 1
 
@@ -199,17 +204,20 @@ fun ComposeSmsScreen(
                 shadowElevation = 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .imePadding()
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     PendingAttachmentsStrip(
                         attachments = pendingAttachments,
-                        onRemoveAt = { idx -> pendingAttachments.removeAt(idx) },
+                        onRemoveAt = { idx ->
+                            if (idx in pendingAttachments.indices) {
+                                pendingAttachments.removeAt(idx)
+                            }
+                        },
                         modifier = Modifier.testTag("compose_pending_attachments_strip")
                     )
 
@@ -300,13 +308,15 @@ fun ComposeSmsScreen(
                                 modifier = Modifier.testTag("compose_char_counter")
                             )
                         }
-                        val canSend = allRecipients.isNotEmpty() &&
+                        val canSend = !isSending && allRecipients.isNotEmpty() &&
                             (messageBody.isNotBlank() || pendingAttachments.isNotEmpty() || mmsSubject.isNotBlank())
                         Button(
                             onClick = {
                                 if (!canSend) return@Button
+                                isSending = true
                                 val onComplete: (Result<String>) -> Unit = { result ->
                                     if (result.isFailure) {
+                                        isSending = false
                                         scope.launch {
                                             snackbarHostState.showSnackbar(
                                                 result.exceptionOrNull()?.message ?: "Failed to send message"
@@ -392,7 +402,10 @@ fun ComposeSmsScreen(
                 IconButton(
                     onClick = {
                         val trimmed = recipient.trim()
-                        if (trimmed.isNotEmpty() && trimmed !in groupRecipients) {
+                        val trimmedKey = PhoneAndSenderNormalizer.normalizeThreadKey(trimmed)
+                        if (trimmed.isNotEmpty() &&
+                            groupRecipients.none { PhoneAndSenderNormalizer.normalizeThreadKey(it) == trimmedKey }
+                        ) {
                             groupRecipients.add(trimmed)
                             recipient = ""
                         }
@@ -418,7 +431,11 @@ fun ComposeSmsScreen(
                     itemsIndexed(groupRecipients) { index, addr ->
                         InputChip(
                             selected = true,
-                            onClick = { groupRecipients.removeAt(index) },
+                            onClick = {
+                                if (index in groupRecipients.indices) {
+                                    groupRecipients.removeAt(index)
+                                }
+                            },
                             label = { Text(addr) },
                             trailingIcon = {
                                 Icon(
@@ -562,7 +579,13 @@ fun ComposeSmsScreen(
             onSelectContact = { selected ->
                 showContactVCardDialog = false
                 val vCard = RcsInteropCodec.buildVCardContent(selected.displayName, selected.phoneNumber)
-                val safeFile = "${selected.displayName.replace(Regex("[^A-Za-z0-9]"), "_")}.vcf"
+                val baseVcfName = selected.displayName
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    .trim('_')
+                    .ifEmpty { "contact" }
+                    .take(60)
+                val safeFile = systemSmsHelper?.sanitizeFileName("$baseVcfName.vcf", "contact.vcf")
+                    ?: "$baseVcfName.vcf"
                 val staged = systemSmsHelper?.stageTextAttachment("text/x-vcard", safeFile, vCard)?.getOrNull()
                     ?: PendingMmsAttachment(
                         contentType = "text/x-vcard",

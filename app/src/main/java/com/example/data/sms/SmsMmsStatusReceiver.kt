@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * Non-exported BroadcastReceiver handling OS-brokered SMS/MMS sent, delivery,
@@ -51,14 +52,18 @@ class SmsMmsStatusReceiver : BroadcastReceiver() {
                             resultCode = resultCode,
                             responsePduBytes = responseData
                         )
+                    } else if (!pduFilePath.isNullOrBlank()) {
+                        runCatching { File(pduFilePath).delete() }
                     }
-                    ACTION_MMS_DOWNLOADED -> if (messageId > 0L && !pduFilePath.isNullOrBlank()) {
+                    ACTION_MMS_DOWNLOADED -> if (messageId > 0L) {
                         app.container.smsRepository.handleDownloadedMmsPdu(
                             messageId = messageId,
-                            pduFilePath = pduFilePath,
+                            pduFilePath = pduFilePath.orEmpty(),
                             resultCode = resultCode,
                             subscriptionId = subscriptionId
                         )
+                    } else if (!pduFilePath.isNullOrBlank()) {
+                        runCatching { File(pduFilePath).delete() }
                     }
                 }
             } catch (e: CancellationException) {

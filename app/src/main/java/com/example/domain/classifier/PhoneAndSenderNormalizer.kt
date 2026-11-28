@@ -16,6 +16,7 @@ object PhoneAndSenderNormalizer {
     private val whitespaceCollapseRegex = Regex("\\s+")
     private val schemePrefixRegex = Regex("^(?i)(?:tel|sips?|smsto|sms|mmsto|mms):")
     private val mmsTypeSuffixRegex = Regex("(?i)/TYPE=(?:PLMN|IPv4|IPv6).*$")
+    private val iddDoubleZeroRegex = Regex("^00([1-9]\\d{6,})$")
 
     /**
      * Strips transport-level URI schemes (`tel:`, `sip:`, `sips:`, `smsto:`),
@@ -26,15 +27,16 @@ object PhoneAndSenderNormalizer {
         if (cleaned.isEmpty()) return ""
         cleaned = schemePrefixRegex.replace(cleaned, "").trim()
         cleaned = mmsTypeSuffixRegex.replace(cleaned, "").trim()
+        cleaned = cleaned.substringBefore('?').trim()
         cleaned = cleaned.substringBefore(';').trim()
         if ('@' in cleaned) {
             val localPart = cleaned.substringBefore('@').trim()
             val localDigits = digitsOnlyRegex.replace(localPart, "")
             if (!letterRegex.containsMatchIn(localPart) && localDigits.length >= 7) {
-                return localPart
+                cleaned = localPart
             }
         }
-        return cleaned
+        return iddDoubleZeroRegex.replace(cleaned, "+$1")
     }
 
     /**

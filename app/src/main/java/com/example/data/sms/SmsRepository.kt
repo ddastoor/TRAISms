@@ -1,9 +1,11 @@
 package com.example.data.sms
 
 import android.app.Activity
+import android.app.NotificationManager
 import android.content.Context
 import android.net.Uri
 import android.telephony.SmsManager
+import androidx.room.withTransaction
 import com.example.data.crypto.BackupCryptoEngine
 import com.example.data.crypto.BackupMessageRecord
 import com.example.data.crypto.BackupSenderRuleRecord
@@ -18,9 +20,11 @@ import com.example.data.db.SmsDao
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsMessageWithAttachments
 import com.example.data.db.ThreadSummary
+import com.example.data.db.TraiSmsDatabase
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmsCategorizationPipeline
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,10 +65,12 @@ class SmsRepository(
     private val pipeline: SmsCategorizationPipeline,
     val contactCache: ContactLookupCache,
     val systemSmsHelper: SystemSmsHelper,
-    private val notificationHelper: SmsNotificationHelper
+    private val notificationHelper: SmsNotificationHelper,
+    private val database: TraiSmsDatabase? = null
 ) {
     private val appContext = context.applicationContext
     private val importMutex = Mutex()
+    private val rerunCategorizationMutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _syncProgress = MutableStateFlow(SyncProgressState())
@@ -77,8 +83,13 @@ class SmsRepository(
         if (unreadOnly) smsDao.observeUnreadCategoryThreads(category)
         else smsDao.observeCategoryThreads(category)
 
-    fun searchActiveThreads(query: String): Flow<List<ThreadSummary>> =
-        smsDao.searchActiveThreads(query)
+    fun searchActiveThreads(query: String): Flow<List<ThreadSummary>> {
+        val escaped = query
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        return smsDao.searchActiveThreads(escaped)
+    }
 
     fun observeArchivedThreads(): Flow<List<ThreadSummary>> =
         smsDao.observeArchivedThreads()
@@ -112,9 +123,9 @@ class SmsRepository(
      */
     suspend fun syncDeviceSmsInChunks() = withContext(Dispatchers.IO) {
         if (!systemSmsHelper.hasReadSmsPermission()) return@withContext
-        if (_syncProgress.value.isSyncing) return@withContext
 
         importMutex.withLock {
+            if (!systemSmsHelper.hasReadSmsPermission()) return@withLock
             _syncProgress.value = SyncProgressState(isSyncing = true, importedCount = 0)
             try {
                 contactCache.warmCache(forceRefresh = true)
@@ -131,10 +142,15 @@ class SmsRepository(
                 ) { batch ->
                     val entities = ArrayList<SmsMessageEntity>(batch.size)
                     val promoSystemIdsToMarkRead = ArrayList<Long>()
+                    val batchSeenKeys = HashSet<String>(batch.size)
                     for (raw in batch) {
+                        if (!alreadyImportedIds.add(raw.systemId) || smsDao.existsBySystemSmsId(raw.systemId)) {
+                            continue
+                        }
                         val threadKey = PhoneAndSenderNormalizer.normalizeThreadKey(raw.address)
                         val bodySha = BackupCryptoEngine.sha256Hex(raw.body)
-                        if (smsDao.existsDuplicate(threadKey, raw.timestampMillis, bodySha)) {
+                        val dedupKey = "$threadKey|${raw.timestampMillis}|$bodySha"
+                        if (!batchSeenKeys.add(dedupKey) || smsDao.existsDuplicate(threadKey, raw.timestampMillis, bodySha)) {
                             continue
                         }
                         val contactName = contactCache.resolveContactName(raw.address)
@@ -156,16 +172,6 @@ class SmsRepository(
                         }
 
                         val parsedReaction = RcsInteropCodec.parseReactionFallback(raw.body)
-                        val folded = if (parsedReaction != null) {
-                            tryFoldReactionIntoThread(
-                                threadKey = threadKey,
-                                senderAddress = raw.address,
-                                senderDisplay = if (raw.isIncoming) (contactName ?: raw.address) else "You",
-                                isFromSelf = !raw.isIncoming,
-                                timestampMillis = raw.timestampMillis,
-                                parsed = parsedReaction
-                            )
-                        } else false
 
                         entities.add(
                             SmsMessageEntity(
@@ -177,15 +183,15 @@ class SmsRepository(
                                 bodySha256 = bodySha,
                                 timestampMillis = raw.timestampMillis,
                                 isIncoming = raw.isIncoming,
-                                isRead = effectiveIsRead || folded,
+                                isRead = effectiveIsRead,
                                 isArchived = false,
                                 category = outcome.category,
                                 extractedOtp = outcome.extractedOtp,
                                 confidenceScore = outcome.confidenceScore,
                                 classificationSource = outcome.source,
-                                transportType = if (parsedReaction != null && settings.rcsChatsEnabled) "RCS" else "SMS",
+                                transportType = if ((parsedReaction != null || isRcsTransportAddress(raw.address)) && settings.rcsChatsEnabled) "RCS" else "SMS",
                                 deliveryStatus = if (raw.isIncoming) "NONE" else "SENT",
-                                isHiddenReaction = folded
+                                isHiddenReaction = false
                             )
                         )
                     }
@@ -210,7 +216,11 @@ class SmsRepository(
                 ) { mmsBatch ->
                     val promoMmsIdsToMarkRead = ArrayList<Long>()
                     var insertedMmsCount = 0
+                    val mmsBatchSeenKeys = HashSet<String>(mmsBatch.size)
                     for (rawMms in mmsBatch) {
+                        if (!importedMmsIds.add(rawMms.systemMmsId) || smsDao.existsBySystemMmsId(rawMms.systemMmsId)) {
+                            continue
+                        }
                         val isGroup = rawMms.allAddresses.size > 2 ||
                             (!rawMms.isIncoming && rawMms.allAddresses.size > 1)
                         val groupRecipients = if (isGroup) {
@@ -225,7 +235,8 @@ class SmsRepository(
                             rawMms.subject ?: buildAttachmentFallbackSummary(rawMms.parts.map { it.contentType })
                         }
                         val bodySha = BackupCryptoEngine.sha256Hex("$displayBody|${rawMms.parts.size}")
-                        if (smsDao.existsDuplicate(threadKey, rawMms.timestampMillis, bodySha)) {
+                        val mmsDedupKey = "$threadKey|${rawMms.timestampMillis}|$bodySha"
+                        if (!mmsBatchSeenKeys.add(mmsDedupKey) || smsDao.existsDuplicate(threadKey, rawMms.timestampMillis, bodySha)) {
                             continue
                         }
 
@@ -252,18 +263,6 @@ class SmsRepository(
                             promoMmsIdsToMarkRead.add(rawMms.systemMmsId)
                         }
 
-                        val parsedReaction = RcsInteropCodec.parseReactionFallback(displayBody)
-                        val folded = if (parsedReaction != null) {
-                            tryFoldReactionIntoThread(
-                                threadKey = threadKey,
-                                senderAddress = rawMms.fromAddress,
-                                senderDisplay = if (rawMms.isIncoming) (contactName ?: rawMms.fromAddress) else "You",
-                                isFromSelf = !rawMms.isIncoming,
-                                timestampMillis = rawMms.timestampMillis,
-                                parsed = parsedReaction
-                            )
-                        } else false
-
                         val existingPending = rawMms.transactionId?.let { txId ->
                             smsDao.getMessageByTransactionId(txId)
                         }?.takeIf { it.deliveryStatus == "PENDING_DOWNLOAD" }
@@ -278,7 +277,7 @@ class SmsRepository(
                             bodySha256 = bodySha,
                             timestampMillis = rawMms.timestampMillis,
                             isIncoming = rawMms.isIncoming,
-                            isRead = effectiveIsRead || folded,
+                            isRead = effectiveIsRead,
                             isArchived = existingPending?.isArchived ?: false,
                             category = outcome.category,
                             extractedOtp = outcome.extractedOtp,
@@ -290,7 +289,7 @@ class SmsRepository(
                             mmsContentLocation = existingPending?.mmsContentLocation,
                             mmsTransactionId = rawMms.transactionId ?: existingPending?.mmsTransactionId,
                             groupRecipientsJson = encodeRecipientsList(groupRecipients),
-                            isHiddenReaction = folded
+                            isHiddenReaction = false
                         )
 
                         val insertedMsgId = if (existingPending != null) {
@@ -475,13 +474,13 @@ class SmsRepository(
             extractedOtp = outcome.extractedOtp,
             confidenceScore = outcome.confidenceScore,
             classificationSource = outcome.source,
-            transportType = if (parsedReaction != null && settings.rcsChatsEnabled) "RCS" else "SMS",
+            transportType = if ((parsedReaction != null || isRcsTransportAddress(cleanAddress)) && settings.rcsChatsEnabled) "RCS" else "SMS",
             deliveryStatus = "NONE",
             isHiddenReaction = folded
         )
         val insertedMessageId = smsDao.insertMessage(entity)
 
-        if (!keepArchived) {
+        if (!keepArchived && !folded) {
             notificationHelper.postIncomingSmsNotification(
                 messageId = insertedMessageId,
                 threadKey = threadKey,
@@ -543,6 +542,10 @@ class SmsRepository(
             }
             MmsPduType.NOTIFICATION_IND -> {
                 val settings = settingsStore.getSettingsSnapshot()
+                val txId = parsed.transactionId ?: "mms_${timestampMillis}"
+                if (smsDao.getMessageByTransactionId(txId) != null) {
+                    return@withContext
+                }
                 val rawSender = parsed.fromAddress?.trim()?.ifEmpty { "MMS-GATEWAY" } ?: "MMS-GATEWAY"
                 val threadKey = PhoneAndSenderNormalizer.normalizeThreadKey(rawSender)
                 val contactName = contactCache.resolveContactName(rawSender)
@@ -557,8 +560,15 @@ class SmsRepository(
                     customRuleCategory = rule?.category,
                     activeRegion = region
                 )
+                val autoMarkRead = outcome.category == SmsCategory.PROMOTIONAL
+                val wasArchived = smsDao.isThreadCurrentlyArchived(threadKey)
+                val keepArchived = if (wasArchived && settings.unarchiveOnNewSms) {
+                    smsDao.setThreadArchived(threadKey, false)
+                    false
+                } else {
+                    wasArchived
+                }
 
-                val txId = parsed.transactionId ?: "mms_${timestampMillis}"
                 val pendingId = smsDao.insertMessage(
                     SmsMessageEntity(
                         threadKey = threadKey,
@@ -566,11 +576,10 @@ class SmsRepository(
                         contactName = contactName,
                         body = placeholderBody,
                         bodySha256 = BackupCryptoEngine.sha256Hex("$txId|$placeholderBody"),
-                        timestampMillis = parsed.dateEpochSeconds.takeIf { it > 0L }?.times(1000L)
-                            ?: timestampMillis,
+                        timestampMillis = normalizeEpochMillis(parsed.dateEpochSeconds, timestampMillis),
                         isIncoming = true,
-                        isRead = false,
-                        isArchived = false,
+                        isRead = autoMarkRead,
+                        isArchived = keepArchived,
                         category = outcome.category,
                         extractedOtp = outcome.extractedOtp,
                         confidenceScore = outcome.confidenceScore,
@@ -585,14 +594,17 @@ class SmsRepository(
                 )
 
                 val contentLoc = parsed.contentLocation
-                if (settings.autoDownloadMms && !contentLoc.isNullOrBlank()) {
+                val downloadDispatched = if (settings.autoDownloadMms && !contentLoc.isNullOrBlank()) {
                     systemSmsHelper.downloadMultimediaMessage(
                         contentLocation = contentLoc,
                         messageId = pendingId,
                         transactionId = txId,
                         subscriptionId = subscriptionId
-                    )
+                    ).isSuccess
                 } else {
+                    false
+                }
+                if (!downloadDispatched && !keepArchived) {
                     notificationHelper.postIncomingSmsNotification(
                         messageId = pendingId,
                         threadKey = threadKey,
@@ -630,10 +642,10 @@ class SmsRepository(
         resultCode: Int,
         subscriptionId: Int = -1
     ) = withContext(Dispatchers.IO) {
-        val file = File(pduFilePath)
+        val file = pduFilePath.takeIf { it.isNotBlank() }?.let { File(it) }
         try {
             val existing = smsDao.getMessageById(messageId) ?: return@withContext
-            if (resultCode != Activity.RESULT_OK || !file.exists() || file.length() == 0L) {
+            if (resultCode != Activity.RESULT_OK || file == null || !file.exists() || file.length() == 0L) {
                 smsDao.updateDeliveryStatus(messageId, "PENDING_DOWNLOAD")
                 return@withContext
             }
@@ -649,7 +661,7 @@ class SmsRepository(
                 fallbackTimestampMillis = existing.timestampMillis
             )
         } finally {
-            runCatching { file.delete() }
+            file?.let { runCatching { it.delete() } }
         }
     }
 
@@ -680,8 +692,11 @@ class SmsRepository(
         val persistedParts = mutableListOf<MmsPart>()
 
         orderedParts.forEachIndexed { index, part ->
-            if (part.contentType.equals("text/plain", ignoreCase = true)) {
-                val txt = runCatching { part.data.toString(Charsets.UTF_8) }.getOrNull().orEmpty().trim()
+            val baseMime = part.contentType.substringBefore(';').trim()
+            if (baseMime.equals("text/plain", ignoreCase = true)) {
+                val txt = runCatching {
+                    String(part.data, MmsPduCodec.charsetForMibEnum(part.charset))
+                }.getOrNull().orEmpty().trim()
                 if (txt.isNotEmpty()) textSegments.add(txt)
             } else {
                 val savedFile = systemSmsHelper.persistMmsPartBytes(
@@ -690,8 +705,10 @@ class SmsRepository(
                     fileName = part.fileName ?: part.contentLocation,
                     bytes = part.data
                 )
-                val vCardText = if (part.contentType.contains("vcard", ignoreCase = true)) {
-                    runCatching { part.data.toString(Charsets.UTF_8) }.getOrNull()
+                val vCardText = if (baseMime.contains("vcard", ignoreCase = true)) {
+                    runCatching {
+                        String(part.data, MmsPduCodec.charsetForMibEnum(part.charset))
+                    }.getOrNull()
                 } else null
                 attachmentEntities.add(
                     MmsAttachmentEntity(
@@ -729,11 +746,9 @@ class SmsRepository(
         val isRcsPayload = parsed.parts.any {
             it.contentType.contains("rcs", ignoreCase = true) ||
                 it.contentType.contains("gsma", ignoreCase = true)
-        } || rawSender.contains("@rbm.", ignoreCase = true) ||
-            rawSender.contains(".rcs.", ignoreCase = true)
+        } || isRcsTransportAddress(rawSender)
         val autoMarkRead = outcome.category == SmsCategory.PROMOTIONAL
-        val timestampMillis = parsed.dateEpochSeconds.takeIf { it > 0L }?.times(1000L)
-            ?: fallbackTimestampMillis
+        val timestampMillis = normalizeEpochMillis(parsed.dateEpochSeconds, fallbackTimestampMillis)
 
         val parsedReaction = RcsInteropCodec.parseReactionFallback(bodyText)
         val folded = if (parsedReaction != null && attachmentEntities.isEmpty()) {
@@ -743,7 +758,8 @@ class SmsRepository(
                 senderDisplay = contactName ?: rawSender,
                 isFromSelf = false,
                 timestampMillis = timestampMillis,
-                parsed = parsedReaction
+                parsed = parsedReaction,
+                excludeMessageId = existingPendingMessage?.id ?: -1L
             )
         } else false
 
@@ -795,6 +811,10 @@ class SmsRepository(
         )
 
         val targetId = if (existingPendingMessage != null) {
+            smsDao.getAttachmentsForMessage(existingPendingMessage.id).forEach { oldAtt ->
+                oldAtt.localFilePath?.let { path -> runCatching { File(path).delete() } }
+            }
+            smsDao.deleteAttachmentsForMessage(existingPendingMessage.id)
             smsDao.updateMessage(updatedEntity)
             existingPendingMessage.id
         } else {
@@ -848,20 +868,15 @@ class SmsRepository(
             customRuleCategory = rule?.category,
             activeRegion = region
         )
-        val assignedCategory = when {
-            contactName != null -> rule?.category ?: SmsCategory.PERSONAL
-            rule != null -> rule.category
-            outcome.source == "LOW_CONF_FALLBACK" -> {
-                smsDao.getMessagesInThreadSnapshot(threadKey).firstOrNull()?.category ?: outcome.category
-            }
-            else -> outcome.category
-        }
+        val assignedCategory = resolveManualMoveOrOutcomeCategory(
+            threadKey = threadKey,
+            outcome = outcome,
+            contactName = contactName,
+            isGroup = false,
+            rule = rule
+        )
 
-        val quotedTarget = replyToMessageId?.let { smsDao.getMessageById(it) }
-        val replyToSender = quotedTarget?.let {
-            if (it.isIncoming) (it.contactName ?: it.rawAddress) else "You"
-        }
-        val replyToSnippet = quotedTarget?.body?.trim()?.take(100)
+        val (quotedId, replyToSender, replyToSnippet) = resolveReplyContext(replyToMessageId)
 
         val systemId = systemSmsHelper.insertIntoSystemProvider(
             address = trimmedDest,
@@ -889,14 +904,15 @@ class SmsRepository(
                 classificationSource = "SENT",
                 transportType = "SMS",
                 deliveryStatus = "SENDING",
-                replyToMessageId = quotedTarget?.id,
+                replyToMessageId = quotedId,
                 replyToSender = replyToSender,
                 replyToSnippet = replyToSnippet
             )
         )
 
+        val carrierDest = PhoneAndSenderNormalizer.unwrapTransportAddress(trimmedDest).ifBlank { trimmedDest }
         val sendResult = systemSmsHelper.sendMultipartSms(
-            destinationAddress = trimmedDest,
+            destinationAddress = carrierDest,
             messageText = trimmedBody,
             messageId = insertedId,
             requestDeliveryReport = true
@@ -963,20 +979,15 @@ class SmsRepository(
             customRuleCategory = rule?.category,
             activeRegion = region
         )
-        val assignedCategory = when {
-            contactName != null || isGroup -> rule?.category ?: SmsCategory.PERSONAL
-            rule != null -> rule.category
-            outcome.source == "LOW_CONF_FALLBACK" -> {
-                smsDao.getMessagesInThreadSnapshot(threadKey).firstOrNull()?.category ?: outcome.category
-            }
-            else -> outcome.category
-        }
+        val assignedCategory = resolveManualMoveOrOutcomeCategory(
+            threadKey = threadKey,
+            outcome = outcome,
+            contactName = contactName,
+            isGroup = isGroup,
+            rule = rule
+        )
 
-        val quotedTarget = replyToMessageId?.let { smsDao.getMessageById(it) }
-        val replyToSender = quotedTarget?.let {
-            if (it.isIncoming) (it.contactName ?: it.rawAddress) else "You"
-        }
-        val replyToSnippet = quotedTarget?.body?.trim()?.take(100)
+        val (quotedId, replyToSender, replyToSnippet) = resolveReplyContext(replyToMessageId)
 
         val pduParts = mutableListOf<MmsPart>()
         if (trimmedBody.isNotEmpty()) {
@@ -1064,7 +1075,7 @@ class SmsRepository(
                 mmsTransactionId = txId,
                 mmsSizeBytes = pduParts.sumOf { it.data.size.toLong() },
                 groupRecipientsJson = encodeRecipientsList(if (isGroup) cleanRecipients else emptyList()),
-                replyToMessageId = quotedTarget?.id,
+                replyToMessageId = quotedId,
                 replyToSender = replyToSender,
                 replyToSnippet = replyToSnippet
             )
@@ -1143,6 +1154,9 @@ class SmsRepository(
     suspend fun retryFailedMessage(messageId: Long): Result<Unit> = withContext(Dispatchers.IO) {
         val msg = smsDao.getMessageById(messageId)
             ?: return@withContext Result.failure(IllegalArgumentException("Message not found."))
+        if (msg.isIncoming || msg.deliveryStatus != "FAILED") {
+            return@withContext Result.failure(IllegalStateException("Only failed outgoing messages can be retried."))
+        }
         smsDao.updateDeliveryStatus(messageId, "SENDING")
 
         if (msg.transportType == "MMS") {
@@ -1150,7 +1164,13 @@ class SmsRepository(
                 .ifEmpty { listOf(msg.rawAddress) }
             val attachments = smsDao.getAttachmentsForMessage(messageId)
             val pduParts = mutableListOf<MmsPart>()
-            if (msg.body.isNotBlank()) {
+            val fallbackSummary = if (attachments.isNotEmpty()) {
+                buildAttachmentFallbackSummary(attachments.map { it.contentType })
+            } else null
+            val hasTextBody = msg.body.isNotBlank() &&
+                msg.body != msg.mmsSubject &&
+                msg.body != fallbackSummary
+            if (hasTextBody) {
                 pduParts.add(
                     MmsPart(
                         contentType = "text/plain",
@@ -1187,7 +1207,8 @@ class SmsRepository(
             )
             systemSmsHelper.sendMultimediaMessage(pdu, messageId).map { Unit }
         } else {
-            systemSmsHelper.sendMultipartSms(msg.rawAddress, msg.body, messageId = messageId)
+            val carrierDest = PhoneAndSenderNormalizer.unwrapTransportAddress(msg.rawAddress).ifBlank { msg.rawAddress }
+            systemSmsHelper.sendMultipartSms(carrierDest, msg.body, messageId = messageId)
         }.onFailure {
             if (systemSmsHelper.isRunningOnEmulator()) {
                 smsDao.updateDeliveryStatus(messageId, "SENT")
@@ -1246,10 +1267,12 @@ class SmsRepository(
                         )
                     )
                 )
-                systemSmsHelper.sendMultimediaMessage(pdu, targetMessageId)
+                systemSmsHelper.sendMultimediaMessage(pdu, -1L)
             } else if (systemSmsHelper.hasSendSmsPermission()) {
+                val rawDest = recipients.first()
+                val carrierDest = PhoneAndSenderNormalizer.unwrapTransportAddress(rawDest).ifBlank { rawDest }
                 systemSmsHelper.sendMultipartSms(
-                    destinationAddress = recipients.first(),
+                    destinationAddress = carrierDest,
                     messageText = fallbackText,
                     messageId = -1L,
                     requestDeliveryReport = false
@@ -1273,20 +1296,46 @@ class SmsRepository(
         if (candidates.isEmpty()) return false
 
         val quoted = parsed.quotedText?.trim()?.lowercase(Locale.ROOT)
-        val matched = if (!quoted.isNullOrEmpty()) {
+        val matched = (if (!quoted.isNullOrEmpty()) {
             candidates.firstOrNull { msg ->
-                val b = msg.body.trim().lowercase(Locale.ROOT)
-                b == quoted || b.startsWith(quoted) || b.contains(quoted)
-            }
+                msg.body.trim().lowercase(Locale.ROOT) == quoted
+            } ?: candidates.firstOrNull { msg ->
+                msg.body.trim().lowercase(Locale.ROOT).startsWith(quoted)
+            } ?: if (quoted.length >= 4) {
+                candidates.firstOrNull { msg ->
+                    msg.body.trim().lowercase(Locale.ROOT).contains(quoted)
+                }
+            } else null
+        } else if (!parsed.mediaKind.isNullOrBlank()) {
+            val kind = parsed.mediaKind.lowercase(Locale.ROOT)
+            candidates.firstOrNull { msg ->
+                val atts = smsDao.getAttachmentsForMessage(msg.id)
+                atts.any { att ->
+                    val mime = att.contentType.lowercase(Locale.ROOT)
+                    when (kind) {
+                        "image", "photo" -> mime.startsWith("image/")
+                        "video" -> mime.startsWith("video/")
+                        "audio message" -> mime.startsWith("audio/")
+                        "contact" -> mime.contains("vcard")
+                        "file" -> true
+                        else -> false
+                    }
+                }
+            } ?: candidates.firstOrNull()
         } else {
             candidates.firstOrNull()
-        } ?: return false
+        }) ?: return false
 
         val currentList = RcsInteropCodec.decodeReactions(matched.reactionsJson).toMutableList()
+        val targetSenderKey = normalizeReactionSenderKey(senderAddress)
+        val targetEmojiKey = RcsInteropCodec.normalizeEmojiKey(parsed.emoji)
         if (parsed.isRemoval) {
-            currentList.removeAll { it.senderAddress == senderAddress && it.emoji == parsed.emoji }
+            currentList.removeAll {
+                normalizeReactionSenderKey(it.senderAddress) == targetSenderKey &&
+                    RcsInteropCodec.normalizeEmojiKey(it.emoji) == targetEmojiKey
+            }
         } else {
-            currentList.removeAll { it.senderAddress == senderAddress }
+            currentList.removeAll { normalizeReactionSenderKey(it.senderAddress) == targetSenderKey }
             currentList.add(
                 MessageReaction(
                     emoji = parsed.emoji,
@@ -1299,6 +1348,61 @@ class SmsRepository(
         }
         smsDao.updateReactionsJson(matched.id, RcsInteropCodec.encodeReactions(currentList))
         return true
+    }
+
+    private fun normalizeReactionSenderKey(senderAddress: String): String {
+        val trimmed = senderAddress.trim()
+        if (trimmed.equals("SELF", ignoreCase = true)) return "SELF"
+        return PhoneAndSenderNormalizer.normalizeThreadKey(trimmed)
+    }
+
+    private fun isRcsTransportAddress(rawAddress: String): Boolean {
+        val lower = rawAddress.trim().lowercase(Locale.ROOT)
+        return lower.contains("@rbm.") ||
+            lower.contains(".rcs.") ||
+            lower.startsWith("sip:") ||
+            lower.startsWith("sips:")
+    }
+
+    private suspend fun resolveReplyContext(replyToMessageId: Long?): Triple<Long?, String?, String?> {
+        val quotedTarget = replyToMessageId?.let { smsDao.getMessageById(it) } ?: return Triple(null, null, null)
+        val replyToSender = if (quotedTarget.isIncoming) {
+            quotedTarget.contactName ?: quotedTarget.rawAddress
+        } else {
+            "You"
+        }
+        val snippetSource = quotedTarget.body.trim().ifEmpty { quotedTarget.mmsSubject?.trim().orEmpty() }
+        val replyToSnippet = snippetSource.takeIf { it.isNotEmpty() }?.let {
+            RcsInteropCodec.takeCodePointSafe(it, 100)
+        }
+        return Triple(quotedTarget.id, replyToSender, replyToSnippet)
+    }
+
+    private suspend fun resolveManualMoveOrOutcomeCategory(
+        threadKey: String,
+        outcome: SmsCategorizationPipeline.CategorizationOutcome,
+        contactName: String?,
+        isGroup: Boolean,
+        rule: SenderCategoryRuleEntity?
+    ): SmsCategory {
+        if (rule != null) return rule.category
+        val threadMessages = smsDao.getMessagesInThreadSnapshot(threadKey)
+        val manualMoveMsg = threadMessages.firstOrNull { it.classificationSource == "MANUAL_MOVE" }
+        if (manualMoveMsg != null) {
+            return manualMoveMsg.category
+        }
+        val latestThreadMsg = threadMessages.firstOrNull()
+        if (contactName != null || isGroup) return SmsCategory.PERSONAL
+        if (outcome.source == "LOW_CONF_FALLBACK") {
+            return latestThreadMsg?.category ?: outcome.category
+        }
+        return outcome.category
+    }
+
+    private fun normalizeEpochMillis(rawTimestamp: Long, fallbackMillis: Long): Long = when {
+        rawTimestamp <= 0L -> fallbackMillis
+        rawTimestamp < 10_000_000_000L -> rawTimestamp * 1000L
+        else -> rawTimestamp
     }
 
     private suspend fun upgradeDeliveryStatus(messageId: Long, currentStatus: String, newStatus: String) {
@@ -1386,7 +1490,7 @@ class SmsRepository(
                     toAddress = mmsMsg.rawAddress,
                     epochSeconds = System.currentTimeMillis() / 1000L
                 )
-                systemSmsHelper.sendMultimediaMessage(pdu, mmsMsg.id)
+                systemSmsHelper.sendMultimediaMessage(pdu, -1L)
                 smsDao.updateDeliveryStatus(mmsMsg.id, "NONE")
             }
         }
@@ -1407,7 +1511,9 @@ class SmsRepository(
 
     suspend fun setThreadsArchived(threadKeys: List<String>, archived: Boolean) = withContext(Dispatchers.IO) {
         if (threadKeys.isEmpty()) return@withContext
-        smsDao.setThreadsArchived(threadKeys, archived)
+        for (chunk in threadKeys.chunked(500)) {
+            smsDao.setThreadsArchived(chunk, archived)
+        }
     }
 
     /**
@@ -1438,6 +1544,7 @@ class SmsRepository(
     }
 
     suspend fun deleteSingleMessage(messageId: Long) = withContext(Dispatchers.IO) {
+        val threadKey = smsDao.getThreadKeyForMessage(messageId)
         val sysId = smsDao.getSystemIdForMessage(messageId)
         if (sysId != null) {
             systemSmsHelper.deleteFromSystemProvider(listOf(sysId))
@@ -1451,6 +1558,13 @@ class SmsRepository(
         }
         smsDao.deleteAttachmentsForMessage(messageId)
         smsDao.deleteMessageById(messageId)
+        if (threadKey != null && smsDao.countVisibleMessagesInThread(threadKey) == 0) {
+            smsDao.deleteHiddenReactionsForThread(threadKey)
+            SmsNotificationHelper.cancelNotification(
+                appContext,
+                SmsNotificationHelper.notificationIdForThread(threadKey)
+            )
+        }
     }
 
     suspend fun deleteNotificationMessage(
@@ -1467,23 +1581,41 @@ class SmsRepository(
         }
     }
 
+    private fun deleteAttachmentFiles(paths: List<String>) {
+        paths.forEach { path -> runCatching { File(path).delete() } }
+    }
+
     suspend fun deleteThreadPermanently(threadKey: String) = withContext(Dispatchers.IO) {
         val sysIds = smsDao.getSystemIdsForThread(threadKey)
         systemSmsHelper.deleteFromSystemProvider(sysIds)
         val mmsIds = smsDao.getSystemMmsIdsForThread(threadKey)
         systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
+        deleteAttachmentFiles(smsDao.getAttachmentPathsForThread(threadKey))
         smsDao.deleteAttachmentsForThread(threadKey)
         smsDao.deleteThread(threadKey)
+        SmsNotificationHelper.cancelNotification(
+            appContext,
+            SmsNotificationHelper.notificationIdForThread(threadKey)
+        )
     }
 
     suspend fun deleteThreadsPermanently(threadKeys: List<String>) = withContext(Dispatchers.IO) {
         if (threadKeys.isEmpty()) return@withContext
-        val sysIds = smsDao.getSystemIdsForThreads(threadKeys)
-        systemSmsHelper.deleteFromSystemProvider(sysIds)
-        val mmsIds = smsDao.getSystemMmsIdsForThreads(threadKeys)
-        systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
-        smsDao.deleteAttachmentsForThreads(threadKeys)
-        smsDao.deleteThreads(threadKeys)
+        for (chunk in threadKeys.chunked(500)) {
+            val sysIds = smsDao.getSystemIdsForThreads(chunk)
+            systemSmsHelper.deleteFromSystemProvider(sysIds)
+            val mmsIds = smsDao.getSystemMmsIdsForThreads(chunk)
+            systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
+            deleteAttachmentFiles(smsDao.getAttachmentPathsForThreads(chunk))
+            smsDao.deleteAttachmentsForThreads(chunk)
+            smsDao.deleteThreads(chunk)
+        }
+        threadKeys.forEach { key ->
+            SmsNotificationHelper.cancelNotification(
+                appContext,
+                SmsNotificationHelper.notificationIdForThread(key)
+            )
+        }
     }
 
     suspend fun countActiveMessagesInCategory(category: SmsCategory): Int = withContext(Dispatchers.IO) {
@@ -1491,12 +1623,21 @@ class SmsRepository(
     }
 
     suspend fun deleteAllActiveInCategory(category: SmsCategory): Int = withContext(Dispatchers.IO) {
+        val threadKeys = smsDao.getThreadKeysInActiveCategory(category)
         val sysIds = smsDao.getSystemIdsInActiveCategory(category)
         systemSmsHelper.deleteFromSystemProvider(sysIds)
         val mmsIds = smsDao.getSystemMmsIdsInActiveCategory(category)
         systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
+        deleteAttachmentFiles(smsDao.getAttachmentPathsInActiveCategory(category))
         smsDao.deleteAttachmentsInActiveCategory(category)
-        smsDao.deleteActiveMessagesInCategory(category)
+        val deleted = smsDao.deleteActiveMessagesInCategory(category)
+        threadKeys.forEach { key ->
+            SmsNotificationHelper.cancelNotification(
+                appContext,
+                SmsNotificationHelper.notificationIdForThread(key)
+            )
+        }
+        deleted
     }
 
     /**
@@ -1533,6 +1674,10 @@ class SmsRepository(
         val cutoffMillis = System.currentTimeMillis() - (daysOld.toLong() * 24L * 60L * 60L * 1000L)
         val sysIds = smsDao.getExpiredPromotionalSystemIds(cutoffMillis)
         systemSmsHelper.deleteFromSystemProvider(sysIds)
+        val mmsIds = smsDao.getExpiredPromotionalSystemMmsIds(cutoffMillis)
+        systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
+        deleteAttachmentFiles(smsDao.getExpiredPromotionalAttachmentPaths(cutoffMillis))
+        smsDao.deleteExpiredPromotionalAttachments(cutoffMillis)
         smsDao.deleteExpiredPromotionalMessages(cutoffMillis)
     }
 
@@ -1545,6 +1690,10 @@ class SmsRepository(
         val cutoffMillis = System.currentTimeMillis() - (daysOld.toLong() * 24L * 60L * 60L * 1000L)
         val sysIds = smsDao.getExpiredOtpSystemIds(cutoffMillis)
         systemSmsHelper.deleteFromSystemProvider(sysIds)
+        val mmsIds = smsDao.getExpiredOtpSystemMmsIds(cutoffMillis)
+        systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
+        deleteAttachmentFiles(smsDao.getExpiredOtpAttachmentPaths(cutoffMillis))
+        smsDao.deleteExpiredOtpAttachments(cutoffMillis)
         smsDao.deleteExpiredOtpMessages(cutoffMillis)
     }
 
@@ -1555,8 +1704,11 @@ class SmsRepository(
         systemSmsHelper.deleteMmsFromSystemProvider(allMmsIds)
         systemSmsHelper.wipeAllFromSystemProvider()
         runCatching { systemSmsHelper.getMmsMediaDir().deleteRecursively() }
+        runCatching { systemSmsHelper.getMmsPduCacheDir().deleteRecursively() }
+        runCatching { systemSmsHelper.getMmsShareDir().deleteRecursively() }
         smsDao.deleteAllAttachments()
         smsDao.deleteAllMessages()
+        appContext.getSystemService(NotificationManager::class.java)?.cancelAll()
     }
 
     /**
@@ -1564,39 +1716,41 @@ class SmsRepository(
      * (useful when user switches region override or updates contacts).
      */
     suspend fun rerunCategorizationOnAllMessages(): Int = withContext(Dispatchers.IO) {
-        contactCache.warmCache(forceRefresh = true)
-        val settings = settingsStore.getSettingsSnapshot()
-        val (region, _) = regionDetector.detectActiveRegion(settings.regionOverride)
-        val rulesMap = senderRuleDao.getAllRules().associateBy { it.normalizedSender }
-        val allMessages = smsDao.getAllMessagesSnapshot()
-        if (allMessages.isEmpty()) return@withContext 0
+        rerunCategorizationMutex.withLock {
+            contactCache.warmCache(forceRefresh = true)
+            val settings = settingsStore.getSettingsSnapshot()
+            val (region, _) = regionDetector.detectActiveRegion(settings.regionOverride)
+            val rulesMap = senderRuleDao.getAllRules().associateBy { it.normalizedSender }
+            val allMessages = smsDao.getAllMessagesSnapshot()
+            if (allMessages.isEmpty()) return@withLock 0
 
-        val updated = allMessages.map { msg ->
-            if (msg.isHiddenReaction) return@map msg
-            val contactName = contactCache.resolveContactName(msg.rawAddress) ?: msg.contactName
-            val isGroup = msg.threadKey.startsWith("GRP_") || decodeRecipientsList(msg.groupRecipientsJson).size > 1
-            val ruleCategory = rulesMap[msg.threadKey]?.category
-            val classificationText = buildCategorizationText(msg.mmsSubject, msg.body)
-            val outcome = pipeline.categorize(
-                rawAddress = msg.rawAddress,
-                body = classificationText,
-                isSavedContact = contactName != null || isGroup,
-                customRuleCategory = ruleCategory,
-                activeRegion = region
-            )
-            msg.copy(
-                contactName = contactName,
-                category = outcome.category,
-                extractedOtp = outcome.extractedOtp,
-                confidenceScore = outcome.confidenceScore,
-                classificationSource = outcome.source
-            )
-        }
+            val updated = allMessages.map { msg ->
+                if (msg.isHiddenReaction) return@map msg
+                val contactName = contactCache.resolveContactName(msg.rawAddress) ?: msg.contactName
+                val isGroup = msg.threadKey.startsWith("GRP_") || decodeRecipientsList(msg.groupRecipientsJson).size > 1
+                val ruleCategory = rulesMap[msg.threadKey]?.category
+                val classificationText = buildCategorizationText(msg.mmsSubject, msg.body)
+                val outcome = pipeline.categorize(
+                    rawAddress = msg.rawAddress,
+                    body = classificationText,
+                    isSavedContact = contactName != null || isGroup,
+                    customRuleCategory = ruleCategory,
+                    activeRegion = region
+                )
+                msg.copy(
+                    contactName = contactName,
+                    category = outcome.category,
+                    extractedOtp = outcome.extractedOtp,
+                    confidenceScore = outcome.confidenceScore,
+                    classificationSource = outcome.source
+                )
+            }
 
-        for (chunk in updated.chunked(500)) {
-            smsDao.updateMessages(chunk)
+            for (chunk in updated.chunked(500)) {
+                smsDao.updateMessages(chunk)
+            }
+            updated.size
         }
-        updated.size
     }
 
     /**
@@ -1607,7 +1761,7 @@ class SmsRepository(
         targetUri: Uri,
         passphrase: String
     ): Result<Int> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val messages = smsDao.getAllMessagesSnapshot().map { msg ->
                 BackupMessageRecord(
                     threadKey = msg.threadKey,
@@ -1648,7 +1802,9 @@ class SmsRepository(
             )
             val encryptedBytes = BackupCryptoEngine.encryptPayload(payload, passphrase)
 
-            val outputStream = appContext.contentResolver.openOutputStream(targetUri, "wt")
+            val outputStream = runCatching {
+                appContext.contentResolver.openOutputStream(targetUri, "wt")
+            }.getOrNull()
                 ?: appContext.contentResolver.openOutputStream(targetUri)
                 ?: throw IllegalStateException("Unable to open Google Drive backup destination URI.")
 
@@ -1665,11 +1821,16 @@ class SmsRepository(
                     lastBackupCount = messages.size
                 )
             }
-            messages.size
-        }.onFailure { err ->
-            settingsStore.updateSettings {
-                it.copy(lastBackupStatus = "Failed: ${err.message ?: "Write error"}")
+            Result.success(messages.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (err: Throwable) {
+            runCatching {
+                settingsStore.updateSettings {
+                    it.copy(lastBackupStatus = "Failed: ${err.message ?: "Write error"}")
+                }
             }
+            Result.failure(err)
         }
     }
 
@@ -1682,14 +1843,13 @@ class SmsRepository(
         sourceUri: Uri,
         passphrase: String
     ): Result<RestoreSummary> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val encryptedBytes = appContext.contentResolver.openInputStream(sourceUri)?.use {
                 it.readBytes()
             } ?: throw IllegalStateException("Unable to read selected backup file.")
 
             val payload = BackupCryptoEngine.decryptPayload(encryptedBytes, passphrase)
 
-            // 1. Restore custom sender rules
             val restoredRules = payload.senderRules.map { r ->
                 SenderCategoryRuleEntity(
                     normalizedSender = r.normalizedSender,
@@ -1698,92 +1858,106 @@ class SmsRepository(
                     updatedAtMillis = r.updatedAtMillis
                 )
             }
-            if (restoredRules.isNotEmpty()) {
-                senderRuleDao.upsertRules(restoredRules)
-            }
 
-            // 2. Deduplicate and restore SMS/MMS messages
-            var inserted = 0
-            var duplicates = 0
-            val toInsert = ArrayList<SmsMessageEntity>()
-
-            for (record in payload.messages) {
-                val groupRecipients = decodeRecipientsList(record.groupRecipientsJson)
-                val normalizedKey = if (groupRecipients.size > 1) {
-                    buildGroupThreadKey(groupRecipients)
-                } else {
-                    PhoneAndSenderNormalizer.normalizeThreadKey(record.rawAddress)
+            val applyDbRestore: suspend () -> RestoreSummary = {
+                if (restoredRules.isNotEmpty()) {
+                    senderRuleDao.upsertRules(restoredRules)
                 }
-                val bodySha = record.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(record.body) }
 
-                if (smsDao.existsDuplicate(normalizedKey, record.timestampMillis, bodySha)) {
-                    duplicates++
-                    if (record.isArchived) {
-                        smsDao.setThreadArchived(normalizedKey, true)
+                var inserted = 0
+                var duplicates = 0
+                val toInsert = ArrayList<SmsMessageEntity>()
+                val seenBatchKeys = HashSet<String>()
+
+                for (record in payload.messages) {
+                    val groupRecipients = decodeRecipientsList(record.groupRecipientsJson)
+                    val normalizedKey = if (groupRecipients.size > 1) {
+                        buildGroupThreadKey(groupRecipients)
+                    } else {
+                        PhoneAndSenderNormalizer.normalizeThreadKey(record.rawAddress)
                     }
-                    continue
+                    val bodySha = record.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(record.body) }
+                    val dedupKey = "$normalizedKey|${record.timestampMillis}|$bodySha"
+
+                    if (!seenBatchKeys.add(dedupKey) || smsDao.existsDuplicate(normalizedKey, record.timestampMillis, bodySha)) {
+                        duplicates++
+                        if (record.isArchived) {
+                            smsDao.setThreadArchived(normalizedKey, true)
+                        }
+                        continue
+                    }
+
+                    val sysId = if (record.transportType == "SMS") {
+                        systemSmsHelper.insertIntoSystemProvider(
+                            address = record.rawAddress,
+                            body = record.body,
+                            timestampMillis = record.timestampMillis,
+                            isIncoming = record.isIncoming,
+                            isRead = record.isRead
+                        )
+                    } else null
+
+                    toInsert.add(
+                        SmsMessageEntity(
+                            systemSmsId = sysId,
+                            threadKey = normalizedKey,
+                            rawAddress = record.rawAddress,
+                            contactName = record.contactName ?: contactCache.resolveContactName(record.rawAddress),
+                            body = record.body,
+                            bodySha256 = bodySha,
+                            timestampMillis = record.timestampMillis,
+                            isIncoming = record.isIncoming,
+                            isRead = record.isRead,
+                            isArchived = record.isArchived,
+                            category = record.category,
+                            extractedOtp = record.extractedOtp,
+                            confidenceScore = record.confidenceScore,
+                            classificationSource = record.classificationSource,
+                            transportType = record.transportType,
+                            mmsSubject = record.mmsSubject,
+                            replyToSender = record.replyToSender,
+                            replyToSnippet = record.replyToSnippet,
+                            reactionsJson = record.reactionsJson,
+                            groupRecipientsJson = record.groupRecipientsJson
+                        )
+                    )
+                    inserted++
+
+                    if (toInsert.size >= 500) {
+                        smsDao.insertMessages(toInsert.toList())
+                        toInsert.clear()
+                    }
                 }
 
-                val sysId = if (record.transportType == "SMS") {
-                    systemSmsHelper.insertIntoSystemProvider(
-                        address = record.rawAddress,
-                        body = record.body,
-                        timestampMillis = record.timestampMillis,
-                        isIncoming = record.isIncoming,
-                        isRead = record.isRead
-                    )
-                } else null
-
-                toInsert.add(
-                    SmsMessageEntity(
-                        systemSmsId = sysId,
-                        threadKey = normalizedKey,
-                        rawAddress = record.rawAddress,
-                        contactName = record.contactName ?: contactCache.resolveContactName(record.rawAddress),
-                        body = record.body,
-                        bodySha256 = bodySha,
-                        timestampMillis = record.timestampMillis,
-                        isIncoming = record.isIncoming,
-                        isRead = record.isRead,
-                        isArchived = record.isArchived,
-                        category = record.category,
-                        extractedOtp = record.extractedOtp,
-                        confidenceScore = record.confidenceScore,
-                        classificationSource = record.classificationSource,
-                        transportType = record.transportType,
-                        mmsSubject = record.mmsSubject,
-                        replyToSender = record.replyToSender,
-                        replyToSnippet = record.replyToSnippet,
-                        reactionsJson = record.reactionsJson,
-                        groupRecipientsJson = record.groupRecipientsJson
-                    )
-                )
-                inserted++
-
-                if (toInsert.size >= 500) {
-                    smsDao.insertMessages(toInsert.toList())
-                    toInsert.clear()
+                if (toInsert.isNotEmpty()) {
+                    smsDao.insertMessages(toInsert)
                 }
-            }
 
-            if (toInsert.isNotEmpty()) {
-                smsDao.insertMessages(toInsert)
-            }
+                for (rule in restoredRules) {
+                    smsDao.updateCategoryForThread(
+                        threadKey = rule.normalizedSender,
+                        category = rule.category,
+                        source = "USER_RULE"
+                    )
+                }
 
-            // Re-apply restored custom rules across existing threads
-            for (rule in restoredRules) {
-                smsDao.updateCategoryForThread(
-                    threadKey = rule.normalizedSender,
-                    category = rule.category,
-                    source = "USER_RULE"
+                RestoreSummary(
+                    insertedCount = inserted,
+                    skippedDuplicates = duplicates,
+                    restoredRulesCount = restoredRules.size
                 )
             }
 
-            RestoreSummary(
-                insertedCount = inserted,
-                skippedDuplicates = duplicates,
-                restoredRulesCount = restoredRules.size
-            )
+            val summary = if (database != null) {
+                database.withTransaction { applyDbRestore() }
+            } else {
+                applyDbRestore()
+            }
+            Result.success(summary)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (err: Throwable) {
+            Result.failure(err)
         }
     }
 }

@@ -325,6 +325,10 @@ class MainActivity : ComponentActivity() {
             val body = intent.getStringExtra("sms_body")
                 ?: intent.getStringExtra(Intent.EXTRA_TEXT)
                 ?: ""
+            intent.action = null
+            intent.data = null
+            intent.removeExtra("sms_body")
+            intent.removeExtra(Intent.EXTRA_TEXT)
             return PendingExternalAction(
                 composeRecipient = recipient,
                 composeBody = body
@@ -448,10 +452,14 @@ fun TraiSmsPrimaryApp(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    LaunchedEffect(pendingExternalAction) {
+    LaunchedEffect(pendingExternalAction, isSettingsReady, settings.appLockEnabled, isSessionUnlocked) {
+        if (!isSettingsReady) return@LaunchedEffect
+        if (settings.appLockEnabled && !isSessionUnlocked) return@LaunchedEffect
         val action = pendingExternalAction ?: return@LaunchedEffect
         if (!action.openThreadKey.isNullOrBlank()) {
-            navController.navigate(ThreadDetailRoute(action.openThreadKey))
+            navController.navigate(ThreadDetailRoute(action.openThreadKey)) {
+                launchSingleTop = true
+            }
             onConsumeExternalAction()
         } else if (action.composeRecipient != null || action.composeBody != null) {
             navController.navigate(
@@ -459,7 +467,9 @@ fun TraiSmsPrimaryApp(
                     initialRecipient = action.composeRecipient.orEmpty(),
                     initialBody = action.composeBody.orEmpty()
                 )
-            )
+            ) {
+                launchSingleTop = true
+            }
             onConsumeExternalAction()
         }
     }
@@ -481,6 +491,12 @@ fun TraiSmsPrimaryApp(
             .background(MaterialTheme.colorScheme.background)
     ) {
         val useNavigationRail = maxWidth >= 600.dp
+
+        val safePopBackStack: () -> Unit = {
+            if (navController.previousBackStackEntry != null) {
+                navController.popBackStack()
+            }
+        }
 
         val navigateTopLevel: (Any) -> Unit = { targetRoute ->
             navController.navigate(targetRoute) {
@@ -515,9 +531,21 @@ fun TraiSmsPrimaryApp(
                         systemSmsHelper = viewModel.systemSmsHelper,
                         onSelectCategory = viewModel::selectCategory,
                         onSearchQueryChange = viewModel::updateSearchQuery,
-                        onOpenThread = { key -> navController.navigate(ThreadDetailRoute(key)) },
-                        onOpenCompose = { navController.navigate(ComposeSmsRoute()) },
-                        onOpenOnboardingGuide = { navController.navigate(OnboardingRoute) },
+                        onOpenThread = { key ->
+                            if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
+                            }
+                        },
+                        onOpenCompose = {
+                            if (currentDestination?.hasRoute<ComposeSmsRoute>() != true) {
+                                navController.navigate(ComposeSmsRoute()) { launchSingleTop = true }
+                            }
+                        },
+                        onOpenOnboardingGuide = {
+                            if (currentDestination?.hasRoute<OnboardingRoute>() != true) {
+                                navController.navigate(OnboardingRoute) { launchSingleTop = true }
+                            }
+                        },
                         onDismissSetupBanner = viewModel::dismissOnboarding,
                         onArchiveThread = viewModel::setThreadArchived,
                         onDeleteThread = viewModel::deleteThread,
@@ -540,7 +568,11 @@ fun TraiSmsPrimaryApp(
                 composable<ArchiveRoute> {
                     ArchiveScreen(
                         archivedThreads = archivedThreads,
-                        onOpenThread = { key -> navController.navigate(ThreadDetailRoute(key)) },
+                        onOpenThread = { key ->
+                            if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
+                            }
+                        },
                         onSetThreadArchived = viewModel::setThreadArchived,
                         onSetThreadsArchived = viewModel::setThreadsArchived,
                         onDeleteThreads = viewModel::deleteThreads,
@@ -602,7 +634,7 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<OnboardingRoute> {
-                    BackHandler { navController.popBackStack() }
+                    BackHandler { safePopBackStack() }
                     OnboardingScreen(
                         systemSmsHelper = viewModel.systemSmsHelper,
                         isDefaultSmsApp = isDefaultSmsApp,
@@ -611,16 +643,16 @@ fun TraiSmsPrimaryApp(
                             viewModel.refreshPermissionsAndSyncIfAuthorized()
                             if (viewModel.systemSmsHelper.hasReadSmsPermission()) {
                                 viewModel.dismissOnboarding()
-                                navController.popBackStack()
+                                safePopBackStack()
                             }
                         },
                         onSeedDemoInbox = {
                             viewModel.seedDemoInbox()
-                            navController.popBackStack()
+                            safePopBackStack()
                         },
                         onSkipToInbox = {
                             viewModel.dismissOnboarding()
-                            navController.popBackStack()
+                            safePopBackStack()
                         }
                     )
                 }
@@ -640,14 +672,18 @@ fun TraiSmsPrimaryApp(
                     ThreadDetailScreen(
                         threadKey = route.threadKey,
                         messages = threadMessages,
-                        onBack = { navController.popBackStack() },
+                        onBack = safePopBackStack,
                         onMarkThreadRead = viewModel::markThreadRead,
                         onSendReply = viewModel::sendSms,
                         onDeleteSingleMessage = viewModel::deleteSingleMessage,
                         onToggleArchive = viewModel::setThreadArchived,
                         onAssignCategory = viewModel::assignSenderCategory,
                         onForwardMessage = { forwardedBody ->
-                            navController.navigate(ComposeSmsRoute(initialBody = forwardedBody))
+                            if (currentDestination?.hasRoute<ComposeSmsRoute>() != true) {
+                                navController.navigate(ComposeSmsRoute(initialBody = forwardedBody)) {
+                                    launchSingleTop = true
+                                }
+                            }
                         },
                         attachmentsByMessageId = attachmentsByMessageId,
                         rcsChatsEnabled = settings.rcsChatsEnabled,
@@ -667,13 +703,15 @@ fun TraiSmsPrimaryApp(
                         initialRecipient = route.initialRecipient,
                         initialBody = route.initialBody,
                         contactCache = viewModel.contactCache,
-                        onBack = { navController.popBackStack() },
+                        onBack = safePopBackStack,
                         onSendSms = { recipient, body, onResult ->
                             viewModel.sendSms(recipient, body) { res ->
                                 onResult(res)
                                 res.onSuccess { newThreadKey ->
-                                    navController.popBackStack()
-                                    navController.navigate(ThreadDetailRoute(newThreadKey))
+                                    safePopBackStack()
+                                    navController.navigate(ThreadDetailRoute(newThreadKey)) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             }
                         },
@@ -682,8 +720,10 @@ fun TraiSmsPrimaryApp(
                             viewModel.sendMms(recipients, body, subject, attachments) { res ->
                                 onResult(res)
                                 res.onSuccess { newThreadKey ->
-                                    navController.popBackStack()
-                                    navController.navigate(ThreadDetailRoute(newThreadKey))
+                                    safePopBackStack()
+                                    navController.navigate(ThreadDetailRoute(newThreadKey)) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             }
                         }

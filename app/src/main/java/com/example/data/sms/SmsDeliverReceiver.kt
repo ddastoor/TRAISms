@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import com.example.TraiSmsApp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,7 +22,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != Telephony.Sms.Intents.SMS_DELIVER_ACTION) return
 
-        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
+        val messages = runCatching { Telephony.Sms.Intents.getMessagesFromIntent(intent) }.getOrNull()
         if (messages.isNullOrEmpty()) return
 
         // Group multipart PDU fragments by originating address
@@ -29,8 +30,10 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         val groupedTimestamps = HashMap<String, Long>()
 
         for (pduMsg in messages) {
-            val sender = pduMsg.displayOriginatingAddress
-                ?: pduMsg.originatingAddress
+            if (pduMsg == null) continue
+            val sender = (pduMsg.displayOriginatingAddress ?: pduMsg.originatingAddress)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
                 ?: "UNKNOWN"
             val fragment = pduMsg.displayMessageBody ?: pduMsg.messageBody.orEmpty()
             groupedBodies.getOrPut(sender) { StringBuilder() }.append(fragment)
@@ -39,6 +42,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     ?: System.currentTimeMillis()
             }
         }
+
+        if (groupedBodies.values.none { it.isNotEmpty() }) return
 
         val pendingResult: PendingResult? = goAsync()
         val app = context.applicationContext as? TraiSmsApp
@@ -59,6 +64,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
             } finally {
                 pendingResult?.finish()
             }

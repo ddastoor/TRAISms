@@ -11,6 +11,7 @@ import android.os.PersistableBundle
 import android.widget.Toast
 import com.example.R
 import com.example.TraiSmsApp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,6 +90,9 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
             } finally {
                 pendingResult?.finish()
             }

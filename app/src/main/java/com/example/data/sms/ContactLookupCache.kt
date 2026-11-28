@@ -21,9 +21,21 @@ data class SimpleContact(
 class ContactLookupCache(private val context: Context) {
 
     private val lock = Any()
+    private val loadLock = Any()
     private var phoneToNameMap: Map<String, String> = emptyMap()
     private var allContactsList: List<SimpleContact> = emptyList()
     private var cacheLoadedAtMillis: Long = 0L
+    @Volatile
+    private var hasLoadedOnce: Boolean = false
+
+    private fun clearCache() {
+        synchronized(lock) {
+            phoneToNameMap = emptyMap()
+            allContactsList = emptyList()
+            cacheLoadedAtMillis = 0L
+            hasLoadedOnce = false
+        }
+    }
 
     fun hasContactsPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
@@ -33,66 +45,89 @@ class ContactLookupCache(private val context: Context) {
     }
 
     fun warmCache(forceRefresh: Boolean = false) {
-        if (!hasContactsPermission()) return
-        val now = System.currentTimeMillis()
-        synchronized(lock) {
-            if (!forceRefresh && phoneToNameMap.isNotEmpty() && (now - cacheLoadedAtMillis) < 60_000L) {
+        if (!hasContactsPermission()) {
+            clearCache()
+            return
+        }
+        synchronized(loadLock) {
+            if (!hasContactsPermission()) {
+                clearCache()
                 return
             }
-        }
-
-        val freshMap = HashMap<String, String>()
-        val contacts = ArrayList<SimpleContact>()
-
-        runCatching {
-            val projection = arrayOf(
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                ContactsContract.CommonDataKinds.Phone.NUMBER
-            )
-            context.contentResolver.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                projection,
-                null,
-                null,
-                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
-            )?.use { cursor ->
-                val nameIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                val numIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                while (cursor.moveToNext()) {
-                    val name = cursor.getString(nameIdx)?.trim().orEmpty()
-                    val number = cursor.getString(numIdx)?.trim().orEmpty()
-                    if (name.isNotEmpty() && number.isNotEmpty()) {
-                        PhoneAndSenderNormalizer.contactMatchKey(number)?.let { key ->
-                            freshMap.putIfAbsent(key, name)
-                        }
-                        contacts.add(SimpleContact(displayName = name, phoneNumber = number))
-                    }
+            val nowBefore = System.currentTimeMillis()
+            synchronized(lock) {
+                if (!forceRefresh && hasLoadedOnce && (nowBefore - cacheLoadedAtMillis) < 60_000L) {
+                    return
                 }
             }
-        }
 
-        synchronized(lock) {
-            phoneToNameMap = freshMap
-            allContactsList = contacts.distinctBy { "${it.displayName}_${it.phoneNumber}" }
-            cacheLoadedAtMillis = now
+            val freshMap = HashMap<String, String>()
+            val contacts = ArrayList<SimpleContact>()
+            var querySucceeded = false
+
+            runCatching {
+                val projection = arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                )
+                context.contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    projection,
+                    null,
+                    null,
+                    "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
+                )?.use { cursor ->
+                    val nameIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                    val numIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(nameIdx)?.trim().orEmpty()
+                        val number = cursor.getString(numIdx)?.trim().orEmpty()
+                        if (name.isNotEmpty() && number.isNotEmpty()) {
+                            PhoneAndSenderNormalizer.contactMatchKey(number)?.let { key ->
+                                freshMap.putIfAbsent(key, name)
+                            }
+                            contacts.add(SimpleContact(displayName = name, phoneNumber = number))
+                        }
+                    }
+                }
+                querySucceeded = true
+            }
+
+            val loadedAt = System.currentTimeMillis()
+            synchronized(lock) {
+                if (querySucceeded) {
+                    phoneToNameMap = freshMap
+                    allContactsList = contacts.distinctBy { "${it.displayName}_${it.phoneNumber}" }
+                    hasLoadedOnce = true
+                    cacheLoadedAtMillis = loadedAt
+                }
+            }
         }
     }
 
     fun resolveContactName(rawAddress: String): String? {
-        if (!hasContactsPermission()) return null
+        if (!hasContactsPermission()) {
+            clearCache()
+            return null
+        }
         val matchKey = PhoneAndSenderNormalizer.contactMatchKey(rawAddress) ?: return null
 
-        synchronized(lock) {
+        val skipFallback = synchronized(lock) {
             if (phoneToNameMap.isNotEmpty()) {
                 phoneToNameMap[matchKey]?.let { return it }
             }
+            hasLoadedOnce && phoneToNameMap.isEmpty() && (System.currentTimeMillis() - cacheLoadedAtMillis) < 60_000L
         }
+        if (skipFallback) return null
+
+        val unwrappedAddress = PhoneAndSenderNormalizer.unwrapTransportAddress(rawAddress)
+            .takeIf { it.isNotBlank() } ?: return null
 
         // Direct fallback via ContactsContract.PhoneLookup for single real-time incoming SMS
         return runCatching {
             val lookupUri = Uri.withAppendedPath(
                 ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
-                Uri.encode(rawAddress)
+                Uri.encode(unwrappedAddress)
             )
             context.contentResolver.query(
                 lookupUri,
@@ -111,7 +146,10 @@ class ContactLookupCache(private val context: Context) {
     }
 
     fun searchContacts(query: String): List<SimpleContact> {
-        if (!hasContactsPermission()) return emptyList()
+        if (!hasContactsPermission()) {
+            clearCache()
+            return emptyList()
+        }
         warmCache(forceRefresh = false)
         val q = query.trim().lowercase(Locale.ROOT)
         val qDigits = q.filter { it.isDigit() }

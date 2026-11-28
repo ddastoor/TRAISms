@@ -16,8 +16,11 @@ import android.provider.Telephony
 import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import java.io.File
+import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 
 data class RawSystemSms(
     val systemId: Long,
@@ -70,6 +73,7 @@ data class RawSystemMms(
 class SystemSmsHelper(private val context: Context) {
 
     private val appContext = context.applicationContext
+    private val transientRequestCodeSeq = AtomicInteger(0)
 
     fun isDefaultSmsApp(): Boolean {
         return try {
@@ -235,6 +239,7 @@ class SystemSmsHelper(private val context: Context) {
     ) {
         if (!hasReadSmsPermission()) return
 
+        val safeBatchSize = batchSize.coerceAtLeast(1)
         val projection = arrayOf(
             Telephony.Sms._ID,
             Telephony.Sms.ADDRESS,
@@ -244,7 +249,7 @@ class SystemSmsHelper(private val context: Context) {
             Telephony.Sms.READ
         )
 
-        val buffer = ArrayList<RawSystemSms>(batchSize)
+        val buffer = ArrayList<RawSystemSms>(safeBatchSize)
         appContext.contentResolver.query(
             Telephony.Sms.CONTENT_URI,
             projection,
@@ -282,7 +287,7 @@ class SystemSmsHelper(private val context: Context) {
                     )
                 )
 
-                if (buffer.size >= batchSize) {
+                if (buffer.size >= safeBatchSize) {
                     onBatch(buffer.toList())
                     buffer.clear()
                 }
@@ -306,6 +311,7 @@ class SystemSmsHelper(private val context: Context) {
     ) {
         if (!hasReadSmsPermission()) return
 
+        val safeBatchSize = batchSize.coerceAtLeast(1)
         val projection = arrayOf(
             Telephony.Mms._ID,
             Telephony.Mms.THREAD_ID,
@@ -317,8 +323,8 @@ class SystemSmsHelper(private val context: Context) {
             Telephony.Mms.TRANSACTION_ID
         )
 
-        val buffer = ArrayList<RawSystemMms>(batchSize)
-        runCatching {
+        val buffer = ArrayList<RawSystemMms>(safeBatchSize)
+        try {
             appContext.contentResolver.query(
                 Telephony.Mms.CONTENT_URI,
                 projection,
@@ -382,12 +388,15 @@ class SystemSmsHelper(private val context: Context) {
                         )
                     )
 
-                    if (buffer.size >= batchSize) {
+                    if (buffer.size >= safeBatchSize) {
                         onBatch(buffer.toList())
                         buffer.clear()
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
         }
 
         if (buffer.isNotEmpty()) {
@@ -463,16 +472,17 @@ class SystemSmsHelper(private val context: Context) {
                     val partId = if (idCol >= 0) c.getLong(idCol) else continue
                     val ct = (if (ctCol >= 0) c.getString(ctCol) else null)?.trim()
                         ?.ifEmpty { "application/octet-stream" } ?: "application/octet-stream"
+                    val baseCt = ct.substringBefore(';').trim()
                     if (ct.contains("rcs", ignoreCase = true) || ct.contains("gsma", ignoreCase = true)) {
                         hasRcs = true
                     }
-                    if (ct.equals("application/smil", ignoreCase = true)) continue
+                    if (baseCt.equals("application/smil", ignoreCase = true)) continue
 
                     val name = (if (nameCol >= 0) c.getString(nameCol) else null)?.trim()
                         ?: (if (clCol >= 0) c.getString(clCol) else null)?.trim()
                     val cid = if (cidCol >= 0) c.getString(cidCol) else null
 
-                    if (ct.equals("text/plain", ignoreCase = true)) {
+                    if (baseCt.equals("text/plain", ignoreCase = true)) {
                         val inlineText = if (textCol >= 0) c.getString(textCol) else null
                         val resolvedText = inlineText?.takeIf { it.isNotEmpty() } ?: runCatching {
                             appContext.contentResolver.openInputStream(Uri.parse("content://mms/part/$partId"))
@@ -509,27 +519,35 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     private fun copyPartStreamToMediaDir(partId: Long, contentType: String, fileName: String?): File? {
-        return runCatching {
-            val mediaDir = getMmsMediaDir()
-            val safeExt = extensionForMime(contentType, fileName)
-            val destFile = File(mediaDir, "sys_part_${partId}_${System.currentTimeMillis()}.$safeExt")
-            appContext.contentResolver.openInputStream(Uri.parse("content://mms/part/$partId"))?.use { input ->
+        val mediaDir = getMmsMediaDir()
+        val safeName = fileName?.let { sanitizeFileName(it, "part") }
+        val safeExt = extensionForMime(contentType, safeName)
+        val destFile = File(mediaDir, "sys_part_${partId}_${System.currentTimeMillis()}.$safeExt")
+        return try {
+            val stream = appContext.contentResolver.openInputStream(Uri.parse("content://mms/part/$partId"))
+                ?: return null
+            stream.use { input ->
                 destFile.outputStream().use { output ->
                     input.copyTo(output)
                 }
-            } ?: return null
+            }
             if (destFile.length() <= 0L) {
                 destFile.delete()
                 null
             } else {
                 destFile
             }
-        }.getOrNull()
+        } catch (_: Throwable) {
+            runCatching { destFile.delete() }
+            null
+        }
     }
 
     fun getMmsMediaDir(): File = File(appContext.noBackupFilesDir, "mms_media").apply { mkdirs() }
 
     fun getMmsPduCacheDir(): File = File(appContext.cacheDir, "mms_pdu").apply { mkdirs() }
+
+    fun getMmsShareDir(): File = File(appContext.filesDir, "mms_share").apply { mkdirs() }
 
     fun buildFileProviderUri(file: File): Uri {
         return FileProvider.getUriForFile(
@@ -537,6 +555,64 @@ class SystemSmsHelper(private val context: Context) {
             "${appContext.packageName}.mmsfileprovider",
             file
         )
+    }
+
+    fun buildExternalShareUri(file: File): Uri {
+        val shareDir = getMmsShareDir()
+        val targetFile = if (file.canonicalFile.parentFile == shareDir.canonicalFile) {
+            file
+        } else {
+            val safeName = sanitizeFileName(file.name, "attachment_${System.currentTimeMillis()}.bin")
+            val copied = File(shareDir, safeName)
+            try {
+                file.inputStream().use { input ->
+                    copied.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                copied
+            } catch (e: Throwable) {
+                runCatching { copied.delete() }
+                throw e
+            }
+        }
+        return buildFileProviderUri(targetFile)
+    }
+
+    fun sanitizeFileName(rawName: String?, fallback: String): String {
+        val safeFallback = fallback.trim().ifEmpty { "attachment" }.take(120)
+        if (rawName.isNullOrBlank()) return safeFallback
+        val cleanedRaw = rawName.replace('\u0000', ' ')
+        val lastSegment = cleanedRaw
+            .split('/', '\\')
+            .lastOrNull { it.isNotBlank() }
+            ?.trim()
+            ?: return safeFallback
+
+        val filtered = buildString(lastSegment.length) {
+            for (ch in lastSegment) {
+                if (ch.code < 0x20 || ch.code == 0x7F) continue
+                if (ch in charArrayOf('<', '>', ':', '"', '/', '\\', '|', '?', '*')) {
+                    append('_')
+                } else {
+                    append(ch)
+                }
+            }
+        }.trim().trimStart('.').trim()
+
+        if (filtered.isEmpty() || filtered == "." || filtered == ".." || filtered.all { it == '.' }) {
+            return safeFallback
+        }
+        if (filtered.length <= 120) return filtered
+
+        val dotIdx = filtered.lastIndexOf('.')
+        if (dotIdx > 0) {
+            val extWithDot = filtered.substring(dotIdx)
+            if (extWithDot.length in 2..11 && 120 - extWithDot.length >= 1) {
+                return filtered.substring(0, 120 - extWithDot.length) + extWithDot
+            }
+        }
+        return filtered.substring(0, 120)
     }
 
     fun stageLocalAttachmentFromUri(
@@ -548,21 +624,27 @@ class SystemSmsHelper(private val context: Context) {
             val resolver = appContext.contentResolver
             val detectedMime = resolver.getType(sourceUri)?.trim()?.takeIf { it.isNotEmpty() }
                 ?: fallbackMime
-            var displayName = fallbackName
+            var rawDisplayName = fallbackName
             resolver.query(sourceUri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
-                    c.getString(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { displayName = it }
+                    c.getString(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { rawDisplayName = it }
                 }
             }
+            val displayName = sanitizeFileName(rawDisplayName, sanitizeFileName(fallbackName, "attachment"))
 
             val mediaDir = getMmsMediaDir()
             val ext = extensionForMime(detectedMime, displayName)
             val destFile = File(mediaDir, "att_${UUID.randomUUID()}.$ext")
-            resolver.openInputStream(sourceUri)?.use { input ->
-                destFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            } ?: throw IllegalStateException("Unable to read selected attachment.")
+            try {
+                resolver.openInputStream(sourceUri)?.use { input ->
+                    destFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                } ?: throw IllegalStateException("Unable to read selected attachment.")
+            } catch (e: Throwable) {
+                runCatching { destFile.delete() }
+                throw e
+            }
 
             val sizeBytes = destFile.length()
             if (sizeBytes <= 0L) {
@@ -571,7 +653,7 @@ class SystemSmsHelper(private val context: Context) {
             }
 
             val textContent = if (detectedMime.contains("vcard", ignoreCase = true) ||
-                detectedMime.equals("text/plain", ignoreCase = true)
+                detectedMime.substringBefore(';').trim().equals("text/plain", ignoreCase = true)
             ) {
                 runCatching { destFile.readText(Charsets.UTF_8) }.getOrNull()
             } else null
@@ -594,14 +676,20 @@ class SystemSmsHelper(private val context: Context) {
     ): Result<PendingMmsAttachment> {
         return runCatching {
             val mediaDir = getMmsMediaDir()
-            val ext = extensionForMime(contentType, fileName)
+            val safeName = sanitizeFileName(fileName, "text_attachment.txt")
+            val ext = extensionForMime(contentType, safeName)
             val destFile = File(mediaDir, "att_${UUID.randomUUID()}.$ext")
             val bytes = content.toByteArray(Charsets.UTF_8)
-            destFile.writeBytes(bytes)
+            try {
+                destFile.writeBytes(bytes)
+            } catch (e: Throwable) {
+                runCatching { destFile.delete() }
+                throw e
+            }
             PendingMmsAttachment(
                 uri = null,
                 contentType = contentType,
-                fileName = fileName,
+                fileName = safeName,
                 localFilePath = destFile.absolutePath,
                 sizeBytes = bytes.size.toLong(),
                 textContent = content
@@ -615,13 +703,17 @@ class SystemSmsHelper(private val context: Context) {
         fileName: String?,
         bytes: ByteArray
     ): File? {
-        return runCatching {
-            val mediaDir = getMmsMediaDir()
-            val ext = extensionForMime(contentType, fileName)
-            val destFile = File(mediaDir, "mms_${System.currentTimeMillis()}_${partIndex}_${UUID.randomUUID().toString().take(6)}.$ext")
+        val mediaDir = getMmsMediaDir()
+        val safeName = fileName?.let { sanitizeFileName(it, "part_$partIndex") }
+        val ext = extensionForMime(contentType, safeName)
+        val destFile = File(mediaDir, "mms_${System.currentTimeMillis()}_${partIndex}_${UUID.randomUUID().toString().take(6)}.$ext")
+        return try {
             destFile.writeBytes(bytes)
             destFile
-        }.getOrNull()
+        } catch (_: Throwable) {
+            runCatching { destFile.delete() }
+            null
+        }
     }
 
     private fun buildFileProviderUriIfCacheable(file: File): Uri? {
@@ -629,9 +721,11 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     private fun extensionForMime(mime: String, fileName: String?): String {
-        val fromName = fileName?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.length in 1..6 }
+        val safeName = fileName?.let { sanitizeFileName(it, "") }
+        val fromName = safeName?.substringAfterLast('.', "")?.lowercase(Locale.ROOT)
+            ?.takeIf { SAFE_EXT_REGEX.matches(it) }
         if (fromName != null) return fromName
-        return when (mime.lowercase()) {
+        return when (mime.substringBefore(';').trim().lowercase(Locale.ROOT)) {
             "image/jpeg", "image/jpg" -> "jpg"
             "image/png" -> "png"
             "image/gif" -> "gif"
@@ -734,8 +828,9 @@ class SystemSmsHelper(private val context: Context) {
             }
 
             for ((idx, part) in parts.withIndex()) {
-                if (part.contentType.equals("application/smil", ignoreCase = true) ||
-                    part.contentType.equals("text/plain", ignoreCase = true)
+                val baseContentType = part.contentType.substringBefore(';').trim()
+                if (baseContentType.equals("application/smil", ignoreCase = true) ||
+                    baseContentType.equals("text/plain", ignoreCase = true)
                 ) continue
                 val pVals = ContentValues().apply {
                     put(Telephony.Mms.Part.CONTENT_TYPE, part.contentType)
@@ -856,7 +951,7 @@ class SystemSmsHelper(private val context: Context) {
                         add(
                             PendingIntent.getBroadcast(
                                 appContext,
-                                ((messageId.toInt() and 0xFFFF) * 31 + idx) * 2,
+                                buildPendingIntentRequestCode(REQ_SMS_SENT, messageId, idx),
                                 intent,
                                 immutableFlags
                             )
@@ -875,7 +970,7 @@ class SystemSmsHelper(private val context: Context) {
                         add(
                             PendingIntent.getBroadcast(
                                 appContext,
-                                ((messageId.toInt() and 0xFFFF) * 31 + idx) * 2 + 1,
+                                buildPendingIntentRequestCode(REQ_SMS_DELIVERED, messageId, idx),
                                 intent,
                                 immutableFlags
                             )
@@ -896,12 +991,17 @@ class SystemSmsHelper(private val context: Context) {
 
     private fun splitSmsFallback(text: String): ArrayList<String> {
         if (text.isEmpty()) return arrayListOf("")
-        val maxSegmentLen = if (text.all { it.code < 128 }) 160 else 70
-        if (text.length <= maxSegmentLen) return arrayListOf(text)
-        val chunks = ArrayList<String>((text.length / maxSegmentLen) + 1)
+        val isGsm7 = text.all { it.code < 128 }
+        val singleSegmentMax = if (isGsm7) 160 else 70
+        if (text.length <= singleSegmentMax) return arrayListOf(text)
+        val concatSegmentMax = if (isGsm7) 153 else 67
+        val chunks = ArrayList<String>((text.length / concatSegmentMax) + 1)
         var start = 0
         while (start < text.length) {
-            val end = (start + maxSegmentLen).coerceAtMost(text.length)
+            var end = (start + concatSegmentMax).coerceAtMost(text.length)
+            if (end < text.length && end > start && text[end - 1].isHighSurrogate()) {
+                end--
+            }
             chunks.add(text.substring(start, end))
             start = end
         }
@@ -936,7 +1036,7 @@ class SystemSmsHelper(private val context: Context) {
             }
             val pendingIntent = PendingIntent.getBroadcast(
                 appContext,
-                (messageId.toInt() and 0xFFFF) * 7 + 3,
+                buildPendingIntentRequestCode(REQ_MMS_SENT, messageId),
                 sentIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -984,7 +1084,7 @@ class SystemSmsHelper(private val context: Context) {
             }
             val pendingIntent = PendingIntent.getBroadcast(
                 appContext,
-                (messageId.toInt() and 0xFFFF) * 7 + 5,
+                buildPendingIntentRequestCode(REQ_MMS_DOWNLOADED, messageId),
                 dlIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -1024,7 +1124,25 @@ class SystemSmsHelper(private val context: Context) {
         }
     }
 
+    private fun buildPendingIntentRequestCode(actionTag: Int, messageId: Long, partIndex: Int = 0): Int {
+        if (messageId <= 0L) {
+            val seq = transientRequestCodeSeq.incrementAndGet() and 0x00FF_FFFF
+            return -(((actionTag and 0xF) shl 24) or seq).coerceAtLeast(1)
+        }
+        var h = (messageId xor (messageId ushr 32)).toInt()
+        h = h * 31 + partIndex
+        h = h * 31 + actionTag
+        return (h and 0x7FFF_FFFF).let { if (it == 0) actionTag else it }
+    }
+
     companion object {
+        private const val REQ_SMS_SENT = 1
+        private const val REQ_SMS_DELIVERED = 2
+        private const val REQ_MMS_SENT = 3
+        private const val REQ_MMS_DOWNLOADED = 4
+
+        private val SAFE_EXT_REGEX = Regex("^[a-z0-9]{1,6}$")
+
         private val TRUSTED_STORE_INSTALLERS = setOf(
             "com.android.vending",
             "com.amazon.venezia",

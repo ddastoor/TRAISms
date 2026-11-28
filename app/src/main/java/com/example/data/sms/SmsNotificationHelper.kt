@@ -192,7 +192,7 @@ class SmsNotificationHelper(private val context: Context) {
         }
 
         val builder = NotificationCompat.Builder(appContext, channelId)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setSmallIcon(R.drawable.ic_stat_traisms)
             .setContentTitle(displayTitle)
             .setContentText(displayBody)
             .setPriority(

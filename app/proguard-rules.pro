@@ -38,3 +38,18 @@
 # LiteRT / TensorFlow Lite
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.**
+
+# Kotlinx Serialization (objects, enums, annotations)
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault
+-keepclassmembers class * {
+    @kotlinx.serialization.Serializable <fields>;
+}
+-keepclassmembers @kotlinx.serialization.Serializable class * {
+    static ** INSTANCE;
+    kotlin.Lazy $cachedSerializer$delegate;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

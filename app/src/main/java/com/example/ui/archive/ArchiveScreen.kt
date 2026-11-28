@@ -1,8 +1,5 @@
 package com.example.ui.archive
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,11 +41,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +64,7 @@ import com.example.data.db.SmsCategory
 import com.example.data.db.ThreadSummary
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.ThreadRowItem
+import com.example.ui.common.copyOtpToClipboard
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -84,9 +84,36 @@ fun ArchiveScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedThreadKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
+
+    LaunchedEffect(archivedThreads) {
+        val activeKeys = archivedThreads.mapTo(HashSet()) { it.threadKey }
+        selectedThreadKeys = selectedThreadKeys.intersect(activeKeys)
+        if (archivedThreads.isEmpty() && searchQuery.isNotEmpty()) {
+            searchQuery = ""
+        }
+    }
+
+    fun showReplacingSnackbar(
+        message: String,
+        actionLabel: String? = null,
+        duration: SnackbarDuration = SnackbarDuration.Short,
+        onAction: (() -> Unit)? = null
+    ) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val res = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = actionLabel,
+                duration = duration
+            )
+            if (res == SnackbarResult.ActionPerformed) {
+                onAction?.invoke()
+            }
+        }
+    }
 
     fun executeArchiveSwipeAction(action: LeftSwipeAction, swiped: ThreadSummary) {
         val senderTitle = swiped.contactName ?: swiped.rawAddress
@@ -94,26 +121,20 @@ fun ArchiveScreen(
             LeftSwipeAction.ARCHIVE -> {
                 selectedThreadKeys = selectedThreadKeys - swiped.threadKey
                 onSetThreadArchived(swiped.threadKey, false)
-                scope.launch {
-                    val res = snackbarHostState.showSnackbar(
-                        message = "Unarchived $senderTitle to ${swiped.category.title}",
-                        actionLabel = "Undo",
-                        duration = SnackbarDuration.Short
-                    )
-                    if (res == SnackbarResult.ActionPerformed) {
-                        onSetThreadArchived(swiped.threadKey, true)
-                    }
-                }
+                showReplacingSnackbar(
+                    message = "Unarchived $senderTitle to ${swiped.category.title}",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Short,
+                    onAction = { onSetThreadArchived(swiped.threadKey, true) }
+                )
             }
             LeftSwipeAction.DELETE -> {
                 selectedThreadKeys = selectedThreadKeys - swiped.threadKey
                 onDeleteThreads(listOf(swiped.threadKey))
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        message = "Deleted conversation with $senderTitle",
-                        duration = SnackbarDuration.Short
-                    )
-                }
+                showReplacingSnackbar(
+                    message = "Deleted conversation with $senderTitle",
+                    duration = SnackbarDuration.Short
+                )
             }
             LeftSwipeAction.ASSIGN_CATEGORY -> {
                 moveSheetTarget = swiped
@@ -169,9 +190,7 @@ fun ArchiveScreen(
                                     val keys = selectedThreadKeys.toList()
                                     selectedThreadKeys = emptySet()
                                     onSetThreadsArchived(keys, false)
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("Unarchived ${keys.size} conversation(s)")
-                                    }
+                                    showReplacingSnackbar("Unarchived ${keys.size} conversation(s)")
                                 },
                                 modifier = Modifier.testTag("archive_batch_unarchive_button")
                             ) {
@@ -182,9 +201,7 @@ fun ArchiveScreen(
                                     val keys = selectedThreadKeys.toList()
                                     selectedThreadKeys = emptySet()
                                     onDeleteThreads(keys)
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("Deleted ${keys.size} conversation(s)")
-                                    }
+                                    showReplacingSnackbar("Deleted ${keys.size} conversation(s)")
                                 },
                                 modifier = Modifier.testTag("archive_batch_delete_button")
                             ) {
@@ -198,7 +215,7 @@ fun ArchiveScreen(
                     }
                 )
 
-                if (archivedThreads.isNotEmpty() && !isMultiSelect) {
+                if ((archivedThreads.isNotEmpty() || searchQuery.isNotEmpty()) && !isMultiSelect) {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -309,13 +326,10 @@ fun ArchiveScreen(
                                 }
                             },
                             onCopyOtp = { otpCode ->
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("OTP", otpCode))
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        context.getString(R.string.otp_copied_toast, otpCode)
-                                    )
-                                }
+                                copyOtpToClipboard(context, otpCode)
+                                showReplacingSnackbar(
+                                    context.getString(R.string.otp_copied_toast, otpCode)
+                                )
                             },
                             onSwipeLeftAction = { swiped ->
                                 executeArchiveSwipeAction(leftSwipeAction, swiped)
@@ -343,9 +357,7 @@ fun ArchiveScreen(
             onConfirm = { chosenCat, saveRule ->
                 moveSheetTarget = null
                 onAssignSenderCategory(target.threadKey, senderTitle, chosenCat, saveRule)
-                scope.launch {
-                    snackbarHostState.showSnackbar("Assigned $senderTitle to ${chosenCat.title}")
-                }
+                showReplacingSnackbar("Assigned $senderTitle to ${chosenCat.title}")
             }
         )
     }

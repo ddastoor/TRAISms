@@ -23,8 +23,9 @@ class SmsCategorizationPipeline(
         val source: String
     )
 
-    // Indian TRAI TCCCPR DLT commercial header pattern: e.g. VM-HDFCBK-T, VM_HDFCBK_T, SBI_T, AD-AIRTEL-S, JD-MYNTRA-P, AX-NDMAEW-G
-    private val traiDltHeaderRegex = Regex("(?i)^(?:[A-Z0-9]{2,3}[-\\s_]?)?[A-Z0-9]{3,10}[-\\s_]([PSTG])$")
+    // Indian TRAI TCCCPR DLT commercial header pattern: e.g. VM-HDFCBK-T, VM_HDFCBK_T, SBI_T, VI_S, AD_HDFCBANKCORP_T, VM-HDFC_BK-T
+    private val traiDltHeaderRegex = Regex("(?i)^(?:[A-Z0-9]{2,3}[-\\s_])?[A-Z0-9]{2,18}(?:[-\\s_][A-Z0-9]{1,12})*[-\\s_]([PSTG])$")
+    private val traiConsentHeaderRegex = Regex("(?i)^(?:[A-Z0-9]{2,3}[-\\s_])?127\\d{3}$")
     private val traiConsentShortcodeRegex = Regex("^127\\d{3}$")
     private val placeholderSenders = setOf("MMS-GATEWAY", "UNKNOWN", "UNKNOWN_SENDER", "INSERT-ADDRESS-TOKEN")
 
@@ -60,7 +61,15 @@ class SmsCategorizationPipeline(
         val unwrappedAddress = PhoneAndSenderNormalizer.unwrapTransportAddress(rawAddress)
         val senderType = PhoneAndSenderNormalizer.classifySenderType(unwrappedAddress)
         if (senderType == SenderAddressType.FULL_NUMERIC_PHONE) {
-            // Unsaved 7+ digit raw mobile/telephone numbers without contact entry or alphanumeric header -> strictly Unknown
+            if (otpAnalysis.isStrictOtpMessage && otpAnalysis.extractedCode != null) {
+                return CategorizationOutcome(
+                    category = SmsCategory.OTP,
+                    extractedOtp = otpAnalysis.extractedCode,
+                    confidenceScore = 0.99f,
+                    source = "OTP_DETECTOR"
+                )
+            }
+            // Unsaved 7+ digit raw mobile/telephone numbers without contact entry or strict OTP -> strictly Unknown
             return CategorizationOutcome(
                 category = SmsCategory.UNKNOWN,
                 extractedOtp = otpAnalysis.extractedCode,
@@ -100,8 +109,8 @@ class SmsCategorizationPipeline(
         }
 
         val digitsOnly = coreHeader.filter { it.isDigit() }
-        if ((activeRegion == RegionProfile.IN || coreHeader.length == 6) &&
-            traiConsentShortcodeRegex.matches(digitsOnly)
+        if (traiConsentHeaderRegex.matches(coreHeader) ||
+            (activeRegion == RegionProfile.IN && traiConsentShortcodeRegex.matches(digitsOnly))
         ) {
             return CategorizationOutcome(
                 category = SmsCategory.SERVICE,

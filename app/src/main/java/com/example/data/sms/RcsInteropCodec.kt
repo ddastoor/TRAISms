@@ -1,5 +1,6 @@
 package com.example.data.sms
 
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -78,6 +79,58 @@ object RcsInteropCodec {
         """^Removed\s+(\S+)\s+(?:reaction\s+)?from\s+[“"]([\s\S]+)[”"]\s*$""",
         RegexOption.IGNORE_CASE
     )
+    private val REMOVED_MEDIA_REGEX = Regex(
+        """^Removed\s+(?:(a|an)\s+(like|love|laugh|dislike|reaction)|(\S+))\s+from\s+(?:an|a)\s+(image|photo|video|audio message|file|contact|message)\s*$""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun normalizeEmojiKey(emoji: String): String = emoji.trim().replace("\uFE0F", "")
+
+    fun takeCodePointSafe(text: String, maxChars: Int): String {
+        if (maxChars <= 0 || text.isEmpty()) return ""
+        if (text.length <= maxChars) return text
+        var cut = maxChars
+        if (Character.isHighSurrogate(text[cut - 1]) && cut < text.length && Character.isLowSurrogate(text[cut])) {
+            cut -= 1
+        }
+        return text.substring(0, cut)
+    }
+
+    private fun looksLikeEmoji(token: String): Boolean {
+        val trimmed = token.trim()
+        if (trimmed.isEmpty() || trimmed.length > 16) return false
+        var i = 0
+        var hasEmojiOrSymbol = false
+        while (i < trimmed.length) {
+            val cp = trimmed.codePointAt(i)
+            val charCount = Character.charCount(cp)
+            if (cp in 0x20..0x7E && Character.isLetterOrDigit(cp)) {
+                return false
+            }
+            val type = Character.getType(cp)
+            if (cp >= 0x1F000 ||
+                cp in 0x2600..0x27BF ||
+                cp in 0x2300..0x23FF ||
+                cp in 0x2B00..0x2BFF ||
+                cp == 0x203C ||
+                cp == 0x2049 ||
+                cp == 0x00A9 ||
+                cp == 0x00AE ||
+                cp == 0x2122 ||
+                type == Character.OTHER_SYMBOL.toInt()
+            ) {
+                hasEmojiOrSymbol = true
+            }
+            i += charCount
+        }
+        return hasEmojiOrSymbol
+    }
+
+    private fun normalizeSenderKey(senderAddress: String): String {
+        val trimmed = senderAddress.trim()
+        if (trimmed.equals("SELF", ignoreCase = true)) return "SELF"
+        return PhoneAndSenderNormalizer.normalizeThreadKey(trimmed)
+    }
 
     fun encodeReactionFallback(
         emoji: String,
@@ -94,11 +147,12 @@ object RcsInteropCodec {
             else -> "a file"
         }
 
-        val snippet = cleanBody.take(80)
+        val snippet = takeCodePointSafe(cleanBody, 80)
+        val normalizedEmoji = normalizeEmojiKey(emoji)
         if (isRemoval) {
-            val noun = when (emoji) {
+            val noun = when (normalizedEmoji) {
                 "👍" -> "like"
-                "❤️" -> "love"
+                "\u2764" -> "love"
                 "😂" -> "laugh"
                 "👎" -> "dislike"
                 else -> emoji
@@ -111,9 +165,9 @@ object RcsInteropCodec {
             }
         }
 
-        val verb = when (emoji) {
+        val verb = when (normalizedEmoji) {
             "👍" -> "Liked"
-            "❤️" -> "Loved"
+            "\u2764" -> "Loved"
             "😂" -> "Laughed at"
             "👎" -> "Disliked"
             else -> null
@@ -143,10 +197,30 @@ object RcsInteropCodec {
         }
 
         REMOVED_EMOJI_REGEX.matchEntire(trimmed)?.let { m ->
+            val token = m.groupValues[1]
+            if (looksLikeEmoji(token)) {
+                return ParsedReactionFallback(
+                    emoji = token,
+                    quotedText = m.groupValues[2],
+                    mediaKind = null,
+                    isRemoval = true
+                )
+            }
+        }
+
+        REMOVED_MEDIA_REGEX.matchEntire(trimmed)?.let { m ->
+            val noun = m.groupValues[2].lowercase(Locale.ROOT)
+            val emoji = if (noun.isNotEmpty()) {
+                REMOVAL_NOUN_TO_EMOJI[noun] ?: "👍"
+            } else {
+                val token = m.groupValues[3]
+                if (!looksLikeEmoji(token)) return@let
+                token
+            }
             return ParsedReactionFallback(
-                emoji = m.groupValues[1],
-                quotedText = m.groupValues[2],
-                mediaKind = null,
+                emoji = emoji,
+                quotedText = null,
+                mediaKind = m.groupValues[4].lowercase(Locale.ROOT),
                 isRemoval = true
             )
         }
@@ -163,12 +237,15 @@ object RcsInteropCodec {
         }
 
         GENERIC_REACTED_QUOTED_REGEX.matchEntire(trimmed)?.let { m ->
-            return ParsedReactionFallback(
-                emoji = m.groupValues[1],
-                quotedText = m.groupValues[2],
-                mediaKind = null,
-                isRemoval = false
-            )
+            val token = m.groupValues[1]
+            if (looksLikeEmoji(token)) {
+                return ParsedReactionFallback(
+                    emoji = token,
+                    quotedText = m.groupValues[2],
+                    mediaKind = null,
+                    isRemoval = false
+                )
+            }
         }
 
         MEDIA_REACTION_REGEX.matchEntire(trimmed)?.let { m ->
@@ -183,12 +260,15 @@ object RcsInteropCodec {
         }
 
         GENERIC_MEDIA_REACTED_REGEX.matchEntire(trimmed)?.let { m ->
-            return ParsedReactionFallback(
-                emoji = m.groupValues[1],
-                quotedText = null,
-                mediaKind = m.groupValues[2].lowercase(Locale.ROOT),
-                isRemoval = false
-            )
+            val token = m.groupValues[1]
+            if (looksLikeEmoji(token)) {
+                return ParsedReactionFallback(
+                    emoji = token,
+                    quotedText = null,
+                    mediaKind = m.groupValues[2].lowercase(Locale.ROOT),
+                    isRemoval = false
+                )
+            }
         }
 
         return null
@@ -219,15 +299,18 @@ object RcsInteropCodec {
         timestampMillis: Long
     ): Pair<String?, Boolean> {
         val current = decodeReactions(existingJson).toMutableList()
+        val targetSenderKey = normalizeSenderKey(senderAddress)
+        val targetEmojiKey = normalizeEmojiKey(emoji)
         val existingIdx = current.indexOfFirst {
-            it.senderAddress == senderAddress && it.emoji == emoji
+            normalizeSenderKey(it.senderAddress) == targetSenderKey &&
+                normalizeEmojiKey(it.emoji) == targetEmojiKey
         }
         if (existingIdx >= 0) {
             current.removeAt(existingIdx)
             return encodeReactions(current) to true
         }
         // Replace any prior reaction from this sender so each participant holds 1 active tapback
-        current.removeAll { it.senderAddress == senderAddress }
+        current.removeAll { normalizeSenderKey(it.senderAddress) == targetSenderKey }
         current.add(
             MessageReaction(
                 emoji = emoji,
@@ -250,9 +333,37 @@ object RcsInteropCodec {
         else -> ""
     }
 
+    private fun sanitizeVCardValue(value: String): String =
+        value.replace(Regex("[\r\n]+"), " ").trim()
+
+    private fun unescapeVCardValue(value: String): String {
+        val sb = StringBuilder(value.length)
+        var i = 0
+        while (i < value.length) {
+            val ch = value[i]
+            if (ch == '\\' && i + 1 < value.length) {
+                when (val next = value[i + 1]) {
+                    '\\', ',', ';' -> {
+                        sb.append(next)
+                        i += 2
+                        continue
+                    }
+                    'n', 'N' -> {
+                        sb.append(' ')
+                        i += 2
+                        continue
+                    }
+                }
+            }
+            sb.append(ch)
+            i++
+        }
+        return sb.toString().trim()
+    }
+
     fun buildVCardContent(displayName: String, phoneNumber: String): String {
-        val safeName = displayName.trim().ifEmpty { phoneNumber.trim() }
-        val safePhone = phoneNumber.trim()
+        val safePhone = sanitizeVCardValue(phoneNumber)
+        val safeName = sanitizeVCardValue(displayName).ifEmpty { safePhone }
         return buildString {
             appendLine("BEGIN:VCARD")
             appendLine("VERSION:3.0")
@@ -264,18 +375,26 @@ object RcsInteropCodec {
 
     fun parseVCardSummary(vCardText: String): Pair<String, String>? {
         if (vCardText.isBlank()) return null
+        val unfolded = vCardText.replace(Regex("\r?\n[ \t]"), "")
         var name: String? = null
         var phone: String? = null
-        for (rawLine in vCardText.lines()) {
+        for (rawLine in unfolded.lines()) {
             val line = rawLine.trim()
-            if (line.startsWith("FN:", ignoreCase = true)) {
-                name = line.substringAfter(':').trim()
-            } else if (line.startsWith("N:", ignoreCase = true) && name.isNullOrBlank()) {
-                val nVal = line.substringAfter(':').split(';').filter { it.isNotBlank() }.reversed().joinToString(" ")
+            if (line.startsWith("FN:", ignoreCase = true) || line.startsWith("FN;", ignoreCase = true)) {
+                val rawVal = line.substringAfter(':', "")
+                val unescaped = unescapeVCardValue(rawVal)
+                if (unescaped.isNotBlank()) name = unescaped
+            } else if ((line.startsWith("N:", ignoreCase = true) || line.startsWith("N;", ignoreCase = true)) && name.isNullOrBlank()) {
+                val nVal = line.substringAfter(':', "")
+                    .split(';')
+                    .map { unescapeVCardValue(it) }
+                    .filter { it.isNotBlank() }
+                    .reversed()
+                    .joinToString(" ")
                 if (nVal.isNotBlank()) name = nVal
-            } else if (line.startsWith("TEL", ignoreCase = true) && line.contains(':')) {
+            } else if ((line.startsWith("TEL:", ignoreCase = true) || line.startsWith("TEL;", ignoreCase = true)) && line.contains(':')) {
                 if (phone.isNullOrBlank()) {
-                    phone = line.substringAfter(':').trim()
+                    phone = unescapeVCardValue(line.substringAfter(':', ""))
                 }
             }
         }

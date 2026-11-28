@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.TraiSmsApp
 import com.example.data.crypto.BackupSchedule
+import kotlinx.coroutines.CancellationException
 
 /**
  * Scheduled unattended encrypted SAF backup worker writing AES-256-GCM `.trai` snapshots
@@ -30,11 +31,21 @@ class ScheduledBackupWorker(
         val uri = runCatching { Uri.parse(settings.persistedDriveUri) }.getOrNull()
             ?: return Result.failure()
 
-        val exportResult = app.container.smsRepository.exportEncryptedBackupToUri(
-            targetUri = uri,
-            passphrase = settings.backupPassphrase
-        )
-        return if (exportResult.isSuccess) Result.success() else Result.retry()
+        return try {
+            val exportResult = app.container.smsRepository.exportEncryptedBackupToUri(
+                targetUri = uri,
+                passphrase = settings.backupPassphrase
+            )
+            when {
+                exportResult.isSuccess -> Result.success()
+                runAttemptCount >= 3 -> Result.failure()
+                else -> Result.retry()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (runAttemptCount >= 3) Result.failure() else Result.retry()
+        }
     }
 
     companion object {

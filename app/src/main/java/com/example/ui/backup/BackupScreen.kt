@@ -62,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,16 +102,16 @@ fun BackupScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var passphraseDraft by remember(settings.backupPassphrase) {
+    var passphraseDraft by rememberSaveable(settings.backupPassphrase) {
         mutableStateOf(settings.backupPassphrase)
     }
     var showPassphrase by remember { mutableStateOf(false) }
-    var customDaysInput by remember(settings.customBackupDays) {
+    var customDaysInput by rememberSaveable(settings.customBackupDays) {
         mutableStateOf(settings.customBackupDays.toString())
     }
 
-    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
-    var restorePassphraseInput by remember { mutableStateOf("") }
+    var pendingRestoreUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var restorePassphraseInput by rememberSaveable { mutableStateOf("") }
     var showRestorePassphraseText by remember { mutableStateOf(false) }
 
     // Step 1 SAF CreateDocument("application/octet-stream") — compatible with Google Drive DocumentsProvider
@@ -489,15 +490,15 @@ fun BackupScreen(
                             ) {
                                 OutlinedTextField(
                                     value = customDaysInput,
-                                    onValueChange = { customDaysInput = it.filter { ch -> ch.isDigit() } },
+                                    onValueChange = { customDaysInput = it.filter { ch -> ch.isDigit() }.take(3) },
                                     singleLine = true,
-                                    label = { Text("Interval (Days, min 1)") },
+                                    label = { Text("Interval (Days, 1–365)") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f)
                                 )
                                 Button(
                                     onClick = {
-                                        val parsed = customDaysInput.toIntOrNull()?.coerceAtLeast(1) ?: 7
+                                        val parsed = customDaysInput.toIntOrNull()?.coerceIn(1, 365) ?: 7
                                         customDaysInput = parsed.toString()
                                         onUpdateBackupSchedule(BackupSchedule.CUSTOM, parsed)
                                         scope.launch {
@@ -570,7 +571,7 @@ fun BackupScreen(
                             }
                         }
                     },
-                    enabled = restorePassphraseInput.isNotBlank(),
+                    enabled = restorePassphraseInput.isNotBlank() && !isBackupInProgress,
                     modifier = Modifier.testTag("confirm_restore_button")
                 ) {
                     Text("Verify & Restore")

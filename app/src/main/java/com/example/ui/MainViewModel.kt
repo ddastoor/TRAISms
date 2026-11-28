@@ -18,6 +18,7 @@ import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RestoreSummary
 import com.example.data.sms.SyncProgressState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 
 data class AssignCategoryRequest(
@@ -190,7 +192,9 @@ class MainViewModel(
         viewModelScope.launch {
             try {
                 if (systemSmsHelper.hasReadSmsPermission()) {
-                    _deviceSystemSmsCount.value = systemSmsHelper.getSystemSmsCount()
+                    _deviceSystemSmsCount.value = withContext(Dispatchers.IO) {
+                        systemSmsHelper.getSystemSmsCount()
+                    }
                     repository.syncDeviceSmsInChunks()
                 } else {
                     _deviceSystemSmsCount.value = 0
@@ -540,7 +544,7 @@ class MainViewModel(
 
     fun updateBackupSchedule(schedule: BackupSchedule, customDays: Int) {
         viewModelScope.launch {
-            val safeDays = customDays.coerceAtLeast(1)
+            val safeDays = customDays.coerceIn(1, 365)
             settingsStore.updateSettings {
                 it.copy(backupSchedule = schedule, customBackupDays = safeDays)
             }
@@ -549,8 +553,11 @@ class MainViewModel(
     }
 
     fun runManualBackupNow(onComplete: (Result<Int>) -> Unit) {
+        if (!_isBackupInProgress.compareAndSet(false, true)) {
+            onComplete(Result.failure(IllegalStateException("Backup or restore is already in progress.")))
+            return
+        }
         viewModelScope.launch {
-            _isBackupInProgress.value = true
             try {
                 val snap = settingsStore.getSettingsSnapshot()
                 if (snap.persistedDriveUri.isBlank() || snap.backupPassphrase.isBlank()) {
@@ -571,8 +578,11 @@ class MainViewModel(
         passphrase: String,
         onComplete: (Result<RestoreSummary>) -> Unit
     ) {
+        if (!_isBackupInProgress.compareAndSet(false, true)) {
+            onComplete(Result.failure(IllegalStateException("Backup or restore is already in progress.")))
+            return
+        }
         viewModelScope.launch {
-            _isBackupInProgress.value = true
             try {
                 val result = repository.restoreEncryptedBackupFromUri(sourceUri, passphrase)
                 onComplete(result)

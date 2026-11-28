@@ -26,12 +26,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -80,6 +83,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +110,7 @@ import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderAddressType
 import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.formatFullDateTime
 import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
@@ -150,9 +155,9 @@ fun ThreadDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
 
-    var replyText by remember { mutableStateOf("") }
-    var mmsSubject by remember { mutableStateOf("") }
-    var showSubjectInput by remember { mutableStateOf(false) }
+    var replyText by rememberSaveable { mutableStateOf("") }
+    var mmsSubject by rememberSaveable { mutableStateOf("") }
+    var showSubjectInput by rememberSaveable { mutableStateOf(false) }
     var replyTarget by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var activeEmojiBarMessageId by remember { mutableStateOf<Long?>(null) }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
@@ -218,15 +223,24 @@ fun ThreadDetailScreen(
     }
     val currentCategory = latestMessage?.category ?: SmsCategory.PERSONAL
     val isArchived = latestMessage?.isArchived == true
+    val isSyntheticThreadKey = rawAddress.startsWith("NUM_") || rawAddress.startsWith("GRP_")
     val canReply = remember(rawAddress, groupRecipients) {
         groupRecipients.size > 1 ||
+            isSyntheticThreadKey ||
             PhoneAndSenderNormalizer.classifySenderType(rawAddress) != SenderAddressType.ALPHANUMERIC_HEADER
     }
+
+    var hadNonEmptyMessages by remember(threadKey) { mutableStateOf(false) }
+    var didInvokeBack by remember(threadKey) { mutableStateOf(false) }
 
     LaunchedEffect(threadKey, messages.size) {
         onMarkThreadRead(threadKey)
         if (messages.isNotEmpty()) {
+            hadNonEmptyMessages = true
             listState.animateScrollToItem(messages.lastIndex)
+        } else if (hadNonEmptyMessages && !didInvokeBack) {
+            didInvokeBack = true
+            onBack()
         }
     }
 
@@ -322,13 +336,11 @@ fun ThreadDetailScreen(
                 shadowElevation = 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .imePadding()
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
             ) {
                 if (canReply) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         replyTarget?.let { target ->
                             Row(
@@ -354,7 +366,7 @@ fun ThreadDetailScreen(
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
-                                        text = target.body,
+                                        text = resolveActionableMessageText(target),
                                         style = MaterialTheme.typography.bodySmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -378,7 +390,11 @@ fun ThreadDetailScreen(
 
                         PendingAttachmentsStrip(
                             attachments = pendingAttachments,
-                            onRemoveAt = { idx -> pendingAttachments.removeAt(idx) },
+                            onRemoveAt = { idx ->
+                                if (idx in pendingAttachments.indices) {
+                                    pendingAttachments.removeAt(idx)
+                                }
+                            },
                             modifier = Modifier.testTag("thread_pending_attachments_strip")
                         )
 
@@ -515,13 +531,12 @@ fun ThreadDetailScreen(
                             }
                         }
                     }
-                } else {
+                } else if (messages.isNotEmpty()) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         Text(
@@ -694,8 +709,7 @@ fun ThreadDetailScreen(
                                         .clip(otpChipShape)
                                         .combinedClickable(
                                             onClick = {
-                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                                clipboard?.setPrimaryClip(ClipData.newPlainText("OTP", otpCode))
+                                                copyOtpToClipboard(context, otpCode)
                                                 scope.launch {
                                                     snackbarHostState.showSnackbar(
                                                         context.getString(R.string.otp_copied_toast, otpCode)
@@ -848,7 +862,7 @@ fun ThreadDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = selectedMsg.body,
+                    text = resolveActionableMessageText(selectedMsg),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -864,7 +878,7 @@ fun ThreadDetailScreen(
                         .fillMaxWidth()
                         .clip(optionShape)
                         .clickable {
-                            val bodyToCopy = selectedMsg.body
+                            val bodyToCopy = resolveActionableMessageText(selectedMsg)
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                             clipboard?.setPrimaryClip(ClipData.newPlainText("SMS", bodyToCopy))
                             val copiedToast = context.getString(R.string.message_copied_toast)
@@ -913,7 +927,7 @@ fun ThreadDetailScreen(
                         .fillMaxWidth()
                         .clip(optionShape)
                         .clickable {
-                            val bodyToForward = selectedMsg.body
+                            val bodyToForward = resolveActionableMessageText(selectedMsg)
                             actionMenuMessage = null
                             onForwardMessage(bodyToForward)
                         }
@@ -963,7 +977,8 @@ fun ThreadDetailScreen(
                         val idToDelete = candidate.id
                         deleteCandidate = null
                         onDeleteSingleMessage(idToDelete)
-                        if (messages.size <= 1) {
+                        if (messages.size <= 1 && !didInvokeBack) {
+                            didInvokeBack = true
                             onBack()
                         }
                     },
@@ -1019,7 +1034,13 @@ fun ThreadDetailScreen(
             onSelectContact = { selected ->
                 showContactVCardDialog = false
                 val vCard = RcsInteropCodec.buildVCardContent(selected.displayName, selected.phoneNumber)
-                val safeFile = "${selected.displayName.replace(Regex("[^A-Za-z0-9]"), "_")}.vcf"
+                val baseVcfName = selected.displayName
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    .trim('_')
+                    .ifEmpty { "contact" }
+                    .take(60)
+                val safeFile = systemSmsHelper?.sanitizeFileName("$baseVcfName.vcf", "contact.vcf")
+                    ?: "$baseVcfName.vcf"
                 val staged = systemSmsHelper?.stageTextAttachment("text/x-vcard", safeFile, vCard)?.getOrNull()
                     ?: PendingMmsAttachment(
                         contentType = "text/x-vcard",
@@ -1049,4 +1070,10 @@ fun ThreadDetailScreen(
             }
         )
     }
+}
+
+private fun resolveActionableMessageText(msg: SmsMessageEntity): String {
+    return msg.body.takeIf { it.isNotBlank() }
+        ?: msg.mmsSubject?.takeIf { it.isNotBlank() }
+        ?: "Forwarded MMS message"
 }

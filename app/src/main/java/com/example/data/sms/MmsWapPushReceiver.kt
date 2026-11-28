@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
  * Default SMS BroadcastReceiver (`android.provider.Telephony.WAP_PUSH_DELIVER`)
@@ -22,7 +23,8 @@ class MmsWapPushReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION) return
-        if (intent.type != "application/vnd.wap.mms-message") return
+        val baseMime = intent.type?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
+        if (baseMime != "application/vnd.wap.mms-message") return
 
         val pendingResult: PendingResult? = goAsync()
         val app = context.applicationContext as? TraiSmsApp
