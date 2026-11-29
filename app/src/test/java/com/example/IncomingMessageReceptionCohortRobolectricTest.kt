@@ -213,8 +213,9 @@ class IncomingMessageReceptionCohortRobolectricTest {
             }
         )
         waitForCondition {
-            dao.getMessagesInThreadSnapshot("NUM_9876543210").size == 1 &&
-                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9876543210")) != null
+            val msgs = dao.getMessagesInThreadSnapshot("NUM_9876543210")
+            msgs.size == 1 &&
+                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(msgs.single().id)) != null
         }
         val savedMsg = dao.getMessagesInThreadSnapshot("NUM_9876543210").single()
         assertEquals(SmsCategory.PERSONAL, savedMsg.category)
@@ -224,7 +225,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
         assertNotNull("Saved contact SMS must persist to Telephony.Sms", savedMsg.systemSmsId)
         assertNotNull(
             "Single-part SMS must fire notification",
-            shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9876543210"))
+            shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(savedMsg.id))
         )
 
         // 2. Multipart PDU SMS split across GSM-7 (part 1) & UCS-2 Unicode (part 2)
@@ -241,13 +242,14 @@ class IncomingMessageReceptionCohortRobolectricTest {
             }
         )
         waitForCondition {
-            dao.getMessagesInThreadSnapshot("NUM_9800001122").size == 1 &&
-                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9800001122")) != null
+            val msgs = dao.getMessagesInThreadSnapshot("NUM_9800001122")
+            msgs.size == 1 &&
+                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(msgs.single().id)) != null
         }
         val multiMsg = dao.getMessagesInThreadSnapshot("NUM_9800001122").single()
         assertEquals("Hello part1 Unicode ₹500 🎉", multiMsg.body)
         assertNotNull(multiMsg.systemSmsId)
-        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9800001122")))
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(multiMsg.id)))
 
         // 3. Alphanumeric TRAI DLT header + OTP
         val otpPdu = buildGsm7SmsDeliverPdu(
@@ -263,15 +265,16 @@ class IncomingMessageReceptionCohortRobolectricTest {
             }
         )
         waitForCondition {
-            dao.getMessagesInThreadSnapshot("VM-HDFCBK-T").size == 1 &&
-                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("VM-HDFCBK-T")) != null
+            val msgs = dao.getMessagesInThreadSnapshot("VM-HDFCBK-T")
+            msgs.size == 1 &&
+                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(msgs.single().id)) != null
         }
         val otpMsg = dao.getMessagesInThreadSnapshot("VM-HDFCBK-T").single()
         assertEquals(SmsCategory.OTP, otpMsg.category)
         assertEquals("482910", otpMsg.extractedOtp)
         assertFalse(otpMsg.isRead)
         assertNotNull(otpMsg.systemSmsId)
-        val otpNotif = shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("VM-HDFCBK-T"))
+        val otpNotif = shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(otpMsg.id))
         assertNotNull("OTP SMS must fire notification", otpNotif)
         assertEquals(SmsNotificationHelper.CHANNEL_PRIORITY, otpNotif.channelId)
 
@@ -419,15 +422,16 @@ class IncomingMessageReceptionCohortRobolectricTest {
             }
         )
         waitForCondition {
-            dao.getMessagesInThreadSnapshot("NUM_9811112233").size == 1 &&
-                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9811112233")) != null
+            val msgs = dao.getMessagesInThreadSnapshot("NUM_9811112233")
+            msgs.size == 1 &&
+                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(msgs.single().id)) != null
         }
         val nonDefaultSms = dao.getMessagesInThreadSnapshot("NUM_9811112233").single()
         assertNull("Non-default mode must not write Telephony.Sms", nonDefaultSms.systemSmsId)
         assertEquals(0, smsProvider.rowCount())
         assertEquals(SmsCategory.UNKNOWN, nonDefaultSms.category)
         assertFalse(nonDefaultSms.isRead)
-        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9811112233")))
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(nonDefaultSms.id)))
 
         // 2. Non-default WAP_PUSH_RECEIVED_ACTION with EXTRA_SUBSCRIPTION_INDEX fallback -> stores MMS + attachment + notifies
         val nonDefaultMmsPdu = buildBinaryRetrieveConfPdu(
@@ -449,14 +453,15 @@ class IncomingMessageReceptionCohortRobolectricTest {
             }
         )
         waitForCondition {
-            dao.getMessagesInThreadSnapshot("NUM_9822223344").size == 1 &&
-                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9822223344")) != null
+            val msgs = dao.getMessagesInThreadSnapshot("NUM_9822223344")
+            msgs.size == 1 &&
+                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(msgs.single().id)) != null
         }
         val nonDefaultMms = dao.getMessagesInThreadSnapshot("NUM_9822223344").single()
         assertEquals("MMS", nonDefaultMms.transportType)
         assertNull(nonDefaultMms.systemMmsId)
         assertEquals(1, dao.getAttachmentsForMessage(nonDefaultMms.id).size)
-        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9822223344")))
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(nonDefaultMms.id)))
 
         // 3. Later syncDeviceSmsInChunks imports the same SMS from Telephony.Sms with TP-SCTS vs wall-clock ms jitter -> links systemSmsId cleanly with 0 duplicates
         smsProvider.seedExistingMessage(
@@ -489,8 +494,9 @@ class IncomingMessageReceptionCohortRobolectricTest {
         val reversePdu = buildGsm7SmsDeliverPdu("919833334455", "Synced first then broadcast")
         // Align SCTS / call handleIncomingSms within 15s window & also verify SMS_RECEIVED path
         repo.handleIncomingSms("+919833334455", "Synced first then broadcast", syncedFirstTs - 400L)
-        assertEquals(1, dao.getMessagesInThreadSnapshot("NUM_9833334455").size)
-        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9833334455")))
+        val syncedReverseRows = dao.getMessagesInThreadSnapshot("NUM_9833334455")
+        assertEquals(1, syncedReverseRows.size)
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(syncedReverseRows.single().id)))
         // Verify standalone SMS_RECEIVED_ACTION from a new sender in non-default mode works too
         smsRx.onReceive(
             context,
@@ -608,7 +614,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
             assertEquals(8000L + i, rows.single().systemSmsId)
             assertNotNull(
                 "Zero lost notifications expected for $key",
-                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread(key))
+                shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(rows.single().id))
             )
         }
 
@@ -635,10 +641,12 @@ class IncomingMessageReceptionCohortRobolectricTest {
             jSync1.await()
             jSync2.await()
         }
-        assertEquals(1, dao.getMessagesInThreadSnapshot("NUM_9866667799").size)
-        assertEquals(1, dao.getMessagesInThreadSnapshot("NUM_9866667788").size)
-        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9866667799")))
-        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9866667788")))
+        val smsRaceRows = dao.getMessagesInThreadSnapshot("NUM_9866667799")
+        val mmsRaceRows = dao.getMessagesInThreadSnapshot("NUM_9866667788")
+        assertEquals(1, smsRaceRows.size)
+        assertEquals(1, mmsRaceRows.size)
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(smsRaceRows.single().id)))
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(mmsRaceRows.single().id)))
 
         // 3. Side-effect fault isolation: ContactsContract SecurityException + Telephony.Sms/Mms SQLiteException + malformed MMS PDU
         contactsProvider.throwOnQuery = SecurityException("Simulated ContactsContract denial")
@@ -650,7 +658,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
         assertEquals("Faulty ContactsContract & Telephony.Sms must never drop inbound SMS", 1, faultSmsRows.size)
         assertNull(faultSmsRows.single().systemSmsId)
         assertNull(faultSmsRows.single().contactName)
-        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9877778899")))
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(faultSmsRows.single().id)))
 
         val faultMmsPdu = buildBinaryRetrieveConfPdu(
             messageId = "msg_fault_mms",
@@ -908,7 +916,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
         val pendingMms = dao.getMessageByTransactionId("tx_e2e_notif")!!
         assertEquals("PENDING_DOWNLOAD", pendingMms.deliveryStatus)
         assertEquals("MMS", pendingMms.transportType)
-        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9812345678")))
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(pendingMms.id)))
 
         // 2. Offline M-Retrieve.conf completion replaces pending row with media attachment
         val retrieveForPendingPdu = buildBinaryRetrieveConfPdu(
@@ -952,7 +960,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
         waitForCondition { dao.getMessagesInThreadSnapshot("NUM_9812340000").size == 1 }
         val directMsg = dao.getMessagesInThreadSnapshot("NUM_9812340000").single()
         assertEquals(1, dao.getAttachmentsForMessage(directMsg.id).size)
-        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForThread("NUM_9812340000")))
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(directMsg.id)))
 
         // 4. Foreground ContentObserver registration on post-permission grant & live DB/UI refresh
         ShadowRoleManager.reset()

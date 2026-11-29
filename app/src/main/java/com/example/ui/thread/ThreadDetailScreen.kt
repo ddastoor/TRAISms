@@ -1,6 +1,7 @@
 package com.example.ui.thread
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -81,6 +82,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -103,6 +105,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsCategory
@@ -158,6 +163,20 @@ fun ThreadDetailScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val keyguardManager = remember(context) { context.getSystemService(KeyguardManager::class.java) }
+    var isLifecycleResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            isLifecycleResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
     val hapticFeedback = LocalHapticFeedback.current
     val smsTextPrefs = LocalSmsTextPreferences.current
     val scope = rememberCoroutineScope()
@@ -254,8 +273,10 @@ fun ThreadDetailScreen(
     var hadNonEmptyMessages by remember(threadKey) { mutableStateOf(false) }
     var didInvokeBack by remember(threadKey) { mutableStateOf(false) }
 
-    LaunchedEffect(threadKey, messages.size) {
-        onMarkThreadRead(threadKey)
+    LaunchedEffect(threadKey, messages.size, isLifecycleResumed) {
+        if (isLifecycleResumed && keyguardManager?.isKeyguardLocked != true) {
+            onMarkThreadRead(threadKey)
+        }
         if (messages.isNotEmpty()) {
             hadNonEmptyMessages = true
             listState.animateScrollToItem(messages.lastIndex)

@@ -628,8 +628,8 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
             redactPreviewForAppLock = false
         )
 
-        val personalNotifId = SmsNotificationHelper.notificationIdForThread("+919811112222")
-        val txnNotifId = SmsNotificationHelper.notificationIdForThread("VM-HDFCBK-T")
+        val personalNotifId = SmsNotificationHelper.notificationIdForMessage(unreadIncomingId)
+        val txnNotifId = SmsNotificationHelper.notificationIdForMessage(txnUnreadId)
         assertNotNull(Shadows.shadowOf(notificationManager).getNotification(personalNotifId))
         assertNotNull(Shadows.shadowOf(notificationManager).getNotification(txnNotifId))
 

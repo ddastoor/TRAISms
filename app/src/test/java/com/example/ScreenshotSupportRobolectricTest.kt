@@ -686,7 +686,7 @@ class ScreenshotSupportRobolectricTest {
                 redactPreviewForAppLock = true
             )
             val lockedNotif = Shadows.shadowOf(notificationManager).getNotification(
-                SmsNotificationHelper.notificationIdForThread("LOCKED-OTP")
+                SmsNotificationHelper.notificationIdForMessage(901L)
             )
             assertNotNull(lockedNotif)
             assertEquals(Notification.VISIBILITY_PRIVATE, lockedNotif.visibility)
@@ -712,7 +712,7 @@ class ScreenshotSupportRobolectricTest {
                 redactPreviewForAppLock = false
             )
             val unlockedNotif = Shadows.shadowOf(notificationManager).getNotification(
-                SmsNotificationHelper.notificationIdForThread("UNLOCKED-OTP")
+                SmsNotificationHelper.notificationIdForMessage(902L)
             )
             assertNotNull(unlockedNotif)
             val shadowApp = Shadows.shadowOf(app as Application)

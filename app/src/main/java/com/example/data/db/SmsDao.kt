@@ -645,6 +645,18 @@ interface SmsDao {
     @Query("SELECT DISTINCT threadKey FROM sms_messages WHERE category = :category AND isArchived = 0")
     suspend fun getThreadKeysInActiveCategory(category: SmsCategory): List<String>
 
+    @Query("SELECT id FROM sms_messages WHERE threadKey = :threadKey")
+    suspend fun getMessageIdsForThread(threadKey: String): List<Long>
+
+    @Query("SELECT id FROM sms_messages WHERE threadKey IN (:threadKeys)")
+    suspend fun getMessageIdsForThreads(threadKeys: List<String>): List<Long>
+
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0")
+    suspend fun getMessageIdsInActiveCategory(category: SmsCategory): List<Long>
+
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isRead = 0 AND isIncoming = 1 AND isHiddenReaction = 0")
+    suspend fun getUnreadMessageIdsInActiveCategory(category: SmsCategory): List<Long>
+
     @Query("DELETE FROM sms_messages")
     suspend fun deleteAllMessages()
 }

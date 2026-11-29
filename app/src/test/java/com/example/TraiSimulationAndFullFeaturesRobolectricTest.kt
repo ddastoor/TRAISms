@@ -388,18 +388,19 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
         notifManager.cancelAll()
         val rcsSender = "sip:+919876511111@ims.example.com"
         val rcsKey = PhoneAndSenderNormalizer.normalizeThreadKey(rcsSender)
-        val rcsNotifId = SmsNotificationHelper.notificationIdForThread(rcsKey)
         repo.handleIncomingSms(rcsSender, "Meet at cafe?", 1_733_000_040_000L)
+        val rcsMsg = dao.getMessagesInThreadSnapshot(rcsKey).single()
+        val rcsNotifId = SmsNotificationHelper.notificationIdForMessage(rcsMsg.id)
         assertNotNull(shadowNotif.getNotification(rcsNotifId))
         notifManager.cancelAll()
 
         repo.handleIncomingSms(rcsSender, "Reacted ❤️ to “Meet at cafe?”", 1_733_000_041_000L)
-        assertNull("Folded reaction must not post notification", shadowNotif.getNotification(rcsNotifId))
+        assertEquals("Folded reaction must not post notification", 0, shadowNotif.allNotifications.size)
         val targetBubble = dao.getMessagesInThreadSnapshot(rcsKey).single()
         assertTrue(targetBubble.reactionsJson.orEmpty().contains("❤️"))
 
         repo.handleIncomingSms(rcsSender, "Removed ❤️ from “Meet at cafe?”", 1_733_000_042_000L)
-        assertNull("Folded reaction removal must not post notification", shadowNotif.getNotification(rcsNotifId))
+        assertEquals("Folded reaction removal must not post notification", 0, shadowNotif.allNotifications.size)
         assertNull(dao.getMessageById(targetBubble.id)!!.reactionsJson)
     }
 
@@ -906,9 +907,9 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
 
         val bobMsgs = dao.getMessagesInThreadSnapshot("NUM_9811112222").sortedBy { it.timestampMillis }
         assertEquals(2, bobMsgs.size)
-        val bobNotifId = SmsNotificationHelper.notificationIdForThread("NUM_9811112222")
+        val bobNotifIds = bobMsgs.map { SmsNotificationHelper.notificationIdForMessage(it.id) }
         // Re-post notification since markThreadRead hasn't run yet
-        assertNotNull(shadowNotif.getNotification(bobNotifId))
+        bobNotifIds.forEach { assertNotNull(shadowNotif.getNotification(it)) }
 
         val vmStore = ViewModelStore()
         val viewModel = ViewModelProvider(vmStore, MainViewModel.provideFactory(app.container))[MainViewModel::class.java]
@@ -960,7 +961,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 composeTestRule.waitUntil(5_000) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
-                assertNull(shadowNotif.getNotification(bobNotifId))
+                bobNotifIds.forEach { assertNull(shadowNotif.getNotification(it)) }
 
                 // 2. External async last-message delete while ThreadDetailScreen is open -> auto-backs cleanly
                 composeTestRule.onNodeWithTag("tab_unknown").performSemanticsAction(SemanticsActions.OnClick)
@@ -985,7 +986,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 composeTestRule.waitUntil(5_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9900112233").fetchSemanticsNodes().isNotEmpty()
                 }
-                val mmsNotifId = SmsNotificationHelper.notificationIdForThread("NUM_9900112233")
+                val mmsNotifId = SmsNotificationHelper.notificationIdForMessage(mmsMsg.id)
                 assertNotNull(shadowNotif.getNotification(mmsNotifId))
                 composeTestRule.onNodeWithTag("thread_row_NUM_9900112233").performTouchInput { swipeLeft() }
                 waitForCondition {
@@ -1000,7 +1001,8 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 composeTestRule.waitUntil(5_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM_HDFCBK_T").fetchSemanticsNodes().isNotEmpty()
                 }
-                val txnNotifId = SmsNotificationHelper.notificationIdForThread("VM_HDFCBK_T")
+                val txnMsgId = dao.getMessagesInThreadSnapshot("VM_HDFCBK_T").single().id
+                val txnNotifId = SmsNotificationHelper.notificationIdForMessage(txnMsgId)
                 assertNotNull(shadowNotif.getNotification(txnNotifId))
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()

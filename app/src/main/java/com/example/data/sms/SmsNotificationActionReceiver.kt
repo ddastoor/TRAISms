@@ -79,9 +79,10 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
             try {
                 when (action) {
                     SmsNotificationHelper.ACTION_ARCHIVE -> {
-                        if (!threadKey.isNullOrEmpty()) {
-                            app.container.smsRepository.setThreadArchived(threadKey, true)
-                        }
+                        app.container.smsRepository.archiveNotificationMessage(
+                            messageId = messageId,
+                            fallbackThreadKey = threadKey
+                        )
                     }
                     SmsNotificationHelper.ACTION_DELETE -> {
                         app.container.smsRepository.deleteNotificationMessage(
@@ -94,7 +95,7 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
                 throw e
             } catch (_: Throwable) {
             } finally {
-                pendingResult?.finish()
+                runCatching { pendingResult?.finish() }
             }
         }
     }

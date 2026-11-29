@@ -426,7 +426,7 @@ class AndroidToolsBugHuntRobolectricTest {
             extractedOtp = "492817",
             redactPreviewForAppLock = false
         )
-        val otpNotif = Shadows.shadowOf(notificationManager).getNotification(SmsNotificationHelper.notificationIdForThread(otpThread))
+        val otpNotif = Shadows.shadowOf(notificationManager).getNotification(SmsNotificationHelper.notificationIdForMessage(101L))
         assertNotNull(otpNotif)
         assertEquals(R.drawable.ic_stat_traisms, otpNotif.smallIcon.resId)
         assertNotNull(otpNotif.bigContentView)
@@ -445,7 +445,7 @@ class AndroidToolsBugHuntRobolectricTest {
             extractedOtp = null,
             redactPreviewForAppLock = false
         )
-        val stdNotif = Shadows.shadowOf(notificationManager).getNotification(SmsNotificationHelper.notificationIdForThread(promoThread))
+        val stdNotif = Shadows.shadowOf(notificationManager).getNotification(SmsNotificationHelper.notificationIdForMessage(102L))
         assertNotNull(stdNotif)
         assertEquals(R.drawable.ic_stat_traisms, stdNotif.smallIcon.resId)
         assertEquals(listOf("Archive", "Assign Category", "Delete"), stdNotif.actions.map { it.title.toString() })

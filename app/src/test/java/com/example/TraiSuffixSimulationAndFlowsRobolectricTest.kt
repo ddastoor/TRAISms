@@ -336,12 +336,13 @@ class TraiSuffixSimulationAndFlowsRobolectricTest {
             // 1. Incoming SMS posts notification; incoming RCS reaction folds silently without posting notification
             repo.handleIncomingSms("sip:+919876500001@ims.example.com", "Dinner at 8?", 1_732_800_000_000L)
             val threadKey = PhoneAndSenderNormalizer.normalizeThreadKey("+919876500001")
-            val notifId = SmsNotificationHelper.notificationIdForThread(threadKey)
+            val initialMsgId = dao.getMessagesInThreadSnapshot(threadKey).single().id
+            val notifId = SmsNotificationHelper.notificationIdForMessage(initialMsgId)
             assertNotNull("Initial message should post notification", shadowNotif.getNotification(notifId))
 
             notifManager.cancelAll()
             repo.handleIncomingSms("sip:+919876500001@ims.example.com", "Liked “Dinner at 8?”", 1_732_800_001_000L)
-            assertNull("Folded RCS reaction must NOT post notification", shadowNotif.getNotification(notifId))
+            assertEquals("Folded RCS reaction must NOT post notification", 0, shadowNotif.allNotifications.size)
 
             val allRowsBefore = dao.getAllMessagesSnapshot().filter { it.threadKey == threadKey }
             assertEquals(2, allRowsBefore.size)
@@ -351,9 +352,11 @@ class TraiSuffixSimulationAndFlowsRobolectricTest {
 
             // Deleting last visible message cleans up orphan isHiddenReaction row and cancels notification
             repo.handleIncomingSms("+919876500001", "Follow-up SMS", 1_732_800_002_000L)
-            assertNotNull(shadowNotif.getNotification(notifId))
             val followUpId = dao.getMessagesInThreadSnapshot(threadKey).first { it.body == "Follow-up SMS" }.id
+            val followUpNotifId = SmsNotificationHelper.notificationIdForMessage(followUpId)
+            assertNotNull(shadowNotif.getNotification(followUpNotifId))
             repo.deleteSingleMessage(followUpId)
+            assertNull("Deleted message notification must be cancelled", shadowNotif.getNotification(followUpNotifId))
             assertEquals(1, dao.countVisibleMessagesInThread(threadKey))
 
             repo.deleteSingleMessage(visibleMsg.id)
@@ -368,8 +371,10 @@ class TraiSuffixSimulationAndFlowsRobolectricTest {
             // 2. Per-tab delete and app-wide delete cancel notifications & remove mms_media files
             repo.handleIncomingSms("VM_HDFCBK_T", "Txn 1 INR 100", 1_732_800_003_000L)
             repo.handleIncomingSms("AD_AIRTEL_S", "Service 1 ticket", 1_732_800_004_000L)
-            val txnNotifId = SmsNotificationHelper.notificationIdForThread("VM_HDFCBK_T")
-            val svcNotifId = SmsNotificationHelper.notificationIdForThread("AD_AIRTEL_S")
+            val txnMsgId = dao.getMessagesInThreadSnapshot("VM_HDFCBK_T").single().id
+            val svcMsgId = dao.getMessagesInThreadSnapshot("AD_AIRTEL_S").single().id
+            val txnNotifId = SmsNotificationHelper.notificationIdForMessage(txnMsgId)
+            val svcNotifId = SmsNotificationHelper.notificationIdForMessage(svcMsgId)
             assertNotNull(shadowNotif.getNotification(txnNotifId))
             assertNotNull(shadowNotif.getNotification(svcNotifId))
 

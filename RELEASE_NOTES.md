@@ -1,4 +1,4 @@
-# TRAISms v1.0.18 — Incoming SMS/MMS Reception, Companion Permissions & Cohort Hardening
+# TRAISms v1.0.19 — Individual Stacked, Expandable & Unlock-Persistent Message Notifications
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.18-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.19-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.18-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.19-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,7 +44,21 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.18
+## What's New in v1.0.19
+
+- **Individual Stacked Notification Panes Without Merging:**
+  - Updated `SmsNotificationHelper` to assign a unique per-message notification ID (`notificationIdForMessage(messageId)` or unique negative synthetic IDs) and unique per-notification group key (`setGroup("traisms_msg_$notificationId")`, `setGroupSummary(false)`, `GROUP_ALERT_ALL`) so multiple messages from the same sender or different senders never overwrite one another and bypass Android SystemUI's automatic `>= 4` `ranker_group` bundling.
+  - Updated `SmsRepository.handleIncomingSms` to deduplicate newly inserted inbound notifications per message (`"msg:$insertedMessageId"`) so consecutive identical messages from the same sender still stack individually.
+- **Collapsed by Default, Expandable Per Pane & Background Actions Without Opening App:**
+  - Configured each notification pane with compact single-line collapsed formatting and expandable `BigTextStyle` / 6-line `notification_sms_otp_expanded.xml` (`DecoratedCustomViewStyle` with `BigTextStyle` fallback), swipe-dismissible flags (`setOngoing(false)`), and unique per-`(notificationId, slot)` `PendingIntent` `requestCode`s (`requestCodeForSlot`).
+  - Updated `SmsNotificationActionReceiver` (`ACTION_COPY_OTP`, `ACTION_ARCHIVE`, `ACTION_DELETE`) and `SmsRepository` (`archiveNotificationMessage`, `deleteSingleMessage`, `markThreadAsRead`, and thread/category cleanup queries in `SmsDao`) so acting on or swiping away one pane dismisses only that message's notification without launching `MainActivity` or wiping sibling panes.
+- **Persistence Across Phone Unlock:**
+  - Removed any lockscreen timeout expiration (`timeoutAfter = 0`) while keeping `VISIBILITY_PRIVATE` + redacted `publicVersion`, and guarded `ThreadDetailScreen`'s `LaunchedEffect` with lifecycle `RESUMED` + `!keyguardManager.isKeyguardLocked` so unlocking the phone preserves all stacked notification panes.
+  - Added checked-in regression suites `StackedPersistentNotificationsRobolectricTest`, `test_stacked_persistent_notifications_spec.py`, and `test_stacked_notifications_spec.py`, alongside updated per-message notification assertions in `SmsNotificationActionsRobolectricTest`.
+
+### Previous Highlights (v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Incoming SMS/MMS Reception Cohort Hardening & Atomic Contact Backfill (`v1.0.18`):**
 
 - **Non-Default & Default Incoming SMS/MMS Reception (`SMS_RECEIVED` / `WAP_PUSH_RECEIVED` + `ROLE_SMS`):**
   - Added permission-protected (`BROADCAST_SMS` / `BROADCAST_WAP_PUSH`) `SMS_RECEIVED` and `WAP_PUSH_RECEIVED` fallback intent filters in `AndroidManifest.xml` alongside `SMS_DELIVER` / `WAP_PUSH_DELIVER` (plus `Intent.ACTION_VIEW` for messaging URIs), processing fallback broadcasts cleanly when `!isDefaultSmsApp()` with zero double-delivery when `TRAISms` is the Default SMS App.
@@ -54,8 +68,6 @@ To unlock Default SMS access in 3 steps:
 - **Inbound Timestamp, Dedup, Sync Mutex & Exception Resilience:**
   - Normalized incoming SMS timestamps (`normalizeEpochMillis`), added `livePersistMutex` serialization with `SmsDao.findMatchingUnsyncedSms` / `findRecentSyncedIncomingSms` / MMS `transactionId` linking so `ContentObserver` syncs never race or duplicate `SMS_RECEIVED` rows across PDU-second vs provider-millisecond jitter, added live RBM-over-SMS card parsing, and wrapped malformed MMS PDU, classifier, contact, and notification `RemoteViews` side effects safely so inbound messages are never dropped.
   - Added checked-in regression suites `IncomingMessageReceptionCohortRobolectricTest` and `test_incoming_message_reception_cohort_spec.py`.
-
-### Previous Highlights (v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
 
 - **Compact Inbox Header, Shortened Category Tabs & Icon-Only Compose FAB (`v1.0.15`):**
   - Removed inline auto-delete OTP and Promotional selector bars (`inbox_auto_delete_bar`) from `MessagesScreen`, keeping both OTP (`otp_preset_*`) and Promotional (`promo_preset_*`) auto-delete controls exclusively in `SettingsScreen` (with clean snackbar replacement on preset changes).

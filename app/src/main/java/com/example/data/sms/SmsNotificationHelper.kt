@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -15,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.db.SmsCategory
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Category-aware SMS Notification dispatcher respecting Android 13+ POST_NOTIFICATIONS,
@@ -72,7 +74,8 @@ class SmsNotificationHelper(private val context: Context) {
         body: String,
         category: SmsCategory,
         extractedOtp: String?,
-        redactPreviewForAppLock: Boolean
+        redactPreviewForAppLock: Boolean,
+        timestampMillis: Long = System.currentTimeMillis()
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -94,7 +97,12 @@ class SmsNotificationHelper(private val context: Context) {
                 SmsCategory.OTHER -> CHANNEL_STANDARD
             }
 
-            val notificationId = notificationIdForThread(threadKey)
+            val notificationId = if (messageId > 0L) {
+                notificationIdForMessage(messageId)
+            } else {
+                nextSyntheticNotificationId()
+            }
+            val groupKey = groupKeyForNotification(notificationId)
             val pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val actionableOtp = extractedOtp?.trim()?.takeIf { it.isNotEmpty() && !redactPreviewForAppLock }
 
@@ -105,10 +113,11 @@ class SmsNotificationHelper(private val context: Context) {
                     Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra(EXTRA_OPEN_THREAD_KEY, threadKey)
                 putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(EXTRA_MESSAGE_ID, messageId)
             }
             val openPendingIntent = PendingIntent.getActivity(
                 appContext,
-                31 * notificationId + 0,
+                requestCodeForSlot(notificationId, 0),
                 openIntent,
                 pendingIntentFlags
             )
@@ -124,7 +133,7 @@ class SmsNotificationHelper(private val context: Context) {
                 }
                 PendingIntent.getBroadcast(
                     appContext,
-                    31 * notificationId + 1,
+                    requestCodeForSlot(notificationId, 1),
                     copyIntent,
                     pendingIntentFlags
                 )
@@ -139,7 +148,7 @@ class SmsNotificationHelper(private val context: Context) {
             }
             val archivePendingIntent = PendingIntent.getBroadcast(
                 appContext,
-                31 * notificationId + 2,
+                requestCodeForSlot(notificationId, 2),
                 archiveIntent,
                 pendingIntentFlags
             )
@@ -159,7 +168,7 @@ class SmsNotificationHelper(private val context: Context) {
             }
             val assignCategoryPendingIntent = PendingIntent.getActivity(
                 appContext,
-                31 * notificationId + 3,
+                requestCodeForSlot(notificationId, 3),
                 assignCategoryIntent,
                 pendingIntentFlags
             )
@@ -173,7 +182,7 @@ class SmsNotificationHelper(private val context: Context) {
             }
             val deletePendingIntent = PendingIntent.getBroadcast(
                 appContext,
-                31 * notificationId + 4,
+                requestCodeForSlot(notificationId, 4),
                 deleteIntent,
                 pendingIntentFlags
             )
@@ -192,6 +201,18 @@ class SmsNotificationHelper(private val context: Context) {
                 body
             }
 
+            val publicNotification = NotificationCompat.Builder(appContext, channelId)
+                .setSmallIcon(R.drawable.ic_stat_traisms)
+                .setContentTitle(appContext.getString(R.string.app_name))
+                .setContentText("New message received")
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setGroup(groupKey)
+                .setGroupSummary(false)
+                .setWhen(timestampMillis)
+                .setShowWhen(true)
+                .build()
+
             fun newBaseBuilder(): NotificationCompat.Builder =
                 NotificationCompat.Builder(appContext, channelId)
                     .setSmallIcon(R.drawable.ic_stat_traisms)
@@ -204,12 +225,29 @@ class SmsNotificationHelper(private val context: Context) {
                     )
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setPublicVersion(publicNotification)
                     .setAutoCancel(true)
+                    .setOngoing(false)
+                    .setGroup(groupKey)
+                    .setGroupSummary(false)
+                    .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
+                    .setWhen(timestampMillis)
+                    .setShowWhen(true)
+                    .addExtras(
+                        Bundle().apply {
+                            putString(EXTRA_THREAD_KEY, threadKey)
+                            putLong(EXTRA_MESSAGE_ID, messageId)
+                        }
+                    )
                     .setContentIntent(openPendingIntent)
 
             fun applyStandardActions(target: NotificationCompat.Builder): NotificationCompat.Builder =
                 target
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(displayBody))
+                    .setStyle(
+                        NotificationCompat.BigTextStyle()
+                            .setBigContentTitle(displayTitle)
+                            .bigText(displayBody)
+                    )
                     .addAction(
                         0,
                         appContext.getString(R.string.notif_action_archive),
@@ -251,7 +289,7 @@ class SmsNotificationHelper(private val context: Context) {
                         }
                     }
 
-                    val expandedViews = buildExpandedOtpViews(maxBodyLines = 4)
+                    val expandedViews = buildExpandedOtpViews(maxBodyLines = 6)
                     val headsUpViews = buildExpandedOtpViews(maxBodyLines = 2)
 
                     newBaseBuilder()
@@ -290,12 +328,67 @@ class SmsNotificationHelper(private val context: Context) {
         const val EXTRA_CURRENT_CATEGORY = "extra_current_category"
         const val EXTRA_OTP_CODE = "extra_otp_code"
 
+        const val GROUP_KEY_PREFIX = "traisms_msg_"
+        private const val MESSAGE_NOTIF_ID_SPAN = 268_435_455L
+        private val syntheticNotificationSeq = AtomicInteger(0)
+
+        fun notificationIdForMessage(messageId: Long): Int =
+            if (messageId > 0L) {
+                ((messageId - 1L) % MESSAGE_NOTIF_ID_SPAN).toInt() + 1
+            } else {
+                nextSyntheticNotificationId()
+            }
+
+        private fun nextSyntheticNotificationId(): Int =
+            -(syntheticNotificationSeq.updateAndGet { prev ->
+                if (prev >= 268_435_455) 1 else prev + 1
+            })
+
+        fun groupKeyForNotification(notificationId: Int): String = "$GROUP_KEY_PREFIX$notificationId"
+
+        fun requestCodeForSlot(notificationId: Int, slot: Int): Int = notificationId * 8 + slot
+
         fun notificationIdForThread(threadKey: String): Int = threadKey.hashCode()
 
         fun cancelNotification(context: Context, notificationId: Int) {
             runCatching {
                 NotificationManagerCompat.from(context.applicationContext).cancel(notificationId)
             }
+        }
+
+        fun findActiveNotificationIdsForThread(context: Context, threadKey: String): List<Int> =
+            runCatching {
+                val manager = context.applicationContext.getSystemService(NotificationManager::class.java)
+                    ?: return emptyList()
+                manager.activeNotifications
+                    .filter { it.notification?.extras?.getString(EXTRA_THREAD_KEY) == threadKey }
+                    .map { it.id }
+                    .distinct()
+            }.getOrDefault(emptyList())
+
+        fun findActiveNotificationIdsForMessage(context: Context, messageId: Long): List<Int> {
+            if (messageId <= 0L) return emptyList()
+            return runCatching {
+                val manager = context.applicationContext.getSystemService(NotificationManager::class.java)
+                    ?: return emptyList()
+                manager.activeNotifications
+                    .filter { it.notification?.extras?.getLong(EXTRA_MESSAGE_ID, -1L) == messageId }
+                    .map { it.id }
+                    .distinct()
+            }.getOrDefault(emptyList())
+        }
+
+        fun cancelNotificationsForThread(
+            context: Context,
+            threadKey: String,
+            messageIds: Collection<Long> = emptyList()
+        ) {
+            val ids = (
+                listOf(notificationIdForThread(threadKey)) +
+                    messageIds.filter { it > 0L }.map(::notificationIdForMessage) +
+                    findActiveNotificationIdsForThread(context, threadKey)
+                ).distinct()
+            ids.forEach { cancelNotification(context, it) }
         }
     }
 }

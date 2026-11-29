@@ -332,8 +332,8 @@ class CategoryMarkAllReadRobolectricTest {
             redactPreviewForAppLock = false
         )
 
-        val personalNotifId = SmsNotificationHelper.notificationIdForThread(personalUnreadThread1)
-        val transactionalNotifId = SmsNotificationHelper.notificationIdForThread(txnUnreadThread1)
+        val personalNotifId = SmsNotificationHelper.notificationIdForMessage(personalUnreadId1)
+        val transactionalNotifId = SmsNotificationHelper.notificationIdForMessage(txnUnreadId1)
         assertNotNull(
             "Precondition: PERSONAL notification must be active before markAllActiveInCategoryAsRead",
             Shadows.shadowOf(notificationManager).getNotification(personalNotifId)

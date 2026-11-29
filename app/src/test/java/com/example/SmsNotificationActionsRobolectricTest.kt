@@ -3,6 +3,7 @@ package com.example
 import android.Manifest
 import android.app.Application
 import android.app.KeyguardManager
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -14,6 +15,7 @@ import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.app.NotificationCompat
 import androidx.compose.runtime.snapshots.ObserverHandle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.AndroidUiDispatcher
@@ -52,6 +54,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowBiometricManager
+import org.robolectric.shadows.ShadowNotificationManager
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
@@ -121,7 +124,7 @@ class SmsNotificationActionsRobolectricTest {
             redactPreviewForAppLock = false
         )
 
-        val notifId = SmsNotificationHelper.notificationIdForThread(threadKey)
+        val notifId = SmsNotificationHelper.notificationIdForMessage(101L)
         val nonOtpNotif = Shadows.shadowOf(notificationManager).getNotification(notifId)
         assertNotNull(nonOtpNotif)
         assertNull(nonOtpNotif.bigContentView)
@@ -144,7 +147,7 @@ class SmsNotificationActionsRobolectricTest {
         )
 
         val lockedNotif = Shadows.shadowOf(notificationManager).getNotification(
-            SmsNotificationHelper.notificationIdForThread(lockedThreadKey)
+            SmsNotificationHelper.notificationIdForMessage(102L)
         )
         assertNotNull(lockedNotif)
         assertNull(lockedNotif.bigContentView)
@@ -172,7 +175,7 @@ class SmsNotificationActionsRobolectricTest {
             redactPreviewForAppLock = false
         )
 
-        val notifId = SmsNotificationHelper.notificationIdForThread(threadKey)
+        val notifId = SmsNotificationHelper.notificationIdForMessage(201L)
         val otpNotif = Shadows.shadowOf(notificationManager).getNotification(notifId)
         assertNotNull(otpNotif)
         assertTrue(otpNotif.actions.isNullOrEmpty())
@@ -241,7 +244,7 @@ class SmsNotificationActionsRobolectricTest {
             redactPreviewForAppLock = false
         )
 
-        val notifId = SmsNotificationHelper.notificationIdForThread(threadKey)
+        val notifId = SmsNotificationHelper.notificationIdForMessage(301L)
         val otpNotif = Shadows.shadowOf(notificationManager).getNotification(notifId)
         assertNotNull(otpNotif)
 
@@ -287,7 +290,7 @@ class SmsNotificationActionsRobolectricTest {
             redactPreviewForAppLock = false
         )
 
-        val notifId = SmsNotificationHelper.notificationIdForThread(threadKey)
+        val notifId = SmsNotificationHelper.notificationIdForMessage(insertedId)
         val notif = Shadows.shadowOf(notificationManager).getNotification(notifId)
         assertNotNull(notif)
 
@@ -331,7 +334,7 @@ class SmsNotificationActionsRobolectricTest {
             redactPreviewForAppLock = false
         )
 
-        val notifId = SmsNotificationHelper.notificationIdForThread(threadKey)
+        val notifId = SmsNotificationHelper.notificationIdForMessage(targetId)
         val notif = Shadows.shadowOf(notificationManager).getNotification(notifId)
         assertNotNull(notif)
 
@@ -369,7 +372,7 @@ class SmsNotificationActionsRobolectricTest {
             redactPreviewForAppLock = false
         )
 
-        val notifId = SmsNotificationHelper.notificationIdForThread(threadKey)
+        val notifId = SmsNotificationHelper.notificationIdForMessage(msgId)
         val notif = Shadows.shadowOf(notificationManager).getNotification(notifId)
         assertNotNull(notif)
 
@@ -465,6 +468,172 @@ class SmsNotificationActionsRobolectricTest {
                 flushMainLooperAndSnapshots()
             }
         }
+        }
+    }
+
+    @Test
+    fun `same-sender and multi-sender notifications stack individually without ranker_group merging`(): Unit {
+        runBlocking {
+        val sameSender = "+919800001234"
+        val otherSender = "AX-HDFCBK-T"
+        val id1 = insertTestMessage(sameSender, "First ping", SmsCategory.PERSONAL, 1_700_000_001_000L)
+        val id2 = insertTestMessage(sameSender, "First ping", SmsCategory.PERSONAL, 1_700_000_002_000L)
+        val id3 = insertTestMessage(sameSender, "Third ping", SmsCategory.PERSONAL, 1_700_000_003_000L)
+        val id4 = insertTestMessage(otherSender, "991122 is your OTP", SmsCategory.OTP, 1_700_000_004_000L)
+        val id5 = insertTestMessage("+919800005678", "Fifth ping", SmsCategory.UNKNOWN, 1_700_000_005_000L)
+
+        listOf(
+            Triple(id1, sameSender, "First ping"),
+            Triple(id2, sameSender, "First ping"),
+            Triple(id3, sameSender, "Third ping")
+        ).forEach { (id, key, body) ->
+            notificationHelper.postIncomingSmsNotification(
+                messageId = id,
+                threadKey = key,
+                rawAddress = key,
+                senderTitle = "Alice",
+                body = body,
+                category = SmsCategory.PERSONAL,
+                extractedOtp = null,
+                redactPreviewForAppLock = false
+            )
+        }
+        notificationHelper.postIncomingSmsNotification(
+            messageId = id4,
+            threadKey = otherSender,
+            rawAddress = otherSender,
+            senderTitle = "HDFC Bank",
+            body = "991122 is your OTP",
+            category = SmsCategory.OTP,
+            extractedOtp = "991122",
+            redactPreviewForAppLock = false
+        )
+        notificationHelper.postIncomingSmsNotification(
+            messageId = id5,
+            threadKey = "+919800005678",
+            rawAddress = "+919800005678",
+            senderTitle = "+919800005678",
+            body = "Fifth ping",
+            category = SmsCategory.UNKNOWN,
+            extractedOtp = null,
+            redactPreviewForAppLock = false
+        )
+
+        val shadowNotif = Shadows.shadowOf(notificationManager)
+        val active = notificationManager.activeNotifications
+        assertEquals(5, active.size)
+        assertEquals(5, active.map { it.id }.toSet().size)
+        assertEquals(5, active.map { it.notification.group }.toSet().size)
+        active.forEach { sbn ->
+            val notif = sbn.notification
+            assertTrue(notif.group.startsWith(SmsNotificationHelper.GROUP_KEY_PREFIX))
+            assertEquals(0, notif.flags and Notification.FLAG_GROUP_SUMMARY)
+            assertEquals(0, notif.flags and Notification.FLAG_ONGOING_EVENT)
+            assertEquals(0, notif.flags and Notification.FLAG_NO_CLEAR)
+            assertEquals(0L, notif.timeoutAfter)
+            assertEquals(NotificationCompat.VISIBILITY_PRIVATE, notif.visibility)
+            assertNotNull(notif.publicVersion)
+            assertEquals(NotificationCompat.VISIBILITY_PUBLIC, notif.publicVersion.visibility)
+        }
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(id1)))
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(id2)))
+        assertNotNull(shadowNotif.getNotification(SmsNotificationHelper.notificationIdForMessage(id3)))
+        }
+    }
+
+    @Test
+    fun `per-pane background delete and synthetic negative IDs leave sibling same-sender panes intact`(): Unit {
+        runBlocking {
+        val threadKey = "+919811223344"
+        val id1 = insertTestMessage(threadKey, "Message one", SmsCategory.PERSONAL, 1_700_000_010_000L)
+        val id2 = insertTestMessage(threadKey, "Message two", SmsCategory.PERSONAL, 1_700_000_020_000L)
+
+        notificationHelper.postIncomingSmsNotification(
+            messageId = id1,
+            threadKey = threadKey,
+            rawAddress = threadKey,
+            senderTitle = "Bob",
+            body = "Message one",
+            category = SmsCategory.PERSONAL,
+            extractedOtp = null,
+            redactPreviewForAppLock = false
+        )
+        notificationHelper.postIncomingSmsNotification(
+            messageId = id2,
+            threadKey = threadKey,
+            rawAddress = threadKey,
+            senderTitle = "Bob",
+            body = "Message two",
+            category = SmsCategory.PERSONAL,
+            extractedOtp = null,
+            redactPreviewForAppLock = false
+        )
+
+        val nid1 = SmsNotificationHelper.notificationIdForMessage(id1)
+        val nid2 = SmsNotificationHelper.notificationIdForMessage(id2)
+        val notif1 = Shadows.shadowOf(notificationManager).getNotification(nid1)!!
+        val deleteIntent1 = Shadows.shadowOf(
+            notif1.actions.first { it.title.toString() == "Delete" }.actionIntent
+        ).savedIntent
+        val shadowApp = Shadows.shadowOf(app as Application)
+        while (shadowApp.nextStartedActivity != null) {
+            // Drain any pre-existing started activity intents
+        }
+
+        SmsNotificationActionReceiver().onReceive(context, deleteIntent1)
+        assertNull("MainActivity must not open for background Delete", shadowApp.nextStartedActivity)
+        assertNull(Shadows.shadowOf(notificationManager).getNotification(nid1))
+        assertNotNull(
+            "Sibling same-sender notification must remain stacked",
+            Shadows.shadowOf(notificationManager).getNotification(nid2)
+        )
+        waitForCondition {
+            app.container.database.smsDao().observeThreadMessages(threadKey).first().size == 1
+        }
+
+        // Synthetic calls (messageId = -1L) also receive distinct negative IDs and stack independently
+        notificationManager.cancelAll()
+        notificationHelper.postIncomingSmsNotification(
+            threadKey = "SYNTH_SENDER",
+            senderTitle = "Synth",
+            body = "Synth 1",
+            category = SmsCategory.SERVICE,
+            extractedOtp = null,
+            redactPreviewForAppLock = false
+        )
+        notificationHelper.postIncomingSmsNotification(
+            threadKey = "SYNTH_SENDER",
+            senderTitle = "Synth",
+            body = "Synth 2",
+            category = SmsCategory.SERVICE,
+            extractedOtp = null,
+            redactPreviewForAppLock = false
+        )
+        val synthActive = notificationManager.activeNotifications
+        assertEquals(2, synthActive.size)
+        assertTrue(synthActive.all { it.id < 0 })
+        assertEquals(2, synthActive.map { it.id }.toSet().size)
+        }
+    }
+
+    @Test
+    fun `notifications persist across device unlock without premature cancellation`(): Unit {
+        runBlocking {
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        Shadows.shadowOf(keyguard).setKeyguardLocked(true)
+
+        val repo = app.container.smsRepository
+        repo.handleIncomingSms("+919822334455", "Locked screen msg 1", 1_700_000_100_000L)
+        repo.handleIncomingSms("+919822334455", "Locked screen msg 1", 1_700_000_101_000L)
+        assertEquals(2, notificationManager.activeNotifications.size)
+
+        Shadows.shadowOf(keyguard).setKeyguardLocked(false)
+        repo.syncDeviceSmsInChunks()
+        assertEquals(
+            "Stacked notifications must persist across unlock and sync",
+            2,
+            notificationManager.activeNotifications.size
+        )
         }
     }
 

@@ -594,7 +594,8 @@ class SmsRepository(
                                 body = syncedMatch.body,
                                 category = syncedMatch.category,
                                 extractedOtp = syncedMatch.extractedOtp,
-                                redactPreviewForAppLock = settings.appLockEnabled
+                                redactPreviewForAppLock = settings.appLockEnabled,
+                                timestampMillis = syncedMatch.timestampMillis
                             )
                         } catch (e: CancellationException) {
                             throw e
@@ -673,7 +674,7 @@ class SmsRepository(
                 )
             }
             shouldNotify = !keepArchived && !folded &&
-                markNotificationDispatchedIfNew("$threadKey|$bodySha|${safeTimestamp / 15_000L}")
+                markNotificationDispatchedIfNew("msg:$insertedMessageId")
         }
 
         if (shouldNotify) {
@@ -686,7 +687,8 @@ class SmsRepository(
                     body = displayBody,
                     category = outcome.category,
                     extractedOtp = outcome.extractedOtp,
-                    redactPreviewForAppLock = settings.appLockEnabled
+                    redactPreviewForAppLock = settings.appLockEnabled,
+                    timestampMillis = safeTimestamp
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -849,7 +851,8 @@ class SmsRepository(
                             body = placeholderBody,
                             category = outcome.category,
                             extractedOtp = outcome.extractedOtp,
-                            redactPreviewForAppLock = settings.appLockEnabled
+                            redactPreviewForAppLock = settings.appLockEnabled,
+                            timestampMillis = safeFallbackTimestamp
                         )
                     } catch (e: CancellationException) {
                         throw e
@@ -1201,7 +1204,8 @@ class SmsRepository(
                     body = bodyText,
                     category = outcome.category,
                     extractedOtp = outcome.extractedOtp,
-                    redactPreviewForAppLock = settings.appLockEnabled
+                    redactPreviewForAppLock = settings.appLockEnabled,
+                    timestampMillis = timestampMillis
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -1872,10 +1876,25 @@ class SmsRepository(
         systemSmsHelper.markSystemMessagesRead(systemIds)
         val mmsIds = smsDao.getSystemMmsIdsForThread(threadKey)
         systemSmsHelper.markSystemMmsRead(mmsIds)
-        SmsNotificationHelper.cancelNotification(
-            appContext,
-            SmsNotificationHelper.notificationIdForThread(threadKey)
-        )
+        val notifIdsToCancel = (
+            listOf(SmsNotificationHelper.notificationIdForThread(threadKey)) +
+                threadMsgs.map { SmsNotificationHelper.notificationIdForMessage(it.id) } +
+                SmsNotificationHelper.findActiveNotificationIdsForThread(appContext, threadKey)
+            ).distinct()
+        notifIdsToCancel.forEach { notifId ->
+            SmsNotificationHelper.cancelNotification(appContext, notifId)
+        }
+    }
+
+    suspend fun archiveNotificationMessage(
+        messageId: Long,
+        fallbackThreadKey: String? = null
+    ) = withContext(Dispatchers.IO) {
+        val targetThreadKey = fallbackThreadKey?.trim()?.takeIf { it.isNotEmpty() }
+            ?: messageId.takeIf { it > 0L }?.let { smsDao.getThreadKeyForMessage(it) }
+        if (!targetThreadKey.isNullOrBlank()) {
+            setThreadArchived(targetThreadKey, true)
+        }
     }
 
     suspend fun setThreadArchived(threadKey: String, archived: Boolean) = withContext(Dispatchers.IO) {
@@ -1931,12 +1950,16 @@ class SmsRepository(
         }
         smsDao.deleteAttachmentsForMessage(messageId)
         smsDao.deleteMessageById(messageId)
+        val messageNotifIds = (
+            (if (messageId > 0L) listOf(SmsNotificationHelper.notificationIdForMessage(messageId)) else emptyList()) +
+                SmsNotificationHelper.findActiveNotificationIdsForMessage(appContext, messageId)
+            ).distinct()
+        messageNotifIds.forEach { notifId ->
+            SmsNotificationHelper.cancelNotification(appContext, notifId)
+        }
         if (threadKey != null && smsDao.countVisibleMessagesInThread(threadKey) == 0) {
             smsDao.deleteHiddenReactionsForThread(threadKey)
-            SmsNotificationHelper.cancelNotification(
-                appContext,
-                SmsNotificationHelper.notificationIdForThread(threadKey)
-            )
+            SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
         }
     }
 
@@ -1959,6 +1982,7 @@ class SmsRepository(
     }
 
     suspend fun deleteThreadPermanently(threadKey: String) = withContext(Dispatchers.IO) {
+        val messageIds = smsDao.getMessageIdsForThread(threadKey)
         val sysIds = smsDao.getSystemIdsForThread(threadKey)
         systemSmsHelper.deleteFromSystemProvider(sysIds)
         val mmsIds = smsDao.getSystemMmsIdsForThread(threadKey)
@@ -1966,15 +1990,14 @@ class SmsRepository(
         deleteAttachmentFiles(smsDao.getAttachmentPathsForThread(threadKey))
         smsDao.deleteAttachmentsForThread(threadKey)
         smsDao.deleteThread(threadKey)
-        SmsNotificationHelper.cancelNotification(
-            appContext,
-            SmsNotificationHelper.notificationIdForThread(threadKey)
-        )
+        SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey, messageIds)
     }
 
     suspend fun deleteThreadsPermanently(threadKeys: List<String>) = withContext(Dispatchers.IO) {
         if (threadKeys.isEmpty()) return@withContext
+        val allMessageIds = mutableListOf<Long>()
         for (chunk in threadKeys.chunked(500)) {
+            allMessageIds += smsDao.getMessageIdsForThreads(chunk)
             val sysIds = smsDao.getSystemIdsForThreads(chunk)
             systemSmsHelper.deleteFromSystemProvider(sysIds)
             val mmsIds = smsDao.getSystemMmsIdsForThreads(chunk)
@@ -1983,11 +2006,14 @@ class SmsRepository(
             smsDao.deleteAttachmentsForThreads(chunk)
             smsDao.deleteThreads(chunk)
         }
+        allMessageIds.filter { it > 0L }
+            .map(SmsNotificationHelper::notificationIdForMessage)
+            .distinct()
+            .forEach { notifId ->
+                SmsNotificationHelper.cancelNotification(appContext, notifId)
+            }
         threadKeys.forEach { key ->
-            SmsNotificationHelper.cancelNotification(
-                appContext,
-                SmsNotificationHelper.notificationIdForThread(key)
-            )
+            SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
     }
 
@@ -1997,6 +2023,7 @@ class SmsRepository(
 
     suspend fun deleteAllActiveInCategory(category: SmsCategory): Int = withContext(Dispatchers.IO) {
         val threadKeys = smsDao.getThreadKeysInActiveCategory(category)
+        val messageIds = smsDao.getMessageIdsInActiveCategory(category)
         val sysIds = smsDao.getSystemIdsInActiveCategory(category)
         systemSmsHelper.deleteFromSystemProvider(sysIds)
         val mmsIds = smsDao.getSystemMmsIdsInActiveCategory(category)
@@ -2004,11 +2031,14 @@ class SmsRepository(
         deleteAttachmentFiles(smsDao.getAttachmentPathsInActiveCategory(category))
         smsDao.deleteAttachmentsInActiveCategory(category)
         val deleted = smsDao.deleteActiveMessagesInCategory(category)
+        messageIds.filter { it > 0L }
+            .map(SmsNotificationHelper::notificationIdForMessage)
+            .distinct()
+            .forEach { notifId ->
+                SmsNotificationHelper.cancelNotification(appContext, notifId)
+            }
         threadKeys.forEach { key ->
-            SmsNotificationHelper.cancelNotification(
-                appContext,
-                SmsNotificationHelper.notificationIdForThread(key)
-            )
+            SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
         deleted
     }
@@ -2022,6 +2052,7 @@ class SmsRepository(
         val sysIds = smsDao.getUnreadSystemIdsInActiveCategory(category)
         val mmsIds = smsDao.getUnreadSystemMmsIdsInActiveCategory(category)
         val threadKeys = smsDao.getUnreadThreadKeysInActiveCategory(category)
+        val messageIds = smsDao.getUnreadMessageIdsInActiveCategory(category)
         val markedCount = smsDao.markAllReadInActiveCategory(category)
         if (sysIds.isNotEmpty()) {
             systemSmsHelper.markSystemMessagesRead(sysIds)
@@ -2029,11 +2060,14 @@ class SmsRepository(
         if (mmsIds.isNotEmpty()) {
             systemSmsHelper.markSystemMmsRead(mmsIds)
         }
+        messageIds.filter { it > 0L }
+            .map(SmsNotificationHelper::notificationIdForMessage)
+            .distinct()
+            .forEach { notifId ->
+                SmsNotificationHelper.cancelNotification(appContext, notifId)
+            }
         threadKeys.forEach { key ->
-            SmsNotificationHelper.cancelNotification(
-                appContext,
-                SmsNotificationHelper.notificationIdForThread(key)
-            )
+            SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
         markedCount
     }
