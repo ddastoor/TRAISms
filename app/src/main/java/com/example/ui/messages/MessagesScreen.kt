@@ -131,6 +131,9 @@ internal fun formatInboxAppTitleText(appName: String, rawVersion: String): Strin
     return if (normalizedVersion.isEmpty()) appName else "$appName ($normalizedVersion)"
 }
 
+private fun formatConversationSenderTitle(thread: ThreadSummary): String =
+    thread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
+
 @Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -216,6 +219,7 @@ fun MessagesScreen(
     var isSearchExpanded by rememberSaveable { mutableStateOf(searchQuery.isNotEmpty()) }
     var overflowExpanded by remember { mutableStateOf(false) }
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
+    var pendingSwipeDeleteThread by remember { mutableStateOf<ThreadSummary?>(null) }
     var tabDeleteCountDialog by remember { mutableStateOf<Pair<SmsCategory, Int>?>(null) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
 
@@ -252,7 +256,7 @@ fun MessagesScreen(
     }
 
     fun executeInboxSwipeAction(action: LeftSwipeAction, swiped: ThreadSummary) {
-        val senderTitle = swiped.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(swiped.rawAddress)
+        val senderTitle = formatConversationSenderTitle(swiped)
         when (action) {
             LeftSwipeAction.ARCHIVE -> {
                 onArchiveThread(swiped.threadKey, true)
@@ -264,11 +268,9 @@ fun MessagesScreen(
                 )
             }
             LeftSwipeAction.DELETE -> {
-                onDeleteThread(swiped.threadKey)
-                showReplacingSnackbar(
-                    message = "Deleted conversation with $senderTitle",
-                    duration = SnackbarDuration.Short
-                )
+                if (pendingSwipeDeleteThread == null) {
+                    pendingSwipeDeleteThread = swiped
+                }
             }
             LeftSwipeAction.ASSIGN_CATEGORY -> {
                 moveSheetTarget = swiped
@@ -997,7 +999,7 @@ fun MessagesScreen(
 
     // Swipe Right: Move Sender Category Bottom Sheet
     moveSheetTarget?.let { targetThread ->
-        val senderTitle = targetThread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(targetThread.rawAddress)
+        val senderTitle = formatConversationSenderTitle(targetThread)
         MoveSenderCategoryBottomSheet(
             senderTitle = senderTitle,
             currentCategory = targetThread.category,
@@ -1011,6 +1013,21 @@ fun MessagesScreen(
                     } else {
                         "Moved $senderTitle to ${chosenCat.title}"
                     },
+                    duration = SnackbarDuration.Short
+                )
+            }
+        )
+    }
+
+    pendingSwipeDeleteThread?.let { targetThread ->
+        SwipeDeleteConversationDialog(
+            targetThread = targetThread,
+            onDismiss = { pendingSwipeDeleteThread = null },
+            onConfirmDelete = { threadKey, senderTitle ->
+                pendingSwipeDeleteThread = null
+                onDeleteThread(threadKey)
+                showReplacingSnackbar(
+                    message = "Deleted conversation with $senderTitle",
                     duration = SnackbarDuration.Short
                 )
             }
@@ -1075,4 +1092,59 @@ fun MessagesScreen(
             }
         )
     }
+}
+
+@Composable
+private fun SwipeDeleteConversationDialog(
+    targetThread: ThreadSummary,
+    onDismiss: () -> Unit,
+    onConfirmDelete: (threadKey: String, senderTitle: String) -> Unit
+) {
+    val senderTitle = formatConversationSenderTitle(targetThread)
+    val countSuffix = if (targetThread.messageCount > 0) {
+        " (${targetThread.messageCount} message(s))"
+    } else {
+        ""
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("swipe_delete_confirm_dialog"),
+        icon = {
+            Icon(
+                imageVector = Icons.Outlined.DeleteForever,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+        },
+        title = {
+            Text("Delete conversation?")
+        },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Permanently delete the entire conversation with $senderTitle$countSuffix from both TRAISms and the Android system SMS database? This action cannot be undone."
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirmDelete(targetThread.threadKey, senderTitle) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                modifier = Modifier.testTag("swipe_delete_confirm_button")
+            ) {
+                Text("Delete")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("swipe_delete_cancel_button")
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
 }

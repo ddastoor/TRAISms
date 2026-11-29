@@ -978,7 +978,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
 
-                // 3. Single-thread swipe delete on MMS thread -> removes Room, FakeMmsContentProvider, mms_media file, & notification
+                // 3. Single-thread swipe delete on MMS thread -> prompts confirmation dialog first, then removes Room, FakeMmsContentProvider, mms_media file, & notification
                 app.container.settingsStore.updateSettings { it.copy(leftSwipeAction = LeftSwipeAction.DELETE) }
                 waitForCondition {
                     viewModel.settings.value.leftSwipeAction == LeftSwipeAction.DELETE
@@ -988,7 +988,17 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 }
                 val mmsNotifId = SmsNotificationHelper.notificationIdForMessage(mmsMsg.id)
                 assertNotNull(shadowNotif.getNotification(mmsNotifId))
+                ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9900112233").performTouchInput { swipeLeft() }
+                val swipeDelDlg = awaitLatestShadowDialog()
+                assertNotNull(findDialogNodeByTag(swipeDelDlg, "swipe_delete_confirm_dialog"))
+                assertNotNull(findDialogNodeByTag(swipeDelDlg, "swipe_delete_cancel_button"))
+                assertTrue(dao.getMessagesInThreadSnapshot("NUM_9900112233").isNotEmpty())
+                assertTrue(File(mmsAttPath).exists())
+                assertEquals(1, mmsProvider.rowCount())
+                assertNotNull(shadowNotif.getNotification(mmsNotifId))
+                clickDialogNodeByTag(host, swipeDelDlg, "swipe_delete_confirm_button")
+                awaitDialogDismissed(swipeDelDlg)
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9900112233").isEmpty()
                 }
