@@ -1871,7 +1871,6 @@ class SmsRepository(
                 smsDao.updateDeliveryStatus(mmsMsg.id, "NONE")
             }
         }
-        smsDao.markThreadRead(threadKey)
         val systemIds = smsDao.getSystemIdsForThread(threadKey)
         systemSmsHelper.markSystemMessagesRead(systemIds)
         val mmsIds = smsDao.getSystemMmsIdsForThread(threadKey)
@@ -1884,6 +1883,7 @@ class SmsRepository(
         notifIdsToCancel.forEach { notifId ->
             SmsNotificationHelper.cancelNotification(appContext, notifId)
         }
+        smsDao.markThreadRead(threadKey)
     }
 
     suspend fun archiveNotificationMessage(
@@ -1936,7 +1936,8 @@ class SmsRepository(
     }
 
     suspend fun deleteSingleMessage(messageId: Long) = withContext(Dispatchers.IO) {
-        val threadKey = smsDao.getThreadKeyForMessage(messageId)
+        val msg = smsDao.getMessageById(messageId)
+        val threadKey = msg?.threadKey ?: smsDao.getThreadKeyForMessage(messageId)
         val sysId = smsDao.getSystemIdForMessage(messageId)
         if (sysId != null) {
             systemSmsHelper.deleteFromSystemProvider(listOf(sysId))
@@ -1949,7 +1950,6 @@ class SmsRepository(
             att.localFilePath?.let { path -> runCatching { File(path).delete() } }
         }
         smsDao.deleteAttachmentsForMessage(messageId)
-        smsDao.deleteMessageById(messageId)
         val messageNotifIds = (
             (if (messageId > 0L) listOf(SmsNotificationHelper.notificationIdForMessage(messageId)) else emptyList()) +
                 SmsNotificationHelper.findActiveNotificationIdsForMessage(appContext, messageId)
@@ -1957,6 +1957,11 @@ class SmsRepository(
         messageNotifIds.forEach { notifId ->
             SmsNotificationHelper.cancelNotification(appContext, notifId)
         }
+        if (msg != null && !msg.isHiddenReaction && threadKey != null && smsDao.countVisibleMessagesInThread(threadKey) <= 1) {
+            smsDao.deleteHiddenReactionsForThread(threadKey)
+            SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
+        }
+        smsDao.deleteMessageById(messageId)
         if (threadKey != null && smsDao.countVisibleMessagesInThread(threadKey) == 0) {
             smsDao.deleteHiddenReactionsForThread(threadKey)
             SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
@@ -1989,23 +1994,13 @@ class SmsRepository(
         systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
         deleteAttachmentFiles(smsDao.getAttachmentPathsForThread(threadKey))
         smsDao.deleteAttachmentsForThread(threadKey)
-        smsDao.deleteThread(threadKey)
         SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey, messageIds)
+        smsDao.deleteThread(threadKey)
     }
 
     suspend fun deleteThreadsPermanently(threadKeys: List<String>) = withContext(Dispatchers.IO) {
         if (threadKeys.isEmpty()) return@withContext
-        val allMessageIds = mutableListOf<Long>()
-        for (chunk in threadKeys.chunked(500)) {
-            allMessageIds += smsDao.getMessageIdsForThreads(chunk)
-            val sysIds = smsDao.getSystemIdsForThreads(chunk)
-            systemSmsHelper.deleteFromSystemProvider(sysIds)
-            val mmsIds = smsDao.getSystemMmsIdsForThreads(chunk)
-            systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
-            deleteAttachmentFiles(smsDao.getAttachmentPathsForThreads(chunk))
-            smsDao.deleteAttachmentsForThreads(chunk)
-            smsDao.deleteThreads(chunk)
-        }
+        val allMessageIds = smsDao.getMessageIdsForThreads(threadKeys)
         allMessageIds.filter { it > 0L }
             .map(SmsNotificationHelper::notificationIdForMessage)
             .distinct()
@@ -2014,6 +2009,15 @@ class SmsRepository(
             }
         threadKeys.forEach { key ->
             SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
+        }
+        for (chunk in threadKeys.chunked(500)) {
+            val sysIds = smsDao.getSystemIdsForThreads(chunk)
+            systemSmsHelper.deleteFromSystemProvider(sysIds)
+            val mmsIds = smsDao.getSystemMmsIdsForThreads(chunk)
+            systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
+            deleteAttachmentFiles(smsDao.getAttachmentPathsForThreads(chunk))
+            smsDao.deleteAttachmentsForThreads(chunk)
+            smsDao.deleteThreads(chunk)
         }
     }
 
@@ -2030,7 +2034,6 @@ class SmsRepository(
         systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
         deleteAttachmentFiles(smsDao.getAttachmentPathsInActiveCategory(category))
         smsDao.deleteAttachmentsInActiveCategory(category)
-        val deleted = smsDao.deleteActiveMessagesInCategory(category)
         messageIds.filter { it > 0L }
             .map(SmsNotificationHelper::notificationIdForMessage)
             .distinct()
@@ -2040,7 +2043,7 @@ class SmsRepository(
         threadKeys.forEach { key ->
             SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
-        deleted
+        smsDao.deleteActiveMessagesInCategory(category)
     }
 
     /**
@@ -2053,7 +2056,6 @@ class SmsRepository(
         val mmsIds = smsDao.getUnreadSystemMmsIdsInActiveCategory(category)
         val threadKeys = smsDao.getUnreadThreadKeysInActiveCategory(category)
         val messageIds = smsDao.getUnreadMessageIdsInActiveCategory(category)
-        val markedCount = smsDao.markAllReadInActiveCategory(category)
         if (sysIds.isNotEmpty()) {
             systemSmsHelper.markSystemMessagesRead(sysIds)
         }
@@ -2069,7 +2071,7 @@ class SmsRepository(
         threadKeys.forEach { key ->
             SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
-        markedCount
+        smsDao.markAllReadInActiveCategory(category)
     }
 
     /**
@@ -2114,8 +2116,8 @@ class SmsRepository(
         runCatching { systemSmsHelper.getMmsPduCacheDir().deleteRecursively() }
         runCatching { systemSmsHelper.getMmsShareDir().deleteRecursively() }
         smsDao.deleteAllAttachments()
-        smsDao.deleteAllMessages()
         appContext.getSystemService(NotificationManager::class.java)?.cancelAll()
+        smsDao.deleteAllMessages()
     }
 
     /**

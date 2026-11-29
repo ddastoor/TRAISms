@@ -1,4 +1,4 @@
-# TRAISms v1.0.20 — Category Pane Swipe-Delete Confirmation Dialog
+# TRAISms v1.0.21 — Category Pane Swipe-Delete Confirmation Dialog & Notification Sync Ordering
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.20-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.21-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.20-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.21-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,12 +44,13 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.20
+## What's New in v1.0.21
 
 - **Swipe-Delete Confirmation Dialog in Category Pane (`MessagesScreen`):**
   - Swiping to delete an entire conversation row in the category pane (`EndToStart` or `StartToEnd` whenever configured to `SwipeAction.DELETE`, across all category tabs, unread-filtered lists, and search results) now snaps the row cleanly back to settled state and opens a Material 3 confirmation dialog (`SwipeDeleteConversationDialog`, `swipe_delete_confirm_dialog`) displaying the sender name and message count before deleting.
   - Cancelling (`swipe_delete_cancel_button`) or dismissing the dialog leaves all messages untouched across Room, the system SMS/MMS provider, attachments, and notifications, while confirming (`swipe_delete_confirm_button`) permanently deletes the entire conversation and shows `"Deleted conversation with <sender>"`.
   - Non-delete swipes (`ARCHIVE` + `"Undo"` snackbar, `ASSIGN_CATEGORY`) continue executing immediately without confirmation.
+  - Updated `SmsRepository` delete and mark-read operations (`markThreadAsRead`, `deleteSingleMessage`, `deleteThreadPermanently`, `deleteThreadsPermanently`, `deleteAllActiveInCategory`, `markAllActiveInCategoryAsRead`, and `deleteAllMessagesInApp`) to cancel notifications deterministically before final Room database commits.
   - Added checked-in regression suites `SwipeDeleteConfirmationRobolectricTest` and `test_swipe_delete_confirmation_spec.py` alongside aligned swipe-delete checks in `IndependentSwipeActionsRobolectricTest` and `TraiSimulationAndFullFeaturesRobolectricTest`.
 
 ### Previous Highlights (v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
