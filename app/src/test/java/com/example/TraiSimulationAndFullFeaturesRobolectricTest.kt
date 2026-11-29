@@ -524,6 +524,9 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 }
                 composeTestRule.onNodeWithText("Undo").performClick()
                 waitForCondition { !dao.isThreadCurrentlyArchived("VM_HDFCBK_T") }
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("thread_row_VM_HDFCBK_T").fetchSemanticsNodes().isNotEmpty()
+                }
 
                 // 4. Move Category via swipeRight with Always Apply rule ON
                 composeTestRule.onNodeWithTag("thread_row_VM_HDFCBK_T").performTouchInput { swipeRight() }

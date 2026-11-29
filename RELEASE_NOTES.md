@@ -1,4 +1,4 @@
-# TRAISms v1.0.16 — Incoming SMS/MMS Reception, Companion Permissions & Cohort Hardening
+# TRAISms v1.0.17 — Incoming SMS/MMS Reception, Companion Permissions & Cohort Hardening
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.16-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.17-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.16-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.17-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,7 +44,7 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.16
+## What's New in v1.0.17
 
 - **Non-Default & Default Incoming SMS/MMS Reception (`SMS_RECEIVED` / `WAP_PUSH_RECEIVED` + `ROLE_SMS`):**
   - Added permission-protected (`BROADCAST_SMS` / `BROADCAST_WAP_PUSH`) `SMS_RECEIVED` and `WAP_PUSH_RECEIVED` fallback intent filters in `AndroidManifest.xml` alongside `SMS_DELIVER` / `WAP_PUSH_DELIVER` (plus `Intent.ACTION_VIEW` for messaging URIs), processing fallback broadcasts cleanly when `!isDefaultSmsApp()` with zero double-delivery when `TRAISms` is the Default SMS App.
