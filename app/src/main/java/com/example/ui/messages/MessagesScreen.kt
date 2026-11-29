@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
@@ -43,9 +44,11 @@ import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -172,6 +175,8 @@ fun MessagesScreen(
     showUnreadOnly: Boolean = true,
     onToggleCategoryUnreadOnly: (SmsCategory, Boolean) -> Unit = { _, _ -> },
     onMarkAllReadInCurrentTab: (SmsCategory, (Int) -> Unit) -> Unit = { _, onDone -> onDone(0) },
+    onOpenStarredVault: () -> Unit = {},
+    onTogglePinThread: (String) -> Unit = {},
     appVersion: String = BuildConfig.VERSION_NAME
 ) {
     val context = LocalContext.current
@@ -219,6 +224,7 @@ fun MessagesScreen(
     var isSearchExpanded by rememberSaveable { mutableStateOf(searchQuery.isNotEmpty()) }
     var overflowExpanded by remember { mutableStateOf(false) }
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
+    var pinContextThreadKey by remember { mutableStateOf<String?>(null) }
     var pendingSwipeDeleteThread by remember { mutableStateOf<ThreadSummary?>(null) }
     var tabDeleteCountDialog by remember { mutableStateOf<Pair<SmsCategory, Int>?>(null) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
@@ -346,6 +352,17 @@ fun MessagesScreen(
                                 expanded = overflowExpanded,
                                 onDismissRequest = { overflowExpanded = false }
                             ) {
+                                DropdownMenuItem(
+                                    text = { Text("Starred Vault") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.StarOutline, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        onOpenStarredVault()
+                                    },
+                                    modifier = Modifier.testTag("menu_starred_vault")
+                                )
                                 DropdownMenuItem(
                                     text = { Text("Sync Device SMS Inbox") },
                                     leadingIcon = {
@@ -939,27 +956,56 @@ fun MessagesScreen(
                         items = displayedThreads,
                         key = { "${it.category.name}_${it.threadKey}" }
                     ) { thread ->
-                        ThreadRowItem(
-                            thread = thread,
-                            isArchiveScreen = false,
-                            leftSwipeAction = leftSwipeAction,
-                            rightSwipeAction = rightSwipeAction,
-                            showCategoryPill = searchQuery.isNotBlank(),
-                            onClick = { onOpenThread(thread.threadKey) },
-                            onCopyOtp = { code ->
-                                copyOtpToClipboard(context, code)
-                                showReplacingSnackbar(
-                                    message = context.getString(R.string.otp_copied_toast, code),
-                                    duration = SnackbarDuration.Short
+                        Box {
+                            ThreadRowItem(
+                                thread = thread,
+                                isArchiveScreen = false,
+                                leftSwipeAction = leftSwipeAction,
+                                rightSwipeAction = rightSwipeAction,
+                                showCategoryPill = searchQuery.isNotBlank(),
+                                onClick = { onOpenThread(thread.threadKey) },
+                                onLongClick = { pinContextThreadKey = thread.threadKey },
+                                onCopyOtp = { code ->
+                                    copyOtpToClipboard(context, code)
+                                    showReplacingSnackbar(
+                                        message = context.getString(R.string.otp_copied_toast, code),
+                                        duration = SnackbarDuration.Short
+                                    )
+                                },
+                                onSwipeLeftAction = { swiped ->
+                                    executeInboxSwipeAction(leftSwipeAction, swiped)
+                                },
+                                onSwipeRightAction = { swiped ->
+                                    executeInboxSwipeAction(rightSwipeAction, swiped)
+                                },
+                                onSmartActionFeedback = { feedback ->
+                                    showReplacingSnackbar(message = feedback, duration = SnackbarDuration.Short)
+                                }
+                            )
+                            DropdownMenu(
+                                expanded = pinContextThreadKey == thread.threadKey,
+                                onDismissRequest = { pinContextThreadKey = null }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (thread.isPinned) "Unpin conversation" else "Pin conversation"
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (thread.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        pinContextThreadKey = null
+                                        onTogglePinThread(thread.threadKey)
+                                    },
+                                    modifier = Modifier.testTag("thread_pin_action_${thread.threadKey}")
                                 )
-                            },
-                            onSwipeLeftAction = { swiped ->
-                                executeInboxSwipeAction(leftSwipeAction, swiped)
-                            },
-                            onSwipeRightAction = { swiped ->
-                                executeInboxSwipeAction(rightSwipeAction, swiped)
                             }
-                        )
+                        }
                         HorizontalDivider(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
                             modifier = Modifier.padding(start = 73.dp, end = 16.dp)

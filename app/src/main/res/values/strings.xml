@@ -35,6 +35,8 @@
     <string name="notif_action_archive">Archive</string>
     <string name="notif_action_assign_category">Assign Category</string>
     <string name="notif_action_delete">Delete</string>
+    <string name="notif_action_reply">Reply</string>
+    <string name="starred_vault_title">Starred Vault</string>
     <string name="empty_category_title">No %1$s messages</string>
     <string name="empty_category_subtitle">Incoming and imported messages matching %1$s rules appear here automatically.</string>
     <string name="show_unread_toggle_label">Show unread</string>

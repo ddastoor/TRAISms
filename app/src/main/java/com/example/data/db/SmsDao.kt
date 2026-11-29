@@ -30,7 +30,8 @@ interface SmsDao {
             m.deliveryStatus AS deliveryStatus,
             EXISTS(SELECT 1 FROM mms_attachments att WHERE att.messageId = m.id) AS hasAttachments,
             m.mmsSubject AS mmsSubject,
-            m.groupRecipientsJson AS groupRecipientsJson
+            m.groupRecipientsJson AS groupRecipientsJson,
+            0 AS isPinned
         FROM sms_messages m
         INNER JOIN (
             SELECT 
@@ -75,7 +76,8 @@ interface SmsDao {
             m.deliveryStatus AS deliveryStatus,
             EXISTS(SELECT 1 FROM mms_attachments att WHERE att.messageId = m.id) AS hasAttachments,
             m.mmsSubject AS mmsSubject,
-            m.groupRecipientsJson AS groupRecipientsJson
+            m.groupRecipientsJson AS groupRecipientsJson,
+            0 AS isPinned
         FROM sms_messages m
         INNER JOIN (
             SELECT 
@@ -122,7 +124,8 @@ interface SmsDao {
             m.deliveryStatus AS deliveryStatus,
             EXISTS(SELECT 1 FROM mms_attachments att WHERE att.messageId = m.id) AS hasAttachments,
             m.mmsSubject AS mmsSubject,
-            m.groupRecipientsJson AS groupRecipientsJson
+            m.groupRecipientsJson AS groupRecipientsJson,
+            0 AS isPinned
         FROM sms_messages m
         INNER JOIN (
             SELECT 
@@ -181,7 +184,8 @@ interface SmsDao {
             m.deliveryStatus AS deliveryStatus,
             EXISTS(SELECT 1 FROM mms_attachments att WHERE att.messageId = m.id) AS hasAttachments,
             m.mmsSubject AS mmsSubject,
-            m.groupRecipientsJson AS groupRecipientsJson
+            m.groupRecipientsJson AS groupRecipientsJson,
+            0 AS isPinned
         FROM sms_messages m
         INNER JOIN (
             SELECT 
@@ -656,6 +660,33 @@ interface SmsDao {
 
     @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isRead = 0 AND isIncoming = 1 AND isHiddenReaction = 0")
     suspend fun getUnreadMessageIdsInActiveCategory(category: SmsCategory): List<Long>
+
+    @Query("SELECT id FROM sms_messages WHERE category = 'PROMOTIONAL' AND isArchived = 0 AND timestampMillis < :cutoffMillis")
+    suspend fun getExpiredPromotionalMessageIds(cutoffMillis: Long): List<Long>
+
+    @Query("SELECT id FROM sms_messages WHERE category = 'OTP' AND isArchived = 0 AND timestampMillis < :cutoffMillis")
+    suspend fun getExpiredOtpMessageIds(cutoffMillis: Long): List<Long>
+
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0")
+    suspend fun getActiveMessageIdsByCategory(category: SmsCategory): List<Long>
+
+    @Query("SELECT systemSmsId FROM sms_messages WHERE id IN (:ids) AND systemSmsId IS NOT NULL")
+    suspend fun getSystemSmsIdsForMessageIds(ids: List<Long>): List<Long>
+
+    @Query("SELECT systemMmsId FROM sms_messages WHERE id IN (:ids) AND systemMmsId IS NOT NULL")
+    suspend fun getSystemMmsIdsForMessageIds(ids: List<Long>): List<Long>
+
+    @Query("SELECT localFilePath FROM mms_attachments WHERE localFilePath IS NOT NULL AND localFilePath != '' AND messageId IN (:messageIds)")
+    suspend fun getAttachmentPathsForMessageIds(messageIds: List<Long>): List<String>
+
+    @Query("DELETE FROM mms_attachments WHERE messageId IN (:messageIds)")
+    suspend fun deleteAttachmentsForMessageIds(messageIds: List<Long>): Int
+
+    @Query("DELETE FROM sms_messages WHERE id IN (:ids)")
+    suspend fun deleteMessagesByIds(ids: List<Long>): Int
+
+    @Query("SELECT * FROM sms_messages WHERE id IN (:ids) ORDER BY timestampMillis DESC")
+    suspend fun getMessagesByIds(ids: List<Long>): List<SmsMessageEntity>
 
     @Query("DELETE FROM sms_messages")
     suspend fun deleteAllMessages()

@@ -47,11 +47,33 @@ data class BackupSenderRuleRecord(
 )
 
 @Serializable
+data class StarredBackupFingerprint(
+    val threadKey: String,
+    val timestampMillis: Long,
+    val bodyHash: String,
+    val starredAtMillis: Long
+)
+
+@Serializable
+data class ScheduledBackupRecord(
+    val threadKey: String,
+    val recipientsJson: String,
+    val body: String,
+    val subscriptionId: Int = -1,
+    val scheduledAtMillis: Long,
+    val status: String,
+    val createdAtMillis: Long
+)
+
+@Serializable
 data class EncryptedBackupPayload(
     val formatVersion: Int = 1,
     val createdAtMillis: Long,
     val messages: List<BackupMessageRecord>,
-    val senderRules: List<BackupSenderRuleRecord>
+    val senderRules: List<BackupSenderRuleRecord>,
+    val pinnedThreadKeys: List<String> = emptyList(),
+    val starredMessageFingerprints: List<StarredBackupFingerprint> = emptyList(),
+    val scheduledMessages: List<ScheduledBackupRecord> = emptyList()
 )
 
 /**

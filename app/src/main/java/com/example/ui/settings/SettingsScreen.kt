@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
@@ -80,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.crypto.AppSettings
+import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.SmsFontSize
@@ -116,7 +118,9 @@ fun SettingsScreen(
     onUpdateOtpAutoDelete: (Int) -> Unit = {},
     onUpdateRcsChatsEnabled: (Boolean) -> Unit = {},
     onUpdateAutoDownloadMms: (Boolean) -> Unit = {},
-    onUpdateSendReadReceipts: (Boolean) -> Unit = {}
+    onUpdateSendReadReceipts: (Boolean) -> Unit = {},
+    themeMode: AppThemeMode = settings.themeMode,
+    onUpdateThemeMode: (AppThemeMode) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -182,7 +186,7 @@ fun SettingsScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 TopAppBar(
@@ -221,12 +225,12 @@ fun SettingsScreen(
                 // 1. DEFAULT SMS STATUS CARD
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDefaultSmsApp) EmeraldTertiaryContainer
+                        containerColor = if (isDefaultSmsApp) MaterialTheme.colorScheme.tertiaryContainer
                         else MaterialTheme.colorScheme.surfaceContainerLow
                     ),
                     border = BorderStroke(
                         1.dp,
-                        if (isDefaultSmsApp) EmeraldTertiary.copy(alpha = 0.4f)
+                        if (isDefaultSmsApp) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f)
                         else MaterialTheme.colorScheme.outlineVariant
                     ),
                     shape = RoundedCornerShape(16.dp),
@@ -367,6 +371,28 @@ fun SettingsScreen(
                                 .padding(12.dp)
                                 .testTag("sms_font_preview_text")
                         )
+                    }
+                }
+
+                // THEME & OLED BLACK APPEARANCE CARD
+                SettingsGroupCard(
+                    icon = Icons.Outlined.Palette,
+                    title = "Appearance & Theme",
+                    subtitle = "Choose Light, standard Dark, System-adaptive, or pure #000000 OLED Black.",
+                    modifier = Modifier.testTag("settings_theme_mode_card")
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AppThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = themeMode == mode,
+                                onClick = { onUpdateThemeMode(mode) },
+                                label = { Text(mode.label) },
+                                modifier = Modifier.testTag("theme_option_${mode.name.lowercase()}")
+                            )
+                        }
                     }
                 }
 

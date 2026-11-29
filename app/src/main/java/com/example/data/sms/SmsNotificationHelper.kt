@@ -12,10 +12,13 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.db.SmsCategory
+import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.domain.classifier.SenderAddressType
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -75,7 +78,8 @@ class SmsNotificationHelper(private val context: Context) {
         category: SmsCategory,
         extractedOtp: String?,
         redactPreviewForAppLock: Boolean,
-        timestampMillis: Long = System.currentTimeMillis()
+        timestampMillis: Long = System.currentTimeMillis(),
+        subscriptionId: Int = -1
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -186,6 +190,43 @@ class SmsNotificationHelper(private val context: Context) {
                 deleteIntent,
                 pendingIntentFlags
             )
+
+            // Slot 5: Inline Reply (Personal & full numeric phone threads when unlocked and non-OTP/non-RBM/non-group)
+            val canInlineReply = isInlineReplyEligible(
+                rawAddress = rawAddress,
+                category = category,
+                actionableOtp = actionableOtp,
+                redactPreviewForAppLock = redactPreviewForAppLock
+            )
+            val replyAction = if (canInlineReply) {
+                val replyIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
+                    action = ACTION_INLINE_REPLY
+                    putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                    putExtra(EXTRA_MESSAGE_ID, messageId)
+                    putExtra(EXTRA_THREAD_KEY, threadKey)
+                    putExtra(EXTRA_RAW_ADDRESS, rawAddress)
+                    putExtra(EXTRA_SUBSCRIPTION_ID, subscriptionId)
+                }
+                val replyPendingIntent = PendingIntent.getBroadcast(
+                    appContext,
+                    requestCodeForSlot(notificationId, SLOT_INLINE_REPLY),
+                    replyIntent,
+                    pendingIntentFlags
+                )
+                val remoteInput = RemoteInput.Builder(KEY_TEXT_REPLY)
+                    .setLabel(appContext.getString(R.string.notif_action_reply))
+                    .build()
+                NotificationCompat.Action.Builder(
+                    0,
+                    appContext.getString(R.string.notif_action_reply),
+                    replyPendingIntent
+                )
+                    .addRemoteInput(remoteInput)
+                    .setAllowGeneratedReplies(false)
+                    .build()
+            } else {
+                null
+            }
 
             val displayTitle = if (redactPreviewForAppLock) {
                 "New ${category.title} SMS"
@@ -300,6 +341,8 @@ class SmsNotificationHelper(private val context: Context) {
                 }.getOrElse {
                     applyStandardActions(newBaseBuilder())
                 }
+            } else if (replyAction != null) {
+                applyStandardActions(newBaseBuilder().addAction(replyAction))
             } else {
                 applyStandardActions(newBaseBuilder())
             }
@@ -319,6 +362,8 @@ class SmsNotificationHelper(private val context: Context) {
         const val ACTION_ARCHIVE = "com.traisms.app.action.NOTIF_ARCHIVE"
         const val ACTION_DELETE = "com.traisms.app.action.NOTIF_DELETE"
         const val ACTION_ASSIGN_CATEGORY = "com.traisms.app.action.NOTIF_ASSIGN_CATEGORY"
+        const val ACTION_INLINE_REPLY = "com.example.action.NOTIFICATION_INLINE_REPLY"
+        const val KEY_TEXT_REPLY = "key_text_reply"
 
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
         const val EXTRA_MESSAGE_ID = "extra_message_id"
@@ -327,10 +372,27 @@ class SmsNotificationHelper(private val context: Context) {
         const val EXTRA_SENDER_TITLE = "extra_sender_title"
         const val EXTRA_CURRENT_CATEGORY = "extra_current_category"
         const val EXTRA_OTP_CODE = "extra_otp_code"
+        const val EXTRA_SUBSCRIPTION_ID = "extra_subscription_id"
+
+        private const val SLOT_INLINE_REPLY = 5
 
         const val GROUP_KEY_PREFIX = "traisms_msg_"
         private const val MESSAGE_NOTIF_ID_SPAN = 268_435_455L
         private val syntheticNotificationSeq = AtomicInteger(0)
+
+        internal fun isInlineReplyEligible(
+            rawAddress: String,
+            category: SmsCategory,
+            actionableOtp: String?,
+            redactPreviewForAppLock: Boolean
+        ): Boolean {
+            if (redactPreviewForAppLock || actionableOtp != null) return false
+            if (PhoneAndSenderNormalizer.isRbmAgentAddress(rawAddress)) return false
+            if (PhoneAndSenderNormalizer.isPlaceholderSender(rawAddress)) return false
+            if (rawAddress.startsWith("GRP_")) return false
+            return category == SmsCategory.PERSONAL ||
+                PhoneAndSenderNormalizer.classifySenderType(rawAddress) == SenderAddressType.FULL_NUMERIC_PHONE
+        }
 
         fun notificationIdForMessage(messageId: Long): Int =
             if (messageId > 0L) {

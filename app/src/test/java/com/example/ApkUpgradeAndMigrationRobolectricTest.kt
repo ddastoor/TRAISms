@@ -184,10 +184,10 @@ class ApkUpgradeAndMigrationRobolectricTest {
             }
             v1Helper.close()
 
-            // 2. Open with Room v2 + MIGRATION_1_2 (validates full entity & index schema)
+            // 2. Open with Room v3 + MIGRATION_1_2, MIGRATION_2_3 (validates full entity & index schema)
             val v2Db = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
                 .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-                .addMigrations(TraiSmsDatabase.MIGRATION_1_2)
+                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3)
                 .allowMainThreadQueries()
                 .build()
             try {
@@ -244,7 +244,7 @@ class ApkUpgradeAndMigrationRobolectricTest {
             // 4. Reopen a second time simulating subsequent app upgrade / restart
             val reopenedDb = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
                 .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-                .addMigrations(TraiSmsDatabase.MIGRATION_1_2)
+                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3)
                 .allowMainThreadQueries()
                 .build()
             try {
@@ -258,6 +258,136 @@ class ApkUpgradeAndMigrationRobolectricTest {
                 assertEquals("ticket.jpg", threadWithAtts.single().attachments.single().fileName)
             } finally {
                 reopenedDb.close()
+            }
+        }
+    }
+
+    @Test
+    fun `Room MIGRATION_2_3 upgrades populated v2 vault to v3 with zero data loss and working v3 DAOs`() {
+        runBlocking {
+            val dbDir = createIsolatedDir("trai_v2_to_v3_db")
+            val dbPath = File(dbDir, "v2_upgrade.db").absolutePath
+
+            val v2Helper = FrameworkSQLiteOpenHelperFactory().create(
+                SupportSQLiteOpenHelper.Configuration.builder(context)
+                    .name(dbPath)
+                    .callback(object : SupportSQLiteOpenHelper.Callback(2) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            db.execSQL(
+                                """
+                                CREATE TABLE IF NOT EXISTS `sms_messages` (
+                                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                    `systemSmsId` INTEGER,
+                                    `threadKey` TEXT NOT NULL,
+                                    `rawAddress` TEXT NOT NULL,
+                                    `contactName` TEXT,
+                                    `body` TEXT NOT NULL,
+                                    `bodySha256` TEXT NOT NULL,
+                                    `timestampMillis` INTEGER NOT NULL,
+                                    `isIncoming` INTEGER NOT NULL,
+                                    `isRead` INTEGER NOT NULL,
+                                    `isArchived` INTEGER NOT NULL,
+                                    `category` TEXT NOT NULL,
+                                    `extractedOtp` TEXT,
+                                    `confidenceScore` REAL NOT NULL,
+                                    `classificationSource` TEXT NOT NULL,
+                                    `transportType` TEXT NOT NULL,
+                                    `deliveryStatus` TEXT NOT NULL,
+                                    `systemMmsId` INTEGER,
+                                    `mmsSubject` TEXT,
+                                    `mmsContentLocation` TEXT,
+                                    `mmsTransactionId` TEXT,
+                                    `mmsSizeBytes` INTEGER NOT NULL,
+                                    `groupRecipientsJson` TEXT,
+                                    `replyToMessageId` INTEGER,
+                                    `replyToSender` TEXT,
+                                    `replyToSnippet` TEXT,
+                                    `reactionsJson` TEXT,
+                                    `isHiddenReaction` INTEGER NOT NULL
+                                )
+                                """.trimIndent()
+                            )
+                            db.execSQL("CREATE INDEX IF NOT EXISTS `index_sms_messages_threadKey_isArchived_timestampMillis` ON `sms_messages` (`threadKey`, `isArchived`, `timestampMillis`)")
+                            db.execSQL("CREATE INDEX IF NOT EXISTS `index_sms_messages_category_isArchived_timestampMillis` ON `sms_messages` (`category`, `isArchived`, `timestampMillis`)")
+                            db.execSQL("CREATE INDEX IF NOT EXISTS `index_sms_messages_systemSmsId` ON `sms_messages` (`systemSmsId`)")
+                            db.execSQL("CREATE INDEX IF NOT EXISTS `index_sms_messages_threadKey_timestampMillis_bodySha256` ON `sms_messages` (`threadKey`, `timestampMillis`, `bodySha256`)")
+                            db.execSQL(
+                                """
+                                CREATE TABLE IF NOT EXISTS `sender_category_rules` (
+                                    `normalizedSender` TEXT NOT NULL,
+                                    `displaySender` TEXT NOT NULL,
+                                    `category` TEXT NOT NULL,
+                                    `updatedAtMillis` INTEGER NOT NULL,
+                                    PRIMARY KEY(`normalizedSender`)
+                                )
+                                """.trimIndent()
+                            )
+                            db.execSQL(
+                                """
+                                CREATE TABLE IF NOT EXISTS `mms_attachments` (
+                                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                    `messageId` INTEGER NOT NULL,
+                                    `partIndex` INTEGER NOT NULL,
+                                    `contentType` TEXT NOT NULL,
+                                    `fileName` TEXT,
+                                    `localFilePath` TEXT,
+                                    `contentId` TEXT,
+                                    `sizeBytes` INTEGER NOT NULL,
+                                    `textContent` TEXT
+                                )
+                                """.trimIndent()
+                            )
+                            db.execSQL("CREATE INDEX IF NOT EXISTS `index_mms_attachments_messageId` ON `mms_attachments` (`messageId`)")
+                        }
+
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                    })
+                    .build()
+            )
+            v2Helper.writableDatabase.use { db ->
+                db.execSQL(
+                    """
+                    INSERT INTO sms_messages (
+                        id, systemSmsId, threadKey, rawAddress, contactName, body, bodySha256,
+                        timestampMillis, isIncoming, isRead, isArchived, category, extractedOtp,
+                        confidenceScore, classificationSource, transportType, deliveryStatus, mmsSizeBytes, isHiddenReaction
+                    ) VALUES (
+                        55, 500, 'NUM_9820112233', '+919820112233', 'Alice', 'Keep me safe', 'hash55',
+                        1700000010000, 1, 1, 0, 'PERSONAL', NULL, 1.0, 'SAVED_CONTACT', 'SMS', 'NONE', 0, 0
+                    )
+                    """.trimIndent()
+                )
+            }
+            v2Helper.close()
+
+            val v3Db = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
+                .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
+                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3)
+                .allowMainThreadQueries()
+                .build()
+            try {
+                val msgs = v3Db.smsDao().getAllMessagesSnapshot()
+                assertEquals(1, msgs.size)
+                assertEquals("Keep me safe", msgs.single().body)
+
+                v3Db.pinnedThreadDao().pinThread(com.example.data.db.PinnedThreadEntity("NUM_9820112233", 1700000020000L))
+                assertTrue(v3Db.pinnedThreadDao().isPinned("NUM_9820112233"))
+
+                v3Db.starredMessageDao().starMessage(com.example.data.db.StarredMessageEntity(55L, "NUM_9820112233", 1700000020000L))
+                assertTrue(v3Db.starredMessageDao().isStarred(55L))
+
+                val schId = v3Db.scheduledSmsDao().insert(
+                    com.example.data.db.ScheduledSmsEntity(
+                        threadKey = "NUM_9820112233",
+                        recipientsJson = "[\"+919820112233\"]",
+                        body = "Later",
+                        scheduledAtMillis = 1800000000000L
+                    )
+                )
+                assertTrue(schId > 0L)
+                assertEquals(1, v3Db.scheduledSmsDao().getAllPending().size)
+            } finally {
+                v3Db.close()
             }
         }
     }
@@ -489,7 +619,7 @@ class ApkUpgradeAndMigrationRobolectricTest {
             val dbPath = File(dbDir, "restored.db").absolutePath
             val db = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
                 .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-                .addMigrations(TraiSmsDatabase.MIGRATION_1_2)
+                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3)
                 .allowMainThreadQueries()
                 .build()
             try {

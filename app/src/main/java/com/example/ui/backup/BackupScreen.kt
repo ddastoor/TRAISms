@@ -187,8 +187,8 @@ fun BackupScreen(
             ) {
                 // Offline SAF Security Banner
                 Surface(
-                    color = EmeraldTertiaryContainer,
-                    contentColor = EmeraldTertiary,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {

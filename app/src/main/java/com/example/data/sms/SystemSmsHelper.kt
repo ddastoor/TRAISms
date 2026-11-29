@@ -1267,7 +1267,8 @@ class SystemSmsHelper(private val context: Context) {
         body: String,
         timestampMillis: Long,
         isIncoming: Boolean,
-        isRead: Boolean
+        isRead: Boolean,
+        subscriptionId: Int = -1
     ): Long? {
         if (!isDefaultSmsApp()) return null
         return runCatching {
@@ -1278,6 +1279,9 @@ class SystemSmsHelper(private val context: Context) {
                 put(Telephony.Sms.DATE, timestampMillis)
                 if (isIncoming) {
                     runCatching { put(Telephony.Sms.DATE_SENT, timestampMillis) }
+                }
+                if (subscriptionId >= 0) {
+                    runCatching { put("sub_id", subscriptionId) }
                 }
                 put(Telephony.Sms.READ, if (isRead) 1 else 0)
                 put(Telephony.Sms.SEEN, 1)
@@ -1447,13 +1451,14 @@ class SystemSmsHelper(private val context: Context) {
         destinationAddress: String,
         messageText: String,
         messageId: Long = -1L,
-        requestDeliveryReport: Boolean = true
+        requestDeliveryReport: Boolean = true,
+        subscriptionId: Int = -1
     ): Result<Unit> {
         if (!hasSendSmsPermission()) {
             return Result.failure(SecurityException("SEND_SMS permission or Default SMS role is required to transmit carrier SMS."))
         }
         return runCatching {
-            val smsManager = resolveSmsManager(-1)
+            val smsManager = resolveSmsManager(subscriptionId)
                 ?: throw IllegalStateException("Device SmsManager unavailable.")
             val divided = runCatching { smsManager.divideMessage(messageText) }.getOrNull()
             val parts: ArrayList<String> = if (divided.isNullOrEmpty()) {
@@ -1469,6 +1474,7 @@ class SystemSmsHelper(private val context: Context) {
                         val intent = Intent(appContext, SmsMmsStatusReceiver::class.java).apply {
                             action = SmsMmsStatusReceiver.ACTION_SMS_SENT
                             putExtra(SmsMmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_SUBSCRIPTION_ID, subscriptionId)
                         }
                         add(
                             PendingIntent.getBroadcast(
@@ -1488,6 +1494,7 @@ class SystemSmsHelper(private val context: Context) {
                         val intent = Intent(appContext, SmsMmsStatusReceiver::class.java).apply {
                             action = SmsMmsStatusReceiver.ACTION_SMS_DELIVERED
                             putExtra(SmsMmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_SUBSCRIPTION_ID, subscriptionId)
                         }
                         add(
                             PendingIntent.getBroadcast(

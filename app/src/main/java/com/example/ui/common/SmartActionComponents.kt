@@ -1,0 +1,575 @@
+package com.example.ui.common
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.CalendarContract
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SimCard
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.data.db.ScheduledSmsEntity
+import com.example.data.sms.SimSlotInfo
+import com.example.domain.classifier.SmartActionChip
+import com.example.domain.security.ScamAssessment
+import com.example.ui.theme.JetBrainsMonoFamily
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+fun copyPlainTextToClipboard(context: Context, label: String, value: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+}
+
+fun launchLocalCalendarInsert(context: Context, chip: SmartActionChip): Boolean {
+    val startMillis = chip.eventStartMillis ?: return false
+    val endMillis = chip.eventEndMillis ?: (startMillis + 60L * 60L * 1000L)
+    val intent = Intent(Intent.ACTION_INSERT).apply {
+        data = CalendarContract.Events.CONTENT_URI
+        putExtra(CalendarContract.Events.TITLE, chip.calendarTitle ?: chip.label)
+        chip.calendarDescription?.let { putExtra(CalendarContract.Events.DESCRIPTION, it) }
+        putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+        putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+        putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, chip.allDay)
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    return runCatching {
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
+}
+
+@Composable
+fun SmartActionChipPill(
+    label: String,
+    isCalendar: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f)),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .defaultMinSize(minHeight = 32.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Icon(
+                imageVector = if (isCalendar) Icons.Outlined.Event else Icons.Outlined.ContentCopy,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ScamShieldBanner(
+    assessments: List<ScamAssessment>,
+    modifier: Modifier = Modifier
+) {
+    val reasons = remember(assessments) {
+        assessments.flatMap { it.reasons }.distinct().take(3)
+    }
+    if (assessments.isEmpty()) return
+
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("scam_shield_banner")
+    ) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Security,
+                contentDescription = "Scam Shield Warning",
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Scam Shield Alert • Unverified or Suspicious Message",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error
+                )
+                if (reasons.isNotEmpty()) {
+                    reasons.forEach { reason ->
+                        Text(
+                            text = "• $reason",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "• Treat links, urgent KYC requests, or download prompts with extreme caution.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScamLinkConfirmDialog(
+    url: String,
+    onDismiss: () -> Unit,
+    onProceed: (String) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Outlined.WarningAmber,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+        },
+        title = { Text("Suspicious Link Warning") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = "TRAISms Scam Shield flagged this message as potentially fraudulent. Only open this link if you trust the sender.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = url,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onProceed(url) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                modifier = Modifier.testTag("scam_link_proceed_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Open Anyway")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("scam_link_cancel_button")
+            ) {
+                Text("Cancel")
+            }
+        },
+        modifier = Modifier.testTag("scam_link_confirm_dialog")
+    )
+}
+
+fun openVerifiedHttpUrl(context: Context, rawUrl: String): Boolean {
+    val trimmed = rawUrl.trim()
+    val uri = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return false
+    val scheme = uri.scheme?.lowercase(Locale.ROOT)
+    if (scheme !in setOf("https", "http") || uri.host.isNullOrBlank()) {
+        return false
+    }
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+        addCategory(Intent.CATEGORY_BROWSABLE)
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    return runCatching {
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
+}
+
+@Composable
+fun SimSelectorPill(
+    simSlots: List<SimSlotInfo>,
+    selectedSubscriptionId: Int,
+    onSelectSubscription: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (simSlots.size < 2) return
+    val activeSlot = simSlots.firstOrNull { it.subscriptionId == selectedSubscriptionId } ?: simSlots.first()
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Surface(
+        onClick = {
+            if (simSlots.size == 2) {
+                val nextSlot = simSlots.first { it.subscriptionId != activeSlot.subscriptionId }
+                onSelectSubscription(nextSlot.subscriptionId)
+            } else {
+                menuExpanded = true
+            }
+        },
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+        modifier = modifier
+            .defaultMinSize(minHeight = 32.dp)
+            .testTag("sim_selector_pill")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.SimCard,
+                contentDescription = "Active SIM",
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = activeSlot.pillLabel,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false }
+        ) {
+            simSlots.forEach { slot ->
+                DropdownMenuItem(
+                    text = { Text(slot.pillLabel) },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.SimCard, contentDescription = null)
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onSelectSubscription(slot.subscriptionId)
+                    },
+                    modifier = Modifier.testTag("sim_option_${slot.subscriptionId}")
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ScheduleSmsDialog(
+    onDismiss: () -> Unit,
+    onConfirmSchedule: (Long) -> Unit
+) {
+    val now = remember { System.currentTimeMillis() }
+    val preset15m = remember(now) { now + 15L * 60L * 1000L }
+    val preset1h = remember(now) { now + 60L * 60L * 1000L }
+    val presetTomorrow9am = remember(now) {
+        Calendar.getInstance().apply {
+            timeInMillis = now
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 9)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    var selectedMillis by remember { mutableLongStateOf(preset15m) }
+    var showCustomInput by remember { mutableStateOf(false) }
+    var customMinutesText by remember { mutableStateOf("30") }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    val formattedTime = remember(selectedMillis) {
+        SimpleDateFormat("EEE, dd MMM yyyy • HH:mm", Locale.getDefault()).format(Date(selectedMillis))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(Icons.Outlined.Schedule, contentDescription = null)
+        },
+        title = { Text("Schedule Message") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = "Choose when TRAISms should send this message offline via WorkManager:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = !showCustomInput && selectedMillis == preset15m,
+                        onClick = {
+                            showCustomInput = false
+                            validationError = null
+                            selectedMillis = preset15m
+                        },
+                        label = { Text("+15 min") },
+                        modifier = Modifier.testTag("schedule_preset_15m")
+                    )
+                    FilterChip(
+                        selected = !showCustomInput && selectedMillis == preset1h,
+                        onClick = {
+                            showCustomInput = false
+                            validationError = null
+                            selectedMillis = preset1h
+                        },
+                        label = { Text("+1 hour") },
+                        modifier = Modifier.testTag("schedule_preset_1h")
+                    )
+                    FilterChip(
+                        selected = !showCustomInput && selectedMillis == presetTomorrow9am,
+                        onClick = {
+                            showCustomInput = false
+                            validationError = null
+                            selectedMillis = presetTomorrow9am
+                        },
+                        label = { Text("Tomorrow 9:00 AM") },
+                        modifier = Modifier.testTag("schedule_preset_tomorrow_9am")
+                    )
+                    FilterChip(
+                        selected = showCustomInput,
+                        onClick = {
+                            showCustomInput = true
+                            validationError = null
+                        },
+                        label = { Text("Custom") },
+                        modifier = Modifier.testTag("schedule_custom_datetime_button")
+                    )
+                }
+
+                if (showCustomInput) {
+                    OutlinedTextField(
+                        value = customMinutesText,
+                        onValueChange = { input ->
+                            customMinutesText = input
+                            validationError = null
+                            val mins = input.trim().toLongOrNull()
+                            if (mins != null && mins > 0L) {
+                                selectedMillis = System.currentTimeMillis() + mins * 60L * 1000L
+                            }
+                        },
+                        singleLine = true,
+                        label = { Text("Delay in minutes from now") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Scheduled for: $formattedTime",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+
+                validationError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val targetMillis = if (showCustomInput) {
+                        val mins = customMinutesText.trim().toLongOrNull()
+                        if (mins == null || mins <= 0L) {
+                            validationError = "Scheduled time must be in the future."
+                            return@Button
+                        }
+                        System.currentTimeMillis() + mins * 60L * 1000L
+                    } else {
+                        selectedMillis
+                    }
+                    if (targetMillis <= System.currentTimeMillis()) {
+                        validationError = "Scheduled time must be in the future."
+                        return@Button
+                    }
+                    onConfirmSchedule(targetMillis)
+                },
+                modifier = Modifier.testTag("schedule_confirm_button")
+            ) {
+                Text("Schedule")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("schedule_cancel_button")
+            ) {
+                Text("Cancel")
+            }
+        },
+        modifier = Modifier.testTag("schedule_sms_dialog")
+    )
+}
+
+@Composable
+fun ScheduledSmsBannerCard(
+    item: ScheduledSmsEntity,
+    onCancel: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val timeLabel = remember(item.scheduledAtMillis) {
+        SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(item.scheduledAtMillis))
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("scheduled_sms_banner_${item.id}")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Schedule,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Scheduled for $timeLabel",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = item.body,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(
+                onClick = { onCancel(item.id) },
+                modifier = Modifier
+                    .size(32.dp)
+                    .testTag("cancel_scheduled_sms_button_${item.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = "Cancel scheduled SMS",
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}

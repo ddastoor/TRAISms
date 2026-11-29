@@ -19,7 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class AppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     val tinkKeyManager by lazy { TinkKeyManager(appContext) }
     val settingsStore by lazy { EncryptedSettingsStore(appContext, tinkKeyManager) }

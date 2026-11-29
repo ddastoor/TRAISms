@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AttachFile
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -57,11 +61,17 @@ import com.example.R
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.ThreadSummary
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.domain.classifier.SmartActionChip
+import com.example.domain.classifier.SmartEntityExtractor
+import com.example.domain.security.ScamShieldDetector
 import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
+import com.example.ui.theme.DarkCategoryOtpBg
+import com.example.ui.theme.DarkCategoryOtpFg
 import com.example.ui.theme.EmeraldTertiary
 import com.example.ui.theme.EmeraldTertiaryContainer
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalSmsTextPreferences
 import com.example.ui.theme.smsSnippetBodyStyle
 
@@ -79,10 +89,10 @@ private fun resolveSwipeActionVisualSpec(
 ): SwipeActionVisualSpec = when (action) {
     LeftSwipeAction.ARCHIVE -> if (isArchiveScreen) {
         SwipeActionVisualSpec(
-            bgColor = EmeraldTertiaryContainer,
+            bgColor = MaterialTheme.colorScheme.tertiaryContainer,
             label = "Unarchive",
             icon = Icons.Outlined.Unarchive,
-            tint = EmeraldTertiary
+            tint = MaterialTheme.colorScheme.tertiary
         )
     } else {
         SwipeActionVisualSpec(
@@ -121,8 +131,11 @@ fun ThreadRowItem(
     onSwipeLeftAction: (ThreadSummary) -> Unit,
     onSwipeRightAssignCategory: (ThreadSummary) -> Unit = {},
     onSwipeRightAction: ((ThreadSummary) -> Unit)? = null,
+    onSmartActionFeedback: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val isDark = LocalIsDarkTheme.current
     val haptic = LocalHapticFeedback.current
     val smsTextPrefs = LocalSmsTextPreferences.current
     val currentThread by rememberUpdatedState(thread)
@@ -224,7 +237,26 @@ fun ThreadRowItem(
             val hasUnread = thread.unreadCount > 0
             val isRbmSender = PhoneAndSenderNormalizer.isRbmAgentAddress(thread.rawAddress)
             val senderDisplay = thread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
-            val style = thread.category.visualStyle()
+            val style = thread.category.visualStyle(isDark)
+            val scamAssessment = remember(thread.rawAddress, thread.latestBody, thread.contactName, thread.category) {
+                ScamShieldDetector.assess(
+                    rawAddress = thread.rawAddress,
+                    body = thread.latestBody,
+                    isSavedContact = thread.contactName != null,
+                    category = thread.category
+                )
+            }
+            val smartRowChips = remember(thread.rawAddress, thread.latestBody, thread.category, thread.latestTimestampMillis, scamAssessment.isSuspicious) {
+                SmartEntityExtractor.extract(
+                    rawAddress = thread.rawAddress,
+                    body = thread.latestBody,
+                    category = thread.category,
+                    messageTimestampMillis = thread.latestTimestampMillis,
+                    isSuspiciousScam = scamAssessment.isSuspicious
+                ).take(2)
+            }
+            val otpBg = if (isDark) DarkCategoryOtpBg else CategoryOtpBg
+            val otpFg = if (isDark) DarkCategoryOtpFg else CategoryOtpFg
 
             Surface(
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
@@ -305,6 +337,17 @@ fun ThreadRowItem(
                                 }
                             }
                             Spacer(modifier = Modifier.width(8.dp))
+                            if (thread.isPinned) {
+                                Icon(
+                                    imageVector = Icons.Filled.PushPin,
+                                    contentDescription = "Pinned conversation",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .testTag("pinned_indicator_${thread.threadKey}")
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
                             Text(
                                 text = formatSmsTimestamp(thread.latestTimestampMillis),
                                 style = MaterialTheme.typography.labelSmall,
@@ -370,8 +413,14 @@ fun ThreadRowItem(
                             }
                         }
 
-                        // Quick Copy OTP chip, transport badge, attachment icon & optional category tag
-                        if (thread.extractedOtp != null || showCategoryPill || thread.transportType != "SMS" || thread.hasAttachments) {
+                        // Quick Copy OTP chip, transport badge, attachment icon, scam warning, smart chips & optional category tag
+                        if (thread.extractedOtp != null ||
+                            showCategoryPill ||
+                            thread.transportType != "SMS" ||
+                            thread.hasAttachments ||
+                            scamAssessment.isSuspicious ||
+                            smartRowChips.isNotEmpty()
+                        ) {
                             Spacer(modifier = Modifier.height(8.dp))
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -379,6 +428,37 @@ fun ThreadRowItem(
                             ) {
                                 if (showCategoryPill) {
                                     CategoryBadgePill(category = thread.category)
+                                }
+                                if (scamAssessment.isSuspicious) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.error,
+                                        shape = RoundedCornerShape(6.dp),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
+                                        ),
+                                        modifier = Modifier.testTag("scam_warning_badge_${thread.threadKey}")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.WarningAmber,
+                                                contentDescription = "Suspected Scam",
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Scam Warning",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
                                 }
                                 if (thread.transportType != "SMS") {
                                     Surface(
@@ -410,8 +490,8 @@ fun ThreadRowItem(
                                 thread.extractedOtp?.let { otpCode ->
                                     Surface(
                                         onClick = { onCopyOtp(otpCode) },
-                                        color = CategoryOtpBg,
-                                        contentColor = CategoryOtpFg,
+                                        color = otpBg,
+                                        contentColor = otpFg,
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
@@ -419,7 +499,7 @@ fun ThreadRowItem(
                                             .defaultMinSize(minHeight = 32.dp)
                                             .border(
                                                 width = 1.dp,
-                                                color = CategoryOtpFg.copy(alpha = 0.35f),
+                                                color = otpFg.copy(alpha = 0.35f),
                                                 shape = RoundedCornerShape(8.dp)
                                             )
                                     ) {
@@ -444,6 +524,24 @@ fun ThreadRowItem(
                                             )
                                         }
                                     }
+                                }
+                                smartRowChips.forEachIndexed { idx, chip ->
+                                    SmartActionChipPill(
+                                        label = chip.label,
+                                        isCalendar = chip.eventStartMillis != null,
+                                        onClick = {
+                                            if (chip.copyValue != null) {
+                                                copyPlainTextToClipboard(context, chip.kind.name, chip.copyValue)
+                                                onSmartActionFeedback?.invoke("Copied ${chip.copyValue}")
+                                            } else if (chip.eventStartMillis != null) {
+                                                val ok = launchLocalCalendarInsert(context, chip)
+                                                if (!ok) {
+                                                    onSmartActionFeedback?.invoke("No calendar app available")
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("smart_row_chip_${thread.threadKey}_$idx")
+                                    )
                                 }
                             }
                         }

@@ -48,6 +48,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.AddReaction
@@ -57,6 +59,10 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Subject
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
@@ -110,6 +116,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.data.db.MmsAttachmentEntity
+import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.sms.ContactLookupCache
@@ -117,16 +124,31 @@ import com.example.data.sms.ParsedRbmPayload
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RbmSuggestionAction
 import com.example.data.sms.RcsInteropCodec
+import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderAddressType
+import com.example.domain.classifier.SmartEntityExtractor
+import com.example.domain.security.ScamShieldDetector
 import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.common.ScamLinkConfirmDialog
+import com.example.ui.common.ScamShieldBanner
+import com.example.ui.common.ScheduleSmsDialog
+import com.example.ui.common.ScheduledSmsBannerCard
+import com.example.ui.common.SimSelectorPill
+import com.example.ui.common.SmartActionChipPill
 import com.example.ui.common.copyOtpToClipboard
+import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.formatFullDateTime
+import com.example.ui.common.launchLocalCalendarInsert
+import com.example.ui.common.openVerifiedHttpUrl
 import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
+import com.example.ui.theme.DarkCategoryOtpBg
+import com.example.ui.theme.DarkCategoryOtpFg
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalSmsTextPreferences
 import com.example.ui.theme.smsMessageBodyStyle
 import kotlinx.coroutines.Dispatchers
@@ -158,7 +180,17 @@ fun ThreadDetailScreen(
     onSendMmsReply: ((recipients: List<String>, text: String, subject: String?, attachments: List<PendingMmsAttachment>, replyToMessageId: Long?, onResult: (Result<String>) -> Unit) -> Unit)? = null,
     onToggleReaction: (Long, String) -> Unit = { _, _ -> },
     onDownloadMms: (Long) -> Unit = {},
-    onRetryMessage: (Long) -> Unit = {}
+    onRetryMessage: (Long) -> Unit = {},
+    isPinned: Boolean = false,
+    onTogglePin: () -> Unit = {},
+    starredMessageIds: Set<Long> = emptySet(),
+    onToggleStarMessage: (Long) -> Unit = {},
+    activeSimSlots: List<SimSlotInfo> = emptyList(),
+    selectedSubscriptionId: Int = -1,
+    onSelectSubscriptionId: (Int) -> Unit = {},
+    pendingScheduledMessages: List<ScheduledSmsEntity> = emptyList(),
+    onScheduleSms: (recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
+    onCancelScheduledSms: (Long) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -178,6 +210,7 @@ fun ThreadDetailScreen(
         }
     }
     val hapticFeedback = LocalHapticFeedback.current
+    val isDark = LocalIsDarkTheme.current
     val smsTextPrefs = LocalSmsTextPreferences.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -194,6 +227,8 @@ fun ThreadDetailScreen(
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showContactVCardDialog by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
+    var showScheduleDialog by remember { mutableStateOf(false) }
+    var pendingScamLinkUrl by remember { mutableStateOf<String?>(null) }
     val pendingAttachments = remember { mutableStateListOf<PendingMmsAttachment>() }
 
     val mediaPickerLauncher = rememberLauncherForActivityResult(
@@ -357,6 +392,16 @@ fun ThreadDetailScreen(
                     },
                     actions = {
                         IconButton(
+                            onClick = onTogglePin,
+                            modifier = Modifier.testTag("thread_pin_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = if (isPinned) "Unpin conversation" else "Pin conversation",
+                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(
                             onClick = { showMoveSheet = true },
                             modifier = Modifier.testTag("thread_move_category_button")
                         ) {
@@ -467,6 +512,21 @@ fun ThreadDetailScreen(
                             )
                         }
 
+                        if (activeSimSlots.size >= 2) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                SimSelectorPill(
+                                    simSlots = activeSimSlots,
+                                    selectedSubscriptionId = selectedSubscriptionId,
+                                    onSelectSubscription = onSelectSubscriptionId
+                                )
+                            }
+                        }
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -498,6 +558,23 @@ fun ThreadDetailScreen(
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            val canSend = replyText.isNotBlank() ||
+                                pendingAttachments.isNotEmpty() ||
+                                mmsSubject.isNotBlank()
+                            IconButton(
+                                onClick = { showScheduleDialog = true },
+                                enabled = canSend,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("schedule_sms_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Schedule,
+                                    contentDescription = "Schedule send later",
+                                    tint = if (canSend) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                )
+                            }
                             OutlinedTextField(
                                 value = replyText,
                                 onValueChange = { replyText = it },
@@ -520,9 +597,6 @@ fun ThreadDetailScreen(
                                     .testTag("thread_reply_input")
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            val canSend = replyText.isNotBlank() ||
-                                pendingAttachments.isNotEmpty() ||
-                                mmsSubject.isNotBlank()
                             IconButton(
                                 onClick = {
                                     val outgoing = replyText.trim()
@@ -623,6 +697,28 @@ fun ThreadDetailScreen(
                 .background(MaterialTheme.colorScheme.background)
         ) {
             val bubbleMaxWidth = (maxWidth * 0.85f).coerceIn(240.dp, 420.dp)
+            val scamAssessmentsByMessageId = remember(messages) {
+                messages.associate { msg ->
+                    msg.id to if (msg.isIncoming) {
+                        ScamShieldDetector.assess(
+                            rawAddress = msg.rawAddress,
+                            body = msg.body,
+                            isSavedContact = msg.contactName != null,
+                            category = msg.category
+                        )
+                    } else {
+                        ScamShieldDetector.assess(
+                            rawAddress = msg.rawAddress,
+                            body = "",
+                            isSavedContact = true,
+                            category = msg.category
+                        )
+                    }
+                }
+            }
+            val flaggedAssessments = remember(scamAssessmentsByMessageId) {
+                scamAssessmentsByMessageId.values.filter { it.isSuspicious }
+            }
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
@@ -631,6 +727,22 @@ fun ThreadDetailScreen(
                     .fillMaxSize()
                     .testTag("thread_messages_list")
             ) {
+            if (flaggedAssessments.isNotEmpty()) {
+                item(key = "scam_shield_banner") {
+                    ScamShieldBanner(assessments = flaggedAssessments)
+                }
+            }
+            if (pendingScheduledMessages.isNotEmpty()) {
+                items(
+                    items = pendingScheduledMessages,
+                    key = { "scheduled_${it.id}" }
+                ) { scheduledItem ->
+                    ScheduledSmsBannerCard(
+                        item = scheduledItem,
+                        onCancel = onCancelScheduledSms
+                    )
+                }
+            }
             if (isRcsBusinessThread) {
                 item(key = "rcs_business_chat_banner") {
                     Surface(
@@ -882,15 +994,17 @@ fun ThreadDetailScreen(
                             }
 
                             msg.extractedOtp?.let { otpCode ->
+                                val otpBg = if (isDark) DarkCategoryOtpBg else CategoryOtpBg
+                                val otpFg = if (isDark) DarkCategoryOtpFg else CategoryOtpFg
                                 Spacer(modifier = Modifier.height(8.dp))
                                 val otpChipShape = RoundedCornerShape(8.dp)
                                 Surface(
-                                    color = CategoryOtpBg,
-                                    contentColor = CategoryOtpFg,
+                                    color = otpBg,
+                                    contentColor = otpFg,
                                     shape = otpChipShape,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .border(1.dp, CategoryOtpFg.copy(alpha = 0.4f), otpChipShape)
+                                        .border(1.dp, otpFg.copy(alpha = 0.4f), otpChipShape)
                                         .clip(otpChipShape)
                                         .combinedClickable(
                                             onClick = {
@@ -924,6 +1038,97 @@ fun ThreadDetailScreen(
                                                 fontFamily = JetBrainsMonoFamily,
                                                 fontWeight = FontWeight.Bold
                                             )
+                                        )
+                                    }
+                                }
+                            }
+
+                            val msgScamAssessment = scamAssessmentsByMessageId[msg.id]
+                            if (msgScamAssessment != null &&
+                                msgScamAssessment.isSuspicious &&
+                                msgScamAssessment.detectedUrls.isNotEmpty()
+                            ) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    msgScamAssessment.detectedUrls.forEachIndexed { idx, detectedUrl ->
+                                        Surface(
+                                            onClick = { pendingScamLinkUrl = detectedUrl },
+                                            color = MaterialTheme.colorScheme.errorContainer,
+                                            contentColor = MaterialTheme.colorScheme.error,
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("scam_link_chip_${msg.id}_$idx")
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.OpenInNew,
+                                                    contentDescription = "Inspect flagged link",
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = detectedUrl,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFamily,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    ),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            val smartChips = remember(msg.id, msg.body, msg.category, msg.timestampMillis, msgScamAssessment?.isSuspicious) {
+                                SmartEntityExtractor.extract(
+                                    rawAddress = msg.rawAddress,
+                                    body = msg.body,
+                                    category = msg.category,
+                                    messageTimestampMillis = msg.timestampMillis,
+                                    isSuspiciousScam = msgScamAssessment?.isSuspicious == true
+                                )
+                            }
+                            if (smartChips.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    smartChips.forEachIndexed { idx, chip ->
+                                        val isCalendar = chip.eventStartMillis != null
+                                        val chipTag = if (isCalendar) {
+                                            "smart_calendar_chip_${msg.id}_$idx"
+                                        } else {
+                                            "smart_copy_chip_${msg.id}_$idx"
+                                        }
+                                        SmartActionChipPill(
+                                            label = chip.label,
+                                            isCalendar = isCalendar,
+                                            onClick = {
+                                                if (chip.copyValue != null) {
+                                                    copyPlainTextToClipboard(context, chip.kind.name, chip.copyValue)
+                                                    scope.launch {
+                                                        snackbarHostState.showSnackbar("Copied ${chip.copyValue}")
+                                                    }
+                                                } else if (isCalendar) {
+                                                    val launched = launchLocalCalendarInsert(context, chip)
+                                                    if (!launched) {
+                                                        scope.launch {
+                                                            snackbarHostState.showSnackbar("No calendar app available")
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.testTag(chipTag)
                                         )
                                     }
                                 }
@@ -1002,6 +1207,20 @@ fun ThreadDetailScreen(
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
+                        }
+                        val isMsgStarred = msg.id in starredMessageIds
+                        IconButton(
+                            onClick = { onToggleStarMessage(msg.id) },
+                            modifier = Modifier
+                                .size(28.dp)
+                                .testTag("star_message_button_${msg.id}")
+                        ) {
+                            Icon(
+                                imageVector = if (isMsgStarred) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                contentDescription = if (isMsgStarred) "Unstar message" else "Star message",
+                                tint = if (isMsgStarred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
                         }
                         IconButton(
                             onClick = { deleteCandidate = msg },
@@ -1252,6 +1471,57 @@ fun ThreadDetailScreen(
                         textContent = content
                     )
                 pendingAttachments.add(staged)
+            }
+        )
+    }
+
+    if (showScheduleDialog) {
+        ScheduleSmsDialog(
+            onDismiss = { showScheduleDialog = false },
+            onConfirmSchedule = { scheduledAtMillis ->
+                val outgoing = replyText.trim()
+                val targetRecipients = if (groupRecipients.size > 1) {
+                    groupRecipients
+                } else {
+                    listOf(rawAddress)
+                }
+                if (outgoing.isEmpty()) {
+                    showScheduleDialog = false
+                    scope.launch { snackbarHostState.showSnackbar("Enter a message before scheduling.") }
+                    return@ScheduleSmsDialog
+                }
+                showScheduleDialog = false
+                onScheduleSms(targetRecipients, outgoing, scheduledAtMillis) { result ->
+                    if (result.isSuccess) {
+                        replyText = ""
+                        mmsSubject = ""
+                        showSubjectInput = false
+                        replyTarget = null
+                        scope.launch { snackbarHostState.showSnackbar("Message scheduled offline") }
+                    } else {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                result.exceptionOrNull()?.message ?: "Failed to schedule message"
+                            )
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    pendingScamLinkUrl?.let { targetUrl ->
+        ScamLinkConfirmDialog(
+            url = targetUrl,
+            onDismiss = { pendingScamLinkUrl = null },
+            onProceed = { url ->
+                pendingScamLinkUrl = null
+                val opened = openVerifiedHttpUrl(context, url)
+                if (!opened) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Blocked unsafe link or no browser app available")
+                    }
+                }
             }
         )
     }

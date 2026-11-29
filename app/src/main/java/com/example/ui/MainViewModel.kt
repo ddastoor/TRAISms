@@ -6,16 +6,20 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.data.crypto.AppSettings
+import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.CategoryUnreadCount
+import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsMessageWithAttachments
 import com.example.data.db.ThreadSummary
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RestoreSummary
+import com.example.data.sms.SimSlotInfo
+import com.example.data.sms.SimSubscriptionHelper
 import com.example.data.sms.SyncProgressState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -160,6 +164,40 @@ class MainViewModel(
             initialValue = 0
         )
 
+    val pinnedThreadKeys: StateFlow<Set<String>> = repository.observePinnedThreadKeys()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet()
+        )
+
+    val starredMessageIds: StateFlow<Set<Long>> = repository.observeStarredMessageIds()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet()
+        )
+
+    val starredMessages: StateFlow<List<SmsMessageEntity>> = repository.observeStarredMessages()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val allPendingScheduled: StateFlow<List<ScheduledSmsEntity>> = repository.observeAllPendingScheduled()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    private val _activeSimSlots = MutableStateFlow<List<SimSlotInfo>>(emptyList())
+    val activeSimSlots: StateFlow<List<SimSlotInfo>> = _activeSimSlots.asStateFlow()
+
+    private val _selectedSubscriptionId = MutableStateFlow(-1)
+    val selectedSubscriptionId: StateFlow<Int> = _selectedSubscriptionId.asStateFlow()
+
     val activeRegionBadge: StateFlow<String> = settings
         .map { s ->
             val (profile, label) = regionDetector.detectActiveRegion(s.regionOverride)
@@ -190,6 +228,7 @@ class MainViewModel(
     fun refreshPermissionsAndSyncIfAuthorized(forceContactRefresh: Boolean = false) {
         val defaultHeld = systemSmsHelper.isDefaultSmsApp()
         _isDefaultSmsApp.value = defaultHeld
+        refreshActiveSimSlots()
         viewModelScope.launch {
             try {
                 if (forceContactRefresh && systemSmsHelper.hasContactsPermission()) {
@@ -258,6 +297,58 @@ class MainViewModel(
     fun observeThreadMessagesWithAttachments(threadKey: String): Flow<List<SmsMessageWithAttachments>> =
         repository.observeThreadMessagesWithAttachments(threadKey)
 
+    fun observePendingScheduledForThread(threadKey: String): Flow<List<ScheduledSmsEntity>> =
+        repository.observePendingScheduledForThread(threadKey)
+
+    fun refreshActiveSimSlots() {
+        val slots = SimSubscriptionHelper.getActiveSimSlots(container.appContext)
+        _activeSimSlots.value = slots
+        if (slots.isEmpty()) {
+            _selectedSubscriptionId.value = -1
+        } else if (slots.none { it.subscriptionId == _selectedSubscriptionId.value }) {
+            _selectedSubscriptionId.value = slots.first().subscriptionId
+        }
+    }
+
+    fun selectSubscriptionId(subscriptionId: Int) {
+        _selectedSubscriptionId.value = subscriptionId
+    }
+
+    fun togglePinThread(threadKey: String) {
+        viewModelScope.launch {
+            repository.togglePinThread(threadKey)
+        }
+    }
+
+    fun toggleStarMessage(messageId: Long, threadKey: String) {
+        viewModelScope.launch {
+            repository.toggleStarMessage(messageId, threadKey)
+        }
+    }
+
+    fun scheduleSms(
+        recipients: List<String>,
+        body: String,
+        scheduledAtMillis: Long,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = repository.scheduleSms(
+                recipients = recipients,
+                body = body,
+                scheduledAtMillis = scheduledAtMillis,
+                subscriptionId = _selectedSubscriptionId.value
+            )
+            onResult(res.map { Unit })
+        }
+    }
+
+    fun cancelScheduledSms(scheduledId: Long) {
+        viewModelScope.launch {
+            repository.cancelScheduledSms(scheduledId)
+        }
+    }
+
     fun markThreadRead(threadKey: String) {
         viewModelScope.launch {
             repository.markThreadAsRead(threadKey)
@@ -306,7 +397,11 @@ class MainViewModel(
         onResult: (Result<String>) -> Unit
     ) {
         viewModelScope.launch {
-            val result = repository.sendOutgoingSms(recipient, body)
+            val result = repository.sendOutgoingSms(
+                destinationAddress = recipient,
+                body = body,
+                subscriptionId = _selectedSubscriptionId.value
+            )
             onResult(result)
         }
     }
@@ -318,7 +413,12 @@ class MainViewModel(
         onResult: (Result<String>) -> Unit
     ) {
         viewModelScope.launch {
-            val result = repository.sendOutgoingSms(recipient, body, replyToMessageId)
+            val result = repository.sendOutgoingSms(
+                destinationAddress = recipient,
+                body = body,
+                replyToMessageId = replyToMessageId,
+                subscriptionId = _selectedSubscriptionId.value
+            )
             onResult(result)
         }
     }
@@ -337,7 +437,8 @@ class MainViewModel(
                 body = body,
                 subject = subject,
                 attachments = attachments,
-                replyToMessageId = replyToMessageId
+                replyToMessageId = replyToMessageId,
+                subscriptionId = _selectedSubscriptionId.value
             )
             onResult(result)
         }
@@ -470,6 +571,12 @@ class MainViewModel(
     fun updateSmsFontBold(bold: Boolean) {
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(smsFontBold = bold) }
+        }
+    }
+
+    fun updateThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(themeMode = mode) }
         }
     }
 

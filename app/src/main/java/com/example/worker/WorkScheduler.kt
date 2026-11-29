@@ -3,7 +3,9 @@ package com.example.worker
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.data.crypto.BackupSchedule
@@ -81,5 +83,28 @@ class WorkScheduler(context: Context) {
             ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
+    }
+
+    fun scheduleScheduledSms(triggerAtMillis: Long) {
+        scheduleScheduledSms(appContext, triggerAtMillis)
+    }
+
+    companion object {
+        fun scheduleScheduledSms(context: Context, triggerAtMillis: Long) {
+            val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            val delayMillis = (triggerAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+                .build()
+            val request = OneTimeWorkRequestBuilder<ScheduledSmsWorker>()
+                .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+                .setConstraints(constraints)
+                .build()
+            workManager.enqueueUniqueWork(
+                ScheduledSmsWorker.UNIQUE_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                request
+            )
+        }
     }
 }

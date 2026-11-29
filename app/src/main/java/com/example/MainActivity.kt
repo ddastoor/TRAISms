@@ -19,6 +19,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,6 +97,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.data.crypto.AppThemeMode
 import com.example.data.db.SmsCategory
 import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SystemSmsHelper
@@ -107,6 +109,7 @@ import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.settings.SettingsScreen
+import com.example.ui.starred.StarredVaultScreen
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
@@ -128,6 +131,9 @@ object SettingsRoute
 
 @Serializable
 object OnboardingRoute
+
+@Serializable
+object StarredVaultRoute
 
 @Serializable
 data class ThreadDetailRoute(val threadKey: String)
@@ -273,6 +279,32 @@ class MainActivity : ComponentActivity() {
                 mainViewModel.refreshPermissionsAndSyncIfAuthorized(forceContactRefresh = true)
             }
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val effectiveDarkTheme = when (settings.themeMode) {
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK, AppThemeMode.AMOLED_BLACK -> true
+                AppThemeMode.SYSTEM -> systemDark
+            }
+            DisposableEffect(effectiveDarkTheme, settings.themeMode) {
+                val barColor = when {
+                    settings.themeMode == AppThemeMode.AMOLED_BLACK -> android.graphics.Color.BLACK
+                    effectiveDarkTheme -> android.graphics.Color.rgb(18, 24, 32)
+                    else -> android.graphics.Color.WHITE
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = if (effectiveDarkTheme) {
+                        SystemBarStyle.dark(barColor)
+                    } else {
+                        SystemBarStyle.light(barColor, android.graphics.Color.LTGRAY)
+                    },
+                    navigationBarStyle = if (effectiveDarkTheme) {
+                        SystemBarStyle.dark(barColor)
+                    } else {
+                        SystemBarStyle.light(barColor, android.graphics.Color.LTGRAY)
+                    }
+                )
+                onDispose {}
+            }
 
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 mainViewModel.refreshPermissionsAndSyncIfAuthorized()
@@ -343,6 +375,7 @@ class MainActivity : ComponentActivity() {
             }
 
             TraiSmsTheme(
+                themeMode = settings.themeMode,
                 smsFontSize = settings.smsFontSize,
                 smsFontBold = settings.smsFontBold
             ) {
@@ -519,6 +552,11 @@ fun TraiSmsPrimaryApp(
     val categoryCounts by viewModel.categoryCounts.collectAsStateWithLifecycle()
     val archivedCount by viewModel.archivedMessageCount.collectAsStateWithLifecycle()
     val totalMessageCount by viewModel.totalMessageCount.collectAsStateWithLifecycle()
+    val pinnedThreadKeys by viewModel.pinnedThreadKeys.collectAsStateWithLifecycle()
+    val starredMessageIds by viewModel.starredMessageIds.collectAsStateWithLifecycle()
+    val starredMessages by viewModel.starredMessages.collectAsStateWithLifecycle()
+    val activeSimSlots by viewModel.activeSimSlots.collectAsStateWithLifecycle()
+    val selectedSubscriptionId by viewModel.selectedSubscriptionId.collectAsStateWithLifecycle()
     val activeRegionBadge by viewModel.activeRegionBadge.collectAsStateWithLifecycle()
     val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
     val isBackupInProgress by viewModel.isBackupInProgress.collectAsStateWithLifecycle()
@@ -683,7 +721,13 @@ fun TraiSmsPrimaryApp(
                         onSeedDemoInbox = viewModel::seedDemoInbox,
                         showUnreadOnly = currentCategoryUnreadOnly,
                         onToggleCategoryUnreadOnly = viewModel::updateCategoryUnreadOnly,
-                        onMarkAllReadInCurrentTab = viewModel::markAllReadInCategory
+                        onMarkAllReadInCurrentTab = viewModel::markAllReadInCategory,
+                        onOpenStarredVault = {
+                            if (currentDestination?.hasRoute<StarredVaultRoute>() != true) {
+                                navController.navigate(StarredVaultRoute) { launchSingleTop = true }
+                            }
+                        },
+                        onTogglePinThread = viewModel::togglePinThread
                     )
                 }
 
@@ -751,7 +795,9 @@ fun TraiSmsPrimaryApp(
                         onUpdateOtpAutoDelete = viewModel::updateOtpAutoDeleteDays,
                         onUpdateRcsChatsEnabled = viewModel::updateRcsChatsEnabled,
                         onUpdateAutoDownloadMms = viewModel::updateAutoDownloadMms,
-                        onUpdateSendReadReceipts = viewModel::updateSendReadReceipts
+                        onUpdateSendReadReceipts = viewModel::updateSendReadReceipts,
+                        themeMode = settings.themeMode,
+                        onUpdateThemeMode = viewModel::updateThemeMode
                     )
                 }
 
@@ -779,10 +825,28 @@ fun TraiSmsPrimaryApp(
                     )
                 }
 
+                composable<StarredVaultRoute> {
+                    StarredVaultScreen(
+                        starredMessages = starredMessages,
+                        onBack = safePopBackStack,
+                        onOpenThread = { key ->
+                            if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
+                            }
+                        },
+                        onUnstarMessage = { msg ->
+                            viewModel.toggleStarMessage(msg.id, msg.threadKey)
+                        }
+                    )
+                }
+
                 composable<ThreadDetailRoute> { entry ->
                     val route = entry.toRoute<ThreadDetailRoute>()
                     val threadMessagesWithAttachments by viewModel
                         .observeThreadMessagesWithAttachments(route.threadKey)
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    val pendingScheduledMessages by viewModel
+                        .observePendingScheduledForThread(route.threadKey)
                         .collectAsStateWithLifecycle(initialValue = emptyList())
                     val threadMessages = remember(threadMessagesWithAttachments) {
                         threadMessagesWithAttachments.map { it.message }
@@ -815,7 +879,17 @@ fun TraiSmsPrimaryApp(
                         onSendMmsReply = viewModel::sendMms,
                         onToggleReaction = { msgId, emoji -> viewModel.sendReaction(msgId, emoji) },
                         onDownloadMms = { msgId -> viewModel.downloadPendingMms(msgId) },
-                        onRetryMessage = { msgId -> viewModel.retryFailedMessage(msgId) }
+                        onRetryMessage = { msgId -> viewModel.retryFailedMessage(msgId) },
+                        isPinned = route.threadKey in pinnedThreadKeys,
+                        onTogglePin = { viewModel.togglePinThread(route.threadKey) },
+                        starredMessageIds = starredMessageIds,
+                        onToggleStarMessage = { msgId -> viewModel.toggleStarMessage(msgId, route.threadKey) },
+                        activeSimSlots = activeSimSlots,
+                        selectedSubscriptionId = selectedSubscriptionId,
+                        onSelectSubscriptionId = viewModel::selectSubscriptionId,
+                        pendingScheduledMessages = pendingScheduledMessages,
+                        onScheduleSms = viewModel::scheduleSms,
+                        onCancelScheduledSms = viewModel::cancelScheduledSms
                     )
                 }
 
@@ -848,7 +922,11 @@ fun TraiSmsPrimaryApp(
                                     }
                                 }
                             }
-                        }
+                        },
+                        activeSimSlots = activeSimSlots,
+                        selectedSubscriptionId = selectedSubscriptionId,
+                        onSelectSubscriptionId = viewModel::selectSubscriptionId,
+                        onScheduleSms = viewModel::scheduleSms
                     )
                 }
             }

@@ -83,7 +83,24 @@ import com.example.ui.theme.CategoryTransactionalBg
 import com.example.ui.theme.CategoryTransactionalFg
 import com.example.ui.theme.CategoryUnknownBg
 import com.example.ui.theme.CategoryUnknownFg
+import com.example.ui.theme.DarkCategoryGovernmentBg
+import com.example.ui.theme.DarkCategoryGovernmentFg
+import com.example.ui.theme.DarkCategoryOtherBg
+import com.example.ui.theme.DarkCategoryOtherFg
+import com.example.ui.theme.DarkCategoryOtpBg
+import com.example.ui.theme.DarkCategoryOtpFg
+import com.example.ui.theme.DarkCategoryPersonalBg
+import com.example.ui.theme.DarkCategoryPersonalFg
+import com.example.ui.theme.DarkCategoryPromotionalBg
+import com.example.ui.theme.DarkCategoryPromotionalFg
+import com.example.ui.theme.DarkCategoryServiceBg
+import com.example.ui.theme.DarkCategoryServiceFg
+import com.example.ui.theme.DarkCategoryTransactionalBg
+import com.example.ui.theme.DarkCategoryTransactionalFg
+import com.example.ui.theme.DarkCategoryUnknownBg
+import com.example.ui.theme.DarkCategoryUnknownFg
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LocalIsDarkTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -104,6 +121,21 @@ fun SmsCategory.visualStyle(): CategoryVisualStyle = when (this) {
     SmsCategory.GOVERNMENT -> CategoryVisualStyle(CategoryGovernmentBg, CategoryGovernmentFg, Icons.Outlined.Gavel)
     SmsCategory.UNKNOWN -> CategoryVisualStyle(CategoryUnknownBg, CategoryUnknownFg, Icons.Outlined.HelpOutline)
     SmsCategory.OTHER -> CategoryVisualStyle(CategoryOtherBg, CategoryOtherFg, Icons.Outlined.Category)
+}
+
+fun SmsCategory.visualStyle(isDark: Boolean): CategoryVisualStyle = if (!isDark) {
+    visualStyle()
+} else {
+    when (this) {
+        SmsCategory.PERSONAL -> CategoryVisualStyle(DarkCategoryPersonalBg, DarkCategoryPersonalFg, Icons.Outlined.Person)
+        SmsCategory.TRANSACTIONAL -> CategoryVisualStyle(DarkCategoryTransactionalBg, DarkCategoryTransactionalFg, Icons.Outlined.AccountBalance)
+        SmsCategory.SERVICE -> CategoryVisualStyle(DarkCategoryServiceBg, DarkCategoryServiceFg, Icons.Outlined.LocalShipping)
+        SmsCategory.OTP -> CategoryVisualStyle(DarkCategoryOtpBg, DarkCategoryOtpFg, Icons.Outlined.Lock)
+        SmsCategory.PROMOTIONAL -> CategoryVisualStyle(DarkCategoryPromotionalBg, DarkCategoryPromotionalFg, Icons.Outlined.Campaign)
+        SmsCategory.GOVERNMENT -> CategoryVisualStyle(DarkCategoryGovernmentBg, DarkCategoryGovernmentFg, Icons.Outlined.Gavel)
+        SmsCategory.UNKNOWN -> CategoryVisualStyle(DarkCategoryUnknownBg, DarkCategoryUnknownFg, Icons.Outlined.HelpOutline)
+        SmsCategory.OTHER -> CategoryVisualStyle(DarkCategoryOtherBg, DarkCategoryOtherFg, Icons.Outlined.Category)
+    }
 }
 
 fun formatSmsTimestamp(epochMillis: Long): String {
@@ -208,7 +240,7 @@ fun CategoryBadgePill(
     category: SmsCategory,
     modifier: Modifier = Modifier
 ) {
-    val style = category.visualStyle()
+    val style = category.visualStyle(LocalIsDarkTheme.current)
     Surface(
         color = style.containerColor,
         contentColor = style.contentColor,
@@ -278,7 +310,7 @@ fun MoveSenderCategoryBottomSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             SmsCategory.orderedTabs.forEach { category ->
-                val style = category.visualStyle()
+                val style = category.visualStyle(LocalIsDarkTheme.current)
                 val isSelected = selectedCategory == category
                 Surface(
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)

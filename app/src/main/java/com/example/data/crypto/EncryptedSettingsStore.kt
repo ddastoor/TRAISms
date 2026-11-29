@@ -33,6 +33,14 @@ enum class SmsFontSize(val label: String) {
 }
 
 @Serializable
+enum class AppThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark"),
+    AMOLED_BLACK("AMOLED Black")
+}
+
+@Serializable
 enum class BackupSchedule(val label: String, val intervalDays: Int) {
     OFF("Off", 0),
     DAILY("Daily", 1),
@@ -66,7 +74,8 @@ data class AppSettings(
     val rightSwipeAction: LeftSwipeAction = LeftSwipeAction.ASSIGN_CATEGORY,
     val rcsChatsEnabled: Boolean = true,
     val autoDownloadMms: Boolean = true,
-    val sendReadReceipts: Boolean = true
+    val sendReadReceipts: Boolean = true,
+    val themeMode: AppThemeMode = AppThemeMode.LIGHT
 ) {
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =
         categoryShowUnreadOnly[category.name] ?: true

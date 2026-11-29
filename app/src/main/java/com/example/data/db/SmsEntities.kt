@@ -100,7 +100,8 @@ data class ThreadSummary(
     val deliveryStatus: String = "NONE",
     val hasAttachments: Boolean = false,
     val mmsSubject: String? = null,
-    val groupRecipientsJson: String? = null
+    val groupRecipientsJson: String? = null,
+    val isPinned: Boolean = false
 )
 
 data class CategoryUnreadCount(

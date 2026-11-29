@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
 import android.widget.Toast
+import androidx.core.app.RemoteInput
 import com.example.R
 import com.example.TraiSmsApp
 import kotlinx.coroutines.CancellationException
@@ -31,20 +32,69 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
         if (
             action != SmsNotificationHelper.ACTION_COPY_OTP &&
             action != SmsNotificationHelper.ACTION_ARCHIVE &&
-            action != SmsNotificationHelper.ACTION_DELETE
+            action != SmsNotificationHelper.ACTION_DELETE &&
+            action != SmsNotificationHelper.ACTION_INLINE_REPLY
         ) {
             return
         }
 
         val threadKey = intent.getStringExtra(SmsNotificationHelper.EXTRA_THREAD_KEY)?.trim()
-        if (intent.hasExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID)) {
-            val notificationId = intent.getIntExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID, 0)
-            SmsNotificationHelper.cancelNotification(context, notificationId)
+        val hasNotificationId = intent.hasExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID)
+        val notificationId = if (hasNotificationId) {
+            intent.getIntExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID, 0)
         } else if (!threadKey.isNullOrEmpty()) {
-            SmsNotificationHelper.cancelNotification(
-                context,
-                SmsNotificationHelper.notificationIdForThread(threadKey)
-            )
+            SmsNotificationHelper.notificationIdForThread(threadKey)
+        } else {
+            0
+        }
+
+        if (action == SmsNotificationHelper.ACTION_INLINE_REPLY) {
+            val replyText = RemoteInput.getResultsFromIntent(intent)
+                ?.getCharSequence(SmsNotificationHelper.KEY_TEXT_REPLY)
+                ?.toString()
+                ?.trim()
+            if (replyText.isNullOrEmpty()) {
+                return
+            }
+            val rawAddress = intent.getStringExtra(SmsNotificationHelper.EXTRA_RAW_ADDRESS)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: threadKey
+                ?: return
+            val app = context.applicationContext as? TraiSmsApp ?: return
+            val messageId = intent.getLongExtra(SmsNotificationHelper.EXTRA_MESSAGE_ID, -1L)
+            val subscriptionId = intent.getIntExtra(SmsNotificationHelper.EXTRA_SUBSCRIPTION_ID, -1)
+            val pendingResult: PendingResult? = goAsync()
+
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try {
+                    val sendResult = app.container.smsRepository.sendOutgoingSms(
+                        destinationAddress = rawAddress,
+                        body = replyText,
+                        replyToMessageId = messageId.takeIf { it > 0L },
+                        subscriptionId = subscriptionId
+                    )
+                    if (sendResult.isSuccess) {
+                        val resolvedThreadKey = sendResult.getOrNull() ?: threadKey
+                        if (!resolvedThreadKey.isNullOrEmpty()) {
+                            app.container.smsRepository.markThreadAsRead(resolvedThreadKey)
+                        }
+                        if (hasNotificationId || !threadKey.isNullOrEmpty()) {
+                            SmsNotificationHelper.cancelNotification(context, notificationId)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                } finally {
+                    runCatching { pendingResult?.finish() }
+                }
+            }
+            return
+        }
+
+        if (hasNotificationId || !threadKey.isNullOrEmpty()) {
+            SmsNotificationHelper.cancelNotification(context, notificationId)
         }
 
         if (action == SmsNotificationHelper.ACTION_COPY_OTP) {

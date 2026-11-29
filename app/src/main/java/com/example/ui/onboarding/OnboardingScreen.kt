@@ -67,6 +67,9 @@ import com.example.R
 import com.example.data.sms.SystemSmsHelper
 import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
+import com.example.ui.theme.DarkCategoryOtpBg
+import com.example.ui.theme.DarkCategoryOtpFg
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.EmeraldTertiary
 import com.example.ui.theme.EmeraldTertiaryContainer
 
@@ -124,8 +127,8 @@ fun OnboardingScreen(
                 .widthIn(max = 540.dp)
         ) {
             Surface(
-                color = EmeraldTertiaryContainer,
-                contentColor = EmeraldTertiary,
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Row(
@@ -264,7 +267,8 @@ fun OnboardingScreen(
                 }
             } else {
                 Surface(
-                    color = EmeraldTertiaryContainer,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -275,7 +279,7 @@ fun OnboardingScreen(
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            tint = EmeraldTertiary
+                            tint = MaterialTheme.colorScheme.tertiary
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
@@ -405,6 +409,9 @@ fun RestrictedSettingsGuidanceCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val isDark = LocalIsDarkTheme.current
+    val otpBg = if (isDark) DarkCategoryOtpBg else CategoryOtpBg
+    val otpFg = if (isDark) DarkCategoryOtpFg else CategoryOtpFg
     val steps = listOf(
         stringResource(R.string.restricted_settings_step_1),
         stringResource(R.string.restricted_settings_step_2),
@@ -414,9 +421,9 @@ fun RestrictedSettingsGuidanceCard(
 
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = CategoryOtpBg
+            containerColor = otpBg
         ),
-        border = BorderStroke(1.dp, CategoryOtpFg.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, otpFg.copy(alpha = 0.45f)),
         shape = RoundedCornerShape(16.dp),
         modifier = modifier
             .fillMaxWidth()
@@ -430,7 +437,7 @@ fun RestrictedSettingsGuidanceCard(
                 Icon(
                     imageVector = Icons.Outlined.Info,
                     contentDescription = null,
-                    tint = CategoryOtpFg,
+                    tint = otpFg,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))

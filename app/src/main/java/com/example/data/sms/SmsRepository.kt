@@ -12,25 +12,35 @@ import com.example.data.crypto.BackupMessageRecord
 import com.example.data.crypto.BackupSenderRuleRecord
 import com.example.data.crypto.EncryptedBackupPayload
 import com.example.data.crypto.EncryptedSettingsStore
+import com.example.data.crypto.ScheduledBackupRecord
+import com.example.data.crypto.StarredBackupFingerprint
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
+import com.example.data.db.PinnedThreadEntity
+import com.example.data.db.ScheduledSmsEntity
+import com.example.data.db.ScheduledSmsStatus
 import com.example.data.db.SenderCategoryRuleEntity
 import com.example.data.db.SenderRuleDao
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsDao
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsMessageWithAttachments
+import com.example.data.db.StarredMessageEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.db.TraiSmsDatabase
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmsCategorizationPipeline
+import com.example.worker.WorkScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -95,16 +105,171 @@ class SmsRepository(
     fun observeCategoryThreads(
         category: SmsCategory,
         unreadOnly: Boolean = false
-    ): Flow<List<ThreadSummary>> =
-        if (unreadOnly) smsDao.observeUnreadCategoryThreads(category)
-        else smsDao.observeCategoryThreads(category)
+    ): Flow<List<ThreadSummary>> {
+        val baseFlow = if (unreadOnly) {
+            smsDao.observeUnreadCategoryThreads(category)
+        } else {
+            smsDao.observeCategoryThreads(category)
+        }
+        return combineWithPinnedThreads(baseFlow)
+    }
 
     fun searchActiveThreads(query: String): Flow<List<ThreadSummary>> {
         val escaped = query
             .replace("\\", "\\\\")
             .replace("%", "\\%")
             .replace("_", "\\_")
-        return smsDao.searchActiveThreads(escaped)
+        return combineWithPinnedThreads(smsDao.searchActiveThreads(escaped))
+    }
+
+    private fun combineWithPinnedThreads(baseFlow: Flow<List<ThreadSummary>>): Flow<List<ThreadSummary>> {
+        val pinnedDao = database?.pinnedThreadDao() ?: return baseFlow
+        return combine(baseFlow, pinnedDao.observePinnedThreadKeys()) { threads, pinnedList ->
+            if (pinnedList.isEmpty()) {
+                threads
+            } else {
+                val pinnedSet = pinnedList.toHashSet()
+                threads
+                    .map { it.copy(isPinned = it.threadKey in pinnedSet) }
+                    .sortedWith(
+                        compareByDescending<ThreadSummary> { it.isPinned }
+                            .thenByDescending { it.latestTimestampMillis }
+                            .thenByDescending { it.latestMessageId }
+                    )
+            }
+        }
+    }
+
+    fun observePinnedThreadKeys(): Flow<Set<String>> {
+        val pinnedDao = database?.pinnedThreadDao() ?: return flowOf(emptySet())
+        return pinnedDao.observePinnedThreadKeys().map { it.toHashSet() }
+    }
+
+    suspend fun togglePinThread(threadKey: String): Boolean = withContext(Dispatchers.IO) {
+        val pinnedDao = database?.pinnedThreadDao() ?: return@withContext false
+        val currentlyPinned = pinnedDao.isPinned(threadKey)
+        if (currentlyPinned) {
+            pinnedDao.unpinThread(threadKey)
+            false
+        } else {
+            pinnedDao.pinThread(PinnedThreadEntity(threadKey = threadKey, pinnedAtMillis = System.currentTimeMillis()))
+            true
+        }
+    }
+
+    suspend fun setThreadPinned(threadKey: String, pinned: Boolean) = withContext(Dispatchers.IO) {
+        val pinnedDao = database?.pinnedThreadDao() ?: return@withContext
+        if (pinned) {
+            pinnedDao.pinThread(PinnedThreadEntity(threadKey = threadKey, pinnedAtMillis = System.currentTimeMillis()))
+        } else {
+            pinnedDao.unpinThread(threadKey)
+        }
+    }
+
+    fun observeStarredMessageIds(): Flow<Set<Long>> {
+        val starredDao = database?.starredMessageDao() ?: return flowOf(emptySet())
+        return starredDao.observeStarredMessageIds().map { it.toHashSet() }
+    }
+
+    fun observeStarredMessages(): Flow<List<SmsMessageEntity>> {
+        val starredDao = database?.starredMessageDao() ?: return flowOf(emptyList())
+        return combine(
+            starredDao.observeAllStarredRecords(),
+            smsDao.observeTotalMessageCount()
+        ) { records, _ -> records }
+            .map { records ->
+                if (records.isEmpty()) {
+                    emptyList()
+                } else {
+                    withContext(Dispatchers.IO) {
+                        val ids = records.map { it.messageId }
+                        val byId = HashMap<Long, SmsMessageEntity>(ids.size)
+                        for (chunk in ids.chunked(500)) {
+                            smsDao.getMessagesByIds(chunk).forEach { msg ->
+                                byId[msg.id] = msg
+                            }
+                        }
+                        records.mapNotNull { rec -> byId[rec.messageId] }
+                    }
+                }
+            }
+    }
+
+    suspend fun toggleStarMessage(messageId: Long, threadKey: String): Boolean = withContext(Dispatchers.IO) {
+        val starredDao = database?.starredMessageDao() ?: return@withContext false
+        val currentlyStarred = starredDao.isStarred(messageId)
+        if (currentlyStarred) {
+            starredDao.unstarMessage(messageId)
+            false
+        } else {
+            starredDao.starMessage(
+                StarredMessageEntity(
+                    messageId = messageId,
+                    threadKey = threadKey,
+                    starredAtMillis = System.currentTimeMillis()
+                )
+            )
+            true
+        }
+    }
+
+    fun observePendingScheduledForThread(threadKey: String): Flow<List<ScheduledSmsEntity>> {
+        val scheduledDao = database?.scheduledSmsDao() ?: return flowOf(emptyList())
+        return scheduledDao.observePendingForThread(threadKey)
+    }
+
+    fun observeAllPendingScheduled(): Flow<List<ScheduledSmsEntity>> {
+        val scheduledDao = database?.scheduledSmsDao() ?: return flowOf(emptyList())
+        return scheduledDao.observeAllPending()
+    }
+
+    suspend fun scheduleSms(
+        recipients: List<String>,
+        body: String,
+        scheduledAtMillis: Long,
+        subscriptionId: Int = -1
+    ): Result<ScheduledSmsEntity> = withContext(Dispatchers.IO) {
+        val scheduledDao = database?.scheduledSmsDao()
+            ?: return@withContext Result.failure(IllegalStateException("Database unavailable for scheduled SMS."))
+        val cleanRecipients = recipients.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val trimmedBody = body.trim()
+        if (cleanRecipients.isEmpty() || trimmedBody.isEmpty()) {
+            return@withContext Result.failure(IllegalArgumentException("Recipient and message body are required."))
+        }
+        val now = System.currentTimeMillis()
+        if (scheduledAtMillis <= now) {
+            return@withContext Result.failure(IllegalArgumentException("Scheduled time must be in the future."))
+        }
+        val threadKey = if (cleanRecipients.size > 1) {
+            buildGroupThreadKey(cleanRecipients)
+        } else {
+            PhoneAndSenderNormalizer.normalizeThreadKey(cleanRecipients.first())
+        }
+        val entity = ScheduledSmsEntity(
+            threadKey = threadKey,
+            recipientsJson = encodeRecipientsList(cleanRecipients) ?: "[]",
+            body = trimmedBody,
+            subscriptionId = subscriptionId,
+            scheduledAtMillis = scheduledAtMillis,
+            status = ScheduledSmsStatus.PENDING,
+            createdAtMillis = now
+        )
+        val insertedId = scheduledDao.insert(entity)
+        val saved = entity.copy(id = insertedId)
+        val nextMillis = scheduledDao.getNextPendingScheduledAtMillis() ?: scheduledAtMillis
+        WorkScheduler.scheduleScheduledSms(appContext, nextMillis)
+        Result.success(saved)
+    }
+
+    suspend fun cancelScheduledSms(scheduledId: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        val scheduledDao = database?.scheduledSmsDao()
+            ?: return@withContext Result.failure(IllegalStateException("Database unavailable for scheduled SMS."))
+        scheduledDao.updateStatus(scheduledId, ScheduledSmsStatus.CANCELED, null)
+        val nextMillis = scheduledDao.getNextPendingScheduledAtMillis()
+        if (nextMillis != null) {
+            WorkScheduler.scheduleScheduledSms(appContext, nextMillis)
+        }
+        Result.success(Unit)
     }
 
     fun observeArchivedThreads(): Flow<List<ThreadSummary>> =
@@ -1221,7 +1386,8 @@ class SmsRepository(
     suspend fun sendOutgoingSms(
         destinationAddress: String,
         body: String,
-        replyToMessageId: Long? = null
+        replyToMessageId: Long? = null,
+        subscriptionId: Int = -1
     ): Result<String> = withContext(Dispatchers.IO) {
         val trimmedDest = destinationAddress.trim()
         val trimmedBody = body.trim()
@@ -1258,7 +1424,8 @@ class SmsRepository(
             body = trimmedBody,
             timestampMillis = now,
             isIncoming = false,
-            isRead = true
+            isRead = true,
+            subscriptionId = subscriptionId
         )
 
         val insertedId = smsDao.insertMessage(
@@ -1290,7 +1457,8 @@ class SmsRepository(
             destinationAddress = carrierDest,
             messageText = trimmedBody,
             messageId = insertedId,
-            requestDeliveryReport = true
+            requestDeliveryReport = true,
+            subscriptionId = subscriptionId
         )
         if (sendResult.isFailure) {
             if (systemSmsHelper.isRunningOnEmulator()) {
@@ -1314,7 +1482,8 @@ class SmsRepository(
         body: String,
         subject: String? = null,
         attachments: List<PendingMmsAttachment>,
-        replyToMessageId: Long? = null
+        replyToMessageId: Long? = null,
+        subscriptionId: Int = -1
     ): Result<String> = withContext(Dispatchers.IO) {
         val cleanRecipients = recipients.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val trimmedBody = body.trim()
@@ -1472,7 +1641,7 @@ class SmsRepository(
             )
         )
 
-        val sendResult = systemSmsHelper.sendMultimediaMessage(pduBytes, messageId)
+        val sendResult = systemSmsHelper.sendMultimediaMessage(pduBytes, messageId, subscriptionId = subscriptionId)
         if (sendResult.isFailure) {
             if (systemSmsHelper.isRunningOnEmulator()) {
                 smsDao.updateDeliveryStatus(messageId, "SENT")
@@ -1962,8 +2131,10 @@ class SmsRepository(
             SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
         }
         smsDao.deleteMessageById(messageId)
+        database?.starredMessageDao()?.unstarMessage(messageId)
         if (threadKey != null && smsDao.countVisibleMessagesInThread(threadKey) == 0) {
             smsDao.deleteHiddenReactionsForThread(threadKey)
+            database?.pinnedThreadDao()?.unpinThread(threadKey)
             SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
         }
     }
@@ -1995,6 +2166,12 @@ class SmsRepository(
         deleteAttachmentFiles(smsDao.getAttachmentPathsForThread(threadKey))
         smsDao.deleteAttachmentsForThread(threadKey)
         SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey, messageIds)
+        if (messageIds.isNotEmpty()) {
+            for (chunk in messageIds.chunked(500)) {
+                database?.starredMessageDao()?.unstarMessagesByIds(chunk)
+            }
+        }
+        database?.pinnedThreadDao()?.unpinThread(threadKey)
         smsDao.deleteThread(threadKey)
     }
 
@@ -2007,7 +2184,13 @@ class SmsRepository(
             .forEach { notifId ->
                 SmsNotificationHelper.cancelNotification(appContext, notifId)
             }
+        if (allMessageIds.isNotEmpty()) {
+            for (chunk in allMessageIds.chunked(500)) {
+                database?.starredMessageDao()?.unstarMessagesByIds(chunk)
+            }
+        }
         threadKeys.forEach { key ->
+            database?.pinnedThreadDao()?.unpinThread(key)
             SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
         for (chunk in threadKeys.chunked(500)) {
@@ -2025,16 +2208,39 @@ class SmsRepository(
         smsDao.countActiveMessagesInCategory(category)
     }
 
+    private suspend fun deleteMessageIdsChunked(targetIds: List<Long>): Int {
+        if (targetIds.isEmpty()) return 0
+        var totalDeleted = 0
+        for (chunk in targetIds.chunked(500)) {
+            val sysIds = smsDao.getSystemSmsIdsForMessageIds(chunk)
+            if (sysIds.isNotEmpty()) {
+                systemSmsHelper.deleteFromSystemProvider(sysIds)
+            }
+            val mmsIds = smsDao.getSystemMmsIdsForMessageIds(chunk)
+            if (mmsIds.isNotEmpty()) {
+                systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
+            }
+            deleteAttachmentFiles(smsDao.getAttachmentPathsForMessageIds(chunk))
+            smsDao.deleteAttachmentsForMessageIds(chunk)
+            totalDeleted += smsDao.deleteMessagesByIds(chunk)
+        }
+        return totalDeleted
+    }
+
     suspend fun deleteAllActiveInCategory(category: SmsCategory): Int = withContext(Dispatchers.IO) {
+        val allCategoryIds = smsDao.getActiveMessageIdsByCategory(category)
+        if (allCategoryIds.isEmpty()) return@withContext 0
+
+        val starredIds = database?.starredMessageDao()?.getAllStarredMessageIds()?.toHashSet().orEmpty()
+        val deletableIds = if (starredIds.isEmpty()) {
+            allCategoryIds
+        } else {
+            allCategoryIds.filterNot { it in starredIds }
+        }
+        if (deletableIds.isEmpty()) return@withContext 0
+
         val threadKeys = smsDao.getThreadKeysInActiveCategory(category)
-        val messageIds = smsDao.getMessageIdsInActiveCategory(category)
-        val sysIds = smsDao.getSystemIdsInActiveCategory(category)
-        systemSmsHelper.deleteFromSystemProvider(sysIds)
-        val mmsIds = smsDao.getSystemMmsIdsInActiveCategory(category)
-        systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
-        deleteAttachmentFiles(smsDao.getAttachmentPathsInActiveCategory(category))
-        smsDao.deleteAttachmentsInActiveCategory(category)
-        messageIds.filter { it > 0L }
+        deletableIds.filter { it > 0L }
             .map(SmsNotificationHelper::notificationIdForMessage)
             .distinct()
             .forEach { notifId ->
@@ -2043,7 +2249,7 @@ class SmsRepository(
         threadKeys.forEach { key ->
             SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
-        smsDao.deleteActiveMessagesInCategory(category)
+        deleteMessageIdsChunked(deletableIds)
     }
 
     /**
@@ -2075,35 +2281,31 @@ class SmsRepository(
     }
 
     /**
-     * Strictly deletes ONLY unarchived `PROMOTIONAL` messages older than [daysOld] days
+     * Strictly deletes ONLY unarchived, unstarred `PROMOTIONAL` messages older than [daysOld] days
      * from both SQLCipher Room and `Telephony.Sms` ContentProvider.
      */
     suspend fun purgeExpiredPromotionalMessages(daysOld: Int): Int = withContext(Dispatchers.IO) {
         if (daysOld <= 0) return@withContext 0
         val cutoffMillis = System.currentTimeMillis() - (daysOld.toLong() * 24L * 60L * 60L * 1000L)
-        val sysIds = smsDao.getExpiredPromotionalSystemIds(cutoffMillis)
-        systemSmsHelper.deleteFromSystemProvider(sysIds)
-        val mmsIds = smsDao.getExpiredPromotionalSystemMmsIds(cutoffMillis)
-        systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
-        deleteAttachmentFiles(smsDao.getExpiredPromotionalAttachmentPaths(cutoffMillis))
-        smsDao.deleteExpiredPromotionalAttachments(cutoffMillis)
-        smsDao.deleteExpiredPromotionalMessages(cutoffMillis)
+        val candidateIds = smsDao.getExpiredPromotionalMessageIds(cutoffMillis)
+        if (candidateIds.isEmpty()) return@withContext 0
+        val starredIds = database?.starredMessageDao()?.getAllStarredMessageIds()?.toHashSet().orEmpty()
+        val deletableIds = if (starredIds.isEmpty()) candidateIds else candidateIds.filterNot { it in starredIds }
+        deleteMessageIdsChunked(deletableIds)
     }
 
     /**
-     * Strictly deletes ONLY unarchived `OTP` messages older than [daysOld] days
+     * Strictly deletes ONLY unarchived, unstarred `OTP` messages older than [daysOld] days
      * from both SQLCipher Room and `Telephony.Sms` ContentProvider.
      */
     suspend fun purgeExpiredOtpMessages(daysOld: Int): Int = withContext(Dispatchers.IO) {
         if (daysOld <= 0) return@withContext 0
         val cutoffMillis = System.currentTimeMillis() - (daysOld.toLong() * 24L * 60L * 60L * 1000L)
-        val sysIds = smsDao.getExpiredOtpSystemIds(cutoffMillis)
-        systemSmsHelper.deleteFromSystemProvider(sysIds)
-        val mmsIds = smsDao.getExpiredOtpSystemMmsIds(cutoffMillis)
-        systemSmsHelper.deleteMmsFromSystemProvider(mmsIds)
-        deleteAttachmentFiles(smsDao.getExpiredOtpAttachmentPaths(cutoffMillis))
-        smsDao.deleteExpiredOtpAttachments(cutoffMillis)
-        smsDao.deleteExpiredOtpMessages(cutoffMillis)
+        val candidateIds = smsDao.getExpiredOtpMessageIds(cutoffMillis)
+        if (candidateIds.isEmpty()) return@withContext 0
+        val starredIds = database?.starredMessageDao()?.getAllStarredMessageIds()?.toHashSet().orEmpty()
+        val deletableIds = if (starredIds.isEmpty()) candidateIds else candidateIds.filterNot { it in starredIds }
+        deleteMessageIdsChunked(deletableIds)
     }
 
     suspend fun deleteAllMessagesInApp() = withContext(Dispatchers.IO) {
@@ -2117,6 +2319,9 @@ class SmsRepository(
         runCatching { systemSmsHelper.getMmsShareDir().deleteRecursively() }
         smsDao.deleteAllAttachments()
         appContext.getSystemService(NotificationManager::class.java)?.cancelAll()
+        database?.starredMessageDao()?.deleteAllStarredMessages()
+        database?.pinnedThreadDao()?.deleteAllPinnedThreads()
+        database?.scheduledSmsDao()?.deleteAllScheduledMessages()
         smsDao.deleteAllMessages()
     }
 
@@ -2226,7 +2431,8 @@ class SmsRepository(
         passphrase: String
     ): Result<Int> = withContext(Dispatchers.IO) {
         try {
-            val messages = smsDao.getAllMessagesSnapshot().map { msg ->
+            val allEntities = smsDao.getAllMessagesSnapshot()
+            val messages = allEntities.map { msg ->
                 BackupMessageRecord(
                     threadKey = msg.threadKey,
                     rawAddress = msg.rawAddress,
@@ -2257,12 +2463,39 @@ class SmsRepository(
                     updatedAtMillis = r.updatedAtMillis
                 )
             }
+            val pinnedKeys = database?.pinnedThreadDao()?.getAllPinnedThreadKeys().orEmpty()
+            val entityById = allEntities.associateBy { it.id }
+            val starredFingerprints = database?.starredMessageDao()?.getAllStarredRecords().orEmpty()
+                .mapNotNull { starred ->
+                    val msg = entityById[starred.messageId] ?: return@mapNotNull null
+                    StarredBackupFingerprint(
+                        threadKey = msg.threadKey,
+                        timestampMillis = msg.timestampMillis,
+                        bodyHash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) },
+                        starredAtMillis = starred.starredAtMillis
+                    )
+                }
+            val scheduledRecords = database?.scheduledSmsDao()?.getAllPending().orEmpty()
+                .map { sch ->
+                    ScheduledBackupRecord(
+                        threadKey = sch.threadKey,
+                        recipientsJson = sch.recipientsJson,
+                        body = sch.body,
+                        subscriptionId = sch.subscriptionId,
+                        scheduledAtMillis = sch.scheduledAtMillis,
+                        status = sch.status,
+                        createdAtMillis = sch.createdAtMillis
+                    )
+                }
 
             val payload = EncryptedBackupPayload(
                 formatVersion = 1,
                 createdAtMillis = System.currentTimeMillis(),
                 messages = messages,
-                senderRules = rules
+                senderRules = rules,
+                pinnedThreadKeys = pinnedKeys,
+                starredMessageFingerprints = starredFingerprints,
+                scheduledMessages = scheduledRecords
             )
             val encryptedBytes = BackupCryptoEngine.encryptPayload(payload, passphrase)
 
@@ -2403,6 +2636,73 @@ class SmsRepository(
                         category = rule.category,
                         source = "USER_RULE"
                     )
+                }
+
+                database?.pinnedThreadDao()?.let { pinnedDao ->
+                    val basePinTime = System.currentTimeMillis()
+                    payload.pinnedThreadKeys.forEachIndexed { idx, key ->
+                        if (key.isNotBlank()) {
+                            pinnedDao.pinThread(
+                                PinnedThreadEntity(
+                                    threadKey = key,
+                                    pinnedAtMillis = basePinTime - idx
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (payload.starredMessageFingerprints.isNotEmpty()) {
+                    database?.starredMessageDao()?.let { starredDao ->
+                        val allSnapshots = smsDao.getAllMessagesSnapshot()
+                        val byFingerprint = HashMap<String, SmsMessageEntity>(allSnapshots.size)
+                        for (msg in allSnapshots) {
+                            val fp = "${msg.threadKey}|${msg.timestampMillis}|${msg.bodySha256}"
+                            byFingerprint.putIfAbsent(fp, msg)
+                        }
+                        for (starFp in payload.starredMessageFingerprints) {
+                            val key = "${starFp.threadKey}|${starFp.timestampMillis}|${starFp.bodyHash}"
+                            val matched = byFingerprint[key] ?: continue
+                            starredDao.starMessage(
+                                StarredMessageEntity(
+                                    messageId = matched.id,
+                                    threadKey = matched.threadKey,
+                                    starredAtMillis = starFp.starredAtMillis
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (payload.scheduledMessages.isNotEmpty()) {
+                    database?.scheduledSmsDao()?.let { scheduledDao ->
+                        val nowRestore = System.currentTimeMillis()
+                        val existingPending = scheduledDao.getAllPending()
+                            .mapTo(HashSet()) { "${it.threadKey}|${it.scheduledAtMillis}|${it.body}" }
+                        var earliestFuture: Long? = null
+                        for (sch in payload.scheduledMessages) {
+                            if (sch.status == ScheduledSmsStatus.PENDING && sch.scheduledAtMillis > nowRestore) {
+                                val dedupKey = "${sch.threadKey}|${sch.scheduledAtMillis}|${sch.body}"
+                                if (dedupKey !in existingPending) {
+                                    scheduledDao.insert(
+                                        ScheduledSmsEntity(
+                                            threadKey = sch.threadKey,
+                                            recipientsJson = sch.recipientsJson,
+                                            body = sch.body,
+                                            subscriptionId = sch.subscriptionId,
+                                            scheduledAtMillis = sch.scheduledAtMillis,
+                                            status = ScheduledSmsStatus.PENDING,
+                                            createdAtMillis = sch.createdAtMillis
+                                        )
+                                    )
+                                }
+                                if (earliestFuture == null || sch.scheduledAtMillis < earliestFuture) {
+                                    earliestFuture = sch.scheduledAtMillis
+                                }
+                            }
+                        }
+                        earliestFuture?.let { WorkScheduler.scheduleScheduledSms(appContext, it) }
+                    }
                 }
 
                 RestoreSummary(

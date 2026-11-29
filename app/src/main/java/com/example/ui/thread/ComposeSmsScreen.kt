@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Subject
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,9 +79,12 @@ import com.example.R
 import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RcsInteropCodec
+import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimpleContact
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.ui.common.ScheduleSmsDialog
+import com.example.ui.common.SimSelectorPill
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSmsTextPreferences
 import com.example.ui.theme.smsMessageBodyStyle
@@ -97,7 +101,11 @@ fun ComposeSmsScreen(
     onBack: () -> Unit,
     onSendSms: (recipient: String, body: String, onResult: (Result<String>) -> Unit) -> Unit,
     systemSmsHelper: SystemSmsHelper? = null,
-    onSendMms: ((recipients: List<String>, body: String, subject: String?, attachments: List<PendingMmsAttachment>, onResult: (Result<String>) -> Unit) -> Unit)? = null
+    onSendMms: ((recipients: List<String>, body: String, subject: String?, attachments: List<PendingMmsAttachment>, onResult: (Result<String>) -> Unit) -> Unit)? = null,
+    activeSimSlots: List<SimSlotInfo> = emptyList(),
+    selectedSubscriptionId: Int = -1,
+    onSelectSubscriptionId: (Int) -> Unit = {},
+    onScheduleSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit)? = null
 ) {
     BackHandler(onBack = onBack)
 
@@ -115,6 +123,7 @@ fun ComposeSmsScreen(
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showContactVCardDialog by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
+    var showScheduleDialog by remember { mutableStateOf(false) }
     var isSending by remember { mutableStateOf(false) }
 
     var contactSuggestions by remember { mutableStateOf<List<SimpleContact>>(emptyList()) }
@@ -257,6 +266,14 @@ fun ComposeSmsScreen(
                             .focusRequester(bodyFocusRequester)
                             .testTag("compose_body_input")
                     )
+                    if (activeSimSlots.size >= 2) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SimSelectorPill(
+                            simSlots = activeSimSlots,
+                            selectedSubscriptionId = selectedSubscriptionId,
+                            onSelectSubscription = onSelectSubscriptionId
+                        )
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -293,6 +310,23 @@ fun ComposeSmsScreen(
                                     tint = if (showSubjectInput) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                            if (onScheduleSms != null) {
+                                val canSchedule = !isSending && allRecipients.isNotEmpty() && messageBody.isNotBlank()
+                                IconButton(
+                                    onClick = { showScheduleDialog = true },
+                                    enabled = canSchedule,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .testTag("schedule_sms_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Schedule,
+                                        contentDescription = "Schedule send later",
+                                        tint = if (canSchedule) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
@@ -612,6 +646,35 @@ fun ComposeSmsScreen(
                         textContent = content
                     )
                 pendingAttachments.add(staged)
+            }
+        )
+    }
+
+    if (showScheduleDialog && onScheduleSms != null) {
+        ScheduleSmsDialog(
+            onDismiss = { showScheduleDialog = false },
+            onConfirmSchedule = { scheduledAtMillis ->
+                val recipientsToSchedule = allRecipients
+                val bodyToSchedule = messageBody.trim()
+                if (recipientsToSchedule.isEmpty() || bodyToSchedule.isEmpty()) {
+                    showScheduleDialog = false
+                    return@ScheduleSmsDialog
+                }
+                showScheduleDialog = false
+                onScheduleSms(recipientsToSchedule, bodyToSchedule, scheduledAtMillis) { result ->
+                    if (result.isSuccess) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Message scheduled offline")
+                        }
+                        onBack()
+                    } else {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                result.exceptionOrNull()?.message ?: "Failed to schedule message"
+                            )
+                        }
+                    }
+                }
             }
         )
     }

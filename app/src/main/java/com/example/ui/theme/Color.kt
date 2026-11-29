@@ -63,3 +63,72 @@ val CategoryOtherFg = Color(0xFF334155)
 // Compose FAB Light Blue Tokens
 val ComposeFabLightBlueBg = Color(0xFFBFDBFE)
 val ComposeFabDarkBlueFg = Color(0xFF0B2545)
+
+// Dark Slate Palette
+val DarkPrimary = Color(0xFF93C5FD)
+val OnDarkPrimary = Color(0xFF062040)
+val DarkPrimaryContainer = Color(0xFF173A6B)
+val OnDarkPrimaryContainer = Color(0xFFDCE8FA)
+
+val DarkSecondary = Color(0xFF7CB2FF)
+val OnDarkSecondary = Color(0xFF00255E)
+val DarkSecondaryContainer = Color(0xFF163566)
+val OnDarkSecondaryContainer = Color(0xFFDCE8FA)
+
+val DarkTertiary = Color(0xFF34D399)
+val OnDarkTertiary = Color(0xFF022C1A)
+val DarkTertiaryContainer = Color(0xFF0A3D29)
+val OnDarkTertiaryContainer = Color(0xFFD1FADF)
+
+val DarkBackground = Color(0xFF0E1318)
+val DarkSurface = Color(0xFF121820)
+val DarkSurfaceVariant = Color(0xFF1A222D)
+val DarkSurfaceContainerLowest = Color(0xFF0B1015)
+val DarkSurfaceContainerLow = Color(0xFF161D26)
+val DarkSurfaceContainer = Color(0xFF1C2430)
+val DarkSurfaceContainerHigh = Color(0xFF242E3D)
+val DarkSurfaceContainerHighest = Color(0xFF2D394B)
+
+val DarkOnSurface = Color(0xFFF1F5F9)
+val DarkOnSurfaceVariant = Color(0xFF94A3B8)
+val DarkOutline = Color(0xFF475569)
+val DarkOutlineVariant = Color(0xFF2B3544)
+
+val DarkError = Color(0xFFFCA5A5)
+val DarkOnError = Color(0xFF5A0E0E)
+val DarkErrorContainer = Color(0xFF7F1D1D)
+val DarkOnErrorContainer = Color(0xFFFEE4E2)
+
+// True OLED AMOLED Black Palette
+val AmoledBlack = Color(0xFF000000)
+val AmoledSurfaceLow = Color(0xFF0A0A0A)
+val AmoledSurfaceContainer = Color(0xFF121212)
+val AmoledSurfaceContainerHigh = Color(0xFF1A1A1A)
+val AmoledSurfaceContainerHighest = Color(0xFF242424)
+val AmoledOutline = Color(0xFF3A3A3A)
+val AmoledOutlineVariant = Color(0xFF262626)
+
+// Dark / AMOLED Semantic Category Accent Colors
+val DarkCategoryPersonalBg = Color(0xFF0C3554)
+val DarkCategoryPersonalFg = Color(0xFF7DD3FC)
+
+val DarkCategoryTransactionalBg = Color(0xFF083B28)
+val DarkCategoryTransactionalFg = Color(0xFF6EE7B7)
+
+val DarkCategoryServiceBg = Color(0xFF1E265B)
+val DarkCategoryServiceFg = Color(0xFFA5B4FC)
+
+val DarkCategoryOtpBg = Color(0xFF452A06)
+val DarkCategoryOtpFg = Color(0xFFFCD34D)
+
+val DarkCategoryPromotionalBg = Color(0xFF4F1233)
+val DarkCategoryPromotionalFg = Color(0xFFF9A8D4)
+
+val DarkCategoryGovernmentBg = Color(0xFF2E1A5E)
+val DarkCategoryGovernmentFg = Color(0xFFC4B5FD)
+
+val DarkCategoryUnknownBg = Color(0xFF4A2008)
+val DarkCategoryUnknownFg = Color(0xFFFDBA74)
+
+val DarkCategoryOtherBg = Color(0xFF1E293B)
+val DarkCategoryOtherFg = Color(0xFFCBD5E1)

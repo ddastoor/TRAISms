@@ -2,7 +2,7 @@
 
 **Production-grade, security-hardened, 100% offline Android SMS organizer** built with Kotlin, Jetpack Compose, Material Design 3, SQLCipher, Google Tink, Jetpack DataStore, LiteRT, and WorkManager.
 
-> **Latest Release & APK Download (`v1.0.22`):** Visit the [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) page to download `TRAISms-v1.0.22-release.apk` (pattern: `TRAISms-v<version>-release.apk`) and `SHA256SUMS.txt`.
+> **Latest Release & APK Download (`v1.0.23`):** Visit the [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) page to download `TRAISms-v1.0.23-release.apk` (pattern: `TRAISms-v<version>-release.apk`) and `SHA256SUMS.txt`.
 >
 > **Permanent Release Signing Certificate SHA-256:**
 > - Hex: `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`
@@ -31,7 +31,7 @@
 | **Settings Encryption** | Jetpack DataStore encrypted with Google Tink `Aead` (`AES256_GCM`) — zero `EncryptedSharedPreferences` |
 | **Google Drive Backup** | Zero-permission Android Storage Access Framework (`SAF`) + `GZIP` + `AES-256-GCM` (`PBKDF2WithHmacSHA256`, 600,000 iterations) |
 | **Biometric App Lock** | Optional `BiometricPrompt` / Device PIN App Lock (`AppLockGateScreen`) with full screenshot support across all screens |
-| **UI Aesthetic** | Ultra-clean, high-contrast Material 3 **Light Mode Only** with `Plus Jakarta Sans` & `JetBrains Mono` |
+| **UI Aesthetic** | Ultra-clean, high-contrast Material 3 **Light, Dark, System-Adaptive & True OLED Black (#000000)** with `Plus Jakarta Sans` & `JetBrains Mono` |
 
 ---
 

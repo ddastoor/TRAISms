@@ -1,4 +1,4 @@
-# TRAISms v1.0.22 — Smart Stack App Icon & Material You Monochrome Support
+# TRAISms v1.0.23 — Scam Shield, Smart Chips, Inline Reply, OLED Black, Dual-SIM Scheduled SMS & Starred Vault
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.22-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.23-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.22-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.23-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,15 +44,26 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.22
+## What's New in v1.0.23
 
-- **New "Smart Stack — Sapphire Bento Stack" Launcher Icon:**
-  - Replaced the previous launcher artwork with a custom `108dp × 108dp` VectorDrawable adaptive icon featuring a diagonal Sapphire-to-Indigo gradient background (`ic_launcher_background.xml`) and crisp layered message panes with a speech tail and amber-gold verified OTP badge (`ic_launcher_foreground.xml`) centered inside Android's `66dp` safe zone.
-  - Added Android 13+ Material You themed icon support via `ic_launcher_monochrome.xml` (`evenOdd` cutouts) wired into both `mipmap-anydpi-v26/ic_launcher.xml` and `mipmap-anydpi-v26/ic_launcher_round.xml`.
-  - Updated all legacy `mipmap-mdpi` through `mipmap-xxxhdpi` raster `ic_launcher.png` / `ic_launcher_round.png` assets (`48px`–`192px`) and removed the superseded legacy JPEG drawable.
-  - Added checked-in regression suites `AppLauncherIconRobolectricTest` and `test_app_launcher_icon_spec.py`.
+- **Offline Smishing & Fake-KYC Scam Shield (`ScamShieldDetector`):**
+  - 100% local (`0` network permissions) heuristic detector flagging unsaved numeric senders pushing electricity-disconnection scams, fake PAN/Aadhaar/KYC suspension lures, customs/parcel extortion, `.apk` download links, raw IPv4 URLs, and urgency+shortener links while avoiding false positives on verified DLT headers (`-T`/`-S`/`-G`) and saved contacts.
+  - Displays high-visibility scam warning badges on conversation rows (`ThreadRowItem`) and a protective warning banner (`scam_shield_banner`) plus pre-navigation link confirmation dialog (`scam_link_confirm_dialog`) inside `ThreadDetailScreen`.
+- **Smart Action Chips for Travel, Bills & Deliveries (`SmartEntityExtractor`):**
+  - Extracts bill due dates & amounts, flight codes & PNRs, IRCTC 10-digit PNRs & train/coach/berth details, and courier AWB tracking numbers offline into compact action chips on `ThreadRowItem` and `ThreadDetailScreen` bubbles, supporting 1-tap copy and 1-tap `"Add Reminder to Calendar"` via Android's local `CalendarContract` insert intent.
+- **Inline `"Reply"` on Personal Notification Panes (`RemoteInput` + `FLAG_IMMUTABLE`):**
+  - Adds a background `Reply` action (`RemoteInput` `KEY_TEXT_REPLY`) onto eligible non-redacted, non-OTP, non-RBM `Personal` / numeric-phone notifications using `PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE` (`0` `FLAG_MUTABLE`), sending via `SmsRepository.sendOutgoingSms`, marking the thread read, and dismissing only that pane's notification in `SmsNotificationActionReceiver`.
+- **True OLED Black & System-Adaptive Dark Theme:**
+  - Upgrades `TraiSmsTheme`, `EncryptedSettingsStore`, `MainActivity` edge-to-edge system bars, and `SettingsScreen` (`settings_theme_mode_card`) to support **System**, **Light**, **Dark**, and pure **`#000000` AMOLED Black** theme modes while defaulting safely to Light Mode.
+- **Dual-SIM Selector & Scheduled SMS (`"Send Later"`):**
+  - Adds `SimSubscriptionHelper` (without adding `READ_PHONE_STATE` to `AndroidManifest.xml`) and `sim_selector_pill` in `ComposeSmsScreen` and `ThreadDetailScreen` when `>= 2` active SIMs are present, plus `scheduled_messages`, `ScheduledSmsDao`, `ScheduledSmsWorker`, schedule presets/picker dialog (`schedule_sms_dialog`), and cancellable pending banners.
+- **Pinned Conversations, Starred Vault & Room `MIGRATION_2_3`:**
+  - Adds persistent thread pinning (`pinned_threads`, pinning conversations to the top of category lists while preserving recency) and message starring (`starred_messages`, protecting starred items from Promotional/OTP auto-delete and bulk category delete), a dedicated `StarredVaultScreen`, Room `version = 3` (`MIGRATION_2_3`), and backwards-compatible `.trai` encrypted backup support.
 
-### Previous Highlights (v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+### Previous Highlights (v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Smart Stack App Icon & Material You Monochrome Support (`v1.0.22`):**
+  - Replaced launcher artwork with the custom `108dp × 108dp` `"Smart Stack — Sapphire Bento Stack"` adaptive VectorDrawable icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`), Android 13+ Material You `<monochrome>` cutout layer (`ic_launcher_monochrome.xml`), and updated `mdpi`–`xxxhdpi` raster fallbacks.
 
 - **Category Pane Swipe-Delete Confirmation Dialog & Notification Sync Ordering (`v1.0.21`):**
 

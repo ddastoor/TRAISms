@@ -16,9 +16,12 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
     entities = [
         SmsMessageEntity::class,
         SenderCategoryRuleEntity::class,
-        MmsAttachmentEntity::class
+        MmsAttachmentEntity::class,
+        PinnedThreadEntity::class,
+        StarredMessageEntity::class,
+        ScheduledSmsEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(SmsTypeConverters::class)
@@ -26,6 +29,9 @@ abstract class TraiSmsDatabase : RoomDatabase() {
 
     abstract fun smsDao(): SmsDao
     abstract fun senderRuleDao(): SenderRuleDao
+    abstract fun pinnedThreadDao(): PinnedThreadDao
+    abstract fun starredMessageDao(): StarredMessageDao
+    abstract fun scheduledSmsDao(): ScheduledSmsDao
 
     /**
      * Defers Keystore passphrase derivation and native `libsqlcipher.so` loading until Room
@@ -98,6 +104,57 @@ abstract class TraiSmsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `pinned_threads` (
+                        `threadKey` TEXT NOT NULL,
+                        `pinnedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`threadKey`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `starred_messages` (
+                        `messageId` INTEGER NOT NULL,
+                        `threadKey` TEXT NOT NULL,
+                        `starredAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`messageId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_starred_messages_threadKey` ON `starred_messages` (`threadKey`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_starred_messages_starredAtMillis` ON `starred_messages` (`starredAtMillis`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `scheduled_messages` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `threadKey` TEXT NOT NULL,
+                        `recipientsJson` TEXT NOT NULL,
+                        `body` TEXT NOT NULL,
+                        `subscriptionId` INTEGER NOT NULL,
+                        `scheduledAtMillis` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `createdAtMillis` INTEGER NOT NULL,
+                        `failureReason` TEXT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_scheduled_messages_threadKey` ON `scheduled_messages` (`threadKey`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_scheduled_messages_status_scheduledAtMillis` ON `scheduled_messages` (`status`, `scheduledAtMillis`)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: TraiSmsDatabase? = null
 
@@ -112,7 +169,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
                     DB_NAME
                 )
                     .openHelperFactory(LazySqlCipherOpenHelperFactory(tinkKeyManager))
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }
