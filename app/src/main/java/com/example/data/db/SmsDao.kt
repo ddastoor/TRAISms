@@ -579,6 +579,48 @@ interface SmsDao {
     @Query("SELECT EXISTS(SELECT 1 FROM sms_messages WHERE systemMmsId = :systemMmsId)")
     suspend fun existsBySystemMmsId(systemMmsId: Long): Boolean
 
+    @Query(
+        """
+        SELECT * FROM sms_messages
+        WHERE systemSmsId IS NULL
+          AND threadKey = :threadKey
+          AND bodySha256 = :bodySha256
+          AND isIncoming = :isIncoming
+          AND ABS(timestampMillis - :timestampMillis) <= :windowMillis
+        ORDER BY id DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findMatchingUnsyncedSms(
+        threadKey: String,
+        bodySha256: String,
+        isIncoming: Boolean,
+        timestampMillis: Long,
+        windowMillis: Long = 15_000L
+    ): SmsMessageEntity?
+
+    @Query(
+        """
+        SELECT * FROM sms_messages
+        WHERE systemSmsId IS NOT NULL
+          AND threadKey = :threadKey
+          AND bodySha256 = :bodySha256
+          AND isIncoming = 1
+          AND ABS(timestampMillis - :timestampMillis) <= :windowMillis
+        ORDER BY id DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findRecentSyncedIncomingSms(
+        threadKey: String,
+        bodySha256: String,
+        timestampMillis: Long,
+        windowMillis: Long = 15_000L
+    ): SmsMessageEntity?
+
+    @Query("SELECT * FROM sms_messages WHERE contactName IS NULL AND isHiddenReaction = 0")
+    suspend fun getMessagesMissingContactName(): List<SmsMessageEntity>
+
     @Query("SELECT localFilePath FROM mms_attachments WHERE localFilePath IS NOT NULL AND messageId IN (SELECT id FROM sms_messages WHERE threadKey = :threadKey)")
     suspend fun getAttachmentPathsForThread(threadKey: String): List<String>
 

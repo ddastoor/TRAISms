@@ -192,6 +192,52 @@ class SystemSmsHelper(private val context: Context) {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun hasReceiveSmsPermission(): Boolean {
+        return isDefaultSmsApp() || ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.RECEIVE_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun hasContactsPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.READ_CONTACTS
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun hasPostNotificationsPermission(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun getMissingCompanionPermissions(): List<String> {
+        val missing = ArrayList<String>()
+        if (!hasContactsPermission()) {
+            missing.add(Manifest.permission.READ_CONTACTS)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasPostNotificationsPermission()) {
+            missing.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (!isDefaultSmsApp()) {
+            val nonDefaultPerms = listOf(
+                Manifest.permission.READ_SMS,
+                Manifest.permission.SEND_SMS,
+                Manifest.permission.RECEIVE_SMS,
+                Manifest.permission.RECEIVE_MMS
+            )
+            for (perm in nonDefaultPerms) {
+                if (ContextCompat.checkSelfPermission(appContext, perm) != PackageManager.PERMISSION_GRANTED) {
+                    missing.add(perm)
+                }
+            }
+        }
+        return missing
+    }
+
     fun isRunningOnEmulator(): Boolean {
         val fingerprint = Build.FINGERPRINT.lowercase()
         val model = Build.MODEL.lowercase()
@@ -1230,6 +1276,9 @@ class SystemSmsHelper(private val context: Context) {
                 put(Telephony.Sms.ADDRESS, address)
                 put(Telephony.Sms.BODY, body)
                 put(Telephony.Sms.DATE, timestampMillis)
+                if (isIncoming) {
+                    runCatching { put(Telephony.Sms.DATE_SENT, timestampMillis) }
+                }
                 put(Telephony.Sms.READ, if (isRead) 1 else 0)
                 put(Telephony.Sms.SEEN, 1)
                 put(

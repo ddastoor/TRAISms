@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
+import android.telephony.SubscriptionManager
 import com.example.TraiSmsApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -13,8 +14,9 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * Default SMS BroadcastReceiver (`android.provider.Telephony.WAP_PUSH_DELIVER`)
- * required by Android RoleManager (`ROLE_SMS`) for MMS WAP Push compliance.
+ * MMS WAP Push BroadcastReceiver (`android.provider.Telephony.WAP_PUSH_DELIVER` and non-default
+ * fallback `android.provider.Telephony.WAP_PUSH_RECEIVED`) required by Android RoleManager (`ROLE_SMS`)
+ * and fallback non-default reception.
  * Protected by `android.permission.BROADCAST_WAP_PUSH` in AndroidManifest.xml.
  * Operates strictly via OS-brokered carrier MMS service in 100% Offline Mode
  * with zero direct app network permissions or HTTP clients.
@@ -22,19 +24,28 @@ import java.util.Locale
 class MmsWapPushReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action != Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION) return
+        val action = intent?.action
+        val isDeliverAction = action == Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION
+        val isFallbackReceivedAction = action == Telephony.Sms.Intents.WAP_PUSH_RECEIVED_ACTION
+        if (!isDeliverAction && !isFallbackReceivedAction) return
+
         val baseMime = intent.type?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
         if (baseMime != "application/vnd.wap.mms-message") return
 
-        val pendingResult: PendingResult? = goAsync()
         val app = context.applicationContext as? TraiSmsApp
+        if (isFallbackReceivedAction && app?.container?.systemSmsHelper?.isDefaultSmsApp() == true) {
+            return
+        }
+
+        val pendingResult: PendingResult? = goAsync()
         if (app == null) {
-            pendingResult?.finish()
+            runCatching { pendingResult?.finish() }
             return
         }
 
         val pduBytes = intent.getByteArrayExtra("data")
-        val subscriptionId = intent.getIntExtra("subscription", -1)
+        val subscriptionId = intent.getIntExtra("subscription", -1).takeIf { it >= 0 }
+            ?: intent.getIntExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, -1)
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -55,7 +66,7 @@ class MmsWapPushReceiver : BroadcastReceiver() {
                 throw e
             } catch (_: Throwable) {
             } finally {
-                pendingResult?.finish()
+                runCatching { pendingResult?.finish() }
             }
         }
     }

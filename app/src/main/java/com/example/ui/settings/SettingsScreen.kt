@@ -1,5 +1,7 @@
 package com.example.ui.settings
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -127,12 +129,36 @@ fun SettingsScreen(
         mutableStateOf(systemSmsHelper.isSmsRoleRestricted())
     }
 
+    val permissionsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        onRefreshRoleStatus()
+    }
+
     val defaultRoleLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
         val granted = systemSmsHelper.isDefaultSmsApp()
         showRestrictedSettingsGuide = !granted
-        onRefreshRoleStatus()
+        if (granted) {
+            val perms = buildList {
+                if (!systemSmsHelper.hasContactsPermission()) {
+                    add(Manifest.permission.READ_CONTACTS)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !systemSmsHelper.hasPostNotificationsPermission()
+                ) {
+                    add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }.toTypedArray()
+            if (perms.isNotEmpty()) {
+                permissionsLauncher.launch(perms)
+            } else {
+                onRefreshRoleStatus()
+            }
+        } else {
+            onRefreshRoleStatus()
+        }
     }
 
     val promoPresets = listOf(

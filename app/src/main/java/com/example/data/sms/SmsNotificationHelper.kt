@@ -82,182 +82,190 @@ class SmsNotificationHelper(private val context: Context) {
             if (!granted) return
         }
 
-        val channelId = when (category) {
-            SmsCategory.PERSONAL,
-            SmsCategory.OTP,
-            SmsCategory.TRANSACTIONAL,
-            SmsCategory.GOVERNMENT -> CHANNEL_PRIORITY
-            SmsCategory.PROMOTIONAL -> CHANNEL_PROMO
-            SmsCategory.SERVICE,
-            SmsCategory.UNKNOWN,
-            SmsCategory.OTHER -> CHANNEL_STANDARD
-        }
+        runCatching {
+            val channelId = when (category) {
+                SmsCategory.PERSONAL,
+                SmsCategory.OTP,
+                SmsCategory.TRANSACTIONAL,
+                SmsCategory.GOVERNMENT -> CHANNEL_PRIORITY
+                SmsCategory.PROMOTIONAL -> CHANNEL_PROMO
+                SmsCategory.SERVICE,
+                SmsCategory.UNKNOWN,
+                SmsCategory.OTHER -> CHANNEL_STANDARD
+            }
 
-        val notificationId = notificationIdForThread(threadKey)
-        val pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val actionableOtp = extractedOtp?.trim()?.takeIf { it.isNotEmpty() && !redactPreviewForAppLock }
+            val notificationId = notificationIdForThread(threadKey)
+            val pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val actionableOtp = extractedOtp?.trim()?.takeIf { it.isNotEmpty() && !redactPreviewForAppLock }
 
-        // Slot 0: Content tap -> Open conversation thread in MainActivity
-        val openIntent = Intent(appContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_OPEN_THREAD_KEY, threadKey)
-            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-        }
-        val openPendingIntent = PendingIntent.getActivity(
-            appContext,
-            31 * notificationId + 0,
-            openIntent,
-            pendingIntentFlags
-        )
-
-        // Slot 1: Copy OTP -> Broadcast to SmsNotificationActionReceiver
-        val copyOtpPendingIntent = actionableOtp?.let { otp ->
-            val copyIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
-                action = ACTION_COPY_OTP
+            // Slot 0: Content tap -> Open conversation thread in MainActivity
+            val openIntent = Intent(appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_OPEN_THREAD_KEY, threadKey)
                 putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-                putExtra(EXTRA_OTP_CODE, otp)
+            }
+            val openPendingIntent = PendingIntent.getActivity(
+                appContext,
+                31 * notificationId + 0,
+                openIntent,
+                pendingIntentFlags
+            )
+
+            // Slot 1: Copy OTP -> Broadcast to SmsNotificationActionReceiver
+            val copyOtpPendingIntent = actionableOtp?.let { otp ->
+                val copyIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
+                    action = ACTION_COPY_OTP
+                    putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                    putExtra(EXTRA_OTP_CODE, otp)
+                    putExtra(EXTRA_THREAD_KEY, threadKey)
+                    putExtra(EXTRA_MESSAGE_ID, messageId)
+                }
+                PendingIntent.getBroadcast(
+                    appContext,
+                    31 * notificationId + 1,
+                    copyIntent,
+                    pendingIntentFlags
+                )
+            }
+
+            // Slot 2: Archive -> Broadcast to SmsNotificationActionReceiver
+            val archiveIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
+                action = ACTION_ARCHIVE
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
                 putExtra(EXTRA_THREAD_KEY, threadKey)
                 putExtra(EXTRA_MESSAGE_ID, messageId)
             }
-            PendingIntent.getBroadcast(
+            val archivePendingIntent = PendingIntent.getBroadcast(
                 appContext,
-                31 * notificationId + 1,
-                copyIntent,
+                31 * notificationId + 2,
+                archiveIntent,
                 pendingIntentFlags
             )
-        }
 
-        // Slot 2: Archive -> Broadcast to SmsNotificationActionReceiver
-        val archiveIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
-            action = ACTION_ARCHIVE
-            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-            putExtra(EXTRA_THREAD_KEY, threadKey)
-            putExtra(EXTRA_MESSAGE_ID, messageId)
-        }
-        val archivePendingIntent = PendingIntent.getBroadcast(
-            appContext,
-            31 * notificationId + 2,
-            archiveIntent,
-            pendingIntentFlags
-        )
-
-        // Slot 3: Assign Category -> Direct Activity PendingIntent to MainActivity (Android 12+ trampoline compliant)
-        val assignCategoryIntent = Intent(appContext, MainActivity::class.java).apply {
-            action = ACTION_ASSIGN_CATEGORY
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-            putExtra(EXTRA_MESSAGE_ID, messageId)
-            putExtra(EXTRA_THREAD_KEY, threadKey)
-            putExtra(EXTRA_RAW_ADDRESS, rawAddress)
-            putExtra(EXTRA_SENDER_TITLE, senderTitle)
-            putExtra(EXTRA_CURRENT_CATEGORY, category.name)
-        }
-        val assignCategoryPendingIntent = PendingIntent.getActivity(
-            appContext,
-            31 * notificationId + 3,
-            assignCategoryIntent,
-            pendingIntentFlags
-        )
-
-        // Slot 4: Delete -> Broadcast to SmsNotificationActionReceiver
-        val deleteIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
-            action = ACTION_DELETE
-            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-            putExtra(EXTRA_MESSAGE_ID, messageId)
-            putExtra(EXTRA_THREAD_KEY, threadKey)
-        }
-        val deletePendingIntent = PendingIntent.getBroadcast(
-            appContext,
-            31 * notificationId + 4,
-            deleteIntent,
-            pendingIntentFlags
-        )
-
-        val displayTitle = if (redactPreviewForAppLock) {
-            "New ${category.title} SMS"
-        } else if (actionableOtp != null) {
-            "$senderTitle • OTP: $actionableOtp"
-        } else {
-            "$senderTitle (${category.title})"
-        }
-
-        val displayBody = if (redactPreviewForAppLock) {
-            "Unlock TRAISms to view encrypted message"
-        } else {
-            body
-        }
-
-        val builder = NotificationCompat.Builder(appContext, channelId)
-            .setSmallIcon(R.drawable.ic_stat_traisms)
-            .setContentTitle(displayTitle)
-            .setContentText(displayBody)
-            .setPriority(
-                if (channelId == CHANNEL_PRIORITY) NotificationCompat.PRIORITY_HIGH
-                else if (channelId == CHANNEL_PROMO) NotificationCompat.PRIORITY_LOW
-                else NotificationCompat.PRIORITY_DEFAULT
+            // Slot 3: Assign Category -> Direct Activity PendingIntent to MainActivity (Android 12+ trampoline compliant)
+            val assignCategoryIntent = Intent(appContext, MainActivity::class.java).apply {
+                action = ACTION_ASSIGN_CATEGORY
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(EXTRA_MESSAGE_ID, messageId)
+                putExtra(EXTRA_THREAD_KEY, threadKey)
+                putExtra(EXTRA_RAW_ADDRESS, rawAddress)
+                putExtra(EXTRA_SENDER_TITLE, senderTitle)
+                putExtra(EXTRA_CURRENT_CATEGORY, category.name)
+            }
+            val assignCategoryPendingIntent = PendingIntent.getActivity(
+                appContext,
+                31 * notificationId + 3,
+                assignCategoryIntent,
+                pendingIntentFlags
             )
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setAutoCancel(true)
-            .setContentIntent(openPendingIntent)
 
-        if (actionableOtp != null && copyOtpPendingIntent != null) {
-            val collapsedViews = RemoteViews(
-                appContext.packageName,
-                R.layout.notification_sms_otp_collapsed
-            ).apply {
-                setTextViewText(R.id.notif_collapsed_title, displayTitle)
-                setTextViewText(R.id.notif_collapsed_body, displayBody)
+            // Slot 4: Delete -> Broadcast to SmsNotificationActionReceiver
+            val deleteIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
+                action = ACTION_DELETE
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(EXTRA_MESSAGE_ID, messageId)
+                putExtra(EXTRA_THREAD_KEY, threadKey)
+            }
+            val deletePendingIntent = PendingIntent.getBroadcast(
+                appContext,
+                31 * notificationId + 4,
+                deleteIntent,
+                pendingIntentFlags
+            )
+
+            val displayTitle = if (redactPreviewForAppLock) {
+                "New ${category.title} SMS"
+            } else if (actionableOtp != null) {
+                "$senderTitle • OTP: $actionableOtp"
+            } else {
+                "$senderTitle (${category.title})"
             }
 
-            fun buildExpandedOtpViews(maxBodyLines: Int): RemoteViews {
-                return RemoteViews(
-                    appContext.packageName,
-                    R.layout.notification_sms_otp_expanded
-                ).apply {
-                    setTextViewText(R.id.notif_expanded_title, displayTitle)
-                    setTextViewText(R.id.notif_expanded_body, displayBody)
-                    setInt(R.id.notif_expanded_body, "setMaxLines", maxBodyLines)
-                    setOnClickPendingIntent(R.id.notif_btn_copy_otp, copyOtpPendingIntent)
-                    setOnClickPendingIntent(R.id.notif_btn_archive, archivePendingIntent)
-                    setOnClickPendingIntent(R.id.notif_btn_assign_category, assignCategoryPendingIntent)
-                    setOnClickPendingIntent(R.id.notif_btn_delete, deletePendingIntent)
+            val displayBody = if (redactPreviewForAppLock) {
+                "Unlock TRAISms to view encrypted message"
+            } else {
+                body
+            }
+
+            fun newBaseBuilder(): NotificationCompat.Builder =
+                NotificationCompat.Builder(appContext, channelId)
+                    .setSmallIcon(R.drawable.ic_stat_traisms)
+                    .setContentTitle(displayTitle)
+                    .setContentText(displayBody)
+                    .setPriority(
+                        if (channelId == CHANNEL_PRIORITY) NotificationCompat.PRIORITY_HIGH
+                        else if (channelId == CHANNEL_PROMO) NotificationCompat.PRIORITY_LOW
+                        else NotificationCompat.PRIORITY_DEFAULT
+                    )
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setAutoCancel(true)
+                    .setContentIntent(openPendingIntent)
+
+            fun applyStandardActions(target: NotificationCompat.Builder): NotificationCompat.Builder =
+                target
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(displayBody))
+                    .addAction(
+                        0,
+                        appContext.getString(R.string.notif_action_archive),
+                        archivePendingIntent
+                    )
+                    .addAction(
+                        0,
+                        appContext.getString(R.string.notif_action_assign_category),
+                        assignCategoryPendingIntent
+                    )
+                    .addAction(
+                        0,
+                        appContext.getString(R.string.notif_action_delete),
+                        deletePendingIntent
+                    )
+
+            val builder = if (actionableOtp != null && copyOtpPendingIntent != null) {
+                runCatching {
+                    val collapsedViews = RemoteViews(
+                        appContext.packageName,
+                        R.layout.notification_sms_otp_collapsed
+                    ).apply {
+                        setTextViewText(R.id.notif_collapsed_title, displayTitle)
+                        setTextViewText(R.id.notif_collapsed_body, displayBody)
+                    }
+
+                    fun buildExpandedOtpViews(maxBodyLines: Int): RemoteViews {
+                        return RemoteViews(
+                            appContext.packageName,
+                            R.layout.notification_sms_otp_expanded
+                        ).apply {
+                            setTextViewText(R.id.notif_expanded_title, displayTitle)
+                            setTextViewText(R.id.notif_expanded_body, displayBody)
+                            setInt(R.id.notif_expanded_body, "setMaxLines", maxBodyLines)
+                            setOnClickPendingIntent(R.id.notif_btn_copy_otp, copyOtpPendingIntent)
+                            setOnClickPendingIntent(R.id.notif_btn_archive, archivePendingIntent)
+                            setOnClickPendingIntent(R.id.notif_btn_assign_category, assignCategoryPendingIntent)
+                            setOnClickPendingIntent(R.id.notif_btn_delete, deletePendingIntent)
+                        }
+                    }
+
+                    val expandedViews = buildExpandedOtpViews(maxBodyLines = 4)
+                    val headsUpViews = buildExpandedOtpViews(maxBodyLines = 2)
+
+                    newBaseBuilder()
+                        .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                        .setCustomContentView(collapsedViews)
+                        .setCustomBigContentView(expandedViews)
+                        .setCustomHeadsUpContentView(headsUpViews)
+                }.getOrElse {
+                    applyStandardActions(newBaseBuilder())
                 }
+            } else {
+                applyStandardActions(newBaseBuilder())
             }
 
-            val expandedViews = buildExpandedOtpViews(maxBodyLines = 4)
-            val headsUpViews = buildExpandedOtpViews(maxBodyLines = 2)
-
-            builder
-                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomContentView(collapsedViews)
-                .setCustomBigContentView(expandedViews)
-                .setCustomHeadsUpContentView(headsUpViews)
-        } else {
-            builder
-                .setStyle(NotificationCompat.BigTextStyle().bigText(displayBody))
-                .addAction(
-                    0,
-                    appContext.getString(R.string.notif_action_archive),
-                    archivePendingIntent
-                )
-                .addAction(
-                    0,
-                    appContext.getString(R.string.notif_action_assign_category),
-                    assignCategoryPendingIntent
-                )
-                .addAction(
-                    0,
-                    appContext.getString(R.string.notif_action_delete),
-                    deletePendingIntent
-                )
-        }
-
-        runCatching {
             NotificationManagerCompat.from(appContext)
                 .notify(notificationId, builder.build())
         }

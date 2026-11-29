@@ -154,16 +154,27 @@ class MainActivity : ComponentActivity() {
 
     private var pendingExternalAction by mutableStateOf<PendingExternalAction?>(null)
     private var isRequestingDefaultSmsRole = false
+    private var isRequestingCompanionPermissions = false
     private var hasEnteredStopped = false
     private var promptedDefaultSmsThisForeground by mutableStateOf(false)
+    private var promptedCompanionPermsThisSession by mutableStateOf(false)
     private var foregroundEpoch by mutableIntStateOf(0)
     private var onDefaultSmsRoleReturned: (() -> Unit)? = null
+    private var onCompanionPermissionsReturned: (() -> Unit)? = null
+    private var onEnsureObserverRegistered: (() -> Unit)? = null
 
     private val defaultSmsRoleLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
         isRequestingDefaultSmsRole = false
         onDefaultSmsRoleReturned?.invoke()
+    }
+
+    private val companionPermissionsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        isRequestingCompanionPermissions = false
+        onCompanionPermissionsReturned?.invoke()
     }
 
     override fun onStart() {
@@ -177,8 +188,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && !isRequestingDefaultSmsRole) {
-            hasEnteredStopped = true
+        if (!isRequestingCompanionPermissions) {
+            if (!isChangingConfigurations && !isRequestingDefaultSmsRole) {
+                hasEnteredStopped = true
+            }
+        }
+    }
+
+    fun maybePromptCompanionPermissions(systemSmsHelper: SystemSmsHelper) {
+        if (promptedCompanionPermsThisSession ||
+            isRequestingCompanionPermissions ||
+            isRequestingDefaultSmsRole
+        ) {
+            return
+        }
+        val missing = systemSmsHelper.getMissingCompanionPermissions()
+        if (missing.isEmpty()) return
+        promptedCompanionPermsThisSession = true
+        isRequestingCompanionPermissions = true
+        try {
+            companionPermissionsLauncher.launch(missing.toTypedArray())
+        } catch (_: Exception) {
+            isRequestingCompanionPermissions = false
         }
     }
 
@@ -232,7 +263,15 @@ class MainActivity : ComponentActivity() {
             val mainViewModel: MainViewModel = viewModel(
                 factory = MainViewModel.provideFactory(appContainer)
             )
-            onDefaultSmsRoleReturned = { mainViewModel.refreshPermissionsAndSyncIfAuthorized() }
+            onDefaultSmsRoleReturned = {
+                onEnsureObserverRegistered?.invoke()
+                mainViewModel.refreshPermissionsAndSyncIfAuthorized(forceContactRefresh = true)
+                maybePromptCompanionPermissions(mainViewModel.systemSmsHelper)
+            }
+            onCompanionPermissionsReturned = {
+                onEnsureObserverRegistered?.invoke()
+                mainViewModel.refreshPermissionsAndSyncIfAuthorized(forceContactRefresh = true)
+            }
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
 
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -242,6 +281,7 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(this@MainActivity, mainViewModel) {
                 val handler = Handler(Looper.getMainLooper())
                 var pendingSyncRunnable: Runnable? = null
+                var observerRegistered = false
                 val observer = object : ContentObserver(handler) {
                     override fun onChange(selfChange: Boolean) {
                         if (!mainViewModel.systemSmsHelper.hasReadSmsPermission()) return
@@ -255,32 +295,49 @@ class MainActivity : ComponentActivity() {
                         handler.postDelayed(task, 500L)
                     }
                 }
+                fun ensureObserverRegistered() {
+                    if (observerRegistered || !mainViewModel.systemSmsHelper.hasReadSmsPermission()) return
+                    val uris = listOf(
+                        Telephony.MmsSms.CONTENT_URI,
+                        Telephony.Sms.CONTENT_URI,
+                        Telephony.Mms.CONTENT_URI
+                    )
+                    var anyRegistered = false
+                    for (uri in uris) {
+                        val ok = runCatching {
+                            contentResolver.registerContentObserver(uri, true, observer)
+                        }.isSuccess
+                        if (ok) anyRegistered = true
+                    }
+                    if (anyRegistered) {
+                        observerRegistered = true
+                    }
+                }
+                onEnsureObserverRegistered = { ensureObserverRegistered() }
                 val lifecycleOwner = this@MainActivity
                 val lifecycleObserver = LifecycleEventObserver { _, event ->
                     when (event) {
-                        Lifecycle.Event.ON_START -> {
-                            if (mainViewModel.systemSmsHelper.hasReadSmsPermission()) {
-                                runCatching {
-                                    contentResolver.registerContentObserver(
-                                        Telephony.MmsSms.CONTENT_URI,
-                                        true,
-                                        observer
-                                    )
-                                }
-                            }
+                        Lifecycle.Event.ON_START,
+                        Lifecycle.Event.ON_RESUME -> {
+                            ensureObserverRegistered()
                         }
                         Lifecycle.Event.ON_STOP -> {
                             pendingSyncRunnable?.let { handler.removeCallbacks(it) }
                             pendingSyncRunnable = null
-                            runCatching { contentResolver.unregisterContentObserver(observer) }
+                            if (observerRegistered) {
+                                runCatching { contentResolver.unregisterContentObserver(observer) }
+                                observerRegistered = false
+                            }
                         }
                         else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
                 onDispose {
+                    onEnsureObserverRegistered = null
                     pendingSyncRunnable?.let { handler.removeCallbacks(it) }
                     runCatching { contentResolver.unregisterContentObserver(observer) }
+                    observerRegistered = false
                     lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
                 }
             }
@@ -295,7 +352,8 @@ class MainActivity : ComponentActivity() {
                     pendingExternalAction = pendingExternalAction,
                     onConsumeExternalAction = { pendingExternalAction = null },
                     foregroundEpoch = foregroundEpoch,
-                    onRequestDefaultSmsPopup = { maybePromptDefaultSmsRoleOnLaunch(mainViewModel.systemSmsHelper) }
+                    onRequestDefaultSmsPopup = { maybePromptDefaultSmsRoleOnLaunch(mainViewModel.systemSmsHelper) },
+                    onRequestCompanionPermissionsIfNeeded = { maybePromptCompanionPermissions(mainViewModel.systemSmsHelper) }
                 )
             }
         }
@@ -371,7 +429,11 @@ class MainActivity : ComponentActivity() {
             return PendingExternalAction(openThreadKey = threadKeyExtra)
         }
 
-        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SENDTO) {
+        val isMessagingIntent = intent.action == Intent.ACTION_SEND ||
+            intent.action == Intent.ACTION_SENDTO ||
+            (intent.action == Intent.ACTION_VIEW &&
+                intent.data?.scheme?.lowercase(java.util.Locale.ROOT) in setOf("sms", "smsto", "mms", "mmsto"))
+        if (isMessagingIntent) {
             val recipient = intent.data?.schemeSpecificPart
                 ?.substringBefore('?')
                 ?.trim()
@@ -442,7 +504,8 @@ fun TraiSmsPrimaryApp(
     pendingExternalAction: PendingExternalAction?,
     onConsumeExternalAction: () -> Unit,
     foregroundEpoch: Int = 0,
-    onRequestDefaultSmsPopup: () -> Unit = {}
+    onRequestDefaultSmsPopup: () -> Unit = {},
+    onRequestCompanionPermissionsIfNeeded: () -> Unit = {}
 ) {
     val isSettingsReady by viewModel.isSettingsReady.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -488,6 +551,14 @@ fun TraiSmsPrimaryApp(
         if (settings.appLockEnabled && !isSessionUnlocked) return@LaunchedEffect
         if (!viewModel.systemSmsHelper.isDefaultSmsApp()) {
             onRequestDefaultSmsPopup()
+        }
+    }
+
+    LaunchedEffect(isSettingsReady, settings.appLockEnabled, isSessionUnlocked, isDefaultSmsApp) {
+        if (!isSettingsReady) return@LaunchedEffect
+        if (settings.appLockEnabled && !isSessionUnlocked) return@LaunchedEffect
+        if (isDefaultSmsApp) {
+            onRequestCompanionPermissionsIfNeeded()
         }
     }
 

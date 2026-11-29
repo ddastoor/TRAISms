@@ -187,11 +187,17 @@ class MainViewModel(
         refreshPermissionsAndSyncIfAuthorized()
     }
 
-    fun refreshPermissionsAndSyncIfAuthorized() {
+    fun refreshPermissionsAndSyncIfAuthorized(forceContactRefresh: Boolean = false) {
         val defaultHeld = systemSmsHelper.isDefaultSmsApp()
         _isDefaultSmsApp.value = defaultHeld
         viewModelScope.launch {
             try {
+                if (forceContactRefresh && systemSmsHelper.hasContactsPermission()) {
+                    withContext(Dispatchers.IO) {
+                        contactCache.warmCache(forceRefresh = true)
+                        repository.refreshMissingContactNames()
+                    }
+                }
                 if (systemSmsHelper.hasReadSmsPermission()) {
                     _deviceSystemSmsCount.value = withContext(Dispatchers.IO) {
                         systemSmsHelper.getSystemSmsCount()

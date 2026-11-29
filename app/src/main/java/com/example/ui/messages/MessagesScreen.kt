@@ -625,6 +625,7 @@ fun MessagesScreen(
                                             add(Manifest.permission.READ_SMS)
                                             add(Manifest.permission.SEND_SMS)
                                             add(Manifest.permission.RECEIVE_SMS)
+                                            add(Manifest.permission.RECEIVE_MMS)
                                             add(Manifest.permission.READ_CONTACTS)
                                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                                 add(Manifest.permission.POST_NOTIFICATIONS)
