@@ -1131,13 +1131,17 @@ class RcsRbmAndMmsVisibilityRobolectricTest {
                 .assertTextContains("Two Whoppers", substring = true)
             composeTestRule.onNodeWithTag("rbm_card_action_42_1_0", useUnmergedTree = true).assertIsDisplayed()
 
-            // Tap Card 0 CTA -> offline feedback without opening external browser
+            // Tap Card 0 CTA -> dispatches safe Intent.ACTION_VIEW without using INTERNET permission
             composeTestRule.onNodeWithTag("rbm_card_carousel_42", useUnmergedTree = true).performScrollToIndex(0)
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("rbm_card_action_42_0_0", useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.OnClick)
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithText("100% Offline Mode — link not opened: Order Now").assertIsDisplayed()
+            val launched = Shadows.shadowOf(activity).nextStartedActivity
+            assertNotNull("Expected browser VIEW intent for https Order Now CTA", launched)
+            assertEquals(android.content.Intent.ACTION_VIEW, launched!!.action)
+            assertEquals("https://burgerkingindia.example.invalid/order", launched.dataString)
+            composeTestRule.onNodeWithText("Opening in browser: Order Now").assertIsDisplayed()
 
             // Message 43: FT-HTTP XML offline file card
             composeTestRule.onNodeWithTag("thread_messages_list").performScrollToIndex(2)

@@ -17,12 +17,93 @@ object PhoneAndSenderNormalizer {
     private val schemePrefixRegex = Regex("^(?i)(?:tel|sips?|smsto|sms|mmsto|mms|rbm|bot):")
     private val mmsTypeSuffixRegex = Regex("(?i)/TYPE=(?:PLMN|IPv4|IPv6).*$")
     private val iddDoubleZeroRegex = Regex("^00([1-9]\\d{6,})$")
+    private val rbmAgentPrefixRegex = Regex("^(?i)(?:rbm|bot):")
+    private val rbmAgentDomainRegex = Regex("(?i)(?:@rbm\\.|@botplatform\\.|\\.rbm\\.goog$)")
+    private val rbmAgentSuffixRegex = Regex("(?i)[_.-]+(?:agent|bot)$")
+    private val rbmTokenSplitRegex = Regex("[_.-]+")
+    private val upperInitialismTokens = setOf(
+        "sbi", "hdfc", "icici", "idfc", "idbi", "hsbc", "pnb", "rbl",
+        "lic", "irctc", "bsnl", "mtnl", "uidai", "epfo", "npci", "rbi",
+        "trai", "pvr", "kfc", "bmw", "tvs", "upi", "emi", "otp", "kyc",
+        "gst", "uk", "usa", "uae", "ai"
+    )
+    private val commonEightCharWords = setOf(
+        "official", "services", "airlines", "payments", "delivery",
+        "pharmacy", "hospital", "wellness", "shopping", "clothing",
+        "footwear", "builders", "ventures", "holidays", "bookings",
+        "mobility", "recharge", "security", "advisors", "partners",
+        "exchange", "holdings", "networks", "wireless", "software",
+        "products", "national", "regional", "customer", "business",
+        "commerce", "platform", "verified", "messages"
+    )
     private val placeholderSenders = setOf(
         "insert-address-token",
         "unknown",
         "unknown_sender",
         "anonymous"
     )
+
+    fun isRbmAgentAddress(rawAddress: String): Boolean {
+        val trimmed = rawAddress.trim()
+        if (trimmed.isEmpty()) return false
+        return rbmAgentPrefixRegex.containsMatchIn(trimmed) ||
+            rbmAgentDomainRegex.containsMatchIn(trimmed)
+    }
+
+    /**
+     * Converts machine-generated RBM bot handles (for example `burger_king_india_ixyeuooe_agent@rbm.goog`)
+     * into readable brand titles (`Burger King India`) 100% offline while leaving TRAI headers,
+     * shortcodes, phone numbers, and plain display names untouched.
+     */
+    fun formatDisplaySender(rawAddress: String): String {
+        val trimmed = rawAddress.trim()
+        if (trimmed.isEmpty() || !isRbmAgentAddress(trimmed)) return rawAddress
+
+        val withoutScheme = schemePrefixRegex.replace(trimmed, "").trim()
+        val localPart = withoutScheme.substringBefore('@').trim()
+        if (localPart.isEmpty()) return trimmed
+
+        val hadAgentSuffix = rbmAgentSuffixRegex.containsMatchIn(localPart)
+        val strippedSuffix = if (hadAgentSuffix) {
+            rbmAgentSuffixRegex.replace(localPart, "").trim()
+        } else {
+            localPart
+        }
+
+        val rawTokens = rbmTokenSplitRegex.split(strippedSuffix).filter { it.isNotBlank() }
+        if (rawTokens.isEmpty()) return trimmed
+
+        val cleanTokens = if (rawTokens.size >= 2) {
+            val lastLower = rawTokens.last().lowercase(Locale.ROOT)
+            val isOpaqueAlnumHash = lastLower.any { it.isDigit() } &&
+                lastLower.length >= 4 &&
+                lastLower.all { it.isLetterOrDigit() } &&
+                lastLower !in setOf("24x7", "360")
+            val isConsole8CharId = hadAgentSuffix &&
+                lastLower.length == 8 &&
+                lastLower.all { it in 'a'..'z' || it in '0'..'9' } &&
+                lastLower !in commonEightCharWords
+            if (isOpaqueAlnumHash || isConsole8CharId) {
+                rawTokens.dropLast(1)
+            } else {
+                rawTokens
+            }
+        } else {
+            rawTokens
+        }
+
+        if (cleanTokens.isEmpty()) return trimmed
+        return cleanTokens.joinToString(" ") { token ->
+            val lower = token.lowercase(Locale.ROOT)
+            when {
+                lower in upperInitialismTokens -> lower.uppercase(Locale.ROOT)
+                token.all { it.isUpperCase() } && token.length in 2..4 -> token
+                else -> lower.replaceFirstChar { ch ->
+                    if (ch.isLowerCase()) ch.titlecase(Locale.ROOT) else ch.toString()
+                }
+            }
+        }
+    }
 
     fun isPlaceholderSender(rawAddress: String): Boolean {
         val unwrapped = unwrapTransportAddress(rawAddress).lowercase(Locale.ROOT)

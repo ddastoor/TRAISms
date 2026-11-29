@@ -525,7 +525,7 @@ object RcsInteropCodec {
             }
             richCardObj.objOrNull("carouselCard")?.let { carousel ->
                 isCarousel = true
-                val contents = carousel["cardContents"] as? JsonArray
+                val contents = (carousel["cardContents"] ?: carousel["content"]) as? JsonArray
                 contents?.forEach { elem ->
                     (elem as? JsonObject)?.let { cardObj ->
                         parseRbmCardContent(cardObj)?.let { cards.add(it) }
@@ -534,8 +534,34 @@ object RcsInteropCodec {
             }
         }
 
-        val plainText = contentObj.strOrNull("text")?.trim()?.takeIf { it.isNotEmpty() }
-        val topSuggestions = parseRbmSuggestions(contentObj["suggestions"])
+        // GSMA UP 2.0 / RCC.07 wire formats: generalPurposeCardCarousel & generalPurposeCard
+        val gpCarouselObj = contentObj.objOrNull("generalPurposeCardCarousel")
+            ?: messageObj.objOrNull("generalPurposeCardCarousel")
+            ?: root.objOrNull("generalPurposeCardCarousel")
+        if (gpCarouselObj != null) {
+            isCarousel = true
+            val contents = (gpCarouselObj["content"] ?: gpCarouselObj["cardContents"]) as? JsonArray
+            contents?.forEach { elem ->
+                (elem as? JsonObject)?.let { cardObj ->
+                    val inner = cardObj.objOrNull("cardContent") ?: cardObj
+                    parseRbmCardContent(inner)?.let { cards.add(it) }
+                }
+            }
+        }
+
+        val gpCardObj = contentObj.objOrNull("generalPurposeCard")
+            ?: messageObj.objOrNull("generalPurposeCard")
+            ?: root.objOrNull("generalPurposeCard")
+        if (gpCardObj != null) {
+            val cardContent = gpCardObj.objOrNull("content") ?: gpCardObj.objOrNull("cardContent") ?: gpCardObj
+            parseRbmCardContent(cardContent)?.let { cards.add(it) }
+        }
+
+        val plainText = (contentObj.strOrNull("text") ?: messageObj.strOrNull("text"))
+            ?.trim()?.takeIf { it.isNotEmpty() }
+        val topSuggestions = parseRbmSuggestions(
+            contentObj["suggestions"] ?: messageObj["suggestions"] ?: root["suggestions"]
+        )
 
         if (cards.isEmpty() && plainText == null && topSuggestions.isEmpty()) {
             return null
@@ -552,15 +578,89 @@ object RcsInteropCodec {
         )
     }
 
+    /**
+     * Synthesizes a horizontal carousel layout offline when a bridged RCS-to-MMS row stores
+     * multiple promotional banner images in `content://mms/part` alongside flat paragraph text.
+     */
+    fun synthesizeBridgedMultiImageCarousel(bodyText: String, imageCount: Int): ParsedRbmPayload? {
+        if (imageCount < 2) return null
+        val trimmedBody = bodyText.trim()
+        val urlRegex = Regex("""https?://[^\s<>()]+""", RegexOption.IGNORE_CASE)
+        val paragraphs = if (trimmedBody.isNotEmpty()) {
+            trimmedBody.split(Regex("\\n\\s*\\n+")).map { it.trim() }.filter { it.isNotEmpty() }
+        } else {
+            emptyList()
+        }
+
+        fun extractParagraphCard(paragraph: String): RbmRichCard {
+            val lines = paragraph.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            val matchedUrl = urlRegex.find(paragraph)?.value?.trimEnd('.', ',', ';', ')')
+            val cleanLines = lines.map { line ->
+                if (matchedUrl != null) line.replace(matchedUrl, "").trim() else line
+            }.filter { it.isNotEmpty() }
+            val title = cleanLines.firstOrNull()
+            val desc = cleanLines.drop(1).joinToString("\n").takeIf { it.isNotBlank() }
+            val suggestions = if (!matchedUrl.isNullOrBlank()) {
+                listOf(RbmSuggestionAction(label = "Order Now", kind = "OPEN_URL", url = matchedUrl))
+            } else {
+                emptyList()
+            }
+            return RbmRichCard(
+                title = title,
+                description = desc,
+                mediaMimeType = "image/*",
+                suggestions = suggestions
+            )
+        }
+
+        return if (paragraphs.size == imageCount) {
+            val cards = paragraphs.map { extractParagraphCard(it) }
+            ParsedRbmPayload(
+                isCarousel = true,
+                cards = cards,
+                text = null,
+                senderName = null,
+                summaryText = buildRbmSummaryText(cards, trimmedBody.takeIf { it.isNotEmpty() }, emptyList())
+            )
+        } else {
+            val cards = List(imageCount) { RbmRichCard(mediaMimeType = "image/*") }
+            val sharedUrl = urlRegex.find(trimmedBody)?.value?.trimEnd('.', ',', ';', ')')
+            val sharedActions = if (!sharedUrl.isNullOrBlank()) {
+                listOf(RbmSuggestionAction(label = "Open Link", kind = "OPEN_URL", url = sharedUrl))
+            } else {
+                emptyList()
+            }
+            ParsedRbmPayload(
+                isCarousel = true,
+                cards = cards,
+                text = trimmedBody.takeIf { it.isNotEmpty() },
+                suggestions = sharedActions,
+                senderName = null,
+                summaryText = trimmedBody
+            )
+        }
+    }
+
     private fun parseRbmCardContent(cardObj: JsonObject): RbmRichCard? {
         val title = cardObj.strOrNull("title")?.trim()?.takeIf { it.isNotEmpty() }
         val description = cardObj.strOrNull("description")?.trim()?.takeIf { it.isNotEmpty() }
         val mediaObj = cardObj.objOrNull("media")
         val contentInfo = mediaObj?.objOrNull("contentInfo")
-        val mediaAltText = (contentInfo?.strOrNull("altText") ?: mediaObj?.strOrNull("altText"))
-            ?.trim()?.takeIf { it.isNotEmpty() }
-        val mediaMimeType = (contentInfo?.strOrNull("mimeType") ?: mediaObj?.strOrNull("mimeType"))
-            ?.trim()?.takeIf { it.isNotEmpty() }
+        val mediaAltText = (
+            contentInfo?.strOrNull("altText")
+                ?: mediaObj?.strOrNull("contentDescription")
+                ?: mediaObj?.strOrNull("altText")
+            )?.trim()?.takeIf { it.isNotEmpty() }
+        val hasRemoteMediaUrl = !contentInfo?.strOrNull("fileUrl").isNullOrBlank() ||
+            !mediaObj?.strOrNull("mediaUrl").isNullOrBlank() ||
+            !mediaObj?.strOrNull("thumbnailUrl").isNullOrBlank()
+        val mediaMimeType = (
+            contentInfo?.strOrNull("mimeType")
+                ?: mediaObj?.strOrNull("mediaContentType")
+                ?: mediaObj?.strOrNull("thumbnailContentType")
+                ?: mediaObj?.strOrNull("mimeType")
+            )?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if (hasRemoteMediaUrl) "image/*" else null
         val suggestions = parseRbmSuggestions(cardObj["suggestions"])
         if (title == null && description == null && mediaAltText == null && mediaMimeType == null && suggestions.isEmpty()) {
             return null
@@ -591,10 +691,37 @@ object RcsInteropCodec {
             if (actionObj != null) {
                 val label = actionObj.strOrNull("displayText")?.trim()
                 if (!label.isNullOrEmpty()) {
-                    val url = actionObj.objOrNull("openUrlAction")?.strOrNull("url")?.trim()
-                    val phone = actionObj.objOrNull("dialerAction")?.strOrNull("phoneNumber")?.trim()
+                    val url = (
+                        actionObj.objOrNull("openUrlAction")?.strOrNull("url")
+                            ?: actionObj.objOrNull("urlAction")?.objOrNull("openUrl")?.strOrNull("url")
+                            ?: actionObj.objOrNull("openUrl")?.strOrNull("url")
+                        )?.trim()
+                    val dialerObj = actionObj.objOrNull("dialerAction")
+                    val phone = (
+                        dialerObj?.strOrNull("phoneNumber")
+                            ?: dialerObj?.objOrNull("dialPhoneNumber")?.strOrNull("phoneNumber")
+                            ?: dialerObj?.objOrNull("dialEnrichedCall")?.strOrNull("phoneNumber")
+                        )?.trim()
+                    val mapShowLoc = actionObj.objOrNull("mapAction")?.objOrNull("showLocation")
+                    val locObj = mapShowLoc?.objOrNull("location")
+                    val geoUri = if (locObj != null) {
+                        val lat = locObj.strOrNull("latitude")?.trim()
+                        val lng = locObj.strOrNull("longitude")?.trim()
+                        val locLabel = locObj.strOrNull("label")?.trim()
+                        if (!lat.isNullOrEmpty() && !lng.isNullOrEmpty()) {
+                            if (!locLabel.isNullOrEmpty()) {
+                                "geo:$lat,$lng?q=$lat,$lng(${java.net.URLEncoder.encode(locLabel, "UTF-8")})"
+                            } else {
+                                "geo:$lat,$lng"
+                            }
+                        } else null
+                    } else null
+                    val mapFallbackUrl = mapShowLoc?.strOrNull("fallbackUrl")?.trim()
+                    val resolvedUrl = url ?: geoUri ?: mapFallbackUrl
                     val kind = when {
                         !url.isNullOrEmpty() -> "OPEN_URL"
+                        !geoUri.isNullOrEmpty() -> "OPEN_MAP"
+                        !mapFallbackUrl.isNullOrEmpty() -> "OPEN_URL"
                         !phone.isNullOrEmpty() -> "DIAL"
                         else -> "ACTION"
                     }
@@ -602,7 +729,7 @@ object RcsInteropCodec {
                         RbmSuggestionAction(
                             label = label,
                             kind = kind,
-                            url = url,
+                            url = resolvedUrl,
                             phoneNumber = phone
                         )
                     )

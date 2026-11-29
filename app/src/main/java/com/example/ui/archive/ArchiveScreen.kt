@@ -62,6 +62,7 @@ import com.example.R
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.SmsCategory
 import com.example.data.db.ThreadSummary
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.ThreadRowItem
 import com.example.ui.common.copyOtpToClipboard
@@ -116,7 +117,7 @@ fun ArchiveScreen(
     }
 
     fun executeArchiveSwipeAction(action: LeftSwipeAction, swiped: ThreadSummary) {
-        val senderTitle = swiped.contactName ?: swiped.rawAddress
+        val senderTitle = swiped.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(swiped.rawAddress)
         when (action) {
             LeftSwipeAction.ARCHIVE -> {
                 selectedThreadKeys = selectedThreadKeys - swiped.threadKey
@@ -148,6 +149,7 @@ fun ArchiveScreen(
             if (q.isEmpty()) archivedThreads
             else archivedThreads.filter {
                 it.rawAddress.lowercase(Locale.ROOT).contains(q) ||
+                    PhoneAndSenderNormalizer.formatDisplaySender(it.rawAddress).lowercase(Locale.ROOT).contains(q) ||
                     (it.contactName?.lowercase(Locale.ROOT)?.contains(q) == true) ||
                     it.latestBody.lowercase(Locale.ROOT).contains(q)
             }
@@ -349,7 +351,7 @@ fun ArchiveScreen(
     }
 
     moveSheetTarget?.let { target ->
-        val senderTitle = target.contactName ?: target.rawAddress
+        val senderTitle = target.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(target.rawAddress)
         MoveSenderCategoryBottomSheet(
             senderTitle = senderTitle,
             currentCategory = target.category,

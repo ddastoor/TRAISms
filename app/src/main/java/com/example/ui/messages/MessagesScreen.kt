@@ -100,6 +100,7 @@ import com.example.data.db.SmsCategory
 import com.example.data.db.ThreadSummary
 import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.ThreadRowItem
@@ -215,7 +216,7 @@ fun MessagesScreen(
     }
 
     fun executeInboxSwipeAction(action: LeftSwipeAction, swiped: ThreadSummary) {
-        val senderTitle = swiped.contactName ?: swiped.rawAddress
+        val senderTitle = swiped.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(swiped.rawAddress)
         when (action) {
             LeftSwipeAction.ARCHIVE -> {
                 onArchiveThread(swiped.threadKey, true)
@@ -933,7 +934,7 @@ fun MessagesScreen(
 
     // Swipe Right: Move Sender Category Bottom Sheet
     moveSheetTarget?.let { targetThread ->
-        val senderTitle = targetThread.contactName ?: targetThread.rawAddress
+        val senderTitle = targetThread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(targetThread.rawAddress)
         MoveSenderCategoryBottomSheet(
             senderTitle = senderTitle,
             currentCategory = targetThread.category,

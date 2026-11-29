@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.ThreadSummary
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
 import com.example.ui.theme.EmeraldTertiary
@@ -220,7 +222,8 @@ fun ThreadRowItem(
         },
         content = {
             val hasUnread = thread.unreadCount > 0
-            val senderDisplay = thread.contactName ?: thread.rawAddress
+            val isRbmSender = PhoneAndSenderNormalizer.isRbmAgentAddress(thread.rawAddress)
+            val senderDisplay = thread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
             val style = thread.category.visualStyle()
 
             Surface(
@@ -276,15 +279,31 @@ fun ThreadRowItem(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = senderDisplay,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
-                            )
+                            ) {
+                                Text(
+                                    text = senderDisplay,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (isRbmSender) {
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Icon(
+                                        imageVector = Icons.Filled.Verified,
+                                        contentDescription = "Verified RCS business",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .size(15.dp)
+                                            .testTag("thread_rbm_verified_badge_${thread.threadKey}")
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = formatSmsTimestamp(thread.latestTimestampMillis),

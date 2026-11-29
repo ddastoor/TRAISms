@@ -585,10 +585,12 @@ fun RbmRichCardCarousel(
             itemsIndexed(payload.cards) { cardIndex, card ->
                 val localImage = imageAttachments.getOrNull(cardIndex)
                 val cardModifier = if (payload.cards.size > 1) {
-                    Modifier.width(248.dp)
+                    Modifier.width(264.dp)
                 } else {
                     Modifier.fillParentMaxWidth()
                 }
+                var fullScreenCardBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
                 Surface(
                     color = cardContainerColor,
                     contentColor = cardContentColor,
@@ -603,14 +605,37 @@ fun RbmRichCardCarousel(
                             }
                         }
                         if (bitmap != null) {
-                            Image(
-                                bitmap = bitmap!!.asImageBitmap(),
-                                contentDescription = card.mediaAltText ?: card.title ?: "RBM media",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(136.dp)
-                            )
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Image(
+                                    bitmap = bitmap!!.asImageBitmap(),
+                                    contentDescription = card.mediaAltText ?: card.title ?: "RBM media",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(148.dp)
+                                        .clickable { fullScreenCardBitmap = bitmap }
+                                        .testTag("rbm_card_image_${messageId}_$cardIndex")
+                                )
+                                if (payload.cards.size > 1) {
+                                    Surface(
+                                        color = Color.Black.copy(alpha = 0.62f),
+                                        contentColor = Color.White,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "${cardIndex + 1}/${payload.cards.size}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                                .testTag("rbm_card_page_badge_${messageId}_$cardIndex")
+                                        )
+                                    }
+                                }
+                            }
                         } else if (card.mediaAltText != null || card.mediaMimeType != null) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -637,60 +662,94 @@ fun RbmRichCardCarousel(
                             }
                         }
 
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(12.dp)
-                        ) {
-                            card.title?.takeIf { it.isNotBlank() }?.let { title ->
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.testTag("rbm_card_title_${messageId}_$cardIndex")
-                                )
-                            }
-                            card.description?.takeIf { it.isNotBlank() }?.let { desc ->
-                                Text(
-                                    text = desc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = cardContentColor.copy(alpha = 0.88f),
-                                    modifier = Modifier.testTag("rbm_card_description_${messageId}_$cardIndex")
-                                )
-                            }
-                            if (card.suggestions.isNotEmpty()) {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp)
-                                ) {
-                                    card.suggestions.forEachIndexed { actionIndex, action ->
-                                        OutlinedButton(
-                                            onClick = { onActionClick(action) },
-                                            shape = RoundedCornerShape(10.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .testTag("rbm_card_action_${messageId}_${cardIndex}_$actionIndex")
-                                        ) {
-                                            Icon(
-                                                imageVector = when (action.kind.uppercase(Locale.ROOT)) {
-                                                    "OPEN_URL" -> Icons.Outlined.Public
-                                                    "DIAL" -> Icons.Outlined.Call
-                                                    else -> Icons.Outlined.ChatBubbleOutline
-                                                },
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = action.label,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                        if (!card.title.isNullOrBlank() || !card.description.isNullOrBlank() || card.suggestions.isNotEmpty()) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(12.dp)
+                            ) {
+                                card.title?.takeIf { it.isNotBlank() }?.let { title ->
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.testTag("rbm_card_title_${messageId}_$cardIndex")
+                                    )
+                                }
+                                card.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                                    Text(
+                                        text = desc,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = cardContentColor.copy(alpha = 0.88f),
+                                        modifier = Modifier.testTag("rbm_card_description_${messageId}_$cardIndex")
+                                    )
+                                }
+                                if (card.suggestions.isNotEmpty()) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp)
+                                    ) {
+                                        card.suggestions.forEachIndexed { actionIndex, action ->
+                                            OutlinedButton(
+                                                onClick = { onActionClick(action) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("rbm_card_action_${messageId}_${cardIndex}_$actionIndex")
+                                            ) {
+                                                Icon(
+                                                    imageVector = when (action.kind.uppercase(Locale.ROOT)) {
+                                                        "OPEN_URL" -> Icons.Outlined.Public
+                                                        "OPEN_MAP" -> Icons.Outlined.LocationOn
+                                                        "DIAL" -> Icons.Outlined.Call
+                                                        else -> Icons.Outlined.ChatBubbleOutline
+                                                    },
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = action.label,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                fullScreenCardBitmap?.let { zoomBmp ->
+                    Dialog(onDismissRequest = { fullScreenCardBitmap = null }) {
+                        Surface(
+                            color = Color.Black,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("mms_image_fullscreen_dialog")
+                        ) {
+                            Column(horizontalAlignment = Alignment.End) {
+                                IconButton(onClick = { fullScreenCardBitmap = null }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Close",
+                                        tint = Color.White
+                                    )
+                                }
+                                Image(
+                                    bitmap = zoomBmp.asImageBitmap(),
+                                    contentDescription = card.title ?: "Full image",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 480.dp)
+                                        .padding(bottom = 16.dp)
+                                )
                             }
                         }
                     }
@@ -719,6 +778,7 @@ fun RbmRichCardCarousel(
                     Icon(
                         imageVector = when (action.kind.uppercase(Locale.ROOT)) {
                             "OPEN_URL" -> Icons.Outlined.Public
+                            "OPEN_MAP" -> Icons.Outlined.LocationOn
                             "DIAL" -> Icons.Outlined.Call
                             else -> Icons.Outlined.ChatBubbleOutline
                         },

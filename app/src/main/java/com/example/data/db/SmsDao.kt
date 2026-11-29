@@ -132,6 +132,7 @@ interface SmsDao {
             FROM sms_messages
             WHERE isArchived = 0 AND isHiddenReaction = 0 AND (
                 rawAddress LIKE '%' || :query || '%' ESCAPE '\' OR
+                (:query != '' AND INSTR(LOWER(REPLACE(REPLACE(rawAddress, '_', ' '), '-', ' ')), LOWER(:query)) > 0) OR
                 IFNULL(contactName, '') LIKE '%' || :query || '%' ESCAPE '\' OR
                 body LIKE '%' || :query || '%' ESCAPE '\' OR
                 IFNULL(mmsSubject, '') LIKE '%' || :query || '%' ESCAPE '\' OR
@@ -147,6 +148,7 @@ interface SmsDao {
                 AND m2.isHiddenReaction = 0
                 AND (
                     m2.rawAddress LIKE '%' || :query || '%' ESCAPE '\' OR
+                    (:query != '' AND INSTR(LOWER(REPLACE(REPLACE(m2.rawAddress, '_', ' '), '-', ' ')), LOWER(:query)) > 0) OR
                     IFNULL(m2.contactName, '') LIKE '%' || :query || '%' ESCAPE '\' OR
                     m2.body LIKE '%' || :query || '%' ESCAPE '\' OR
                     IFNULL(m2.mmsSubject, '') LIKE '%' || :query || '%' ESCAPE '\' OR

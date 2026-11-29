@@ -894,6 +894,75 @@ class SystemSmsHelper(private val context: Context) {
                         if (stripped.isNotBlank()) {
                             textParts.add(stripped)
                         }
+                    } else if (
+                        baseCt.equals("application/octet-stream", ignoreCase = true) ||
+                        name?.endsWith(".json", ignoreCase = true) == true ||
+                        name?.endsWith(".xml", ignoreCase = true) == true
+                    ) {
+                        val peekedText = readPartTextContent(partId, inlineText, partCharset)
+                            ?.takeIf { it.length <= 262_144 }
+                        val trimmedPeek = peekedText?.trimStart().orEmpty()
+                        val parsedRbm = if (trimmedPeek.startsWith("{")) {
+                            RcsInteropCodec.parseRbmPayload(peekedText!!)
+                        } else null
+                        val parsedFt = if (parsedRbm == null && trimmedPeek.startsWith("<")) {
+                            RcsInteropCodec.parseGsmaFtHttpXml(peekedText!!)
+                        } else null
+
+                        when {
+                            parsedRbm != null -> {
+                                hasRcs = true
+                                if (rbmSenderName.isNullOrBlank()) rbmSenderName = parsedRbm.senderName
+                                if (parsedRbm.summaryText.isNotBlank()) {
+                                    textParts.add(parsedRbm.summaryText)
+                                }
+                                mediaParts.add(
+                                    RawMmsPart(
+                                        partIndex = idx++,
+                                        contentType = RcsInteropCodec.MIME_RBM_CARD,
+                                        fileName = name ?: "rbm_card.json",
+                                        localFilePath = null,
+                                        contentId = cid,
+                                        sizeBytes = peekedText!!.toByteArray(Charsets.UTF_8).size.toLong(),
+                                        textContent = RcsInteropCodec.encodeRbmPayload(parsedRbm)
+                                    )
+                                )
+                            }
+                            parsedFt != null -> {
+                                hasRcs = true
+                                if (parsedFt.summaryText.isNotBlank()) {
+                                    textParts.add(parsedFt.summaryText)
+                                }
+                                mediaParts.add(
+                                    RawMmsPart(
+                                        partIndex = idx++,
+                                        contentType = RcsInteropCodec.MIME_RCS_FT_HTTP,
+                                        fileName = parsedFt.fileName ?: name ?: "rcs_file.xml",
+                                        localFilePath = null,
+                                        contentId = cid,
+                                        sizeBytes = parsedFt.fileSizeBytes,
+                                        textContent = peekedText
+                                    )
+                                )
+                            }
+                            else -> {
+                                val savedFile = copyPartStreamToMediaDir(partId, ct, name)
+                                val textPreview = if (ct.contains("vcard", ignoreCase = true) && savedFile != null) {
+                                    runCatching { savedFile.readText(Charsets.UTF_8) }.getOrNull()
+                                } else null
+                                mediaParts.add(
+                                    RawMmsPart(
+                                        partIndex = idx++,
+                                        contentType = ct,
+                                        fileName = name ?: savedFile?.name,
+                                        localFilePath = savedFile?.absolutePath,
+                                        contentId = cid,
+                                        sizeBytes = savedFile?.length() ?: 0L,
+                                        textContent = textPreview
+                                    )
+                                )
+                            }
+                        }
                     } else {
                         val savedFile = copyPartStreamToMediaDir(partId, ct, name)
                         val textPreview = if (ct.contains("vcard", ignoreCase = true) && savedFile != null) {

@@ -1,8 +1,11 @@
 package com.example.ui.thread
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -44,6 +47,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material.icons.outlined.Archive
@@ -81,6 +85,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -103,7 +108,9 @@ import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.sms.ContactLookupCache
+import com.example.data.sms.ParsedRbmPayload
 import com.example.data.sms.PendingMmsAttachment
+import com.example.data.sms.RbmSuggestionAction
 import com.example.data.sms.RcsInteropCodec
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.PhoneAndSenderNormalizer
@@ -123,6 +130,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -217,25 +225,24 @@ fun ThreadDetailScreen(
         }
     }
     val rawAddress = latestMessage?.rawAddress ?: threadKey
+    val formattedAddress = remember(rawAddress) {
+        PhoneAndSenderNormalizer.formatDisplaySender(rawAddress)
+    }
     val senderTitle = if (groupRecipients.size > 1) {
         latestMessage?.contactName ?: groupRecipients.joinToString(", ")
     } else {
-        latestMessage?.contactName ?: rawAddress
+        latestMessage?.contactName ?: formattedAddress
     }
     val currentCategory = latestMessage?.category ?: SmsCategory.PERSONAL
     val isArchived = latestMessage?.isArchived == true
     val isSyntheticThreadKey = rawAddress.startsWith("NUM_") || rawAddress.startsWith("GRP_")
     val isRcsBusinessThread = remember(messages, attachmentsByMessageId, rawAddress) {
-        val lower = rawAddress.lowercase(Locale.ROOT)
-        lower.contains("@rbm.") ||
-            lower.startsWith("rbm:") ||
-            lower.startsWith("bot:") ||
+        PhoneAndSenderNormalizer.isRbmAgentAddress(rawAddress) ||
             messages.any { msg ->
-                msg.transportType == "RCS" && (
-                    attachmentsByMessageId[msg.id].orEmpty().any {
+                PhoneAndSenderNormalizer.isRbmAgentAddress(msg.rawAddress) ||
+                    (msg.transportType == "RCS" && attachmentsByMessageId[msg.id].orEmpty().any {
                         RcsInteropCodec.isRbmDisplayAttachmentMime(it.contentType)
-                    } || msg.rawAddress.contains("@rbm.", ignoreCase = true)
-                )
+                    })
             }
     }
     val canReply = remember(rawAddress, groupRecipients) {
@@ -280,13 +287,27 @@ fun ThreadDetailScreen(
                     },
                     title = {
                         Column {
-                            Text(
-                                text = senderTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = senderTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (isRcsBusinessThread) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.Filled.Verified,
+                                        contentDescription = "Verified RCS business",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .testTag("thread_header_rbm_badge")
+                                    )
+                                }
+                            }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -301,7 +322,7 @@ fun ThreadDetailScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("thread_group_participants_label")
                                     )
-                                } else if (latestMessage?.contactName != null) {
+                                } else if (latestMessage?.contactName != null || formattedAddress != rawAddress) {
                                     Text(
                                         text = rawAddress,
                                         style = MaterialTheme.typography.labelSmall,
@@ -553,12 +574,22 @@ fun ThreadDetailScreen(
                             .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
-                        Text(
-                            text = "One-way alphanumeric sender header ($rawAddress) — replies are not supported by carrier.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
+                        if (isRcsBusinessThread) {
+                            Text(
+                                text = "RCS for Business chat ($formattedAddress) — live RCS replies require carrier/Google RCS network access.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("rcs_business_readonly_footer")
+                            )
+                        } else {
+                            Text(
+                                text = "One-way alphanumeric sender header ($rawAddress) — replies are not supported by carrier.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
@@ -604,19 +635,72 @@ fun ThreadDetailScreen(
             ) { msg ->
                 val isIncoming = msg.isIncoming
                 val attachments = attachmentsByMessageId[msg.id].orEmpty()
-                val rbmPayload = remember(attachments) {
-                    attachments.firstOrNull { RcsInteropCodec.isRbmDisplayAttachmentMime(it.contentType) }
+                val inlineRbmPayload = remember(attachments) {
+                    attachments.firstOrNull {
+                        RcsInteropCodec.isRbmDisplayAttachmentMime(it.contentType) ||
+                            it.textContent?.trimStart()?.startsWith("{") == true
+                    }
                         ?.textContent
                         ?.let { RcsInteropCodec.decodeRbmPayload(it) }
+                }
+                val diskRbmPayload by produceState<ParsedRbmPayload?>(
+                    initialValue = null,
+                    msg.id,
+                    attachments,
+                    inlineRbmPayload
+                ) {
+                    if (inlineRbmPayload != null) {
+                        value = null
+                        return@produceState
+                    }
+                    value = withContext(Dispatchers.IO) {
+                        val candidate = attachments.firstOrNull { att ->
+                            !att.localFilePath.isNullOrBlank() && (
+                                RcsInteropCodec.isRbmJsonContentType(att.contentType) ||
+                                    att.contentType.equals("application/octet-stream", ignoreCase = true) ||
+                                    att.fileName?.endsWith(".json", ignoreCase = true) == true
+                                )
+                        }
+                        val path = candidate?.localFilePath ?: return@withContext null
+                        val file = File(path)
+                        if (!file.exists() || file.length() <= 0L || file.length() > 262_144L) {
+                            return@withContext null
+                        }
+                        runCatching {
+                            val raw = file.readText(Charsets.UTF_8)
+                            if (raw.trimStart().startsWith("{")) {
+                                RcsInteropCodec.decodeRbmPayload(raw)
+                            } else {
+                                null
+                            }
+                        }.getOrNull()
+                    }
                 }
                 val imageAttachments = remember(attachments) {
                     attachments.filter { it.contentType.startsWith("image/", ignoreCase = true) }
                 }
+                val isMsgRcsBusiness = remember(msg, isRcsBusinessThread, inlineRbmPayload, diskRbmPayload) {
+                    isRcsBusinessThread ||
+                        msg.transportType == "RCS" ||
+                        PhoneAndSenderNormalizer.isRbmAgentAddress(msg.rawAddress) ||
+                        inlineRbmPayload != null ||
+                        diskRbmPayload != null
+                }
+                val rbmPayload = inlineRbmPayload
+                    ?: diskRbmPayload
+                    ?: remember(msg.body, imageAttachments.size, isMsgRcsBusiness) {
+                        if (imageAttachments.size >= 2 && isMsgRcsBusiness) {
+                            RcsInteropCodec.synthesizeBridgedMultiImageCarousel(msg.body, imageAttachments.size)
+                        } else {
+                            null
+                        }
+                    }
                 val displayAttachments = remember(attachments, rbmPayload) {
                     if (rbmPayload != null && rbmPayload.cards.isNotEmpty()) {
                         attachments.filterNot {
                             RcsInteropCodec.isRbmDisplayAttachmentMime(it.contentType) ||
-                                it.contentType.startsWith("image/", ignoreCase = true)
+                                it.contentType.startsWith("image/", ignoreCase = true) ||
+                                (diskRbmPayload != null && it.contentType.equals("application/octet-stream", ignoreCase = true))
                         }
                     } else {
                         attachments.filterNot { RcsInteropCodec.isRbmDisplayAttachmentMime(it.contentType) }
@@ -744,22 +828,27 @@ fun ThreadDetailScreen(
                                     imageAttachments = imageAttachments,
                                     isIncoming = isIncoming,
                                     onActionClick = { action ->
+                                        val feedback = launchRbmSuggestionAction(context, action)
                                         scope.launch {
                                             snackbarHostState.currentSnackbarData?.dismiss()
-                                            val feedback = when {
-                                                !action.url.isNullOrBlank() ->
-                                                    "100% Offline Mode — link not opened: ${action.label}"
-                                                !action.phoneNumber.isNullOrBlank() ->
-                                                    "Action: ${action.label} (${action.phoneNumber})"
-                                                else -> "Selected: ${action.label}"
-                                            }
                                             snackbarHostState.showSnackbar(feedback)
                                         }
                                     }
                                 )
                             }
 
-                            if (rbmPayload == null || rbmPayload.cards.isEmpty() || msg.body != rbmPayload.summaryText) {
+                            val hasCardTextContent = rbmPayload != null &&
+                                rbmPayload.cards.any { !it.title.isNullOrBlank() || !it.description.isNullOrBlank() }
+                            val isRedundantPlaceholderBody = rbmPayload != null &&
+                                rbmPayload.cards.isNotEmpty() &&
+                                msg.body.matches(Regex("^📎 \\d+ (?:Images?|Attachments?)$"))
+                            val shouldRenderBodyText = when {
+                                msg.body.isBlank() || isRedundantPlaceholderBody -> false
+                                rbmPayload == null || rbmPayload.cards.isEmpty() -> true
+                                hasCardTextContent && msg.body == rbmPayload.summaryText -> false
+                                else -> true
+                            }
+                            if (shouldRenderBodyText) {
                                 Text(
                                     text = msg.body,
                                     style = smsMessageBodyStyle(
@@ -1145,6 +1234,62 @@ fun ThreadDetailScreen(
             }
         )
     }
+}
+
+private fun launchRbmSuggestionAction(
+    context: Context,
+    action: RbmSuggestionAction
+): String {
+    val kind = action.kind.uppercase(Locale.ROOT)
+    val rawUrl = action.url?.trim().orEmpty()
+    val rawPhone = action.phoneNumber?.trim().orEmpty()
+
+    if (kind == "OPEN_MAP" || rawUrl.startsWith("geo:", ignoreCase = true)) {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+        val scheme = uri?.scheme?.lowercase(Locale.ROOT)
+        if (uri == null || scheme != "geo") {
+            return "Blocked unsafe link scheme"
+        }
+        val mapIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return if (runCatching { context.startActivity(mapIntent) }.isSuccess) {
+            "Opening map: ${action.label}"
+        } else {
+            "No map app available for: ${action.label}"
+        }
+    }
+
+    if (rawUrl.isNotEmpty() || kind == "OPEN_URL") {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+        val scheme = uri?.scheme?.lowercase(Locale.ROOT)
+        if (uri == null || scheme !in setOf("https", "http") || uri.host.isNullOrBlank()) {
+            return "Blocked unsafe link scheme"
+        }
+        val viewIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return if (runCatching { context.startActivity(viewIntent) }.isSuccess) {
+            "Opening in browser: ${action.label}"
+        } else {
+            "No browser app available for: ${action.label}"
+        }
+    }
+
+    if (rawPhone.isNotEmpty() || kind == "DIAL") {
+        if (rawPhone.isEmpty()) return "No phone number available for: ${action.label}"
+        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", rawPhone, null)).apply {
+            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return if (runCatching { context.startActivity(dialIntent) }.isSuccess) {
+            "Opening dialer: ${action.label}"
+        } else {
+            "No dialer app available for: ${action.label}"
+        }
+    }
+
+    return "Selected: ${action.label}"
 }
 
 private fun resolveActionableMessageText(msg: SmsMessageEntity): String {

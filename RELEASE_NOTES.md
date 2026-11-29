@@ -1,4 +1,4 @@
-# TRAISms v1.0.11 — Permanent Release Signing Key & Seamless In-Place APK Upgrades
+# TRAISms v1.0.12 — GSMA RBM Carousel Parity, Humanized Brand Headers & Safe CTA Actions
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.11-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.12-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.11-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.12-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,14 +44,21 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.11
+## What's New in v1.0.12
 
-- **Permanent Release Signing Key & In-Place APK Upgrade Compatibility:**
+- **Humanized RCS for Business (RBM) Brand Headers & Space-Normalized Search:**
+  - Added `PhoneAndSenderNormalizer.isRbmAgentAddress` and `formatDisplaySender` to turn raw RBM handles (such as `burger_king_india_ixyeuooe_agent@rbm.goog` or `rbm:sbi_card_..._agent@rbm.goog`) into readable brand names (**Burger King India**, **SBI Card**) with verified business badges across the Inbox, Thread Detail, Archive, swipe snackbars, category sheets, and notifications while keeping `0` `INTERNET` permissions.
+  - Updated `SmsDao.searchActiveThreads` with space-normalized `REPLACE` matching (preserving all `10` literal `ESCAPE` clauses) so searching `"Burger King"` finds underscore/hyphenated RBM bot handles.
+- **GSMA UP 2.0 Carousel Parity, Existing-Thread Carousel Upgrade & Safe CTA Intents:**
+  - Extended `RcsInteropCodec` and `SystemSmsHelper` to parse GSMA UP 2.0 `generalPurposeCardCarousel` / `generalPurposeCard` JSON (`urlAction.openUrl`, `dialerAction.dialPhoneNumber`, `mapAction.showLocation`) and `application/octet-stream` / `.json` / `.xml` fallback parts, plus `synthesizeBridgedMultiImageCarousel` so even already-imported multi-image RBM threads display horizontally with `1/N` page badges and tap-to-zoom previews.
+  - Updated `ThreadDetailScreen` with `3`-tier carousel payload resolution, an explicit RBM read-only footer (`rcs_business_readonly_footer`), and strict scheme-validated OS intent launching (`https`/`http`/`tel`/`geo`, blocking unsafe schemes such as `javascript:` and `file:`), backed by `GsmaRbmCarouselAndSenderPolishRobolectricTest` and `test_gsma_rbm_carousel_and_sender_spec.py`.
+
+### Previous Highlights (v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Permanent Release Signing Key & Seamless In-Place APK Upgrades (`v1.0.11`):**
   - Replaced ephemeral CI-generated release keypairs with one permanent 4096-bit RSA PKCS12 release signing key backed by encrypted GitHub Actions secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`) and persistent `DEBUG_KEYSTORE_BASE64`.
   - Updated [`.github/workflows/release-apk.yml`](.github/workflows/release-apk.yml) to fail hard if release signing secrets are absent and pin `apksigner verify --verbose --print-certs` against the permanent release certificate SHA-256 (`d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`).
   - Configured explicit v1/v2/v3 signing schemes and externalized `keystore.properties` / CI credential resolution in `app/build.gradle.kts`, expanded `.gitignore` keystore protections, and added automated upgrade-compatibility and migration tests (`test_apk_upgrade_compatibility_spec.py` and `ApkUpgradeAndMigrationRobolectricTest`).
-
-### Previous Highlights (v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
 
 - **RCS for Business (RBM) Rich Cards, Carousel UI & MMS Visibility Fixes (`v1.0.10`):**
   - Hardened `SystemSmsHelper` `content://mms` queries with column/sort-order fallback (no `m_type` allowlist filtering), treated non-outgoing `msg_box` values (`!= SENT/DRAFTS/OUTBOX/FAILED`) as incoming, added `date_sent` fallback and UTF-8 `sub_cs = 106` subject decoding, added multi-tier `thread_id` sender resolution (`content://mms-sms/conversations?simple=true`, `canonical-addresses`, sibling `content://sms`, RBM metadata), and normalized `rbm:` / `bot:` handles.

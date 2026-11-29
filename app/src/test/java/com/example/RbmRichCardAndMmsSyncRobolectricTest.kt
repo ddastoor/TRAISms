@@ -576,7 +576,11 @@ class RbmRichCardAndMmsSyncRobolectricTest {
                 .assertIsDisplayed()
                 .performSemanticsAction(SemanticsActions.OnClick)
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithText("100% Offline Mode — link not opened: Order Now").assertIsDisplayed()
+            val launched = Shadows.shadowOf(activity).nextStartedActivity
+            assertNotNull("Expected browser VIEW intent for https Order Now CTA", launched)
+            assertEquals(android.content.Intent.ACTION_VIEW, launched!!.action)
+            assertEquals("https://bk.example/order", launched.dataString)
+            composeTestRule.onNodeWithText("Opening in browser: Order Now").assertIsDisplayed()
         }
     }
 
