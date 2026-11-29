@@ -205,7 +205,6 @@ class SwipeDeleteConfirmationSpecTest(unittest.TestCase):
             r"\b(setFlags|addFlags)\s*\([^)]*FLAG_SECURE",
             r"SecureFlagPolicy\s*\.\s*SecureOn",
             r"\.setSecure\s*\(\s*true\s*\)",
-            r"\bFLAG_MUTABLE\b",
             r"\bHttpURLConnection\b",
             r"\bokhttp3\b",
             r"\bretrofit2\b",
@@ -217,6 +216,13 @@ class SwipeDeleteConfirmationSpecTest(unittest.TestCase):
                 self.assertIsNone(
                     re.search(pattern, code),
                     f"Forbidden pattern {pattern!r} found in {kt_path.relative_to(REPO_ROOT)}",
+                )
+            if kt_path.name == "SmsNotificationHelper.kt":
+                self.assertEqual(len(re.findall(r"\bFLAG_MUTABLE\b", code)), 1)
+            else:
+                self.assertIsNone(
+                    re.search(r"\bFLAG_MUTABLE\b", code),
+                    f"Forbidden pattern FLAG_MUTABLE found in {kt_path.relative_to(REPO_ROOT)}",
                 )
 
 

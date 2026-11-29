@@ -869,10 +869,13 @@ class RoomMigrationAndDefaultSmsChooserSpecTest(unittest.TestCase):
                 "okhttp3",
                 "retrofit2",
                 "android.webkit.WebView",
-                "FLAG_MUTABLE",
                 "SecureFlagPolicy.SecureOn",
             ):
                 self.assertNotIn(banned, code, f"Forbidden symbol {banned} in {kt_path.relative_to(REPO_ROOT)}")
+            if kt_path.name == "SmsNotificationHelper.kt":
+                self.assertEqual(code.count("FLAG_MUTABLE"), 1, f"Expected single explicit RemoteInput FLAG_MUTABLE in {kt_path.relative_to(REPO_ROOT)}")
+            else:
+                self.assertNotIn("FLAG_MUTABLE", code, f"Forbidden symbol FLAG_MUTABLE in {kt_path.relative_to(REPO_ROOT)}")
             self.assertIsNone(
                 re.search(r"\b(setFlags|addFlags)\s*\([^)]*FLAG_SECURE", code),
                 f"Forbidden FLAG_SECURE set/add in {kt_path.relative_to(REPO_ROOT)}",

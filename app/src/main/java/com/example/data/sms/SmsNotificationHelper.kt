@@ -201,17 +201,23 @@ class SmsNotificationHelper(private val context: Context) {
             val replyAction = if (canInlineReply) {
                 val replyIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
                     action = ACTION_INLINE_REPLY
+                    setPackage(appContext.packageName)
                     putExtra(EXTRA_NOTIFICATION_ID, notificationId)
                     putExtra(EXTRA_MESSAGE_ID, messageId)
                     putExtra(EXTRA_THREAD_KEY, threadKey)
                     putExtra(EXTRA_RAW_ADDRESS, rawAddress)
                     putExtra(EXTRA_SUBSCRIPTION_ID, subscriptionId)
                 }
+                val replyPendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
                 val replyPendingIntent = PendingIntent.getBroadcast(
                     appContext,
                     requestCodeForSlot(notificationId, SLOT_INLINE_REPLY),
                     replyIntent,
-                    pendingIntentFlags
+                    replyPendingIntentFlags
                 )
                 val remoteInput = RemoteInput.Builder(KEY_TEXT_REPLY)
                     .setLabel(appContext.getString(R.string.notif_action_reply))

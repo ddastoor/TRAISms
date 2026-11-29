@@ -77,9 +77,10 @@ class StackedPersistentNotificationsSpecTest(unittest.TestCase):
         for token in required_tokens:
             self.assertIn(token, helper_code)
 
-        # No merging, timeout, mutable PendingIntents, or group summaries
+        # No merging, timeout, mutable standard intents, or group summaries
+        self.assertEqual(helper_code.count("FLAG_MUTABLE"), 1)
+        self.assertIn("setPackage(appContext.packageName)", helper_code)
         for forbidden in (
-            "FLAG_MUTABLE",
             "setTimeoutAfter(",
             "setGroupSummary(true)",
             "MessagingStyle",
@@ -203,7 +204,10 @@ class StackedPersistentNotificationsSpecTest(unittest.TestCase):
 
         for kt_path in MAIN_DIR.rglob("*.kt"):
             cleaned = strip_kotlin_comments(kt_path.read_text(encoding="utf-8"))
-            self.assertNotIn("FLAG_MUTABLE", cleaned, f"FLAG_MUTABLE forbidden in {kt_path}")
+            if kt_path.name == "SmsNotificationHelper.kt":
+                self.assertEqual(cleaned.count("FLAG_MUTABLE"), 1, f"Expected single explicit RemoteInput FLAG_MUTABLE in {kt_path}")
+            else:
+                self.assertNotIn("FLAG_MUTABLE", cleaned, f"FLAG_MUTABLE forbidden in {kt_path}")
             if kt_path.name != "MainActivity.kt":
                 self.assertNotIn("FLAG_SECURE", cleaned, f"FLAG_SECURE forbidden in {kt_path}")
 

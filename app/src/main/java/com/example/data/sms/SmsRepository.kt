@@ -272,6 +272,13 @@ class SmsRepository(
         Result.success(Unit)
     }
 
+    suspend fun syncPendingScheduledSmsWork() = withContext(Dispatchers.IO) {
+        val nextMillis = database?.scheduledSmsDao()?.getNextPendingScheduledAtMillis()
+        if (nextMillis != null) {
+            WorkScheduler.scheduleScheduledSms(appContext, nextMillis)
+        }
+    }
+
     fun observeArchivedThreads(): Flow<List<ThreadSummary>> =
         smsDao.observeArchivedThreads()
 

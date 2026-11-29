@@ -343,6 +343,23 @@ class MainViewModel(
         }
     }
 
+    fun scheduleSmsWithThread(
+        recipients: List<String>,
+        body: String,
+        scheduledAtMillis: Long,
+        onResult: (Result<String>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = repository.scheduleSms(
+                recipients = recipients,
+                body = body,
+                scheduledAtMillis = scheduledAtMillis,
+                subscriptionId = _selectedSubscriptionId.value
+            )
+            onResult(res.map { it.threadKey })
+        }
+    }
+
     fun cancelScheduledSms(scheduledId: Long) {
         viewModelScope.launch {
             repository.cancelScheduledSms(scheduledId)

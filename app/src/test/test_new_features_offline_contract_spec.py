@@ -31,7 +31,11 @@ class NewFeaturesOfflineContractSpecTest(unittest.TestCase):
         main_src_dir = REPO_ROOT / "app/src/main/java"
         for kt_path in main_src_dir.rglob("*.kt"):
             raw = kt_path.read_text(encoding="utf-8")
-            self.assertNotRegex(raw, r"\bFLAG_MUTABLE\b", f"FLAG_MUTABLE forbidden in {kt_path}")
+            cleaned = strip_kotlin_comments(raw)
+            if kt_path.name == "SmsNotificationHelper.kt":
+                self.assertEqual(len(re.findall(r"\bFLAG_MUTABLE\b", cleaned)), 1, f"Expected single explicit RemoteInput FLAG_MUTABLE in {kt_path}")
+            else:
+                self.assertNotRegex(cleaned, r"\bFLAG_MUTABLE\b", f"FLAG_MUTABLE forbidden in {kt_path}")
             self.assertNotRegex(raw, r"\bjava\.net\.URL\b", f"java.net.URL forbidden in {kt_path}")
             self.assertNotIn("FLAG_SECURE", raw if "clearFlags" not in raw else raw.replace("clearFlags(WindowManager.LayoutParams.FLAG_SECURE)", ""))
             self.assertNotIn("SecureFlagPolicy.SecureOn", raw)
@@ -109,11 +113,13 @@ class NewFeaturesOfflineContractSpecTest(unittest.TestCase):
             finally:
                 conn.close()
 
-    def test_inline_reply_uses_flag_immutable_and_preserves_standard_actions(self) -> None:
+    def test_inline_reply_uses_explicit_remote_input_and_preserves_standard_actions(self) -> None:
         notif_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/sms/SmsNotificationHelper.kt"))
         self.assertIn("applyStandardActions(newBaseBuilder())", notif_code)
         self.assertIn("RemoteInput.Builder(KEY_TEXT_REPLY)", notif_code)
+        self.assertIn("setPackage(appContext.packageName)", notif_code)
         self.assertIn("PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE", notif_code)
+        self.assertIn("PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE", notif_code)
 
         receiver_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/sms/SmsNotificationActionReceiver.kt"))
         self.assertIn("ACTION_INLINE_REPLY", receiver_code)

@@ -380,9 +380,12 @@ class RcsRbmAndMmsVisibilitySpecTest(unittest.TestCase):
                 "okhttp3",
                 "retrofit2",
                 "android.webkit.WebView",
-                "FLAG_MUTABLE",
             ):
                 self.assertNotIn(banned, src, f"Banned symbol {banned} in {kt_path}")
+            if kt_path.name == "SmsNotificationHelper.kt":
+                self.assertEqual(src.count("FLAG_MUTABLE"), 1, f"Expected single explicit RemoteInput FLAG_MUTABLE in {kt_path}")
+            else:
+                self.assertNotIn("FLAG_MUTABLE", src, f"Banned symbol FLAG_MUTABLE in {kt_path}")
             self.assertIsNone(
                 re.search(r"\b(setFlags|addFlags)\s*\([^)]*FLAG_SECURE", src),
                 f"Unexpected FLAG_SECURE set/add in {kt_path}",

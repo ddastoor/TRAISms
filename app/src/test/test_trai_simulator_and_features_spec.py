@@ -234,8 +234,12 @@ class TraiSimulatorCliAndPduSpecTest(unittest.TestCase):
 
         for kt_path in JAVA_DIR.rglob("*.kt"):
             src = strip_kotlin_comments(kt_path.read_text(encoding="utf-8"))
-            for banned in ("HttpURLConnection", "okhttp3", "retrofit2", "android.webkit.WebView", "FLAG_MUTABLE"):
+            for banned in ("HttpURLConnection", "okhttp3", "retrofit2", "android.webkit.WebView"):
                 self.assertNotIn(banned, src, f"Banned token {banned} in {kt_path}")
+            if kt_path.name == "SmsNotificationHelper.kt":
+                self.assertEqual(src.count("FLAG_MUTABLE"), 1, f"Expected single explicit RemoteInput FLAG_MUTABLE in {kt_path}")
+            else:
+                self.assertNotIn("FLAG_MUTABLE", src, f"Banned token FLAG_MUTABLE in {kt_path}")
             self.assertIsNone(re.search(r"\b(setFlags|addFlags)\s*\([^)]*FLAG_SECURE", src))
 
     def test_cli_self_test_and_list_scenarios(self) -> None:

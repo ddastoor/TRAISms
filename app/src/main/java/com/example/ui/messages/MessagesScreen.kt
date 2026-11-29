@@ -122,6 +122,7 @@ import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.visualStyle
 import com.example.ui.theme.ComposeFabDarkBlueFg
 import com.example.ui.theme.ComposeFabLightBlueBg
+import com.example.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
@@ -857,7 +858,7 @@ fun MessagesScreen(
                     .weight(1f)
             ) {
             if (displayedThreads.isEmpty()) {
-                val style = selectedCategory.visualStyle()
+                val style = selectedCategory.visualStyle(LocalIsDarkTheme.current)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,

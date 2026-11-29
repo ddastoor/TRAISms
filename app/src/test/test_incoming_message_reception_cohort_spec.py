@@ -396,7 +396,6 @@ class IncomingMessageReceptionCohortSpecTest(unittest.TestCase):
             r"\bjava\.net\.Socket\b",
             r"\bjava\.net\.URL\b",
             r"\bandroid\.webkit\.WebView\b",
-            r"\bFLAG_MUTABLE\b",
         )
         for kt_path in JAVA_DIR.rglob("*.kt"):
             code = strip_kotlin_comments(kt_path.read_text(encoding="utf-8"))
@@ -405,6 +404,10 @@ class IncomingMessageReceptionCohortSpecTest(unittest.TestCase):
                     re.search(banned_re, code),
                     f"Unexpected {banned_re} in {kt_path}",
                 )
+            if kt_path.name == "SmsNotificationHelper.kt":
+                self.assertEqual(len(re.findall(r"\bFLAG_MUTABLE\b", code)), 1, f"Expected single explicit RemoteInput FLAG_MUTABLE in {kt_path}")
+            else:
+                self.assertIsNone(re.search(r"\bFLAG_MUTABLE\b", code), f"Unexpected FLAG_MUTABLE in {kt_path}")
             self.assertIsNone(
                 re.search(r"\b(setFlags|addFlags)\s*\([^)]*FLAG_SECURE", code),
                 f"Unexpected FLAG_SECURE flag call in {kt_path}",

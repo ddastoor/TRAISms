@@ -61,8 +61,9 @@ class StackedNotificationsSpecTest(unittest.TestCase):
         for token in required_tokens:
             self.assertIn(token, helper_code)
 
+        self.assertEqual(helper_code.count("FLAG_MUTABLE"), 1)
+        self.assertIn("setPackage(appContext.packageName)", helper_code)
         for forbidden in (
-            "FLAG_MUTABLE",
             "setTimeoutAfter(",
             "setGroupSummary(true)",
             "MessagingStyle",

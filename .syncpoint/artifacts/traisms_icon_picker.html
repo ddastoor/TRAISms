@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .mask-squircle { border-radius: 26%; }
+    .mask-circle { border-radius: 50%; }
+    .mask-rounded { border-radius: 18%; }
+    .icon-tile { transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
+    .icon-tile:hover { transform: translateY(-2px); }
+    .mono-mode svg .bg-layer { fill: #1f2937 !important; }
+    .mono-mode svg .fg-accent { fill: #e5e7eb !important; stroke: #e5e7eb !important; }
+    .mono-mode svg .fg-main { fill: #f9fafb !important; stroke: #f9fafb !important; }
+    .mono-mode svg .fg-cut { fill: #1f2937 !important; stroke: #1f2937 !important; }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0 select-none">
+  <div class="py-2 space-y-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <span class="font-medium text-[var(--muted-foreground)]">Click an icon to select • Preview mask:</span>
+      <div class="flex items-center gap-1" id="mask-controls">
+        <button data-mask="squircle" class="mask-btn px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium text-xs">Squircle</button>
+        <button data-mask="circle" class="mask-btn px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] text-xs">Circle</button>
+        <button data-mask="rounded" class="mask-btn px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] text-xs">Rounded</button>
+        <button data-mask="mono" class="mask-btn px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] text-xs">Monochrome</button>
+      </div>
+    </div>
+
+    <div id="icon-grid" class="grid grid-cols-3 gap-2.5">
+      <!-- #1 Obsidian Shield Bubble -->
+      <button data-id="1" data-name="Obsidian Shield Bubble" class="icon-card icon-tile flex flex-col items-center p-2.5 rounded-xl bg-[var(--card)] border border-[var(--card-border)] text-center cursor-pointer focus:outline-none">
+        <div class="icon-preview mask-squircle w-16 h-16 overflow-hidden shadow-md mb-1.5">
+          <svg viewBox="0 0 108 108" class="w-full h-full">
+            <defs>
+              <linearGradient id="g1bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#091124"/>
+                <stop offset="100%" stop-color="#132A4A"/>
+              </linearGradient>
+              <linearGradient id="g1fg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#00F5D4"/>
+                <stop offset="100%" stop-color="#38BDF8"/>
+              </linearGradient>
+            </defs>
+            <rect width="108" height="108" fill="url(#g1bg)" class="bg-layer"/>
+            <path d="M54 20 L82 31 V53 C82 71 69 84 54 90 C39 84 26 71 26 53 V31 Z" fill="url(#g1fg)" class="fg-main"/>
+            <path d="M54 26 L76 35 V53 C76 67 66 78 54 83 C42 78 32 67 32 53 V35 Z" fill="#0B1930" class="fg-cut"/>
+            <rect x="40" y="42" width="28" height="20" rx="5" fill="url(#g1fg)" class="fg-accent"/>
+            <polygon points="46,62 52,62 45,69" fill="url(#g1fg)" class="fg-accent"/>
+            <circle cx="54" cy="50" r="3" fill="#0B1930" class="fg-cut"/>
+            <rect x="52.6" y="52" width="2.8" height="5" rx="1.2" fill="#0B1930" class="fg-cut"/>
+          </svg>
+        </div>
+        <span class="text-xs font-semibold leading-tight">1. Cyber Vault</span>
+        <span class="text-xs text-[var(--muted-foreground)] leading-tight">Shield + Bubble</span>
+      </button>
+
+      <!-- #2 Sapphire Bento Stack -->
+      <button data-id="2" data-name="Sapphire Bento Stack" class="icon-card icon-tile flex flex-col items-center p-2.5 rounded-xl bg-[var(--card)] border border-[var(--card-border)] text-center cursor-pointer focus:outline-none">
+        <div class="icon-preview mask-squircle w-16 h-16 overflow-hidden shadow-md mb-1.5">
+          <svg viewBox="0 0 108 108" class="w-full h-full">
+            <defs>
+              <linearGradient id="g2bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#1E3A8A"/>
+                <stop offset="100%" stop-color="#4F46E5"/>
+              </linearGradient>
+            </defs>
+            <rect width="108" height="108" fill="url(#g2bg)" class="bg-layer"/>
+            <rect x="28" y="64" width="52" height="14" rx="5" fill="#93C5FD" opacity="0.45" class="fg-accent"/>
+            <rect x="25" y="47" width="58" height="16" rx="5.5" fill="#BFDBFE" opacity="0.75" class="fg-accent"/>
+            <rect x="22" y="26" width="64" height="24" rx="7" fill="#FFFFFF" class="fg-main"/>
+            <polygon points="31,50 39,50 32,57" fill="#FFFFFF" class="fg-main"/>
+            <rect x="30" y="34" width="28" height="4" rx="2" fill="#1E3A8A" class="fg-cut"/>
+            <rect x="30" y="41" width="18" height="3.5" rx="1.75" fill="#6366F1" class="fg-cut"/>
+            <circle cx="74" cy="38" r="6" fill="#FBBF24" class="fg-accent"/>
+            <path d="M71.5 38 L73.3 40 L77 36" fill="none" stroke="#1E3A8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="fg-cut"/>
+          </svg>
+        </div>
+        <span class="text-xs font-semibold leading-tight">2. Smart Stack</span>
+        <span class="text-xs text-[var(--muted-foreground)] leading-tight">Layered Panes</span>
+      </button>
+
+      <!-- #3 Emerald Fortress Lock -->
+      <button data-id="3" data-name="Emerald Fortress Lock" class="icon-card icon-tile flex flex-col items-center p-2.5 rounded-xl bg-[var(--card)] border border-[var(--card-border)] text-center cursor-pointer focus:outline-none">
+        <div class="icon-preview mask-squircle w-16 h-16 overflow-hidden shadow-md mb-1.5">
+          <svg viewBox="0 0 108 108" class="w-full h-full">
+            <defs>
+              <linearGradient id="g3bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#052018"/>
+                <stop offset="100%" stop-color="#0F3D2E"/>
+              </linearGradient>
+              <linearGradient id="g3fg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#34D399"/>
+                <stop offset="100%" stop-color="#10B981"/>
+              </linearGradient>
+            </defs>
+            <rect width="108" height="108" fill="url(#g3bg)" class="bg-layer"/>
+            <path d="M41 44 V35 C41 27.8 46.8 22 54 22 C61.2 22 67 27.8 67 35 V44" fill="none" stroke="#6EE7B7" stroke-width="6.5" stroke-linecap="round" class="fg-accent"/>
+            <rect x="28" y="42" width="52" height="38" rx="10" fill="url(#g3fg)" class="fg-main"/>
+            <polygon points="38,80 48,80 36,89" fill="#10B981" class="fg-main"/>
+            <path d="M45 61 L51.5 67.5 L64 55" fill="none" stroke="#052018" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" class="fg-cut"/>
+          </svg>
+        </div>
+        <span class="text-xs font-semibold leading-tight">3. Zero-Net Lock</span>
+        <span class="text-xs text-[var(--muted-foreground)] leading-tight">Offline Privacy</span>
+      </button>
+
+      <!-- #4 Sunset Origami Bolt -->
+      <button data-id="4" data-name="Sunset Origami Pulse" class="icon-card icon-tile flex flex-col items-center p-2.5 rounded-xl bg-[var(--card)] border border-[var(--card-border)] text-center cursor-pointer focus:outline-none">
+        <div class="icon-preview mask-squircle w-16 h-16 overflow-hidden shadow-md mb-1.5">
+          <svg viewBox="0 0 108 108" class="w-full h-full">
+            <defs>
+              <linearGradient id="g4bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#F97316"/>
+                <stop offset="52%" stop-color="#EC4899"/>
+                <stop offset="100%" stop-color="#6D28D9"/>
+              </linearGradient>
+            </defs>
+            <rect width="108" height="108" fill="url(#g4bg)" class="bg-layer"/>
+            <path d="M24 54 L82 28 L66 82 L50 61 Z" fill="#FFFFFF" class="fg-main"/>
+            <path d="M82 28 L50 61 L50 76 L59 67 Z" fill="#FDE68A" class="fg-accent"/>
+            <circle cx="32" cy="76" r="4" fill="#FFFFFF" opacity="0.85" class="fg-accent"/>
+          </svg>
+        </div>
+        <span class="text-xs font-semibold leading-tight">4. Sunset Pulse</span>
+        <span class="text-xs text-[var(--muted-foreground)] leading-tight">Origami Flyer</span>
+      </button>
+
+      <!-- #5 Titanium & Gold Monogram -->
+      <button data-id="5" data-name="Titanium Gold Monogram" class="icon-card icon-tile flex flex-col items-center p-2.5 rounded-xl bg-[var(--card)] border border-[var(--card-border)] text-center cursor-pointer focus:outline-none">
+        <div class="icon-preview mask-squircle w-16 h-16 overflow-hidden shadow-md mb-1.5">
+          <svg viewBox="0 0 108 108" class="w-full h-full">
+            <defs>
+              <linearGradient id="g5bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#18181B"/>
+                <stop offset="100%" stop-color="#27272A"/>
+              </linearGradient>
+              <linearGradient id="g5fg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#FDE68A"/>
+                <stop offset="100%" stop-color="#F59E0B"/>
+              </linearGradient>
+            </defs>
+            <rect width="108" height="108" fill="url(#g5bg)" class="bg-layer"/>
+            <rect x="22" y="22" width="64" height="64" rx="16" fill="none" stroke="url(#g5fg)" stroke-width="2.5" opacity="0.55" class="fg-accent"/>
+            <rect x="29" y="31" width="50" height="12" rx="6" fill="url(#g5fg)" class="fg-main"/>
+            <rect x="48" y="39" width="12" height="39" rx="6" fill="url(#g5fg)" class="fg-main"/>
+            <polygon points="48,73 40,81 52,78" fill="#F59E0B" class="fg-accent"/>
+          </svg>
+        </div>
+        <span class="text-xs font-semibold leading-tight">5. Executive T</span>
+        <span class="text-xs text-[var(--muted-foreground)] leading-tight">Graphite &amp; Gold</span>
+      </button>
+
+      <!-- #6 Aurora Prism Sorter -->
+      <button data-id="6" data-name="Aurora Prism Sorter" class="icon-card icon-tile flex flex-col items-center p-2.5 rounded-xl bg-[var(--card)] border border-[var(--card-border)] text-center cursor-pointer focus:outline-none">
+        <div class="icon-preview mask-squircle w-16 h-16 overflow-hidden shadow-md mb-1.5">
+          <svg viewBox="0 0 108 108" class="w-full h-full">
+            <defs>
+              <linearGradient id="g6bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0D0620"/>
+                <stop offset="100%" stop-color="#1E1040"/>
+              </linearGradient>
+            </defs>
+            <rect width="108" height="108" fill="url(#g6bg)" class="bg-layer"/>
+            <line x1="18" y1="54" x2="42" y2="54" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" class="fg-main"/>
+            <polygon points="36,30 36,78 72,54" fill="none" stroke="#E9D5FF" stroke-width="4" stroke-linejoin="round" class="fg-main"/>
+            <line x1="65" y1="43" x2="88" y2="33" stroke="#22D3EE" stroke-width="4.5" stroke-linecap="round" class="fg-accent"/>
+            <line x1="70" y1="54" x2="90" y2="54" stroke="#A855F7" stroke-width="4.5" stroke-linecap="round" class="fg-accent"/>
+            <line x1="65" y1="65" x2="88" y2="75" stroke="#FB7185" stroke-width="4.5" stroke-linecap="round" class="fg-accent"/>
+          </svg>
+        </div>
+        <span class="text-xs font-semibold leading-tight">6. Aurora Prism</span>
+        <span class="text-xs text-[var(--muted-foreground)] leading-tight">AI Categorizer</span>
+      </button>
+    </div>
+
+    <div id="selection-bar" class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--card-border)] text-xs">
+      <span id="selection-label" class="text-[var(--muted-foreground)]">Click any icon card above to preview &amp; select it.</span>
+      <span id="copy-badge" class="hidden px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Copied!</span>
+    </div>
+  </div>
+
+  <script>
+    const cards = document.querySelectorAll('.icon-card');
+    const previews = document.querySelectorAll('.icon-preview');
+    const maskBtns = document.querySelectorAll('.mask-btn');
+    const grid = document.getElementById('icon-grid');
+    const label = document.getElementById('selection-label');
+    const badge = document.getElementById('copy-badge');
+
+    cards.forEach(card => {
+      card.addEventListener('click', () => {
+        cards.forEach(c => {
+          c.classList.remove('ring-2', 'ring-[var(--primary)]');
+        });
+        card.classList.add('ring-2', 'ring-[var(--primary)]');
+        const id = card.dataset.id;
+        const name = card.dataset.name;
+        const msg = `Use icon #${id} (${name})`;
+        label.textContent = `Selected: #${id} — ${name}. Reply "${id}" in chat to apply!`;
+        label.className = 'font-semibold text-[var(--foreground)]';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg).then(() => {
+            badge.classList.remove('hidden');
+            setTimeout(() => badge.classList.add('hidden'), 1800);
+          }).catch(() => {});
+        }
+      });
+    });
+
+    maskBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.mask;
+        maskBtns.forEach(b => {
+          b.className = 'mask-btn px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] text-xs';
+        });
+        btn.className = 'mask-btn px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium text-xs';
+        if (mode === 'mono') {
+          grid.classList.add('mono-mode');
+        } else {
+          grid.classList.remove('mono-mode');
+          previews.forEach(p => {
+            p.classList.remove('mask-squircle', 'mask-circle', 'mask-rounded');
+            p.classList.add('mask-' + mode);
+          });
+        }
+      });
+    });
+  </script>
+</body>
+</html>
