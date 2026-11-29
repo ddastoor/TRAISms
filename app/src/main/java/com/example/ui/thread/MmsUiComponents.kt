@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaPlayer
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +38,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContactPage
 import androidx.compose.material.icons.outlined.Description
@@ -47,6 +50,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Videocam
@@ -58,6 +62,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -90,7 +95,9 @@ import com.example.R
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.MessageReaction
+import com.example.data.sms.ParsedRbmPayload
 import com.example.data.sms.PendingMmsAttachment
+import com.example.data.sms.RbmSuggestionAction
 import com.example.data.sms.RcsInteropCodec
 import com.example.data.sms.SimpleContact
 import com.example.data.sms.SystemSmsHelper
@@ -414,6 +421,9 @@ fun MmsAttachmentBubbleContent(
 ) {
     val context = LocalContext.current
     val mime = attachment.contentType.lowercase(Locale.ROOT)
+    if (RcsInteropCodec.isRbmDisplayAttachmentMime(mime)) {
+        return
+    }
     var showFullScreenImage by remember { mutableStateOf(false) }
 
     Box(
@@ -423,6 +433,25 @@ fun MmsAttachmentBubbleContent(
             .testTag("mms_attachment_${attachment.id}")
     ) {
         when {
+            RcsInteropCodec.isGsmaFtHttpContentType(mime) -> {
+                val ftInfo = remember(attachment.textContent) {
+                    RcsInteropCodec.parseGsmaFtHttpXml(attachment.textContent.orEmpty())
+                }
+                val resolvedSize = ftInfo?.fileSizeBytes?.takeIf { it > 0L } ?: attachment.sizeBytes
+                val subtitleParts = listOfNotNull(
+                    ftInfo?.contentType?.takeIf { it.isNotBlank() },
+                    formatSize(resolvedSize).takeIf { it.isNotBlank() },
+                    "100% Offline Mode"
+                )
+                MediaFallbackCard(
+                    icon = Icons.Outlined.Description,
+                    title = ftInfo?.fileName ?: attachment.fileName ?: "RCS File",
+                    subtitle = subtitleParts.joinToString(" • "),
+                    isIncoming = isIncoming,
+                    modifier = Modifier.testTag("mms_file_card_${attachment.id}")
+                )
+            }
+
             mime.startsWith("image/") -> {
                 val bitmap by produceState<Bitmap?>(initialValue = null, attachment.localFilePath) {
                     value = withContext(Dispatchers.IO) {
@@ -520,6 +549,189 @@ fun MmsAttachmentBubbleContent(
                         }
                         .testTag("mms_file_card_${attachment.id}")
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RbmRichCardCarousel(
+    messageId: Long,
+    payload: ParsedRbmPayload,
+    imageAttachments: List<MmsAttachmentEntity>,
+    isIncoming: Boolean,
+    onActionClick: (RbmSuggestionAction) -> Unit
+) {
+    val cardContainerColor = if (isIncoming) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f)
+    }
+    val cardContentColor = if (isIncoming) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
+
+    if (payload.cards.isNotEmpty()) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp)
+                .testTag("rbm_card_carousel_$messageId")
+        ) {
+            itemsIndexed(payload.cards) { cardIndex, card ->
+                val localImage = imageAttachments.getOrNull(cardIndex)
+                val cardModifier = if (payload.cards.size > 1) {
+                    Modifier.width(248.dp)
+                } else {
+                    Modifier.fillParentMaxWidth()
+                }
+                Surface(
+                    color = cardContainerColor,
+                    contentColor = cardContentColor,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = cardModifier.testTag("rbm_card_${messageId}_$cardIndex")
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        val bitmap by produceState<Bitmap?>(initialValue = null, localImage?.localFilePath) {
+                            value = withContext(Dispatchers.IO) {
+                                decodeSampledBitmap(localImage?.localFilePath, maxDim = 900)
+                            }
+                        }
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap!!.asImageBitmap(),
+                                contentDescription = card.mediaAltText ?: card.title ?: "RBM media",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(136.dp)
+                            )
+                        } else if (card.mediaAltText != null || card.mediaMimeType != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("rbm_card_offline_media_${messageId}_$cardIndex")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Image,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = card.mediaAltText ?: "Rich media (100% Offline Mode)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(12.dp)
+                        ) {
+                            card.title?.takeIf { it.isNotBlank() }?.let { title ->
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.testTag("rbm_card_title_${messageId}_$cardIndex")
+                                )
+                            }
+                            card.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cardContentColor.copy(alpha = 0.88f),
+                                    modifier = Modifier.testTag("rbm_card_description_${messageId}_$cardIndex")
+                                )
+                            }
+                            if (card.suggestions.isNotEmpty()) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                ) {
+                                    card.suggestions.forEachIndexed { actionIndex, action ->
+                                        OutlinedButton(
+                                            onClick = { onActionClick(action) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("rbm_card_action_${messageId}_${cardIndex}_$actionIndex")
+                                        ) {
+                                            Icon(
+                                                imageVector = when (action.kind.uppercase(Locale.ROOT)) {
+                                                    "OPEN_URL" -> Icons.Outlined.Public
+                                                    "DIAL" -> Icons.Outlined.Call
+                                                    else -> Icons.Outlined.ChatBubbleOutline
+                                                },
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = action.label,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (payload.suggestions.isNotEmpty()) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .testTag("rbm_standalone_suggestions_$messageId")
+        ) {
+            val baseCardIdx = payload.cards.size
+            payload.suggestions.forEachIndexed { actionIndex, action ->
+                OutlinedButton(
+                    onClick = { onActionClick(action) },
+                    shape = RoundedCornerShape(18.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("rbm_card_action_${messageId}_${baseCardIdx}_$actionIndex")
+                ) {
+                    Icon(
+                        imageVector = when (action.kind.uppercase(Locale.ROOT)) {
+                            "OPEN_URL" -> Icons.Outlined.Public
+                            "DIAL" -> Icons.Outlined.Call
+                            else -> Icons.Outlined.ChatBubbleOutline
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = action.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

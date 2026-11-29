@@ -75,7 +75,8 @@ class EmbeddedKotlinSmsModel {
             "flat" to 2.0f, "off" to 1.9f, "shop" to 2.3f, "buy" to 2.1f, "limited" to 2.1f,
             "hurry" to 2.8f, "exclusive" to 2.6f, "unsubscribe" to 3.3f, "optout" to 3.3f,
             "reward" to 2.4f, "rewards" to 2.4f, "bonus" to 2.7f, "jackpot" to 3.4f,
-            "loan" to 2.2f, "preapproved" to 3.3f, "festive" to 2.7f, "clearance" to 3.1f
+            "loan" to 2.2f, "preapproved" to 3.3f, "festive" to 2.7f, "clearance" to 3.1f,
+            "special" to 2.2f, "grab" to 2.3f, "combo" to 2.2f, "fest" to 2.1f, "menu" to 1.6f
         ),
         SmsCategory.GOVERNMENT to mapOf(
             "government" to 3.4f, "gov" to 3.1f, "ministry" to 3.4f, "emergency" to 3.1f,
@@ -180,6 +181,9 @@ class EmbeddedKotlinSmsModel {
     )
     private val tokenSplitRegex = Regex("[^a-z0-9]+")
     private val stopOptOutPhraseRegex = Regex("(?i)\\b(reply\\s+stop|text\\s+stop|stop\\s+to\\s+opt[\\s-]?out|t&c\\s+apply|terms\\s+apply)\\b")
+    private val promoCampaignPhraseRegex = Regex(
+        "(?i)(?:\\b(?:black\\s+friday|cyber\\s+monday|flash\\s+sale|festive\\s+sale|limited[-\\s]edition|limited[-\\s]time|order\\s+now|shop\\s+now|buy\\s+now|grab\\s+now|unsubscribe\\s+to\\s+stop)\\b|starting\\s+at\\s+(?:just\\s+)?[₹$£€]\\s*\\d+)"
+    )
     private val currencySymbolRegex = Regex("[₹$£€]")
 
     fun predict(senderHeader: String, body: String, region: RegionProfile): ModelPrediction {
@@ -225,6 +229,9 @@ class EmbeddedKotlinSmsModel {
             scores[SmsCategory.TRANSACTIONAL] = (scores[SmsCategory.TRANSACTIONAL] ?: 0f) + 1.4f
         }
         if (body.contains("% off", ignoreCase = true) || body.contains("% cashback", ignoreCase = true)) {
+            scores[SmsCategory.PROMOTIONAL] = (scores[SmsCategory.PROMOTIONAL] ?: 0f) + 3.2f
+        }
+        if (promoCampaignPhraseRegex.containsMatchIn(body)) {
             scores[SmsCategory.PROMOTIONAL] = (scores[SmsCategory.PROMOTIONAL] ?: 0f) + 3.2f
         }
 

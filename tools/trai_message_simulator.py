@@ -268,6 +268,22 @@ SCENARIOS: list[SimulatedMessageScenario] = [
         expected_category="PERSONAL",
         adb_pdu_supported=False,
     ),
+    SimulatedMessageScenario(
+        scenario_id="rbm_burger_king_carousel",
+        label="RBM Rich Carousel (Burger King India)",
+        address="Burger King India",
+        body=(
+            "BLACK FRIDAY MEETS AVENGERS DOOMSDAY 💚🖤\n"
+            "Grab the Avengers Doomsday Whopper Deals with Limited-Edition Tumbler "
+            "starting at just ₹549*. Visit Burger King India before Black Friday ends!"
+        ),
+        transport="RCS",
+        expected_category="PROMOTIONAL",
+        expected_read=True,
+        mms_subject="BLACK FRIDAY MEETS AVENGERS DOOMSDAY 💚🖤",
+        adb_pdu_supported=False,
+        notes="RBM rich-card carousel payload; use TraiMessageSimulator.kt for in-app simulation",
+    ),
 ]
 
 
@@ -512,6 +528,14 @@ def run_self_test() -> int:
     assert len(SCENARIOS) >= 20, "Expected comprehensive TRAI/RCS/MMS scenario matrix"
     ids = [s.scenario_id for s in SCENARIOS]
     assert len(ids) == len(set(ids)), "Duplicate scenario_id values found"
+    by_id = {s.scenario_id: s for s in SCENARIOS}
+    bk = by_id.get("rbm_burger_king_carousel")
+    assert bk is not None, "Missing rbm_burger_king_carousel scenario"
+    assert bk.address == "Burger King India"
+    assert bk.transport == "RCS"
+    assert bk.expected_category == "PROMOTIONAL"
+    assert bk.expected_read is True
+    assert bk.adb_pdu_supported is False
     print(f"trai_message_simulator self-test PASSED ({len(SCENARIOS)} scenarios verified).")
     return 0
 

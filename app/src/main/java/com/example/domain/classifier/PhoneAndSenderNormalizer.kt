@@ -14,9 +14,26 @@ object PhoneAndSenderNormalizer {
     private val letterRegex = Regex("[A-Za-z]")
     private val digitsOnlyRegex = Regex("[^0-9]")
     private val whitespaceCollapseRegex = Regex("\\s+")
-    private val schemePrefixRegex = Regex("^(?i)(?:tel|sips?|smsto|sms|mmsto|mms):")
+    private val schemePrefixRegex = Regex("^(?i)(?:tel|sips?|smsto|sms|mmsto|mms|rbm|bot):")
     private val mmsTypeSuffixRegex = Regex("(?i)/TYPE=(?:PLMN|IPv4|IPv6).*$")
     private val iddDoubleZeroRegex = Regex("^00([1-9]\\d{6,})$")
+    private val placeholderSenders = setOf(
+        "insert-address-token",
+        "unknown",
+        "unknown_sender",
+        "anonymous"
+    )
+
+    fun isPlaceholderSender(rawAddress: String): Boolean {
+        val unwrapped = unwrapTransportAddress(rawAddress).lowercase(Locale.ROOT)
+        return unwrapped.isEmpty() || unwrapped in placeholderSenders
+    }
+
+    fun normalizeEpochMillis(rawTimestamp: Long, fallbackMillis: Long): Long = when {
+        rawTimestamp <= 0L -> fallbackMillis
+        rawTimestamp < 10_000_000_000L -> rawTimestamp * 1000L
+        else -> rawTimestamp
+    }
 
     /**
      * Strips transport-level URI schemes (`tel:`, `sip:`, `sips:`, `smsto:`),

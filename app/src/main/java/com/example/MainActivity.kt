@@ -3,11 +3,15 @@ package com.example
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.database.ContentObserver
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -60,6 +64,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,6 +83,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -229,6 +235,52 @@ class MainActivity : ComponentActivity() {
 
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 mainViewModel.refreshPermissionsAndSyncIfAuthorized()
+            }
+
+            DisposableEffect(this@MainActivity, mainViewModel) {
+                val handler = Handler(Looper.getMainLooper())
+                var pendingSyncRunnable: Runnable? = null
+                val observer = object : ContentObserver(handler) {
+                    override fun onChange(selfChange: Boolean) {
+                        if (!mainViewModel.systemSmsHelper.hasReadSmsPermission()) return
+                        pendingSyncRunnable?.let { handler.removeCallbacks(it) }
+                        val task = Runnable {
+                            if (mainViewModel.systemSmsHelper.hasReadSmsPermission()) {
+                                mainViewModel.refreshPermissionsAndSyncIfAuthorized()
+                            }
+                        }
+                        pendingSyncRunnable = task
+                        handler.postDelayed(task, 500L)
+                    }
+                }
+                val lifecycleOwner = this@MainActivity
+                val lifecycleObserver = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_START -> {
+                            if (mainViewModel.systemSmsHelper.hasReadSmsPermission()) {
+                                runCatching {
+                                    contentResolver.registerContentObserver(
+                                        Telephony.MmsSms.CONTENT_URI,
+                                        true,
+                                        observer
+                                    )
+                                }
+                            }
+                        }
+                        Lifecycle.Event.ON_STOP -> {
+                            pendingSyncRunnable?.let { handler.removeCallbacks(it) }
+                            pendingSyncRunnable = null
+                            runCatching { contentResolver.unregisterContentObserver(observer) }
+                        }
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+                onDispose {
+                    pendingSyncRunnable?.let { handler.removeCallbacks(it) }
+                    runCatching { contentResolver.unregisterContentObserver(observer) }
+                    lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+                }
             }
 
             TraiSmsTheme(

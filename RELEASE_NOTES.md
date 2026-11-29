@@ -1,4 +1,4 @@
-# TRAISms v1.0.9 — Comprehensive Bug-Hunt Hardening, TRAI/RCS/MMS Simulators & Action Fixes
+# TRAISms v1.0.10 — RCS for Business (RBM) Rich Cards, Carousel UI & MMS Visibility Fixes
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.9-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.10-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.9-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.10-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Installing on Android 15 / 16 (Google Pixel & Sideloaded APKs)
@@ -31,20 +31,23 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.9
+## What's New in v1.0.10
 
-- **Binary MMS PDU, Charset & SMIL Decoding Hardening:**
-  - Hardened `MmsPduCodec` binary MMS PDU, UTF-16, RFC 2047, and SMIL handling alongside `MmsWapPushReceiver` offline-mode invariants.
-- **TRAI Suffix, Mixed-Separator, `127xxx` & Unsaved-Phone Categorization Fixes:**
-  - Fixed `_` TRAI suffix parsing, mixed-separator handling, `127xxx` sender handling, and unsaved-phone OTP categorization across `PhoneAndSenderNormalizer`, `OtpDetector`, and `SmsCategorizationPipeline`.
-- **RCS Interop, SQLite Queries, Deletes, Forwarding & Storage Hardening:**
-  - Improved `RcsInteropCodec` RCS handle detection and silent reaction folding.
-  - Escaped SQLite `LIKE` wildcards and prevented thread sorting overflow in `SmsDao`; added orphan reaction, attachment, and notification cleanup on delete plus blank-MMS forwarding and last-message auto-back behavior across `SmsRepository`, `ThreadDetailScreen`, and `ComposeSmsScreen`.
-  - Hardened `FileProvider` sanitization and external share URI staging, updated notification icon rendering (`ic_stat_traisms`), and tightened `@Serializable` R8 ProGuard rules (`app/proguard-rules.pro`).
-- **Offline TRAI/RCS/MMS Simulators & Expanded Regression Tests:**
-  - Added offline [`tools/trai_message_simulator.py`](tools/trai_message_simulator.py) and `TraiMessageSimulator.kt`, `.agents/mcp_config.json`, plus comprehensive Robolectric and Python specification tests covering TRAI suffixes, RCS messages, deletes, and forwarding flows.
+- **RCS for Business (RBM) & Bridged MMS Ingestion Fixes:**
+  - Hardened `SystemSmsHelper` `content://mms` queries with column/sort-order fallback (no `m_type` allowlist filtering), treated non-outgoing `msg_box` values (`!= SENT/DRAFTS/OUTBOX/FAILED`) as incoming, added `date_sent` fallback and UTF-8 `sub_cs = 106` subject decoding, and added multi-tier `thread_id` sender resolution (`content://mms-sms/conversations?simple=true`, `canonical-addresses`, sibling `content://sms`, and RBM metadata) when `addr` `type = 137` (`FROM`) is missing or `"insert-address-token"`.
+  - Normalized `rbm:` / `bot:` schemes cleanly in `PhoneAndSenderNormalizer`.
+- **100% Offline RBM Rich-Card Carousels & GSMA FT-HTTP Parsing:**
+  - Added `@Serializable` models (`RbmSuggestionAction`, `RbmRichCard`, `ParsedRbmPayload`), `GsmaFtHttpInfo`, and 100%-offline parsers (`parseRbmPayload`, `parseGsmaFtHttpXml`, `stripHtmlOffline`) in `RcsInteropCodec` plus `Part.TEXT` / `Part.CHARSET` extraction in `SystemSmsHelper` and `SmsRepository`.
+  - Enabled automatic re-sync/healing of incomplete `systemMmsId` rows (`SmsDao.getIncompleteSystemMmsRows`) and `systemMmsId IS NULL` sync dedup (`existsDuplicateForSync`) so out-of-order or same-second MMS rows are never dropped or locked out.
+- **Inbox Discoverability, Promotional Classification, Live Sync & Carousel UI:**
+  - Added campaign promo signals in `EmbeddedKotlinSmsModel` so Black Friday / Order Now RBM messages categorize as `PROMOTIONAL`.
+  - Added an inline **Show read threads** footer (`show_read_threads_footer_button`) in `MessagesScreen` when read threads (such as already-read RBM business chats) are hidden under **Show unread**, rendered `"This is an RCS for Business chat."` and horizontal `RbmRichCardCarousel` UI in `ThreadDetailScreen` / `MmsUiComponents`, added a lifecycle-bound `Telephony.MmsSms.CONTENT_URI` `ContentObserver` in `MainActivity`, and added the offline `rbm_burger_king_carousel` simulator scenario plus Robolectric and Python specification tests.
 
-### Previous Highlights (v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+### Previous Highlights (v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Comprehensive Bug-Hunt Hardening, TRAI/RCS/MMS Simulators & Action Fixes (`v1.0.9`):**
+  - Hardened `MmsPduCodec` binary MMS PDU, UTF-16, RFC 2047, and SMIL handling alongside `MmsWapPushReceiver` offline-mode invariants; fixed `_` TRAI suffix parsing, mixed separators, `127xxx`, and unsaved-phone OTP categorization across `PhoneAndSenderNormalizer`, `OtpDetector`, and `SmsCategorizationPipeline`.
+  - Improved `RcsInteropCodec` handle detection and silent reaction folding, escaped SQLite `LIKE` wildcards and prevented thread sort overflow in `SmsDao`, added orphan reaction/attachment/notification cleanup on delete plus blank-MMS forwarding and last-message auto-back behavior, hardened `FileProvider` sanitization and `@Serializable` R8 ProGuard rules, and added offline `tools/trai_message_simulator.py` and `TraiMessageSimulator.kt`.
 
 - **Mark All as Read, Show Unread Sync & Multi-Viewport UI Polish (`v1.0.8`):**
   - Aligned `SmsDao` unread queries (`getUnreadSystemIdsInActiveCategory`, `getUnreadSystemMmsIdsInActiveCategory`, `getUnreadThreadKeysInActiveCategory`, and `markAllReadInActiveCategory`) with `isIncoming = 1 AND isHiddenReaction = 0`, excluded archived threads from `searchActiveThreads`, cancelled active thread notifications inside `SmsRepository.markThreadAsRead`, and added generation-guarded synchronous optimistic per-category `Show unread` state in `MainViewModel`.

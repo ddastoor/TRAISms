@@ -899,6 +899,32 @@ fun MessagesScreen(
                             modifier = Modifier.padding(start = 73.dp, end = 16.dp)
                         )
                     }
+
+                    if (searchQuery.isBlank() && showUnreadOnly && totalInTab > threads.size) {
+                        item(key = "show_read_threads_footer") {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { onToggleCategoryUnreadOnly(selectedCategory, false) },
+                                    modifier = Modifier.testTag("show_read_threads_footer_button")
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.show_all_in_category_button,
+                                            selectedCategory.title
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             }

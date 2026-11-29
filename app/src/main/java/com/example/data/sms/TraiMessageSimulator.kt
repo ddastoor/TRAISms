@@ -317,6 +317,25 @@ object TraiMessageSimulator {
                 transport = SimulatedTransport.MMS_RETRIEVED,
                 expectedCategory = SmsCategory.UNKNOWN,
                 expectedTransport = "MMS"
+            ),
+            SimulatedScenario(
+                id = "rbm_burger_king_carousel",
+                label = "RBM Rich Carousel (Burger King India)",
+                rawAddress = "Burger King India",
+                body = "",
+                mmsSubject = "BLACK FRIDAY MEETS AVENGERS DOOMSDAY 💚🖤",
+                toAddresses = listOf("+919811112222"),
+                attachments = listOf(
+                    SimulatedAttachmentSpec(
+                        contentType = "${RcsInteropCodec.MIME_RBM_BOT_MESSAGE_PREFIX}.v1.0+json",
+                        fileName = "rbm_carousel.json",
+                        data = """{"message":{"contentMessage":{"richCard":{"carouselCard":{"cardContents":[{"title":"BLACK FRIDAY MEETS AVENGERS DOOMSDAY 💚🖤","description":"Grab the Avengers Doomsday Whopper Deals with Limited-Edition Tumbler starting at just ₹549*. Visit Burger King India before Black Friday ends!","media":{"contentInfo":{"mimeType":"image/png"}},"suggestions":[{"action":{"displayText":"Order Now","openUrlAction":{"url":"https://burgerkingindia.example/order"}}}]},{"title":"Two Whoppers Black Friday Deal","description":"Grab 2 Veg Whoppers starting at ₹159*! Visit Burger King now! 👑","suggestions":[{"action":{"displayText":"Order Now"}}]}]}}}}}""".toByteArray(Charsets.UTF_8)
+                    )
+                ),
+                transport = SimulatedTransport.MMS_RETRIEVED,
+                expectedCategory = SmsCategory.PROMOTIONAL,
+                expectedRead = true,
+                expectedTransport = "RCS"
             )
         )
     }

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -16,6 +17,7 @@ import android.provider.Telephony
 import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.util.Locale
@@ -62,7 +64,11 @@ data class RawSystemMms(
     val isRead: Boolean,
     val isRcsBridged: Boolean,
     val parts: List<RawMmsPart>,
-    val transactionId: String? = null
+    val transactionId: String? = null,
+    val messageType: Int = 132,
+    val contentLocation: String? = null,
+    val messageSizeBytes: Long = 0L,
+    val isPendingDownload: Boolean = false
 )
 
 /**
@@ -240,7 +246,16 @@ class SystemSmsHelper(private val context: Context) {
         if (!hasReadSmsPermission()) return
 
         val safeBatchSize = batchSize.coerceAtLeast(1)
-        val projection = arrayOf(
+        val primaryProjection = arrayOf(
+            Telephony.Sms._ID,
+            Telephony.Sms.THREAD_ID,
+            Telephony.Sms.ADDRESS,
+            Telephony.Sms.BODY,
+            Telephony.Sms.DATE,
+            Telephony.Sms.TYPE,
+            Telephony.Sms.READ
+        )
+        val fallbackProjection = arrayOf(
             Telephony.Sms._ID,
             Telephony.Sms.ADDRESS,
             Telephony.Sms.BODY,
@@ -249,32 +264,46 @@ class SystemSmsHelper(private val context: Context) {
             Telephony.Sms.READ
         )
 
+        var threadAddressIndex: Map<Long, List<String>>? = null
         val buffer = ArrayList<RawSystemSms>(safeBatchSize)
-        appContext.contentResolver.query(
-            Telephony.Sms.CONTENT_URI,
-            projection,
-            null,
-            null,
-            "${Telephony.Sms.DATE} DESC"
+        queryWithColumnFallback(
+            uri = Telephony.Sms.CONTENT_URI,
+            primaryProjection = primaryProjection,
+            fallbackProjection = fallbackProjection,
+            selection = null,
+            selectionArgs = null,
+            sortOrder = "${Telephony.Sms.DATE} DESC"
         )?.use { cursor ->
-            val idIdx = cursor.getColumnIndexOrThrow(Telephony.Sms._ID)
-            val addrIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
-            val bodyIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.BODY)
-            val dateIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
-            val typeIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.TYPE)
-            val readIdx = cursor.getColumnIndexOrThrow(Telephony.Sms.READ)
+            val idIdx = cursor.getColumnIndex(Telephony.Sms._ID)
+            val threadIdx = cursor.getColumnIndex(Telephony.Sms.THREAD_ID)
+            val addrIdx = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
+            val bodyIdx = cursor.getColumnIndex(Telephony.Sms.BODY)
+            val dateIdx = cursor.getColumnIndex(Telephony.Sms.DATE)
+            val typeIdx = cursor.getColumnIndex(Telephony.Sms.TYPE)
+            val readIdx = cursor.getColumnIndex(Telephony.Sms.READ)
 
             while (cursor.moveToNext()) {
+                if (idIdx < 0) continue
                 val sysId = cursor.getLong(idIdx)
                 if (sysId in skipIds) continue
-                val address = cursor.getString(addrIdx)?.trim().orEmpty()
-                val body = cursor.getString(bodyIdx).orEmpty()
+                val threadId = if (threadIdx >= 0) cursor.getLong(threadIdx) else 0L
+                var address = if (addrIdx >= 0) cursor.getString(addrIdx)?.trim().orEmpty() else ""
+                val body = if (bodyIdx >= 0) cursor.getString(bodyIdx).orEmpty() else ""
+                if (PhoneAndSenderNormalizer.isPlaceholderSender(address) && threadId > 0L) {
+                    val idxMap = threadAddressIndex ?: buildThreadAddressIndex().also { threadAddressIndex = it }
+                    val resolved = idxMap[threadId]?.firstOrNull { !PhoneAndSenderNormalizer.isPlaceholderSender(it) }
+                        ?: lookupSmsThreadAddresses(threadId).firstOrNull { !PhoneAndSenderNormalizer.isPlaceholderSender(it) }
+                    if (!resolved.isNullOrBlank()) {
+                        address = resolved
+                    }
+                }
                 if (address.isEmpty() && body.isEmpty()) continue
 
-                val date = cursor.getLong(dateIdx).takeIf { it > 0L } ?: System.currentTimeMillis()
-                val type = cursor.getInt(typeIdx)
+                val rawDate = if (dateIdx >= 0) cursor.getLong(dateIdx) else 0L
+                val date = PhoneAndSenderNormalizer.normalizeEpochMillis(rawDate, System.currentTimeMillis())
+                val type = if (typeIdx >= 0) cursor.getInt(typeIdx) else Telephony.Sms.MESSAGE_TYPE_INBOX
                 val isIncoming = type == Telephony.Sms.MESSAGE_TYPE_INBOX || type == Telephony.Sms.MESSAGE_TYPE_ALL
-                val isRead = cursor.getInt(readIdx) == 1 || !isIncoming
+                val isRead = (if (readIdx >= 0) cursor.getInt(readIdx) == 1 else true) || !isIncoming
 
                 buffer.add(
                     RawSystemSms(
@@ -312,7 +341,22 @@ class SystemSmsHelper(private val context: Context) {
         if (!hasReadSmsPermission()) return
 
         val safeBatchSize = batchSize.coerceAtLeast(1)
-        val projection = arrayOf(
+        val primaryProjection = arrayOf(
+            Telephony.Mms._ID,
+            Telephony.Mms.THREAD_ID,
+            Telephony.Mms.DATE,
+            Telephony.Mms.DATE_SENT,
+            Telephony.Mms.MESSAGE_BOX,
+            Telephony.Mms.MESSAGE_TYPE,
+            Telephony.Mms.READ,
+            Telephony.Mms.SUBJECT,
+            Telephony.Mms.SUBJECT_CHARSET,
+            Telephony.Mms.CREATOR,
+            Telephony.Mms.TRANSACTION_ID,
+            Telephony.Mms.CONTENT_LOCATION,
+            Telephony.Mms.MESSAGE_SIZE
+        )
+        val fallbackProjection = arrayOf(
             Telephony.Mms._ID,
             Telephony.Mms.THREAD_ID,
             Telephony.Mms.DATE,
@@ -323,23 +367,30 @@ class SystemSmsHelper(private val context: Context) {
             Telephony.Mms.TRANSACTION_ID
         )
 
+        var threadAddressIndex: Map<Long, List<String>>? = null
         val buffer = ArrayList<RawSystemMms>(safeBatchSize)
         try {
-            appContext.contentResolver.query(
-                Telephony.Mms.CONTENT_URI,
-                projection,
-                null,
-                null,
-                "${Telephony.Mms.DATE} DESC"
+            queryWithColumnFallback(
+                uri = Telephony.Mms.CONTENT_URI,
+                primaryProjection = primaryProjection,
+                fallbackProjection = fallbackProjection,
+                selection = null,
+                selectionArgs = null,
+                sortOrder = "${Telephony.Mms.DATE} DESC"
             )?.use { cursor ->
                 val idIdx = cursor.getColumnIndex(Telephony.Mms._ID)
                 val threadIdx = cursor.getColumnIndex(Telephony.Mms.THREAD_ID)
                 val dateIdx = cursor.getColumnIndex(Telephony.Mms.DATE)
+                val dateSentIdx = cursor.getColumnIndex(Telephony.Mms.DATE_SENT)
                 val boxIdx = cursor.getColumnIndex(Telephony.Mms.MESSAGE_BOX)
+                val mTypeIdx = cursor.getColumnIndex(Telephony.Mms.MESSAGE_TYPE)
                 val readIdx = cursor.getColumnIndex(Telephony.Mms.READ)
                 val subIdx = cursor.getColumnIndex(Telephony.Mms.SUBJECT)
+                val subCsIdx = cursor.getColumnIndex(Telephony.Mms.SUBJECT_CHARSET)
                 val creatorIdx = cursor.getColumnIndex(Telephony.Mms.CREATOR)
                 val txIdx = cursor.getColumnIndex(Telephony.Mms.TRANSACTION_ID)
+                val clIdx = cursor.getColumnIndex(Telephony.Mms.CONTENT_LOCATION)
+                val mSizeIdx = cursor.getColumnIndex(Telephony.Mms.MESSAGE_SIZE)
 
                 while (cursor.moveToNext()) {
                     if (idIdx < 0) continue
@@ -348,43 +399,100 @@ class SystemSmsHelper(private val context: Context) {
 
                     val threadId = if (threadIdx >= 0) cursor.getLong(threadIdx) else 0L
                     val rawDate = if (dateIdx >= 0) cursor.getLong(dateIdx) else 0L
-                    val timestampMillis = when {
-                        rawDate <= 0L -> System.currentTimeMillis()
-                        rawDate < 10_000_000_000L -> rawDate * 1000L
-                        else -> rawDate
-                    }
-                    val box = if (boxIdx >= 0) cursor.getInt(boxIdx) else Telephony.Mms.MESSAGE_BOX_INBOX
-                    val isIncoming = box == Telephony.Mms.MESSAGE_BOX_INBOX || box == Telephony.Mms.MESSAGE_BOX_ALL
+                    val rawDateSent = if (dateSentIdx >= 0) cursor.getLong(dateSentIdx) else 0L
+                    val timestampMillis = PhoneAndSenderNormalizer.normalizeEpochMillis(
+                        rawTimestamp = if (rawDate > 0L) rawDate else rawDateSent,
+                        fallbackMillis = System.currentTimeMillis()
+                    )
+                    val box = if (boxIdx >= 0 && !cursor.isNull(boxIdx)) cursor.getInt(boxIdx) else Telephony.Mms.MESSAGE_BOX_INBOX
+                    val mType = if (mTypeIdx >= 0 && !cursor.isNull(mTypeIdx)) cursor.getInt(mTypeIdx) else 132
+                    val isOutgoingBox = box == Telephony.Mms.MESSAGE_BOX_SENT ||
+                        box == Telephony.Mms.MESSAGE_BOX_DRAFTS ||
+                        box == Telephony.Mms.MESSAGE_BOX_OUTBOX ||
+                        box == Telephony.Mms.MESSAGE_BOX_FAILED
+                    val isIncoming = !isOutgoingBox
                     val isRead = (if (readIdx >= 0) cursor.getInt(readIdx) == 1 else true) || !isIncoming
-                    val subject = if (subIdx >= 0) cursor.getString(subIdx)?.trim()?.takeIf { it.isNotEmpty() } else null
+                    val rawSubject = if (subIdx >= 0) cursor.getString(subIdx) else null
+                    val subCharset = if (subCsIdx >= 0 && !cursor.isNull(subCsIdx)) cursor.getInt(subCsIdx) else 0
+                    val subject = decodeMmsSubject(rawSubject, subCharset)
                     val creator = if (creatorIdx >= 0) cursor.getString(creatorIdx).orEmpty() else ""
                     val txId = if (txIdx >= 0) cursor.getString(txIdx)?.trim()?.takeIf { it.isNotEmpty() } else null
+                    val contentLocation = if (clIdx >= 0) cursor.getString(clIdx)?.trim()?.takeIf { it.isNotEmpty() } else null
+                    val messageSize = if (mSizeIdx >= 0) cursor.getLong(mSizeIdx).coerceAtLeast(0L) else 0L
 
-                    val (fromAddr, allAddrs) = readMmsAddresses(mmsId)
-                    val (bodyText, parts, hasRcsPart) = readMmsParts(mmsId)
-                    if (allAddrs.isEmpty() && bodyText.isEmpty() && parts.isEmpty()) continue
+                    val addrInfo = readMmsAddressesDetailed(mmsId)
+                    val partsOutcome = readMmsParts(mmsId)
+                    val isPendingDownload = mType == 130 && partsOutcome.parts.isEmpty() && partsOutcome.bodyText.isBlank()
+
+                    if (addrInfo.allAddresses.isEmpty() &&
+                        partsOutcome.bodyText.isEmpty() &&
+                        partsOutcome.parts.isEmpty() &&
+                        subject.isNullOrBlank() &&
+                        contentLocation.isNullOrBlank() &&
+                        !isPendingDownload
+                    ) {
+                        continue
+                    }
+
+                    val preferredOtherAddrs = if (isIncoming) addrInfo.nonRecipientAddresses else addrInfo.recipientAddresses
+                    val needsThreadLookup = PhoneAndSenderNormalizer.isPlaceholderSender(addrInfo.fromAddress) &&
+                        preferredOtherAddrs.all { PhoneAndSenderNormalizer.isPlaceholderSender(it) } &&
+                        threadId > 0L
+                    val idxMap = if (needsThreadLookup) {
+                        threadAddressIndex ?: buildThreadAddressIndex().also { threadAddressIndex = it }
+                    } else {
+                        threadAddressIndex ?: emptyMap()
+                    }
+                    val resolvedFrom = resolveMmsSenderAddress(
+                        explicitFrom = addrInfo.fromAddress,
+                        otherAddrs = preferredOtherAddrs,
+                        threadId = threadId,
+                        threadAddressIndex = idxMap,
+                        rbmSenderName = partsOutcome.rbmSenderName,
+                        isPendingNotification = isPendingDownload
+                    ).let { candidate ->
+                        if (PhoneAndSenderNormalizer.isPlaceholderSender(candidate)) {
+                            addrInfo.allAddresses.firstOrNull { !PhoneAndSenderNormalizer.isPlaceholderSender(it) }
+                                ?: candidate
+                        } else {
+                            candidate
+                        }
+                    }
+
+                    val resolvedAllAddrs = if (addrInfo.allAddresses.isNotEmpty()) {
+                        addrInfo.allAddresses
+                    } else {
+                        listOf(resolvedFrom)
+                    }
 
                     val isRcs = creator.contains("rcs", ignoreCase = true) ||
-                        creator.contains("messaging", ignoreCase = true) && hasRcsPart ||
-                        hasRcsPart ||
-                        fromAddr.contains("@rbm.", ignoreCase = true) ||
-                        fromAddr.contains(".rcs.", ignoreCase = true) ||
-                        fromAddr.startsWith("sip:", ignoreCase = true)
+                        (creator.contains("messaging", ignoreCase = true) && partsOutcome.hasRcsPart) ||
+                        partsOutcome.hasRcsPart ||
+                        resolvedFrom.contains("@rbm.", ignoreCase = true) ||
+                        resolvedFrom.contains(".rcs.", ignoreCase = true) ||
+                        resolvedFrom.startsWith("sip:", ignoreCase = true) ||
+                        resolvedFrom.startsWith("sips:", ignoreCase = true) ||
+                        resolvedFrom.startsWith("rbm:", ignoreCase = true) ||
+                        resolvedFrom.startsWith("bot:", ignoreCase = true)
 
                     buffer.add(
                         RawSystemMms(
                             systemMmsId = mmsId,
                             threadId = threadId,
-                            fromAddress = fromAddr.ifEmpty { allAddrs.firstOrNull() ?: "UNKNOWN" },
-                            allAddresses = allAddrs.ifEmpty { listOf(fromAddr.ifEmpty { "UNKNOWN" }) },
-                            body = bodyText,
+                            fromAddress = resolvedFrom,
+                            allAddresses = resolvedAllAddrs,
+                            body = partsOutcome.bodyText,
                             subject = subject,
                             timestampMillis = timestampMillis,
                             isIncoming = isIncoming,
                             isRead = isRead,
                             isRcsBridged = isRcs,
-                            parts = parts,
-                            transactionId = txId
+                            parts = partsOutcome.parts,
+                            transactionId = txId,
+                            messageType = mType,
+                            contentLocation = contentLocation,
+                            messageSizeBytes = messageSize,
+                            isPendingDownload = isPendingDownload
                         )
                     )
 
@@ -405,61 +513,260 @@ class SystemSmsHelper(private val context: Context) {
         }
     }
 
-    private fun readMmsAddresses(mmsId: Long): Pair<String, List<String>> {
+    private fun queryWithColumnFallback(
+        uri: Uri,
+        primaryProjection: Array<String>,
+        fallbackProjection: Array<String>?,
+        selection: String?,
+        selectionArgs: Array<String>?,
+        sortOrder: String?
+    ): Cursor? {
+        val attempts = buildList<Pair<Array<String>?, String?>> {
+            add(primaryProjection to sortOrder)
+            if (fallbackProjection != null) {
+                add(fallbackProjection to sortOrder)
+                if (sortOrder != null) {
+                    add(fallbackProjection to null)
+                }
+            } else if (sortOrder != null) {
+                add(primaryProjection to null)
+            }
+            add(null to null)
+        }
+        for ((proj, order) in attempts) {
+            try {
+                val cursor = appContext.contentResolver.query(uri, proj, selection, selectionArgs, order)
+                if (cursor != null) return cursor
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+            }
+        }
+        return null
+    }
+
+    private fun buildThreadAddressIndex(): Map<Long, List<String>> {
+        val canonicalById = HashMap<Long, String>()
+        runCatching {
+            queryWithColumnFallback(
+                uri = Uri.parse("content://mms-sms/canonical-addresses"),
+                primaryProjection = arrayOf("_id", "address"),
+                fallbackProjection = null,
+                selection = null,
+                selectionArgs = null,
+                sortOrder = null
+            )?.use { c ->
+                val idCol = c.getColumnIndex("_id")
+                val addrCol = c.getColumnIndex("address")
+                while (c.moveToNext()) {
+                    val id = if (idCol >= 0) c.getLong(idCol) else continue
+                    val addr = if (addrCol >= 0) c.getString(addrCol)?.trim().orEmpty() else ""
+                    if (!PhoneAndSenderNormalizer.isPlaceholderSender(addr)) {
+                        canonicalById[id] = addr
+                    }
+                }
+            }
+        }
+
+        if (canonicalById.isEmpty()) return emptyMap()
+
+        val result = HashMap<Long, List<String>>()
+        runCatching {
+            queryWithColumnFallback(
+                uri = Uri.parse("content://mms-sms/conversations?simple=true"),
+                primaryProjection = arrayOf("_id", "recipient_ids"),
+                fallbackProjection = null,
+                selection = null,
+                selectionArgs = null,
+                sortOrder = null
+            )?.use { c ->
+                val idCol = c.getColumnIndex("_id")
+                val recCol = c.getColumnIndex("recipient_ids")
+                while (c.moveToNext()) {
+                    val threadId = if (idCol >= 0) c.getLong(idCol) else continue
+                    val recIdsRaw = if (recCol >= 0) c.getString(recCol)?.trim().orEmpty() else ""
+                    if (recIdsRaw.isEmpty()) continue
+                    val addrs = recIdsRaw.split(Regex("\\s+"))
+                        .mapNotNull { it.toLongOrNull()?.let { cid -> canonicalById[cid] } }
+                        .distinct()
+                    if (addrs.isNotEmpty()) {
+                        result[threadId] = addrs
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    private fun lookupSmsThreadAddresses(threadId: Long): List<String> {
+        if (threadId <= 0L) return emptyList()
+        val addrs = LinkedHashSet<String>()
+        runCatching {
+            queryWithColumnFallback(
+                uri = Telephony.Sms.CONTENT_URI,
+                primaryProjection = arrayOf(Telephony.Sms.ADDRESS),
+                fallbackProjection = null,
+                selection = "${Telephony.Sms.THREAD_ID} = ?",
+                selectionArgs = arrayOf(threadId.toString()),
+                sortOrder = "${Telephony.Sms.DATE} DESC"
+            )?.use { c ->
+                val addrCol = c.getColumnIndex(Telephony.Sms.ADDRESS)
+                while (c.moveToNext()) {
+                    val addr = if (addrCol >= 0) c.getString(addrCol)?.trim().orEmpty() else ""
+                    if (!PhoneAndSenderNormalizer.isPlaceholderSender(addr)) {
+                        addrs.add(addr)
+                    }
+                }
+            }
+        }
+        return addrs.toList()
+    }
+
+    private fun decodeMmsSubject(rawSubject: String?, subjectCharset: Int): String? {
+        val trimmed = rawSubject?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (trimmed.all { it.code <= 0xFF } && trimmed.any { it.code >= 0x80 }) {
+            val charset = when {
+                subjectCharset == 106 -> Charsets.UTF_8
+                subjectCharset > 0 -> MmsPduCodec.charsetForMibEnum(subjectCharset)
+                else -> Charsets.UTF_8
+            }
+            val bytes = trimmed.toByteArray(Charsets.ISO_8859_1)
+            val decoded = String(bytes, charset).trim()
+            if (decoded.isNotEmpty() && (subjectCharset > 0 || !decoded.contains('\uFFFD'))) {
+                return decoded
+            }
+        }
+        return trimmed
+    }
+
+    private fun resolveMmsSenderAddress(
+        explicitFrom: String,
+        otherAddrs: List<String>,
+        threadId: Long,
+        threadAddressIndex: Map<Long, List<String>>,
+        rbmSenderName: String?,
+        isPendingNotification: Boolean
+    ): String {
+        if (!PhoneAndSenderNormalizer.isPlaceholderSender(explicitFrom)) {
+            return explicitFrom
+        }
+        otherAddrs.firstOrNull { !PhoneAndSenderNormalizer.isPlaceholderSender(it) }?.let { return it }
+        if (threadId > 0L) {
+            threadAddressIndex[threadId]
+                ?.firstOrNull { !PhoneAndSenderNormalizer.isPlaceholderSender(it) }
+                ?.let { return it }
+            lookupSmsThreadAddresses(threadId)
+                .firstOrNull { !PhoneAndSenderNormalizer.isPlaceholderSender(it) }
+                ?.let { return it }
+        }
+        rbmSenderName?.trim()?.takeIf { !PhoneAndSenderNormalizer.isPlaceholderSender(it) }?.let { return it }
+        return if (isPendingNotification) "MMS-GATEWAY" else "UNKNOWN"
+    }
+
+    private data class ReadAddressesOutcome(
+        val fromAddress: String,
+        val allAddresses: List<String>,
+        val nonRecipientAddresses: List<String>,
+        val recipientAddresses: List<String>
+    )
+
+    private fun readMmsAddressesDetailed(mmsId: Long): ReadAddressesOutcome {
         var fromAddress = ""
         val allAddresses = LinkedHashSet<String>()
+        val nonRecipientAddresses = LinkedHashSet<String>()
+        val recipientAddresses = LinkedHashSet<String>()
         val addrUri = Uri.parse("content://mms/$mmsId/addr")
         runCatching {
-            appContext.contentResolver.query(
-                addrUri,
-                arrayOf(Telephony.Mms.Addr.ADDRESS, Telephony.Mms.Addr.TYPE),
-                null,
-                null,
-                null
+            queryWithColumnFallback(
+                uri = addrUri,
+                primaryProjection = arrayOf(Telephony.Mms.Addr.ADDRESS, Telephony.Mms.Addr.TYPE),
+                fallbackProjection = null,
+                selection = null,
+                selectionArgs = null,
+                sortOrder = null
             )?.use { c ->
                 val addrCol = c.getColumnIndex(Telephony.Mms.Addr.ADDRESS)
                 val typeCol = c.getColumnIndex(Telephony.Mms.Addr.TYPE)
                 while (c.moveToNext()) {
                     val addr = if (addrCol >= 0) c.getString(addrCol)?.trim().orEmpty() else ""
                     val type = if (typeCol >= 0) c.getInt(typeCol) else 0
-                    if (addr.isEmpty() || addr.equals("insert-address-token", ignoreCase = true)) continue
+                    if (PhoneAndSenderNormalizer.isPlaceholderSender(addr)) continue
                     if (type == 137) {
                         fromAddress = addr
+                    } else if (type == 151) {
+                        recipientAddresses.add(addr)
+                    } else {
+                        nonRecipientAddresses.add(addr)
                     }
                     allAddresses.add(addr)
                 }
             }
         }
-        return fromAddress to allAddresses.toList()
+        return ReadAddressesOutcome(
+            fromAddress = fromAddress,
+            allAddresses = allAddresses.toList(),
+            nonRecipientAddresses = nonRecipientAddresses.toList(),
+            recipientAddresses = recipientAddresses.toList()
+        )
     }
 
     private data class ReadPartsOutcome(
         val bodyText: String,
         val parts: List<RawMmsPart>,
-        val hasRcsPart: Boolean
+        val hasRcsPart: Boolean,
+        val rbmSenderName: String? = null
     )
+
+    private fun readPartTextContent(partId: Long, inlineText: String?, partCharset: Int): String? {
+        val charset = if (partCharset > 0) MmsPduCodec.charsetForMibEnum(partCharset) else Charsets.UTF_8
+        val resolvedInline = inlineText?.takeIf { it.isNotEmpty() }?.let { raw ->
+            if (partCharset == 106 && raw.all { it.code <= 0xFF } && raw.any { it.code >= 0x80 }) {
+                String(raw.toByteArray(Charsets.ISO_8859_1), charset)
+            } else {
+                raw
+            }
+        }
+        if (!resolvedInline.isNullOrEmpty()) return resolvedInline
+        return runCatching {
+            appContext.contentResolver.openInputStream(Uri.parse("content://mms/part/$partId"))
+                ?.bufferedReader(charset)?.use { it.readText() }
+        }.getOrNull()
+    }
 
     private fun readMmsParts(mmsId: Long): ReadPartsOutcome {
         val partUri = Uri.parse("content://mms/part")
         val textParts = mutableListOf<String>()
         val mediaParts = mutableListOf<RawMmsPart>()
         var hasRcs = false
+        var rbmSenderName: String? = null
         var idx = 0
 
+        val primaryProjection = arrayOf(
+            Telephony.Mms.Part._ID,
+            Telephony.Mms.Part.CONTENT_TYPE,
+            Telephony.Mms.Part.NAME,
+            Telephony.Mms.Part.CONTENT_LOCATION,
+            Telephony.Mms.Part.CONTENT_ID,
+            Telephony.Mms.Part.TEXT,
+            Telephony.Mms.Part.CHARSET
+        )
+        val fallbackProjection = arrayOf(
+            Telephony.Mms.Part._ID,
+            Telephony.Mms.Part.CONTENT_TYPE,
+            Telephony.Mms.Part.NAME,
+            Telephony.Mms.Part.CONTENT_LOCATION,
+            Telephony.Mms.Part.CONTENT_ID,
+            Telephony.Mms.Part.TEXT
+        )
+
         runCatching {
-            appContext.contentResolver.query(
-                partUri,
-                arrayOf(
-                    Telephony.Mms.Part._ID,
-                    Telephony.Mms.Part.CONTENT_TYPE,
-                    Telephony.Mms.Part.NAME,
-                    Telephony.Mms.Part.CONTENT_LOCATION,
-                    Telephony.Mms.Part.CONTENT_ID,
-                    Telephony.Mms.Part.TEXT
-                ),
-                "${Telephony.Mms.Part.MSG_ID} = ?",
-                arrayOf(mmsId.toString()),
-                null
+            queryWithColumnFallback(
+                uri = partUri,
+                primaryProjection = primaryProjection,
+                fallbackProjection = fallbackProjection,
+                selection = "${Telephony.Mms.Part.MSG_ID} = ?",
+                selectionArgs = arrayOf(mmsId.toString()),
+                sortOrder = null
             )?.use { c ->
                 val idCol = c.getColumnIndex(Telephony.Mms.Part._ID)
                 val ctCol = c.getColumnIndex(Telephony.Mms.Part.CONTENT_TYPE)
@@ -467,13 +774,18 @@ class SystemSmsHelper(private val context: Context) {
                 val clCol = c.getColumnIndex(Telephony.Mms.Part.CONTENT_LOCATION)
                 val cidCol = c.getColumnIndex(Telephony.Mms.Part.CONTENT_ID)
                 val textCol = c.getColumnIndex(Telephony.Mms.Part.TEXT)
+                val charsetCol = c.getColumnIndex(Telephony.Mms.Part.CHARSET)
 
                 while (c.moveToNext()) {
                     val partId = if (idCol >= 0) c.getLong(idCol) else continue
                     val ct = (if (ctCol >= 0) c.getString(ctCol) else null)?.trim()
                         ?.ifEmpty { "application/octet-stream" } ?: "application/octet-stream"
                     val baseCt = ct.substringBefore(';').trim()
-                    if (ct.contains("rcs", ignoreCase = true) || ct.contains("gsma", ignoreCase = true)) {
+                    if (ct.contains("rcs", ignoreCase = true) ||
+                        ct.contains("gsma", ignoreCase = true) ||
+                        RcsInteropCodec.isRbmJsonContentType(baseCt) ||
+                        RcsInteropCodec.isGsmaFtHttpContentType(baseCt)
+                    ) {
                         hasRcs = true
                     }
                     if (baseCt.equals("application/smil", ignoreCase = true)) continue
@@ -481,15 +793,106 @@ class SystemSmsHelper(private val context: Context) {
                     val name = (if (nameCol >= 0) c.getString(nameCol) else null)?.trim()
                         ?: (if (clCol >= 0) c.getString(clCol) else null)?.trim()
                     val cid = if (cidCol >= 0) c.getString(cidCol) else null
+                    val inlineText = if (textCol >= 0) c.getString(textCol) else null
+                    val partCharset = if (charsetCol >= 0 && !c.isNull(charsetCol)) c.getInt(charsetCol) else 0
 
                     if (baseCt.equals("text/plain", ignoreCase = true)) {
-                        val inlineText = if (textCol >= 0) c.getString(textCol) else null
-                        val resolvedText = inlineText?.takeIf { it.isNotEmpty() } ?: runCatching {
-                            appContext.contentResolver.openInputStream(Uri.parse("content://mms/part/$partId"))
-                                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                        }.getOrNull()
+                        val resolvedText = readPartTextContent(partId, inlineText, partCharset)
                         if (!resolvedText.isNullOrBlank()) {
-                            textParts.add(resolvedText)
+                            val rbmFromText = RcsInteropCodec.parseRbmPayload(resolvedText)
+                            if (rbmFromText != null) {
+                                hasRcs = true
+                                if (rbmSenderName.isNullOrBlank()) rbmSenderName = rbmFromText.senderName
+                                if (rbmFromText.summaryText.isNotBlank()) {
+                                    textParts.add(rbmFromText.summaryText)
+                                }
+                                mediaParts.add(
+                                    RawMmsPart(
+                                        partIndex = idx++,
+                                        contentType = RcsInteropCodec.MIME_RBM_CARD,
+                                        fileName = name ?: "rbm_card.json",
+                                        localFilePath = null,
+                                        contentId = cid,
+                                        sizeBytes = resolvedText.toByteArray(Charsets.UTF_8).size.toLong(),
+                                        textContent = RcsInteropCodec.encodeRbmPayload(rbmFromText)
+                                    )
+                                )
+                            } else {
+                                textParts.add(resolvedText)
+                            }
+                        }
+                    } else if (RcsInteropCodec.isRbmJsonContentType(baseCt)) {
+                        val rawJson = readPartTextContent(partId, inlineText, partCharset)
+                        val parsedRbm = rawJson?.let { RcsInteropCodec.parseRbmPayload(it) }
+                        if (parsedRbm != null) {
+                            hasRcs = true
+                            if (rbmSenderName.isNullOrBlank()) rbmSenderName = parsedRbm.senderName
+                            if (parsedRbm.summaryText.isNotBlank()) {
+                                textParts.add(parsedRbm.summaryText)
+                            }
+                            mediaParts.add(
+                                RawMmsPart(
+                                    partIndex = idx++,
+                                    contentType = RcsInteropCodec.MIME_RBM_CARD,
+                                    fileName = name ?: "rbm_card.json",
+                                    localFilePath = null,
+                                    contentId = cid,
+                                    sizeBytes = rawJson.toByteArray(Charsets.UTF_8).size.toLong(),
+                                    textContent = RcsInteropCodec.encodeRbmPayload(parsedRbm)
+                                )
+                            )
+                        } else {
+                            val savedFile = copyPartStreamToMediaDir(partId, ct, name)
+                            mediaParts.add(
+                                RawMmsPart(
+                                    partIndex = idx++,
+                                    contentType = ct,
+                                    fileName = name ?: savedFile?.name,
+                                    localFilePath = savedFile?.absolutePath,
+                                    contentId = cid,
+                                    sizeBytes = savedFile?.length() ?: rawJson?.toByteArray(Charsets.UTF_8)?.size?.toLong() ?: 0L,
+                                    textContent = rawJson
+                                )
+                            )
+                        }
+                    } else if (RcsInteropCodec.isGsmaFtHttpContentType(baseCt)) {
+                        val rawXml = readPartTextContent(partId, inlineText, partCharset)
+                        val ftInfo = rawXml?.let { RcsInteropCodec.parseGsmaFtHttpXml(it) }
+                        hasRcs = true
+                        if (ftInfo != null) {
+                            if (ftInfo.summaryText.isNotBlank()) {
+                                textParts.add(ftInfo.summaryText)
+                            }
+                            mediaParts.add(
+                                RawMmsPart(
+                                    partIndex = idx++,
+                                    contentType = RcsInteropCodec.MIME_RCS_FT_HTTP,
+                                    fileName = ftInfo.fileName ?: name ?: "rcs_file.xml",
+                                    localFilePath = null,
+                                    contentId = cid,
+                                    sizeBytes = ftInfo.fileSizeBytes,
+                                    textContent = rawXml
+                                )
+                            )
+                        } else {
+                            val savedFile = copyPartStreamToMediaDir(partId, ct, name)
+                            mediaParts.add(
+                                RawMmsPart(
+                                    partIndex = idx++,
+                                    contentType = ct,
+                                    fileName = name ?: savedFile?.name,
+                                    localFilePath = savedFile?.absolutePath,
+                                    contentId = cid,
+                                    sizeBytes = savedFile?.length() ?: 0L,
+                                    textContent = rawXml
+                                )
+                            )
+                        }
+                    } else if (baseCt.equals("text/html", ignoreCase = true)) {
+                        val rawHtml = readPartTextContent(partId, inlineText, partCharset)
+                        val stripped = rawHtml?.let { RcsInteropCodec.stripHtmlOffline(it) }.orEmpty()
+                        if (stripped.isNotBlank()) {
+                            textParts.add(stripped)
                         }
                     } else {
                         val savedFile = copyPartStreamToMediaDir(partId, ct, name)
@@ -514,7 +917,8 @@ class SystemSmsHelper(private val context: Context) {
         return ReadPartsOutcome(
             bodyText = textParts.joinToString("\n").trim(),
             parts = mediaParts,
-            hasRcsPart = hasRcs
+            hasRcsPart = hasRcs,
+            rbmSenderName = rbmSenderName
         )
     }
 

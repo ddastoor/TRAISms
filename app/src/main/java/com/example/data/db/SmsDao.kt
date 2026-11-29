@@ -284,6 +284,32 @@ interface SmsDao {
     )
     suspend fun existsDuplicate(threadKey: String, timestampMillis: Long, bodySha256: String): Boolean
 
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM sms_messages
+            WHERE threadKey = :threadKey
+              AND timestampMillis = :timestampMillis
+              AND bodySha256 = :bodySha256
+              AND systemMmsId IS NULL
+        )
+        """
+    )
+    suspend fun existsDuplicateForSync(threadKey: String, timestampMillis: Long, bodySha256: String): Boolean
+
+    @Query(
+        """
+        SELECT * FROM sms_messages
+        WHERE systemMmsId IS NOT NULL
+          AND (
+              deliveryStatus = 'PENDING_DOWNLOAD'
+              OR rawAddress IN ('UNKNOWN', 'UNKNOWN_SENDER', 'MMS-GATEWAY')
+              OR body IN ('MMS message', '📎 Attachment')
+          )
+        """
+    )
+    suspend fun getIncompleteSystemMmsRows(): List<SmsMessageEntity>
+
     @Query("SELECT EXISTS(SELECT 1 FROM sms_messages WHERE threadKey = :threadKey AND isArchived = 1)")
     suspend fun isThreadCurrentlyArchived(threadKey: String): Boolean
 

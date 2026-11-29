@@ -123,6 +123,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -224,6 +225,19 @@ fun ThreadDetailScreen(
     val currentCategory = latestMessage?.category ?: SmsCategory.PERSONAL
     val isArchived = latestMessage?.isArchived == true
     val isSyntheticThreadKey = rawAddress.startsWith("NUM_") || rawAddress.startsWith("GRP_")
+    val isRcsBusinessThread = remember(messages, attachmentsByMessageId, rawAddress) {
+        val lower = rawAddress.lowercase(Locale.ROOT)
+        lower.contains("@rbm.") ||
+            lower.startsWith("rbm:") ||
+            lower.startsWith("bot:") ||
+            messages.any { msg ->
+                msg.transportType == "RCS" && (
+                    attachmentsByMessageId[msg.id].orEmpty().any {
+                        RcsInteropCodec.isRbmDisplayAttachmentMime(it.contentType)
+                    } || msg.rawAddress.contains("@rbm.", ignoreCase = true)
+                )
+            }
+    }
     val canReply = remember(rawAddress, groupRecipients) {
         groupRecipients.size > 1 ||
             isSyntheticThreadKey ||
@@ -565,12 +579,49 @@ fun ThreadDetailScreen(
                     .fillMaxSize()
                     .testTag("thread_messages_list")
             ) {
+            if (isRcsBusinessThread) {
+                item(key = "rcs_business_chat_banner") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("rcs_business_chat_banner")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.rcs_business_chat_banner),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
             items(
                 items = messages,
                 key = { it.id }
             ) { msg ->
                 val isIncoming = msg.isIncoming
                 val attachments = attachmentsByMessageId[msg.id].orEmpty()
+                val rbmPayload = remember(attachments) {
+                    attachments.firstOrNull { RcsInteropCodec.isRbmDisplayAttachmentMime(it.contentType) }
+                        ?.textContent
+                        ?.let { RcsInteropCodec.decodeRbmPayload(it) }
+                }
+                val imageAttachments = remember(attachments) {
+                    attachments.filter { it.contentType.startsWith("image/", ignoreCase = true) }
+                }
+                val displayAttachments = remember(attachments, rbmPayload) {
+                    if (rbmPayload != null && rbmPayload.cards.isNotEmpty()) {
+                        attachments.filterNot {
+                            RcsInteropCodec.isRbmDisplayAttachmentMime(it.contentType) ||
+                                it.contentType.startsWith("image/", ignoreCase = true)
+                        }
+                    } else {
+                        attachments.filterNot { RcsInteropCodec.isRbmDisplayAttachmentMime(it.contentType) }
+                    }
+                }
                 val reactions = remember(msg.reactionsJson) {
                     RcsInteropCodec.decodeReactions(msg.reactionsJson)
                 }
@@ -678,7 +729,7 @@ fun ThreadDetailScreen(
                                 }
                             }
 
-                            attachments.forEach { att ->
+                            displayAttachments.forEach { att ->
                                 MmsAttachmentBubbleContent(
                                     attachment = att,
                                     isIncoming = isIncoming,
@@ -686,15 +737,39 @@ fun ThreadDetailScreen(
                                 )
                             }
 
-                            Text(
-                                text = msg.body,
-                                style = smsMessageBodyStyle(
-                                    MaterialTheme.typography.bodyLarge,
-                                    smsTextPrefs.fontSize,
-                                    smsTextPrefs.bold
-                                ),
-                                modifier = Modifier.testTag("thread_message_text_${msg.id}")
-                            )
+                            if (rbmPayload != null) {
+                                RbmRichCardCarousel(
+                                    messageId = msg.id,
+                                    payload = rbmPayload,
+                                    imageAttachments = imageAttachments,
+                                    isIncoming = isIncoming,
+                                    onActionClick = { action ->
+                                        scope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            val feedback = when {
+                                                !action.url.isNullOrBlank() ->
+                                                    "100% Offline Mode — link not opened: ${action.label}"
+                                                !action.phoneNumber.isNullOrBlank() ->
+                                                    "Action: ${action.label} (${action.phoneNumber})"
+                                                else -> "Selected: ${action.label}"
+                                            }
+                                            snackbarHostState.showSnackbar(feedback)
+                                        }
+                                    }
+                                )
+                            }
+
+                            if (rbmPayload == null || rbmPayload.cards.isEmpty() || msg.body != rbmPayload.summaryText) {
+                                Text(
+                                    text = msg.body,
+                                    style = smsMessageBodyStyle(
+                                        MaterialTheme.typography.bodyLarge,
+                                        smsTextPrefs.fontSize,
+                                        smsTextPrefs.bold
+                                    ),
+                                    modifier = Modifier.testTag("thread_message_text_${msg.id}")
+                                )
+                            }
 
                             msg.extractedOtp?.let { otpCode ->
                                 Spacer(modifier = Modifier.height(8.dp))

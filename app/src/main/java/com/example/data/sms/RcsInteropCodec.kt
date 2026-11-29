@@ -4,6 +4,15 @@ import com.example.domain.classifier.PhoneAndSenderNormalizer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
+import java.io.StringReader
 import java.util.Locale
 
 @Serializable
@@ -22,6 +31,40 @@ data class ParsedReactionFallback(
     val isRemoval: Boolean = false
 )
 
+@Serializable
+data class RbmSuggestionAction(
+    val label: String,
+    val kind: String = "ACTION",
+    val url: String? = null,
+    val phoneNumber: String? = null
+)
+
+@Serializable
+data class RbmRichCard(
+    val title: String? = null,
+    val description: String? = null,
+    val mediaAltText: String? = null,
+    val mediaMimeType: String? = null,
+    val suggestions: List<RbmSuggestionAction> = emptyList()
+)
+
+@Serializable
+data class ParsedRbmPayload(
+    val isCarousel: Boolean = false,
+    val cards: List<RbmRichCard> = emptyList(),
+    val text: String? = null,
+    val suggestions: List<RbmSuggestionAction> = emptyList(),
+    val senderName: String? = null,
+    val summaryText: String = ""
+)
+
+data class GsmaFtHttpInfo(
+    val fileName: String?,
+    val contentType: String?,
+    val fileSizeBytes: Long,
+    val summaryText: String
+)
+
 /**
  * Google Messages-style RCS / SMS/MMS reaction fallback interoperability codec,
  * delivery label formatter, and offline vCard builder/parser.
@@ -29,6 +72,11 @@ data class ParsedReactionFallback(
 object RcsInteropCodec {
 
     val QUICK_TAPBACK_EMOJIS: List<String> = listOf("👍", "❤️", "😂", "😮", "😢", "😡")
+
+    const val MIME_RBM_BOT_MESSAGE_PREFIX = "application/vnd.gsma.botmessage"
+    const val MIME_RBM_SUGGESTION_PREFIX = "application/vnd.gsma.botsuggestion"
+    const val MIME_RCS_FT_HTTP = "application/vnd.gsma.rcs-ft-http+xml"
+    const val MIME_RBM_CARD = "application/vnd.traisms.rbm-card+json"
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -400,5 +448,324 @@ object RcsInteropCodec {
         }
         val finalName = name?.takeIf { it.isNotBlank() } ?: phone?.takeIf { it.isNotBlank() } ?: return null
         return finalName to (phone ?: "")
+    }
+
+    fun isRbmJsonContentType(contentType: String): Boolean {
+        val base = contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
+        return base.startsWith(MIME_RBM_BOT_MESSAGE_PREFIX) ||
+            base.startsWith(MIME_RBM_SUGGESTION_PREFIX) ||
+            base == "application/json" ||
+            base == "text/json" ||
+            base == MIME_RBM_CARD
+    }
+
+    fun isGsmaFtHttpContentType(contentType: String): Boolean {
+        val base = contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
+        return base == MIME_RCS_FT_HTTP || base == "application/vnd.gsma.rcs-ft-http"
+    }
+
+    fun isRbmDisplayAttachmentMime(contentType: String): Boolean {
+        val base = contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
+        return base == MIME_RBM_CARD ||
+            base.startsWith(MIME_RBM_BOT_MESSAGE_PREFIX) ||
+            base.startsWith(MIME_RBM_SUGGESTION_PREFIX)
+    }
+
+    fun encodeRbmPayload(payload: ParsedRbmPayload): String =
+        json.encodeToString(ParsedRbmPayload.serializer(), payload)
+
+    fun decodeRbmPayload(encodedJson: String?): ParsedRbmPayload? {
+        if (encodedJson.isNullOrBlank()) return null
+        val direct = runCatching {
+            json.decodeFromString(ParsedRbmPayload.serializer(), encodedJson)
+        }.getOrNull()?.takeIf {
+            it.cards.isNotEmpty() || !it.text.isNullOrBlank() || it.suggestions.isNotEmpty()
+        }
+        return direct ?: parseRbmPayload(encodedJson)
+    }
+
+    fun parseRbmPayload(rawJson: String): ParsedRbmPayload? {
+        val trimmed = rawJson.trim()
+        if (!trimmed.startsWith("{")) return null
+
+        val root = runCatching { json.parseToJsonElement(trimmed).jsonObject }.getOrNull() ?: return null
+
+        // Handle already-normalized ParsedRbmPayload JSON if passed to parseRbmPayload
+        if ("cards" in root || "isCarousel" in root || "summaryText" in root) {
+            val decoded = runCatching {
+                json.decodeFromString(ParsedRbmPayload.serializer(), trimmed)
+            }.getOrNull()
+            if (decoded != null && (decoded.cards.isNotEmpty() || !decoded.text.isNullOrBlank() || decoded.suggestions.isNotEmpty())) {
+                val fixedSummary = decoded.summaryText.ifBlank { buildRbmSummaryText(decoded.cards, decoded.text, decoded.suggestions) }
+                return decoded.copy(summaryText = fixedSummary)
+            }
+        }
+
+        val messageObj = root.objOrNull("message") ?: root
+        val contentObj = messageObj.objOrNull("contentMessage") ?: messageObj
+        val senderName = listOfNotNull(
+            root.strOrNull("senderName"),
+            root.strOrNull("botName"),
+            root.strOrNull("businessName"),
+            messageObj.strOrNull("senderName"),
+            messageObj.strOrNull("botName"),
+            contentObj.strOrNull("senderName"),
+            contentObj.objOrNull("sender")?.strOrNull("name"),
+            messageObj.objOrNull("sender")?.strOrNull("name")
+        ).firstOrNull { it.isNotBlank() }
+
+        val cards = mutableListOf<RbmRichCard>()
+        var isCarousel = false
+
+        val richCardObj = contentObj.objOrNull("richCard")
+        if (richCardObj != null) {
+            richCardObj.objOrNull("standaloneCard")?.let { standalone ->
+                val cardContent = standalone.objOrNull("cardContent") ?: standalone
+                parseRbmCardContent(cardContent)?.let { cards.add(it) }
+            }
+            richCardObj.objOrNull("carouselCard")?.let { carousel ->
+                isCarousel = true
+                val contents = carousel["cardContents"] as? JsonArray
+                contents?.forEach { elem ->
+                    (elem as? JsonObject)?.let { cardObj ->
+                        parseRbmCardContent(cardObj)?.let { cards.add(it) }
+                    }
+                }
+            }
+        }
+
+        val plainText = contentObj.strOrNull("text")?.trim()?.takeIf { it.isNotEmpty() }
+        val topSuggestions = parseRbmSuggestions(contentObj["suggestions"])
+
+        if (cards.isEmpty() && plainText == null && topSuggestions.isEmpty()) {
+            return null
+        }
+
+        val summary = buildRbmSummaryText(cards, plainText, topSuggestions)
+        return ParsedRbmPayload(
+            isCarousel = isCarousel || cards.size > 1,
+            cards = cards,
+            text = plainText,
+            suggestions = topSuggestions,
+            senderName = senderName,
+            summaryText = summary
+        )
+    }
+
+    private fun parseRbmCardContent(cardObj: JsonObject): RbmRichCard? {
+        val title = cardObj.strOrNull("title")?.trim()?.takeIf { it.isNotEmpty() }
+        val description = cardObj.strOrNull("description")?.trim()?.takeIf { it.isNotEmpty() }
+        val mediaObj = cardObj.objOrNull("media")
+        val contentInfo = mediaObj?.objOrNull("contentInfo")
+        val mediaAltText = (contentInfo?.strOrNull("altText") ?: mediaObj?.strOrNull("altText"))
+            ?.trim()?.takeIf { it.isNotEmpty() }
+        val mediaMimeType = (contentInfo?.strOrNull("mimeType") ?: mediaObj?.strOrNull("mimeType"))
+            ?.trim()?.takeIf { it.isNotEmpty() }
+        val suggestions = parseRbmSuggestions(cardObj["suggestions"])
+        if (title == null && description == null && mediaAltText == null && mediaMimeType == null && suggestions.isEmpty()) {
+            return null
+        }
+        return RbmRichCard(
+            title = title,
+            description = description,
+            mediaAltText = mediaAltText,
+            mediaMimeType = mediaMimeType,
+            suggestions = suggestions
+        )
+    }
+
+    private fun parseRbmSuggestions(elem: JsonElement?): List<RbmSuggestionAction> {
+        val arr = elem as? JsonArray ?: return emptyList()
+        val result = mutableListOf<RbmSuggestionAction>()
+        for (item in arr) {
+            val obj = item as? JsonObject ?: continue
+            val replyObj = obj.objOrNull("reply")
+            if (replyObj != null) {
+                val label = replyObj.strOrNull("displayText")?.trim()
+                if (!label.isNullOrEmpty()) {
+                    result.add(RbmSuggestionAction(label = label, kind = "REPLY"))
+                }
+                continue
+            }
+            val actionObj = obj.objOrNull("action")
+            if (actionObj != null) {
+                val label = actionObj.strOrNull("displayText")?.trim()
+                if (!label.isNullOrEmpty()) {
+                    val url = actionObj.objOrNull("openUrlAction")?.strOrNull("url")?.trim()
+                    val phone = actionObj.objOrNull("dialerAction")?.strOrNull("phoneNumber")?.trim()
+                    val kind = when {
+                        !url.isNullOrEmpty() -> "OPEN_URL"
+                        !phone.isNullOrEmpty() -> "DIAL"
+                        else -> "ACTION"
+                    }
+                    result.add(
+                        RbmSuggestionAction(
+                            label = label,
+                            kind = kind,
+                            url = url,
+                            phoneNumber = phone
+                        )
+                    )
+                }
+                continue
+            }
+            val directLabel = (obj.strOrNull("displayText") ?: obj.strOrNull("label"))?.trim()
+            if (!directLabel.isNullOrEmpty()) {
+                val url = obj.strOrNull("url")?.trim()
+                val phone = obj.strOrNull("phoneNumber")?.trim()
+                val kind = obj.strOrNull("kind")?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: if (!url.isNullOrEmpty()) "OPEN_URL" else if (!phone.isNullOrEmpty()) "DIAL" else "ACTION"
+                result.add(RbmSuggestionAction(label = directLabel, kind = kind, url = url, phoneNumber = phone))
+            }
+        }
+        return result
+    }
+
+    private fun buildRbmSummaryText(
+        cards: List<RbmRichCard>,
+        plainText: String?,
+        suggestions: List<RbmSuggestionAction>
+    ): String {
+        val firstCard = cards.firstOrNull()
+        val cardSummary = firstCard?.let { card ->
+            listOfNotNull(
+                card.title?.takeIf { it.isNotBlank() },
+                card.description?.takeIf { it.isNotBlank() }
+            ).joinToString("\n").takeIf { it.isNotBlank() }
+        }
+        return cardSummary
+            ?: plainText?.takeIf { it.isNotBlank() }
+            ?: suggestions.joinToString(" • ") { it.label }.takeIf { it.isNotBlank() }
+            ?: firstCard?.mediaAltText?.takeIf { it.isNotBlank() }
+            ?: ""
+    }
+
+    private fun JsonObject.objOrNull(key: String): JsonObject? =
+        (this[key] as? JsonObject)
+
+    private fun JsonObject.strOrNull(key: String): String? =
+        runCatching { this[key]?.jsonPrimitive?.contentOrNull }.getOrNull()
+
+    fun parseGsmaFtHttpXml(rawXml: String): GsmaFtHttpInfo? {
+        if (rawXml.isBlank() || !rawXml.contains("<")) return null
+        return runCatching {
+            val factory = XmlPullParserFactory.newInstance().apply {
+                isNamespaceAware = false
+            }
+            val parser = factory.newPullParser()
+            parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+            parser.setInput(StringReader(rawXml))
+
+            var fileName: String? = null
+            var contentType: String? = null
+            var fileSizeBytes = 0L
+
+            var thumbName: String? = null
+            var thumbType: String? = null
+            var thumbSize = 0L
+
+            var inThumbnail = false
+            var currentTag: String? = null
+
+            var eventType = parser.eventType
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                when (eventType) {
+                    XmlPullParser.START_TAG -> {
+                        val name = parser.name?.substringAfter(':')?.lowercase(Locale.ROOT)
+                        currentTag = name
+                        if (name == "file-info") {
+                            val typeAttr = parser.getAttributeValue(null, "type")?.lowercase(Locale.ROOT)
+                            inThumbnail = typeAttr == "thumbnail"
+                        }
+                    }
+                    XmlPullParser.TEXT -> {
+                        val text = parser.text?.trim().orEmpty()
+                        if (text.isNotEmpty()) {
+                            when (currentTag) {
+                                "file-name" -> if (inThumbnail) {
+                                    if (thumbName == null) thumbName = text
+                                } else {
+                                    fileName = text
+                                }
+                                "content-type" -> if (inThumbnail) {
+                                    if (thumbType == null) thumbType = text
+                                } else {
+                                    contentType = text
+                                }
+                                "file-size" -> {
+                                    val sz = text.toLongOrNull() ?: 0L
+                                    if (inThumbnail) {
+                                        if (thumbSize <= 0L) thumbSize = sz
+                                    } else if (sz > 0L) {
+                                        fileSizeBytes = sz
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    XmlPullParser.END_TAG -> {
+                        val name = parser.name?.substringAfter(':')?.lowercase(Locale.ROOT)
+                        if (name == "file-info") {
+                            inThumbnail = false
+                        }
+                        currentTag = null
+                    }
+                }
+                eventType = parser.next()
+            }
+
+            val finalName = fileName ?: thumbName
+            val finalType = contentType ?: thumbType
+            val finalSize = if (fileSizeBytes > 0L) fileSizeBytes else thumbSize
+            if (finalName.isNullOrBlank() && finalType.isNullOrBlank() && finalSize <= 0L) {
+                return null
+            }
+            val sizePart = when {
+                finalSize <= 0L -> null
+                finalSize < 1024L -> "$finalSize B"
+                finalSize < 1024L * 1024L -> "${finalSize / 1024L} KB"
+                else -> String.format(Locale.US, "%.1f MB", finalSize / (1024.0 * 1024.0))
+            }
+            val label = finalName ?: finalType ?: "RCS attachment"
+            val summary = if (sizePart != null) "📎 $label ($sizePart)" else "📎 $label"
+            GsmaFtHttpInfo(
+                fileName = finalName,
+                contentType = finalType,
+                fileSizeBytes = finalSize,
+                summaryText = summary
+            )
+        }.getOrNull()
+    }
+
+    fun stripHtmlOffline(rawHtml: String): String {
+        if (rawHtml.isBlank()) return ""
+        var text = rawHtml
+            .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
+            .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+            .replace(Regex("(?i)<br\\s*/?>"), "\n")
+            .replace(Regex("(?i)</(?:p|div|li|tr|h[1-6])>"), "\n")
+            .replace(Regex("<[^>]+>"), " ")
+        text = text
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&apos;", "'")
+        text = Regex("&#(\\d+);").replace(text) { m ->
+            val cp = m.groupValues[1].toIntOrNull()
+            if (cp != null && cp in 1..0x10FFFF) String(Character.toChars(cp)) else m.value
+        }
+        text = Regex("&#x([0-9a-fA-F]+);").replace(text) { m ->
+            val cp = m.groupValues[1].toIntOrNull(16)
+            if (cp != null && cp in 1..0x10FFFF) String(Character.toChars(cp)) else m.value
+        }
+        return text
+            .lines()
+            .map { it.replace(Regex("[ \\t]+"), " ").trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString("\n")
+            .trim()
     }
 }
