@@ -602,9 +602,9 @@ class UiLayoutAndPolishContractsSpecTest(unittest.TestCase):
             read_text("app/src/main/java/com/example/data/sms/SmsRepository.kt")
         )
 
-        # Exact locked selectors & absence of inline Mark All Read button
+        # Exact locked selectors & absence of inline Mark All Read button, region badge, in-tab auto-delete bar, and extended FAB
         for tag in (
-            "inbox_region_badge",
+            "inbox_app_title",
             "inbox_search_toggle",
             "inbox_overflow_menu_button",
             "menu_mark_all_read_in_tab",
@@ -622,6 +622,9 @@ class UiLayoutAndPolishContractsSpecTest(unittest.TestCase):
         ):
             self.assertIn(f'testTag("{tag}")', messages_code)
         self.assertNotIn("category_mark_all_read_button", messages_code)
+        self.assertNotIn("inbox_region_badge", messages_code)
+        self.assertNotIn("inbox_auto_delete_bar", messages_code)
+        self.assertNotIn("ExtendedFloatingActionButton", messages_code)
 
         # Single-toggle Switch contract: Switch passes `enabled` directly, row stacks label+summary cleanly
         self.assertIn(

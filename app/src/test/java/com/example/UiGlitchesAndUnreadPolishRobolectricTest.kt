@@ -336,13 +336,14 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 }
                 composeTestRule.waitForIdle()
 
-                // Top bar: region badge + search + overflow never collide or clip
-                assertWithinViewport("inbox_region_badge", w, h, useUnmergedTree = true)
+                // Top bar: app title + search + overflow never collide or clip; region badge absent
+                assertWithinViewport("inbox_app_title", w, h)
                 assertWithinViewport("inbox_search_toggle", w, h)
                 assertWithinViewport("inbox_overflow_menu_button", w, h)
-                assertHorizontallyOrdered("inbox_region_badge", "inbox_search_toggle", useUnmergedTree = true)
+                assertHorizontallyOrdered("inbox_app_title", "inbox_search_toggle")
                 assertHorizontallyOrdered("inbox_search_toggle", "inbox_overflow_menu_button")
-                assertVerticallyOrdered("inbox_region_badge", "category_scrollable_tab_row", useUnmergedTree = true)
+                assertVerticallyOrdered("inbox_app_title", "category_scrollable_tab_row")
+                composeTestRule.onAllNodesWithTag("inbox_region_badge").assertCountEquals(0)
 
                 // Category tabs & default SMS banner
                 assertWithinViewport("category_scrollable_tab_row", w, h)
@@ -361,10 +362,9 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 assertVerticallyOrdered("inline_default_sms_banner", "category_unread_filter_bar")
                 composeTestRule.onAllNodesWithTag("category_mark_all_read_button").assertCountEquals(0)
 
-                // Auto-delete bar & list
-                assertWithinViewport("inbox_auto_delete_bar", w, h)
-                assertVerticallyOrdered("category_unread_filter_bar", "inbox_auto_delete_bar")
-                assertVerticallyOrdered("inbox_auto_delete_bar", "messages_lazy_column")
+                // Auto-delete bar absent from MessagesScreen & list directly below unread filter bar
+                composeTestRule.onAllNodesWithTag("inbox_auto_delete_bar").assertCountEquals(0)
+                assertVerticallyOrdered("category_unread_filter_bar", "messages_lazy_column")
 
                 // Thread rows, bodies, OTP chips, and FAB
                 assertWithinViewport("thread_row_+919876543210", w, h)
@@ -456,7 +456,8 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                     assertTrue("Expected $navTag inside NavigationRail", navBounds.right <= railBounds.right + 1.dp)
                 }
                 assertHorizontallyOrdered("primary_navigation_rail", "category_unread_filter_bar")
-                assertHorizontallyOrdered("primary_navigation_rail", "inbox_region_badge", useUnmergedTree = true)
+                assertHorizontallyOrdered("primary_navigation_rail", "inbox_app_title")
+                composeTestRule.onAllNodesWithTag("inbox_region_badge").assertCountEquals(0)
 
                 // 2. 360dp Compact Phone: BottomNavigationBar at bottom, zero NavigationRail, FAB sits cleanly above bottom bar
                 composeTestRule.runOnIdle {

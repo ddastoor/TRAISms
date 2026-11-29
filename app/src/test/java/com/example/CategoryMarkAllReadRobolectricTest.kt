@@ -703,7 +703,7 @@ class CategoryMarkAllReadRobolectricTest {
         composeTestRule.onNodeWithTag("thread_row_VM-HDFCBK-T").assertIsDisplayed()
         composeTestRule.onNodeWithTag("thread_row_AD-ICICIB-T").assertIsDisplayed()
 
-        // Open inbox_overflow_menu_button -> click menu_mark_all_read_in_tab ("Mark all as read in Transactional")
+        // Open inbox_overflow_menu_button -> click menu_mark_all_read_in_tab ("Mark all as read in Txn")
         composeTestRule.onNodeWithTag("inbox_overflow_menu_button")
             .assertIsDisplayed()
             .performClick()
@@ -712,7 +712,7 @@ class CategoryMarkAllReadRobolectricTest {
         composeTestRule.onNodeWithTag("menu_mark_all_read_in_tab")
             .assertIsDisplayed()
             .assertIsEnabled()
-            .assertTextContains("Mark all as read in Transactional")
+            .assertTextContains("Mark all as read in Txn")
             .performClick()
         composeTestRule.waitForIdle()
 
@@ -729,7 +729,7 @@ class CategoryMarkAllReadRobolectricTest {
         composeTestRule.onNodeWithTag("category_unread_filter_summary", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextContains("Unread only (0)")
-        composeTestRule.onNodeWithText("Marked 3 Transactional message(s) as read").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Marked 3 Txn message(s) as read").assertIsDisplayed()
 
         composeTestRule.mainClock.advanceTimeBy(5_000)
         composeTestRule.waitForIdle()
@@ -739,7 +739,7 @@ class CategoryMarkAllReadRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("menu_mark_all_read_in_tab")
             .assertIsDisplayed()
-            .assertTextContains("Mark all as read in Transactional")
+            .assertTextContains("Mark all as read in Txn")
             .assertIsNotEnabled()
         composeTestRule.onNodeWithTag("menu_sync_sms").performClick()
         composeTestRule.waitForIdle()

@@ -706,7 +706,7 @@ class CategoryUnreadFilterRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("category_unread_filter_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOn()
-        composeTestRule.onNodeWithText("No unread Government messages").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No unread Govt messages").assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("empty_unread_show_all_button").assertCountEquals(0)
 
         // 3. Back on PERSONAL, clicking empty_unread_show_all_button switches PERSONAL to showUnreadOnly = false and displays both read threads

@@ -59,3 +59,7 @@ val CategoryUnknownFg = Color(0xFFC2410C)
 
 val CategoryOtherBg = Color(0xFFF1F5F9)
 val CategoryOtherFg = Color(0xFF334155)
+
+// Compose FAB Light Blue Tokens
+val ComposeFabLightBlueBg = Color(0xFFBFDBFE)
+val ComposeFabDarkBlueFg = Color(0xFF0B2545)

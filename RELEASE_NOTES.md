@@ -1,4 +1,4 @@
-# TRAISms v1.0.13 — Show Unread Toggle Clarity, Gesture & Stale-List Fixes
+# TRAISms v1.0.14 — Compact Inbox Header, Shortened Category Tabs & Icon-Only Compose FAB
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.13-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.14-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.13-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.14-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,15 +44,25 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.13
+## What's New in v1.0.14
 
-- **Unmistakable `Show unread` Visual State, Thumb Drag/Swipe & Stale-List Hardening:**
+- **Decluttered Inbox Tabs & Settings-Only Auto-Delete Selectors:**
+  - Removed the inline auto-delete OTP and Promotional selector bars (`inbox_auto_delete_bar`) from `MessagesScreen`, keeping both OTP (`otp_preset_*`) and Promotional (`promo_preset_*`) auto-delete controls exclusively in `SettingsScreen` (with clean snackbar replacement on preset changes).
+- **Compact Light-Blue Icon-Only New Message Button:**
+  - Replaced the dark expanded `"New Message"` `ExtendedFloatingActionButton` in `MessagesScreen` with a compact icon-only `FloatingActionButton` (`compose_sms_fab`) keeping only the pencil icon (`Icons.Filled.Edit`, `contentDescription = "New Message"`) on a high-contrast light-blue container (`ComposeFabLightBlueBg` `#BFDBFE` + `ComposeFabDarkBlueFg` `#0B2545`).
+- **Shortened Category Tab Labels & Bold Versioned Top Title:**
+  - Shortened category titles to **`Txn`** (Transactional), **`Svc`** (Service), **`Promo`** (Promotional), **`Govt`** (Government), and **`Othr`** (Other) across `SmsCategory` and `strings.xml`.
+  - Removed `"IN • Network (IN)"` (`inbox_region_badge`) from the main Messages top bar and updated `inbox_app_title` to render **`TRAISms`** in **bold** followed by the parenthesized app version (**`TRAISms (1.0.14)`**).
+- **Extensive UI & Edge-Case Verification:**
+  - Added `InboxUiRefinementsRobolectricTest` and `test_inbox_ui_refinements_spec.py` alongside aligned existing suites.
+
+### Previous Highlights (v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Unmistakable `Show unread` Visual State, Thumb Drag/Swipe & Stale-List Hardening (`v1.0.13`):**
   - Updated `MessagesScreen` (`category_unread_filter_bar` & `category_unread_only_switch`) with `rememberUpdatedState` captures across `selectedCategory`, `showUnreadOnly`, and toggle callbacks, unified `Role.Switch` bar semantics, horizontal Switch thumb swipe/drag support (`PointerEventPass.Initial`, without double-toggling), an explicit `ON`/`OFF` pill badge (`category_unread_state_badge`), `Check`/`Close` thumb icons, and distinct active `primaryContainer` vs inactive `surfaceContainerLow` bar styling.
   - Added defensive `displayedThreads` filtering in `MessagesScreen` and `activeThreads` filtering in `MainViewModel` so transient read or cross-category rows never appear during async `flatMapLatest` Room transitions when **Show unread** is enabled; fixed `show_read_threads_footer_button` to compare `totalInTab > displayedThreads.sumOf { it.messageCount }` so multi-message unread threads do not falsely show the read-threads footer.
   - Switched `MainViewModel.settings` to `SharingStarted.Eagerly` so `updateCategoryUnreadOnly` cannot stall across `ON_STOP` lifecycle transitions, and guarded `SmsRepository.syncDeviceSmsInChunks()` `initialSyncCompleted` writes with `!isPostInitialDeltaSync` to avoid redundant DataStore re-encryption churn on foreground syncs.
   - Added extensive Compose UI, Room, ViewModel, DataStore, and multi-viewport regression tests (`ShowUnreadToggleComprehensiveRobolectricTest`, `UiGlitchesAndUnreadPolishRobolectricTest`, `test_show_unread_toggle_fix_spec.py`, and `test_ui_polish_and_unread_spec.py`).
-
-### Previous Highlights (v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
 
 - **Humanized RCS for Business (RBM) Brand Headers, GSMA UP 2.0 Carousel Parity & Safe CTA Actions (`v1.0.12`):**
   - Added `PhoneAndSenderNormalizer.isRbmAgentAddress` and `formatDisplaySender` to turn raw RBM handles (such as `burger_king_india_ixyeuooe_agent@rbm.goog` or `rbm:sbi_card_..._agent@rbm.goog`) into readable brand names (**Burger King India**, **SBI Card**) with verified business badges across the Inbox, Thread Detail, Archive, swipe snackbars, category sheets, and notifications while keeping `0` `INTERNET` permissions.

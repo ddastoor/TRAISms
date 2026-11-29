@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -252,14 +253,9 @@ class OtpAutoDeleteRobolectricTest {
     }
 
     @Test
-    fun `MessagesScreen displays in-tab auto-delete bar only on OTP and Promotional tabs and updates presets accurately`(): Unit {
+    fun `MessagesScreen never displays in-tab auto-delete bar across any tab or search state`(): Unit {
         var selectedCategory by mutableStateOf(SmsCategory.PERSONAL)
         var searchQuery by mutableStateOf("")
-        var otpAutoDeleteDays by mutableStateOf(0)
-        var promoAutoDeleteDays by mutableStateOf(7)
-
-        val recordedOtpUpdates = mutableListOf<Int>()
-        val recordedPromoUpdates = mutableListOf<Int>()
 
         composeTestRule.setContent {
             TraiSmsTheme {
@@ -291,127 +287,34 @@ class OtpAutoDeleteRobolectricTest {
                         onDeleteAllInApp = {},
                         onTriggerDeviceSync = {},
                         onSeedDemoInbox = {},
-                        promoAutoDeleteDays = promoAutoDeleteDays,
-                        otpAutoDeleteDays = otpAutoDeleteDays,
-                        onUpdatePromoAutoDelete = { days ->
-                            promoAutoDeleteDays = days
-                            recordedPromoUpdates.add(days)
-                        },
-                        onUpdateOtpAutoDelete = { days ->
-                            otpAutoDeleteDays = days
-                            recordedOtpUpdates.add(days)
-                        }
+                        promoAutoDeleteDays = 7,
+                        otpAutoDeleteDays = 3,
+                        onUpdatePromoAutoDelete = {},
+                        onUpdateOtpAutoDelete = {}
                     )
                 }
             }
         }
 
-        // 1. Hidden on SmsCategory.PERSONAL and all other non-OTP / non-Promotional tabs
-        val nonAutoDeleteTabs = listOf(
-            SmsCategory.PERSONAL,
-            SmsCategory.TRANSACTIONAL,
-            SmsCategory.SERVICE,
-            SmsCategory.GOVERNMENT,
-            SmsCategory.UNKNOWN,
-            SmsCategory.OTHER
-        )
-        nonAutoDeleteTabs.forEach { tab ->
-            composeTestRule.runOnIdle { selectedCategory = tab }
-            composeTestRule.waitForIdle()
-            composeTestRule.onAllNodesWithTag("inbox_auto_delete_bar").assertCountEquals(0)
-        }
-
-        // 2. Visible on SmsCategory.OTP with inbox_otp_preset_0 .. inbox_otp_preset_30
-        composeTestRule.runOnIdle { selectedCategory = SmsCategory.OTP }
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithTag("inbox_auto_delete_bar").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Auto-delete OTP:").performScrollTo().assertIsDisplayed()
-        composeTestRule.onAllNodesWithTag("inbox_promo_preset_0").assertCountEquals(0)
-
-        PRESET_DAYS.forEach { days ->
-            val node = composeTestRule.onNodeWithTag("inbox_otp_preset_$days")
-            node.performScrollTo().assertIsDisplayed()
-            if (days == 0) {
-                node.assertIsSelected()
-            } else {
-                node.assertIsNotSelected()
-            }
-        }
-
-        // Click 1 -> 7 -> 30 -> 0 in horizontal scroll bar
-        listOf(1, 7, 30, 0).forEach { targetDays ->
-            composeTestRule.onNodeWithTag("inbox_otp_preset_$targetDays")
-                .performScrollTo()
-                .assertIsDisplayed()
-                .performClick()
-            composeTestRule.mainClock.advanceTimeBy(5_000)
-            composeTestRule.waitForIdle()
-
-            assertEquals(targetDays, otpAutoDeleteDays)
-            PRESET_DAYS.forEach { days ->
-                val chip = composeTestRule.onNodeWithTag("inbox_otp_preset_$days")
-                if (days == targetDays) {
-                    chip.assertIsSelected()
-                } else {
-                    chip.assertIsNotSelected()
+        // Verify zero in-tab auto-delete nodes across all 8 tabs with empty and non-empty searchQuery
+        for (query in listOf("", "482910")) {
+            composeTestRule.runOnIdle { searchQuery = query }
+            SmsCategory.entries.forEach { tab ->
+                composeTestRule.runOnIdle { selectedCategory = tab }
+                composeTestRule.waitForIdle()
+                composeTestRule.onAllNodesWithTag("inbox_auto_delete_bar").assertCountEquals(0)
+                composeTestRule.onAllNodesWithText("Auto-delete OTP:").assertCountEquals(0)
+                composeTestRule.onAllNodesWithText("Auto-delete Promo:").assertCountEquals(0)
+                PRESET_DAYS.forEach { days ->
+                    composeTestRule.onAllNodesWithTag("inbox_otp_preset_$days").assertCountEquals(0)
+                    composeTestRule.onAllNodesWithTag("inbox_promo_preset_$days").assertCountEquals(0)
                 }
             }
         }
-        assertEquals(listOf(1, 7, 30, 0), recordedOtpUpdates)
-        assertTrue(recordedPromoUpdates.isEmpty())
-
-        // Non-blank search query hides inbox_auto_delete_bar even on OTP tab
-        composeTestRule.runOnIdle { searchQuery = "482910" }
-        composeTestRule.waitForIdle()
-        composeTestRule.onAllNodesWithTag("inbox_auto_delete_bar").assertCountEquals(0)
-
-        composeTestRule.runOnIdle { searchQuery = "" }
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("inbox_auto_delete_bar").assertIsDisplayed()
-
-        // 3. Visible on SmsCategory.PROMOTIONAL with inbox_promo_preset_0 .. inbox_promo_preset_30
-        composeTestRule.runOnIdle { selectedCategory = SmsCategory.PROMOTIONAL }
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithTag("inbox_auto_delete_bar").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Auto-delete Promo:").performScrollTo().assertIsDisplayed()
-        composeTestRule.onAllNodesWithTag("inbox_otp_preset_0").assertCountEquals(0)
-
-        PRESET_DAYS.forEach { days ->
-            val node = composeTestRule.onNodeWithTag("inbox_promo_preset_$days")
-            node.performScrollTo().assertIsDisplayed()
-            if (days == 7) {
-                node.assertIsSelected()
-            } else {
-                node.assertIsNotSelected()
-            }
-        }
-
-        listOf(15, 30, 0, 3).forEach { targetDays ->
-            composeTestRule.onNodeWithTag("inbox_promo_preset_$targetDays")
-                .performScrollTo()
-                .assertIsDisplayed()
-                .performClick()
-            composeTestRule.mainClock.advanceTimeBy(5_000)
-            composeTestRule.waitForIdle()
-
-            assertEquals(targetDays, promoAutoDeleteDays)
-            PRESET_DAYS.forEach { days ->
-                val chip = composeTestRule.onNodeWithTag("inbox_promo_preset_$days")
-                if (days == targetDays) {
-                    chip.assertIsSelected()
-                } else {
-                    chip.assertIsNotSelected()
-                }
-            }
-        }
-        assertEquals(listOf(15, 30, 0, 3), recordedPromoUpdates)
-        assertEquals(listOf(1, 7, 30, 0), recordedOtpUpdates)
     }
 
     @Test
-    fun `SettingsScreen OTP Auto-Delete card selects presets and persists otpAutoDeleteDays to EncryptedSettingsStore`(): Unit {
+    fun `SettingsScreen renders both Promotional and OTP Auto-Delete selectors exclusively and persists presets to EncryptedSettingsStore`(): Unit {
         runBlocking {
         val initialSnapshot = app.container.settingsStore.getSettingsSnapshot()
         assertEquals(0, initialSnapshot.otpAutoDeleteDays)
@@ -419,6 +322,7 @@ class OtpAutoDeleteRobolectricTest {
 
         var uiSettings by mutableStateOf(initialSnapshot)
         val recordedOtpSelections = mutableListOf<Int>()
+        val recordedPromoSelections = mutableListOf<Int>()
 
         composeTestRule.setContent {
             TraiSmsTheme {
@@ -431,7 +335,13 @@ class OtpAutoDeleteRobolectricTest {
                         systemSmsHelper = systemSmsHelper,
                         onRefreshRoleStatus = {},
                         onUpdatePromoAutoDelete = { newPromoDays ->
+                            recordedPromoSelections.add(newPromoDays)
                             uiSettings = uiSettings.copy(promoAutoDeleteDays = newPromoDays)
+                            runBlocking {
+                                app.container.settingsStore.updateSettings {
+                                    it.copy(promoAutoDeleteDays = newPromoDays)
+                                }
+                            }
                         },
                         onUpdateLeftSwipeAction = {},
                         onUpdateUnarchiveOnNewSms = {},
@@ -458,23 +368,30 @@ class OtpAutoDeleteRobolectricTest {
             }
         }
 
+        composeTestRule.onNodeWithTag("settings_promo_auto_delete_card")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Promotional Auto-Delete")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("settings_otp_auto_delete_card")
+            .performScrollTo()
+            .assertIsDisplayed()
         composeTestRule.onNodeWithText("OTP Auto-Delete")
             .performScrollTo()
             .assertIsDisplayed()
 
         // Verify initial state: Off (0) selected for OTP, 7 Days selected for Promotional
         PRESET_DAYS.forEach { days ->
-            val chip = composeTestRule.onNodeWithTag("otp_preset_$days")
-            chip.performScrollTo().assertIsDisplayed()
-            if (days == 0) {
-                chip.assertIsSelected()
-            } else {
-                chip.assertIsNotSelected()
-            }
+            val otpChip = composeTestRule.onNodeWithTag("otp_preset_$days")
+            otpChip.performScrollTo().assertIsDisplayed()
+            if (days == 0) otpChip.assertIsSelected() else otpChip.assertIsNotSelected()
+
+            val promoChip = composeTestRule.onNodeWithTag("promo_preset_$days")
+            promoChip.performScrollTo().assertIsDisplayed()
+            if (days == 7) promoChip.assertIsSelected() else promoChip.assertIsNotSelected()
         }
-        composeTestRule.onNodeWithTag("promo_preset_7")
-            .performScrollTo()
-            .assertIsSelected()
 
         // Cycle through every OTP auto-delete preset: 1, 3, 7, 15, 30, and back to 0 (Off)
         listOf(1, 3, 7, 15, 30, 0).forEach { targetDays ->
@@ -499,10 +416,31 @@ class OtpAutoDeleteRobolectricTest {
             assertEquals(7, snapshot.promoAutoDeleteDays)
         }
 
+        // Cycle Promotional auto-delete presets: 15, 30, 0, 3 without disturbing OTP (0)
+        listOf(15, 30, 0, 3).forEach { targetDays ->
+            composeTestRule.onNodeWithTag("promo_preset_$targetDays")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.mainClock.advanceTimeBy(5_000)
+            composeTestRule.waitForIdle()
+
+            PRESET_DAYS.forEach { days ->
+                val chip = composeTestRule.onNodeWithTag("promo_preset_$days")
+                if (days == targetDays) {
+                    chip.assertIsSelected()
+                } else {
+                    chip.assertIsNotSelected()
+                }
+            }
+
+            val snapshot = app.container.settingsStore.getSettingsSnapshot()
+            assertEquals(targetDays, snapshot.promoAutoDeleteDays)
+            assertEquals(0, snapshot.otpAutoDeleteDays)
+        }
+
         assertEquals(listOf(1, 3, 7, 15, 30, 0), recordedOtpSelections)
-        composeTestRule.onNodeWithTag("promo_preset_7")
-            .performScrollTo()
-            .assertIsSelected()
+        assertEquals(listOf(15, 30, 0, 3), recordedPromoSelections)
         }
     }
 

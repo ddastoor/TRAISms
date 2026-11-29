@@ -348,7 +348,8 @@ fun SettingsScreen(
                 SettingsGroupCard(
                     icon = Icons.Outlined.AutoDelete,
                     title = "Promotional Auto-Delete",
-                    subtitle = "Strictly restricted to unarchived Promotional (-P) messages. Never touches Personal, Transactional, Service, OTP, Gov, Unknown, Other, or Archived."
+                    subtitle = "Strictly restricted to unarchived Promotional (-P) messages. Never touches Personal, Transactional, Service, OTP, Gov, Unknown, Other, or Archived.",
+                    modifier = Modifier.testTag("settings_promo_auto_delete_card")
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -360,6 +361,7 @@ fun SettingsScreen(
                                 onClick = {
                                     onUpdatePromoAutoDelete(days)
                                     scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
                                         snackbarHostState.showSnackbar(
                                             if (days == 0) "Promotional auto-delete disabled"
                                             else "Promotional SMS older than $label will auto-delete"
@@ -377,7 +379,8 @@ fun SettingsScreen(
                 SettingsGroupCard(
                     icon = Icons.Outlined.AutoDelete,
                     title = stringResource(R.string.settings_otp_auto_delete_title),
-                    subtitle = stringResource(R.string.settings_otp_auto_delete_subtitle)
+                    subtitle = stringResource(R.string.settings_otp_auto_delete_subtitle),
+                    modifier = Modifier.testTag("settings_otp_auto_delete_card")
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -389,6 +392,7 @@ fun SettingsScreen(
                                 onClick = {
                                     onUpdateOtpAutoDelete(days)
                                     scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
                                         snackbarHostState.showSnackbar(
                                             if (days == 0) "OTP auto-delete disabled"
                                             else "OTP SMS older than $label will auto-delete"
@@ -747,13 +751,14 @@ private fun SettingsGroupCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),

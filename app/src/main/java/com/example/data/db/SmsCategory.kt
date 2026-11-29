@@ -18,13 +18,13 @@ enum class SmsCategory(
         subtitle = "Saved contacts & personal rules"
     ),
     TRANSACTIONAL(
-        title = "Transactional",
+        title = "Txn",
         shortBadge = "Txn • -T",
         subtitle = "Banking, UPI, cards, billing & TRAI -T"
     ),
     SERVICE(
-        title = "Service",
-        shortBadge = "Service • -S",
+        title = "Svc",
+        shortBadge = "Svc • -S",
         subtitle = "Telecom, shipping, bookings & TRAI -S"
     ),
     OTP(
@@ -33,13 +33,13 @@ enum class SmsCategory(
         subtitle = "Verification codes & login PINs"
     ),
     PROMOTIONAL(
-        title = "Promotional",
+        title = "Promo",
         shortBadge = "Promo • -P",
         subtitle = "Offers, marketing & TRAI -P"
     ),
     GOVERNMENT(
-        title = "Government",
-        shortBadge = "Gov • -G",
+        title = "Govt",
+        shortBadge = "Govt • -G",
         subtitle = "Civic notices, alerts & TRAI -G"
     ),
     UNKNOWN(
@@ -48,8 +48,8 @@ enum class SmsCategory(
         subtitle = "Unsaved raw mobile numbers"
     ),
     OTHER(
-        title = "Other",
-        shortBadge = "Other",
+        title = "Othr",
+        shortBadge = "Othr",
         subtitle = "Uncategorized messages"
     );
 

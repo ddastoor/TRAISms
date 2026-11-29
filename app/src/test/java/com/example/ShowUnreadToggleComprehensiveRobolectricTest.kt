@@ -637,6 +637,10 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
                 composeTestRule.onAllNodesWithTag("thread_row_AX-ARCHIVED-S").assertCountEquals(0)
             }
 
+            waitForCondition {
+                !app.container.settingsStore.getSettingsSnapshot().isCategoryUnreadOnly(SmsCategory.SERVICE)
+            }
+
             // PERSONAL unread remains untouched by SERVICE markAllReadInCategory
             viewModel.selectCategory(SmsCategory.PERSONAL)
             waitForCondition {
@@ -858,7 +862,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
                         composeTestRule.onAllNodesWithTag("empty_unread_show_all_button").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("messages_empty_state").assertIsDisplayed()
-                composeTestRule.onNodeWithText("No unread Government messages").assertIsDisplayed()
+                composeTestRule.onNodeWithText("No unread Govt messages").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOn()
                 composeTestRule.onNodeWithTag("category_unread_state_badge", useUnmergedTree = true)
                     .onChild()
@@ -870,7 +874,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
                 viewModel.selectCategory(SmsCategory.OTHER)
                 composeTestRule.waitUntil(timeoutMillis = 5_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
-                    composeTestRule.onAllNodesWithText("No unread Other messages").fetchSemanticsNodes().isNotEmpty()
+                    composeTestRule.onAllNodesWithText("No unread Othr messages").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onAllNodesWithTag("empty_unread_show_all_button").assertCountEquals(0)
 

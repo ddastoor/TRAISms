@@ -575,7 +575,6 @@ fun TraiSmsPrimaryApp(
                         searchQuery = searchQuery,
                         leftSwipeAction = settings.leftSwipeAction,
                         rightSwipeAction = settings.rightSwipeAction,
-                        activeRegionBadge = activeRegionBadge,
                         syncProgress = syncProgress,
                         isDefaultSmsApp = isDefaultSmsApp,
                         showSetupBanner = !settings.onboardingDismissed,
@@ -607,10 +606,6 @@ fun TraiSmsPrimaryApp(
                         onDeleteAllInApp = viewModel::deleteAllMessagesInApp,
                         onTriggerDeviceSync = viewModel::refreshPermissionsAndSyncIfAuthorized,
                         onSeedDemoInbox = viewModel::seedDemoInbox,
-                        promoAutoDeleteDays = settings.promoAutoDeleteDays,
-                        otpAutoDeleteDays = settings.otpAutoDeleteDays,
-                        onUpdatePromoAutoDelete = viewModel::updatePromoAutoDeleteDays,
-                        onUpdateOtpAutoDelete = viewModel::updateOtpAutoDeleteDays,
                         showUnreadOnly = currentCategoryUnreadOnly,
                         onToggleCategoryUnreadOnly = viewModel::updateCategoryUnreadOnly,
                         onMarkAllReadInCurrentTab = viewModel::markAllReadInCategory

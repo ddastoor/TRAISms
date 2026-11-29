@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +36,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
@@ -57,8 +55,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -98,10 +96,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.CategoryUnreadCount
@@ -115,10 +117,21 @@ import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.ThreadRowItem
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.visualStyle
+import com.example.ui.theme.ComposeFabDarkBlueFg
+import com.example.ui.theme.ComposeFabLightBlueBg
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 
+internal fun formatInboxAppVersion(rawVersion: String): String =
+    rawVersion.trim().removePrefix("v").removePrefix("V").trim()
+
+internal fun formatInboxAppTitleText(appName: String, rawVersion: String): String {
+    val normalizedVersion = formatInboxAppVersion(rawVersion)
+    return if (normalizedVersion.isEmpty()) appName else "$appName ($normalizedVersion)"
+}
+
+@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessagesScreen(
@@ -129,7 +142,7 @@ fun MessagesScreen(
     searchQuery: String,
     leftSwipeAction: LeftSwipeAction,
     rightSwipeAction: LeftSwipeAction = LeftSwipeAction.ASSIGN_CATEGORY,
-    activeRegionBadge: String,
+    activeRegionBadge: String = "",
     syncProgress: SyncProgressState,
     isDefaultSmsApp: Boolean,
     showSetupBanner: Boolean,
@@ -155,7 +168,8 @@ fun MessagesScreen(
     onUpdateOtpAutoDelete: (Int) -> Unit = {},
     showUnreadOnly: Boolean = true,
     onToggleCategoryUnreadOnly: (SmsCategory, Boolean) -> Unit = { _, _ -> },
-    onMarkAllReadInCurrentTab: (SmsCategory, (Int) -> Unit) -> Unit = { _, onDone -> onDone(0) }
+    onMarkAllReadInCurrentTab: (SmsCategory, (Int) -> Unit) -> Unit = { _, onDone -> onDone(0) },
+    appVersion: String = BuildConfig.VERSION_NAME
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -273,33 +287,31 @@ fun MessagesScreen(
                         titleContentColor = MaterialTheme.colorScheme.onSurface
                     ),
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier
-                                    .weight(1f, fill = false)
-                                    .testTag("inbox_region_badge")
-                            ) {
-                                Text(
-                                    text = activeRegionBadge,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
+                        val appName = stringResource(R.string.app_name)
+                        val normalizedVersion = formatInboxAppVersion(appVersion)
+                        val versionColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                    append(appName)
+                                }
+                                if (normalizedVersion.isNotEmpty()) {
+                                    withStyle(
+                                        SpanStyle(
+                                            fontWeight = FontWeight.Normal,
+                                            color = versionColor
+                                        )
+                                    ) {
+                                        append(" ($normalizedVersion)")
+                                    }
+                                }
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("inbox_app_title")
+                        )
                     },
                     actions = {
                         IconButton(
@@ -522,14 +534,17 @@ fun MessagesScreen(
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            FloatingActionButton(
                 onClick = onOpenCompose,
-                icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                text = { Text(stringResource(R.string.compose_new_sms)) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                containerColor = ComposeFabLightBlueBg,
+                contentColor = ComposeFabDarkBlueFg,
                 modifier = Modifier.testTag("compose_sms_fab")
-            )
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = stringResource(R.string.compose_new_sms)
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -811,79 +826,6 @@ fun MessagesScreen(
                                     }
                                 }
                         )
-                    }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            if (
-                searchQuery.isBlank() &&
-                (selectedCategory == SmsCategory.OTP || selectedCategory == SmsCategory.PROMOTIONAL)
-            ) {
-                val autoDeletePresets = listOf(
-                    0 to "Off",
-                    1 to "1 Day",
-                    3 to "3 Days",
-                    7 to "7 Days",
-                    15 to "15 Days",
-                    30 to "30 Days"
-                )
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("inbox_auto_delete_bar")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AutoDelete,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (selectedCategory == SmsCategory.OTP) {
-                                stringResource(R.string.inbox_auto_delete_otp_label)
-                            } else {
-                                stringResource(R.string.inbox_auto_delete_promo_label)
-                            },
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        autoDeletePresets.forEach { (days, label) ->
-                            FilterChip(
-                                selected = (if (selectedCategory == SmsCategory.OTP) otpAutoDeleteDays else promoAutoDeleteDays) == days,
-                                onClick = {
-                                    if (selectedCategory == SmsCategory.OTP) {
-                                        onUpdateOtpAutoDelete(days)
-                                        showReplacingSnackbar(
-                                            if (days == 0) "OTP auto-delete disabled"
-                                            else "OTP SMS older than $label will auto-delete"
-                                        )
-                                    } else {
-                                        onUpdatePromoAutoDelete(days)
-                                        showReplacingSnackbar(
-                                            if (days == 0) "Promotional auto-delete disabled"
-                                            else "Promotional SMS older than $label will auto-delete"
-                                        )
-                                    }
-                                },
-                                label = { Text(label) },
-                                modifier = Modifier
-                                    .padding(end = 6.dp)
-                                    .testTag(
-                                        if (selectedCategory == SmsCategory.OTP) "inbox_otp_preset_$days"
-                                        else "inbox_promo_preset_$days"
-                                    )
-                            )
-                        }
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

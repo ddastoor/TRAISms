@@ -9,13 +9,13 @@
 
     <!-- Categories -->
     <string name="cat_personal">Personal</string>
-    <string name="cat_transactional">Transactional</string>
-    <string name="cat_service">Service</string>
+    <string name="cat_transactional">Txn</string>
+    <string name="cat_service">Svc</string>
     <string name="cat_otp">OTP</string>
-    <string name="cat_promotional">Promotional</string>
-    <string name="cat_government">Government</string>
+    <string name="cat_promotional">Promo</string>
+    <string name="cat_government">Govt</string>
     <string name="cat_unknown">Unknown</string>
-    <string name="cat_other">Other</string>
+    <string name="cat_other">Othr</string>
 
     <!-- Onboarding -->
     <string name="onboarding_badge">100% OFFLINE • ZERO NETWORK ACCESS</string>
@@ -48,8 +48,6 @@
     <string name="always_move_sender_rule">Always move existing and future SMS from %1$s to this tab</string>
     <string name="apply_category_button">Move Conversation</string>
     <string name="sync_progress_label">Encrypting &amp; categorizing SMS (%1$d imported)…</string>
-    <string name="inbox_auto_delete_otp_label">Auto-delete OTP:</string>
-    <string name="inbox_auto_delete_promo_label">Auto-delete Promo:</string>
 
     <!-- Thread & Compose -->
     <string name="reply_placeholder">Write an SMS message…</string>
