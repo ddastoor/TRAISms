@@ -72,6 +72,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -109,6 +110,7 @@ import com.example.ui.settings.SettingsScreen
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
 // Type-Safe Navigation Routes
@@ -508,6 +510,8 @@ fun TraiSmsPrimaryApp(
         if (!isSettingsReady) return@LaunchedEffect
         if (settings.appLockEnabled && !isSessionUnlocked) return@LaunchedEffect
         val action = pendingExternalAction ?: return@LaunchedEffect
+        // BoxWithConstraints composes NavHost during layout; wait until the graph is attached.
+        snapshotFlow { navBackStackEntry }.first { it != null }
         if (!action.openThreadKey.isNullOrBlank()) {
             navController.navigate(ThreadDetailRoute(action.openThreadKey)) {
                 launchSingleTop = true

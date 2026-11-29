@@ -1,4 +1,4 @@
-# TRAISms v1.0.14 — Compact Inbox Header, Shortened Category Tabs & Icon-Only Compose FAB
+# TRAISms v1.0.15 — Compact Inbox Header, Shortened Category Tabs & Icon-Only Compose FAB
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.14-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.15-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.14-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.15-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,15 +44,16 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.14
+## What's New in v1.0.15
 
 - **Decluttered Inbox Tabs & Settings-Only Auto-Delete Selectors:**
   - Removed the inline auto-delete OTP and Promotional selector bars (`inbox_auto_delete_bar`) from `MessagesScreen`, keeping both OTP (`otp_preset_*`) and Promotional (`promo_preset_*`) auto-delete controls exclusively in `SettingsScreen` (with clean snackbar replacement on preset changes).
 - **Compact Light-Blue Icon-Only New Message Button:**
   - Replaced the dark expanded `"New Message"` `ExtendedFloatingActionButton` in `MessagesScreen` with a compact icon-only `FloatingActionButton` (`compose_sms_fab`) keeping only the pencil icon (`Icons.Filled.Edit`, `contentDescription = "New Message"`) on a high-contrast light-blue container (`ComposeFabLightBlueBg` `#BFDBFE` + `ComposeFabDarkBlueFg` `#0B2545`).
-- **Shortened Category Tab Labels & Bold Versioned Top Title:**
+- **Shortened Category Tab Labels, Bold Versioned Top Title & Startup Navigation Hardening:**
   - Shortened category titles to **`Txn`** (Transactional), **`Svc`** (Service), **`Promo`** (Promotional), **`Govt`** (Government), and **`Othr`** (Other) across `SmsCategory` and `strings.xml`.
-  - Removed `"IN • Network (IN)"` (`inbox_region_badge`) from the main Messages top bar and updated `inbox_app_title` to render **`TRAISms`** in **bold** followed by the parenthesized app version (**`TRAISms (1.0.14)`**).
+  - Removed `"IN • Network (IN)"` (`inbox_region_badge`) from the main Messages top bar and updated `inbox_app_title` to render **`TRAISms`** in **bold** followed by the parenthesized app version (**`TRAISms (1.0.15)`**).
+  - Hardened `MainActivity` deep-link / `ACTION_SENDTO` startup navigation (`LaunchedEffect`) to wait until `navBackStackEntry` is attached so cold launches never invoke `navController.navigate(...)` before `NavHost` mounts its graph.
 - **Extensive UI & Edge-Case Verification:**
   - Added `InboxUiRefinementsRobolectricTest` and `test_inbox_ui_refinements_spec.py` alongside aligned existing suites.
 
