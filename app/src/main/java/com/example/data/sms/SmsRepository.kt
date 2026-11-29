@@ -488,33 +488,8 @@ class SmsRepository(
                     }
                 }
 
-                // Eventual contact-based upgrade for earlier UNSAVED_NUMBER -> UNKNOWN messages
-                val currentMessages = smsDao.getAllMessagesSnapshot()
-                val upgradedContacts = ArrayList<SmsMessageEntity>()
-                for (msg in currentMessages) {
-                    if (msg.isHiddenReaction) continue
-                    if (msg.category == SmsCategory.UNKNOWN &&
-                        msg.classificationSource == "UNSAVED_NUMBER" &&
-                        existingRules[msg.threadKey] == null
-                    ) {
-                        val resolved = contactCache.resolveContactName(msg.rawAddress)
-                        if (resolved != null) {
-                            upgradedContacts.add(
-                                msg.copy(
-                                    contactName = resolved,
-                                    category = SmsCategory.PERSONAL,
-                                    confidenceScore = 1.0f,
-                                    classificationSource = "SAVED_CONTACT"
-                                )
-                            )
-                        }
-                    }
-                }
-                if (upgradedContacts.isNotEmpty()) {
-                    for (chunk in upgradedContacts.chunked(500)) {
-                        smsDao.updateMessages(chunk)
-                    }
-                }
+                // Eventual contact-based upgrade & missing contactName backfill
+                refreshMissingContactNames()
 
                 if (!isPostInitialDeltaSync) {
                     settingsStore.updateSettings { current ->

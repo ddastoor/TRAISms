@@ -193,10 +193,7 @@ class MainViewModel(
         viewModelScope.launch {
             try {
                 if (forceContactRefresh && systemSmsHelper.hasContactsPermission()) {
-                    withContext(Dispatchers.IO) {
-                        contactCache.warmCache(forceRefresh = true)
-                        repository.refreshMissingContactNames()
-                    }
+                    repository.refreshMissingContactNames()
                 }
                 if (systemSmsHelper.hasReadSmsPermission()) {
                     _deviceSystemSmsCount.value = withContext(Dispatchers.IO) {
@@ -205,6 +202,9 @@ class MainViewModel(
                     repository.syncDeviceSmsInChunks()
                 } else {
                     _deviceSystemSmsCount.value = 0
+                    if (!forceContactRefresh && systemSmsHelper.hasContactsPermission()) {
+                        repository.refreshMissingContactNames()
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
