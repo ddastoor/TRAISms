@@ -28,6 +28,15 @@ val appVersionCode = providers.gradleProperty("versionCode").orNull
   ?: versionProps.getProperty("VERSION_CODE")?.trim()?.toIntOrNull()
   ?: 1
 
+val keystorePropsText = providers.fileContents(
+  rootProject.layout.projectDirectory.file("keystore.properties")
+).asText.orNull.orEmpty()
+val keystoreProps = Properties().apply {
+  if (keystorePropsText.isNotEmpty()) {
+    load(StringReader(keystorePropsText))
+  }
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -50,17 +59,42 @@ android {
   // and updating Android apps in AI Studio.
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      val keystorePath = providers.gradleProperty("releaseKeystorePath").orNull
+        ?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("KEYSTORE_PATH")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: keystoreProps.getProperty("storeFile")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: "${rootDir}/my-upload-key.jks"
+      storeFile = rootProject.file(keystorePath)
+      storePassword = providers.gradleProperty("releaseStorePassword").orNull
+        ?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("STORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("RELEASE_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+        ?: keystoreProps.getProperty("storePassword")?.takeIf { it.isNotEmpty() }
+      keyAlias = providers.gradleProperty("releaseKeyAlias").orNull
+        ?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("KEY_ALIAS")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("RELEASE_KEY_ALIAS")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: keystoreProps.getProperty("keyAlias")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: "upload"
+      keyPassword = providers.gradleProperty("releaseKeyPassword").orNull
+        ?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("KEY_PASSWORD")?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("RELEASE_KEY_PASSWORD")?.takeIf { it.isNotEmpty() }
+        ?: keystoreProps.getProperty("keyPassword")?.takeIf { it.isNotEmpty() }
+      enableV1Signing = true
+      enableV2Signing = true
+      enableV3Signing = true
+      enableV4Signing = false // V4 writes standalone .apk.idsig for ADB incremental only; sideloading uses v1/v2/v3.
     }
     create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
+      storeFile = rootProject.file("${rootDir}/debug.keystore")
       storePassword = "android"
       keyAlias = "androiddebugkey"
       keyPassword = "android"
+      enableV1Signing = true
+      enableV2Signing = true
+      enableV3Signing = true
+      enableV4Signing = false
     }
   }
 

@@ -2,7 +2,18 @@
 
 **Production-grade, security-hardened, 100% offline Android SMS organizer** built with Kotlin, Jetpack Compose, Material Design 3, SQLCipher, Google Tink, Jetpack DataStore, LiteRT, and WorkManager.
 
-> **Latest Release & APK Download (`v1.0.10`):** Visit the [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) page to download `TRAISms-v1.0.10-release.apk` (pattern: `TRAISms-v<version>-release.apk`) and `SHA256SUMS.txt`.
+> **Latest Release & APK Download (`v1.0.11`):** Visit the [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) page to download `TRAISms-v1.0.11-release.apk` (pattern: `TRAISms-v<version>-release.apk`) and `SHA256SUMS.txt`.
+>
+> **Permanent Release Signing Certificate SHA-256:**
+> - Hex: `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`
+> - Colon-formatted: `D2:8E:00:87:A0:A1:B0:8F:1E:5E:4C:E9:EB:39:F6:B8:89:44:68:C5:BA:21:CB:8B:DA:DC:1A:A0:2B:64:84:E6`
+>
+> **One-Time Migration from `<= v1.0.10` (Fixing `"App not installed"` / `"Something went wrong"`):** Earlier CI builds (`<= v1.0.10`) lacked persistent repository signing secrets and generated an ephemeral release certificate per run (`v1.0.9`: `a3ddbe39...`, `v1.0.10`: `e8bf038b...`), causing Android to reject in-place upgrades (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Note also that `-debug.apk` and `-release.apk` use separate signing certificates and cannot upgrade over one another. If you are currently on an older ephemeral-signed build (`<= v1.0.10`):
+> 1. Open TRAISms → **Backup & Restore** and export an encrypted `.trai` backup (remember your passphrase).
+> 2. Uninstall the old `<= v1.0.10` APK once.
+> 3. Install the permanent-signed `TRAISms-v<version>-release.apk` (and optionally verify its cert SHA-256 above).
+> 4. Set TRAISms as Default SMS App (following the Android 15/16 Restricted Settings steps below if prompted) and import your `.trai` backup in **Backup & Restore**.
+> All future `TRAISms-v*-release.apk` releases share this permanent certificate and upgrade directly in-place without uninstalling or data loss.
 >
 > **Android 15+ / Pixel Sideloading Note:** Android 15/16's *Enhanced Confirmation Mode* blocks sideloaded APKs from becoming the Default SMS App until you allow restricted settings. If Android denies the request:
 > 1. Tap **Open App Info** in TRAISms (or open **Settings → Apps → TRAISms**).

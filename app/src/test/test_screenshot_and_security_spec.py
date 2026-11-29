@@ -3,6 +3,7 @@ import hashlib
 import json
 import pathlib
 import re
+import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -673,6 +674,108 @@ class SecurityHardeningNonRegressionSpecTest(unittest.TestCase):
             "-keep class org.tensorflow.lite.** { *; }",
         ):
             self.assertIn(required_rule, proguard_rules)
+
+    def test_12_persistent_release_signing_and_upgrade_compatibility_contracts(self) -> None:
+        gradle_code = strip_kotlin_comments(read_text("app/build.gradle.kts"))
+        self.assertIn('applicationId = "com.traisms.app"', gradle_code)
+        self.assertEqual(len(re.findall(r"\benableV1Signing\s*=\s*true\b", gradle_code)), 2)
+        self.assertEqual(len(re.findall(r"\benableV2Signing\s*=\s*true\b", gradle_code)), 2)
+        self.assertEqual(len(re.findall(r"\benableV3Signing\s*=\s*true\b", gradle_code)), 2)
+        self.assertEqual(len(re.findall(r"\benableV4Signing\s*=\s*false\b", gradle_code)), 2)
+        for token in (
+            "keystore.properties",
+            "releaseKeystorePath",
+            "releaseStorePassword",
+            "releaseKeyAlias",
+            "releaseKeyPassword",
+            "RELEASE_KEYSTORE_PASSWORD",
+            "RELEASE_KEY_PASSWORD",
+        ):
+            self.assertIn(token, gradle_code)
+        self.assertNotIn("EPHEMERAL_PASS", gradle_code)
+
+        # Signing passwords must never be placed in .env* (secrets-gradle-plugin embeds .env into BuildConfig)
+        for env_file in REPO_ROOT.glob(".env*"):
+            if env_file.is_file():
+                env_text = env_file.read_text(encoding="utf-8")
+                for forbidden in (
+                    "STORE_PASSWORD",
+                    "KEY_PASSWORD",
+                    "RELEASE_KEYSTORE_PASSWORD",
+                    "RELEASE_KEY_PASSWORD",
+                    "RELEASE_KEYSTORE_BASE64",
+                ):
+                    self.assertNotIn(
+                        forbidden,
+                        env_text,
+                        f"{env_file.name} must never contain {forbidden} (secrets-gradle-plugin leaks .env into BuildConfig)",
+                    )
+
+        gitignore_text = read_text(".gitignore")
+        for ignored in ("debug.keystore", "my-upload-key.jks", "*.jks", "*.keystore", "keystore.properties"):
+            self.assertIn(ignored, gitignore_text)
+
+        if (REPO_ROOT / ".git").exists():
+            tracked = subprocess.run(
+                ["git", "ls-files"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.splitlines()
+            for tracked_path in tracked:
+                self.assertFalse(
+                    tracked_path.endswith((".jks", ".keystore")) or tracked_path == "keystore.properties",
+                    f"Keystore or signing credential file must never be tracked in git: {tracked_path}",
+                )
+
+        workflow_text = read_text(".github/workflows/release-apk.yml")
+        self.assertNotIn("EPHEMERAL_PASS", workflow_text)
+        joined_workflow_lines = re.sub(r"\\\n[ \t]*", " ", workflow_text)
+        self.assertIsNone(
+            re.search(r"keytool\s+-genkeypair\b[^\n]*my-upload-key\.jks", joined_workflow_lines),
+            "release-apk.yml must never generate an ephemeral release keystore",
+        )
+        for required_secret_ref in (
+            "secrets.RELEASE_KEYSTORE_BASE64",
+            "secrets.RELEASE_KEYSTORE_PASSWORD",
+            "secrets.RELEASE_KEY_PASSWORD",
+            "secrets.STORE_PASSWORD",
+            "secrets.KEY_PASSWORD",
+            "apksigner",
+            "Verified using v2 scheme (APK Signature Scheme v2): true",
+            "Verified using v3 scheme (APK Signature Scheme v3): true",
+            "Number of signers: 1",
+            "certificate SHA-256 digest:",
+        ):
+            self.assertIn(required_secret_ref, workflow_text)
+
+        pin_match = re.search(r"PINNED_RELEASE_CERT_SHA256:\s*'([0-9a-f]{64})'", workflow_text)
+        self.assertIsNotNone(pin_match, "PINNED_RELEASE_CERT_SHA256 must be a 64-hex lowercase digest")
+        pinned_sha256 = pin_match.group(1)
+        self.assertIn(pinned_sha256, read_text("README.md"))
+        self.assertIn(pinned_sha256, read_text("RELEASE_NOTES.md"))
+
+        manifest_root = ET.parse(MAIN_DIR / "AndroidManifest.xml").getroot()
+        self.assertIsNone(manifest_root.attrib.get(f"{ANDROID_NS}sharedUserId"))
+        self.assertEqual(manifest_root.findall("permission"), [])
+        app_elem = manifest_root.find("application")
+        self.assertIsNotNone(app_elem)
+        file_provider = next(
+            (p for p in app_elem.findall("provider") if p.attrib.get(f"{ANDROID_NS}name") == "androidx.core.content.FileProvider"),
+            None,
+        )
+        self.assertIsNotNone(file_provider)
+        self.assertEqual(
+            file_provider.attrib.get(f"{ANDROID_NS}authorities"),
+            "${applicationId}.mmsfileprovider",
+        )
+
+        version_props = read_text("version.properties")
+        self.assertRegex(version_props, r"(?m)^VERSION_NAME=\d+\.\d+\.\d+")
+        code_match = re.search(r"(?m)^VERSION_CODE=(\d+)\s*$", version_props)
+        self.assertIsNotNone(code_match)
+        self.assertGreaterEqual(int(code_match.group(1)), 11)
 
 
 if __name__ == "__main__":

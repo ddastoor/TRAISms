@@ -1,4 +1,4 @@
-# TRAISms v1.0.10 — RCS for Business (RBM) Rich Cards, Carousel UI & MMS Visibility Fixes
+# TRAISms v1.0.11 — Permanent Release Signing Key & Seamless In-Place APK Upgrades
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,14 +8,27 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.10-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.11-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.10-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.11-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
+
+### Release Signing Certificate & Upgrading from `<= v1.0.10`
+
+- **Permanent Release Signing Certificate SHA-256:**
+  - `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`
+  - `D2:8E:00:87:A0:A1:B0:8F:1E:5E:4C:E9:EB:39:F6:B8:89:44:68:C5:BA:21:CB:8B:DA:DC:1A:A0:2B:64:84:E6`
+- **Why earlier builds (`<= v1.0.10`) showed `"App not installed"` / `"Something went wrong"`:** Earlier CI runs lacked persistent signing secrets and generated an ephemeral signing certificate on every build (`v1.0.9`: `a3ddbe39...`, `v1.0.10`: `e8bf038b...`), triggering Android `INSTALL_FAILED_UPDATE_INCOMPATIBLE` rejections on update. Separately, `-debug.apk` and `-release.apk` use different signing certificates and cannot be installed over one another.
+- **One-Time Migration (only if upgrading off an older `<= v1.0.10` build):**
+  1. Open TRAISms → **Backup & Restore** and export an encrypted `.trai` backup (remembering your passphrase).
+  2. Uninstall the old ephemeral-signed `<= v1.0.10` build once.
+  3. Install the permanent-signed `TRAISms-v<version>-release.apk` (verify the cert SHA-256 above if desired).
+  4. Set TRAISms as Default SMS App (following Android 15/16 Restricted Settings instructions below if prompted) and import your `.trai` backup under **Backup & Restore**.
+  5. All subsequent `TRAISms-v*-release.apk` releases share the permanent signing certificate above and upgrade directly in-place without uninstalling or losing data.
 
 ### Installing on Android 15 / 16 (Google Pixel & Sideloaded APKs)
 
@@ -31,19 +44,18 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.10
+## What's New in v1.0.11
 
-- **RCS for Business (RBM) & Bridged MMS Ingestion Fixes:**
-  - Hardened `SystemSmsHelper` `content://mms` queries with column/sort-order fallback (no `m_type` allowlist filtering), treated non-outgoing `msg_box` values (`!= SENT/DRAFTS/OUTBOX/FAILED`) as incoming, added `date_sent` fallback and UTF-8 `sub_cs = 106` subject decoding, and added multi-tier `thread_id` sender resolution (`content://mms-sms/conversations?simple=true`, `canonical-addresses`, sibling `content://sms`, and RBM metadata) when `addr` `type = 137` (`FROM`) is missing or `"insert-address-token"`.
-  - Normalized `rbm:` / `bot:` schemes cleanly in `PhoneAndSenderNormalizer`.
-- **100% Offline RBM Rich-Card Carousels & GSMA FT-HTTP Parsing:**
-  - Added `@Serializable` models (`RbmSuggestionAction`, `RbmRichCard`, `ParsedRbmPayload`), `GsmaFtHttpInfo`, and 100%-offline parsers (`parseRbmPayload`, `parseGsmaFtHttpXml`, `stripHtmlOffline`) in `RcsInteropCodec` plus `Part.TEXT` / `Part.CHARSET` extraction in `SystemSmsHelper` and `SmsRepository`.
-  - Enabled automatic re-sync/healing of incomplete `systemMmsId` rows (`SmsDao.getIncompleteSystemMmsRows`) and `systemMmsId IS NULL` sync dedup (`existsDuplicateForSync`) so out-of-order or same-second MMS rows are never dropped or locked out.
-- **Inbox Discoverability, Promotional Classification, Live Sync & Carousel UI:**
-  - Added campaign promo signals in `EmbeddedKotlinSmsModel` so Black Friday / Order Now RBM messages categorize as `PROMOTIONAL`.
-  - Added an inline **Show read threads** footer (`show_read_threads_footer_button`) in `MessagesScreen` when read threads (such as already-read RBM business chats) are hidden under **Show unread**, rendered `"This is an RCS for Business chat."` and horizontal `RbmRichCardCarousel` UI in `ThreadDetailScreen` / `MmsUiComponents`, added a lifecycle-bound `Telephony.MmsSms.CONTENT_URI` `ContentObserver` in `MainActivity`, and added the offline `rbm_burger_king_carousel` simulator scenario plus Robolectric and Python specification tests.
+- **Permanent Release Signing Key & In-Place APK Upgrade Compatibility:**
+  - Replaced ephemeral CI-generated release keypairs with one permanent 4096-bit RSA PKCS12 release signing key backed by encrypted GitHub Actions secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`) and persistent `DEBUG_KEYSTORE_BASE64`.
+  - Updated [`.github/workflows/release-apk.yml`](.github/workflows/release-apk.yml) to fail hard if release signing secrets are absent and pin `apksigner verify --verbose --print-certs` against the permanent release certificate SHA-256 (`d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`).
+  - Configured explicit v1/v2/v3 signing schemes and externalized `keystore.properties` / CI credential resolution in `app/build.gradle.kts`, expanded `.gitignore` keystore protections, and added automated upgrade-compatibility and migration tests (`test_apk_upgrade_compatibility_spec.py` and `ApkUpgradeAndMigrationRobolectricTest`).
 
-### Previous Highlights (v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+### Previous Highlights (v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **RCS for Business (RBM) Rich Cards, Carousel UI & MMS Visibility Fixes (`v1.0.10`):**
+  - Hardened `SystemSmsHelper` `content://mms` queries with column/sort-order fallback (no `m_type` allowlist filtering), treated non-outgoing `msg_box` values (`!= SENT/DRAFTS/OUTBOX/FAILED`) as incoming, added `date_sent` fallback and UTF-8 `sub_cs = 106` subject decoding, added multi-tier `thread_id` sender resolution (`content://mms-sms/conversations?simple=true`, `canonical-addresses`, sibling `content://sms`, RBM metadata), and normalized `rbm:` / `bot:` handles.
+  - Added `@Serializable` RBM models and 100%-offline JSON/FT-HTTP/HTML parsers (`parseRbmPayload`, `parseGsmaFtHttpXml`, `stripHtmlOffline`) in `RcsInteropCodec`, automatic re-sync/healing of incomplete `systemMmsId` rows (`SmsDao.getIncompleteSystemMmsRows`), campaign `PROMOTIONAL` signals, inline `show_read_threads_footer_button` in `MessagesScreen`, horizontal `RbmRichCardCarousel` UI and `"This is an RCS for Business chat."` banner in `ThreadDetailScreen`, lifecycle-bound `Telephony.MmsSms.CONTENT_URI` `ContentObserver` in `MainActivity`, and the `rbm_burger_king_carousel` offline simulator scenario.
 
 - **Comprehensive Bug-Hunt Hardening, TRAI/RCS/MMS Simulators & Action Fixes (`v1.0.9`):**
   - Hardened `MmsPduCodec` binary MMS PDU, UTF-16, RFC 2047, and SMIL handling alongside `MmsWapPushReceiver` offline-mode invariants; fixed `_` TRAI suffix parsing, mixed separators, `127xxx`, and unsaved-phone OTP categorization across `PhoneAndSenderNormalizer`, `OtpDetector`, and `SmsCategorizationPipeline`.

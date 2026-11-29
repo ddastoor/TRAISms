@@ -17,6 +17,13 @@ local.properties
 .env
 debug.keystore
 my-upload-key.jks
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.der
+keystore.properties
 /release-dist
 .workflow
 __pycache__/

@@ -25,6 +25,9 @@ concurrency:
   group: release-apk-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  PINNED_RELEASE_CERT_SHA256: 'd28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6'
+
 jobs:
   build-and-release:
     name: Build Signed APK & Publish GitHub Release
@@ -102,11 +105,33 @@ jobs:
       - name: Prepare Signing Keystores
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          LEGACY_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          LEGACY_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          VAR_RELEASE_CERT_SHA256: ${{ vars.RELEASE_SIGNING_CERT_SHA256 }}
         run: |
-          # Generate debug.keystore expected by debugConfig
-          if [ ! -f "debug.keystore" ]; then
+          EXPECTED_RELEASE_CERT_SHA256="$(echo "${PINNED_RELEASE_CERT_SHA256}" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [[ -n "$VAR_RELEASE_CERT_SHA256" ]]; then
+            NORMALIZED_VAR_SHA256="$(echo "${VAR_RELEASE_CERT_SHA256}" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            if [[ "$NORMALIZED_VAR_SHA256" != "$EXPECTED_RELEASE_CERT_SHA256" ]]; then
+              echo "::error::vars.RELEASE_SIGNING_CERT_SHA256 (${NORMALIZED_VAR_SHA256}) does not match PINNED_RELEASE_CERT_SHA256 (${EXPECTED_RELEASE_CERT_SHA256})."
+              exit 1
+            fi
+          fi
+          echo "EXPECTED_RELEASE_CERT_SHA256=${EXPECTED_RELEASE_CERT_SHA256}" >> "$GITHUB_ENV"
+
+          # Persistent debug keystore for consistent debug upgrades
+          if [[ -n "$DEBUG_KEYSTORE_BASE64" ]]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
+            chmod 600 debug.keystore
+          elif [[ "${GITHUB_REPOSITORY}" == "ddastoor/TRAISms" ]] || [[ "${GITHUB_REF}" == refs/tags/v* ]] || [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "::error::Missing DEBUG_KEYSTORE_BASE64 secret. Configure DEBUG_KEYSTORE_BASE64 in repository secrets."
+            exit 1
+          else
+            echo "::warning::DEBUG_KEYSTORE_BASE64 unset on external fork; generating local debug.keystore."
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -116,30 +141,38 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            chmod 600 debug.keystore
           fi
 
-          # Use repository release keystore secret if configured; otherwise generate a self-signed release key
-          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
-            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
-            echo "KEYSTORE_PATH=${GITHUB_WORKSPACE}/my-upload-key.jks" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
-          else
-            EPHEMERAL_PASS="$(openssl rand -hex 24)"
-            keytool -genkeypair -v \
-              -keystore my-upload-key.jks \
-              -storepass "$EPHEMERAL_PASS" \
-              -alias upload \
-              -keypass "$EPHEMERAL_PASS" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=TRAISms Release,O=TRAISms,C=US"
-            echo "::add-mask::${EPHEMERAL_PASS}"
-            echo "KEYSTORE_PATH=${GITHUB_WORKSPACE}/my-upload-key.jks" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=${EPHEMERAL_PASS}" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=${EPHEMERAL_PASS}" >> "$GITHUB_ENV"
+          # Mandatory persistent release keystore (never generate ephemeral release keys)
+          SECRET_STORE_PASSWORD="${RELEASE_KEYSTORE_PASSWORD:-$LEGACY_STORE_PASSWORD}"
+          SECRET_KEY_PASSWORD="${RELEASE_KEY_PASSWORD:-$LEGACY_KEY_PASSWORD}"
+          SECRET_KEY_ALIAS="${RELEASE_KEY_ALIAS:-upload}"
+
+          if [[ -z "$RELEASE_KEYSTORE_BASE64" || -z "$SECRET_STORE_PASSWORD" || -z "$SECRET_KEY_PASSWORD" ]]; then
+            echo "::error::Missing required release signing secrets (RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_PASSWORD). Refusing to generate an ephemeral release keystore."
+            exit 1
           fi
+
+          echo "::add-mask::${SECRET_STORE_PASSWORD}"
+          echo "::add-mask::${SECRET_KEY_PASSWORD}"
+
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+          chmod 600 my-upload-key.jks
+
+          KEYSTORE_CERT_SHA256="$(
+            keytool -list -v -keystore my-upload-key.jks -alias "$SECRET_KEY_ALIAS" -storepass "$SECRET_STORE_PASSWORD" \
+              | awk -F'SHA256:' '/SHA256:/ {gsub(/[[:space:]:]/, "", $2); print tolower($2); exit}'
+          )"
+          if [[ "$KEYSTORE_CERT_SHA256" != "$EXPECTED_RELEASE_CERT_SHA256" ]]; then
+            echo "::error::Decoded release keystore certificate SHA-256 (${KEYSTORE_CERT_SHA256}) does not match expected (${EXPECTED_RELEASE_CERT_SHA256})."
+            exit 1
+          fi
+
+          echo "KEYSTORE_PATH=${GITHUB_WORKSPACE}/my-upload-key.jks" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=${SECRET_KEY_ALIAS}" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
 
       - name: Run Unit & Robolectric Verification Suite
         run: >-
@@ -153,7 +186,7 @@ jobs:
           -PversionName="${{ steps.version.outputs.version_name }}"
           -PversionCode="${{ steps.version.outputs.version_code }}"
 
-      - name: Verify APK Version, Package ID & Zero Network Permissions
+      - name: Verify APK Version, Package ID, Signing Certificate & Zero Network Permissions
         env:
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
@@ -164,7 +197,19 @@ jobs:
             exit 1
           fi
 
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "ERROR: apksigner not found under ${ANDROID_HOME}/build-tools"
+            exit 1
+          fi
+
+          if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 11 )); then
+            echo "ERROR: versionCode must be a positive integer >= 11 (got '${VERSION_CODE}')"
+            exit 1
+          fi
+
           RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
           BADGING="$("$AAPT2" dump badging "$RELEASE_APK")"
           echo "$BADGING" | head -n 5
 
@@ -182,7 +227,28 @@ jobs:
             echo "ERROR: ACCESS_NETWORK_STATE permission detected in release APK!"
             exit 1
           fi
-          echo "Verified release APK v${VERSION_NAME} (code ${VERSION_CODE}), package com.traisms.app, and zero network permissions."
+
+          RELEASE_SIG="$("$APKSIGNER" verify --verbose --print-certs "$RELEASE_APK")"
+          echo "$RELEASE_SIG"
+          echo "$RELEASE_SIG" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" || { echo "ERROR: Release APK v2 signing not verified"; exit 1; }
+          echo "$RELEASE_SIG" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" || { echo "ERROR: Release APK v3 signing not verified"; exit 1; }
+          echo "$RELEASE_SIG" | grep -q "Number of signers: 1" || { echo "ERROR: Expected exactly 1 release signer"; exit 1; }
+
+          ACTUAL_RELEASE_SHA256="$(
+            echo "$RELEASE_SIG" \
+              | awk -F'certificate SHA-256 digest:' '/certificate SHA-256 digest:/ {gsub(/[[:space:]:]/, "", $2); print tolower($2); exit}'
+          )"
+          if [[ -z "$ACTUAL_RELEASE_SHA256" || "$ACTUAL_RELEASE_SHA256" != "$EXPECTED_RELEASE_CERT_SHA256" ]]; then
+            echo "::error::Release APK signing certificate SHA-256 (${ACTUAL_RELEASE_SHA256}) does not match expected (${EXPECTED_RELEASE_CERT_SHA256})."
+            exit 1
+          fi
+
+          DEBUG_SIG="$("$APKSIGNER" verify --verbose --print-certs "$DEBUG_APK")"
+          echo "$DEBUG_SIG"
+          echo "$DEBUG_SIG" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" || { echo "ERROR: Debug APK v2 signing not verified"; exit 1; }
+          echo "$DEBUG_SIG" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" || { echo "ERROR: Debug APK v3 signing not verified"; exit 1; }
+
+          echo "Verified release APK v${VERSION_NAME} (code ${VERSION_CODE}), package com.traisms.app, cert SHA-256 ${ACTUAL_RELEASE_SHA256}, v2/v3 schemes, and zero network permissions."
 
       - name: Stage Versioned Release Artifacts & SHA-256 Checksums
         env:
@@ -228,6 +294,7 @@ jobs:
             echo "| **Release Tag** | \`${TAG_NAME}\` |"
             echo "| **App Version** | \`${VERSION_NAME}\` (\`versionCode ${VERSION_CODE}\`) |"
             echo "| **Package ID** | \`com.traisms.app\` |"
+            echo "| **Release Cert SHA-256** | \`${EXPECTED_RELEASE_CERT_SHA256}\` |"
             echo "| **Commit** | \`${GITHUB_SHA}\` |"
             echo "| **Release APK** | \`TRAISms-v${VERSION_NAME}-release.apk\` |"
             echo "| **Debug APK** | \`TRAISms-v${VERSION_NAME}-debug.apk\` |"
