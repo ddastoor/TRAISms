@@ -798,6 +798,24 @@ class UiLayoutAndPolishContractsSpecTest(unittest.TestCase):
                 f"Unexpected FLAG_SECURE set/add in {kt_path}",
             )
 
+    def test_unread_toggle_drag_visual_clarity_and_sync_guard_contracts(self) -> None:
+        messages_code = strip_kotlin_comments(
+            read_text("app/src/main/java/com/example/ui/messages/MessagesScreen.kt")
+        )
+        vm_code = strip_kotlin_comments(
+            read_text("app/src/main/java/com/example/ui/MainViewModel.kt")
+        )
+        repo_code = strip_kotlin_comments(
+            read_text("app/src/main/java/com/example/data/sms/SmsRepository.kt")
+        )
+
+        self.assertIn("Role.Switch", messages_code)
+        self.assertIn("thumbContent", messages_code)
+        self.assertIn('testTag("category_unread_state_badge")', messages_code)
+        self.assertIn("displayedThreads", messages_code)
+        self.assertIn("SharingStarted.Eagerly", vm_code)
+        self.assertIn("if (!isPostInitialDeltaSync)", repo_code)
+
 
 if __name__ == "__main__":
     unittest.main()

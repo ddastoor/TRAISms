@@ -57,6 +57,8 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -349,10 +351,12 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 assertHorizontallyOrdered("banner_set_default_sms_button", "banner_privacy_guide_button")
                 assertWithinViewport("banner_privacy_guide_button", w, h)
 
-                // Show unread bar: summary never touches or overlaps Switch; zero inline mark-all-read button
+                // Show unread bar: summary & ON/OFF badge never touch or overlap Switch; zero inline mark-all-read button
                 assertWithinViewport("category_unread_filter_bar", w, h)
+                assertWithinViewport("category_unread_state_badge", w, h, useUnmergedTree = true)
                 assertWithinViewport("category_unread_filter_summary", w, h, useUnmergedTree = true)
                 assertWithinViewport("category_unread_only_switch", w, h)
+                assertHorizontallyOrdered("category_unread_state_badge", "category_unread_only_switch", useUnmergedTree = true)
                 assertHorizontallyOrdered("category_unread_filter_summary", "category_unread_only_switch", useUnmergedTree = true)
                 assertVerticallyOrdered("inline_default_sms_banner", "category_unread_filter_bar")
                 composeTestRule.onAllNodesWithTag("category_mark_all_read_button").assertCountEquals(0)
@@ -1437,6 +1441,503 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 flushMainLooperAndSnapshots()
                 runCatching { ShadowDialog.getLatestDialog()?.dismiss() }
             }
+        }
+    }
+
+    @Test
+    fun `Show unread Switch supports tap and horizontal thumb swipe without double-toggle in SERVICE screenshot scenario`(): Unit {
+        val serviceThreads = listOf(
+            ThreadSummary(
+                latestMessageId = 501L,
+                threadKey = "JX-HDFCBK-S",
+                rawAddress = "JX-HDFCBK-S",
+                contactName = null,
+                latestBody = "Your HDFC Bank Card statement is ready.",
+                latestTimestampMillis = 1_700_900_060_000L,
+                category = SmsCategory.SERVICE,
+                extractedOtp = null,
+                isArchived = false,
+                unreadCount = 1,
+                messageCount = 1,
+                classificationSource = "TRAI_SERVICE"
+            ),
+            ThreadSummary(
+                latestMessageId = 502L,
+                threadKey = "AD-AXISBK-S",
+                rawAddress = "AD-AXISBK-S",
+                contactName = null,
+                latestBody = "Axis Bank alert: reward points updated.",
+                latestTimestampMillis = 1_700_900_050_000L,
+                category = SmsCategory.SERVICE,
+                extractedOtp = null,
+                isArchived = false,
+                unreadCount = 3,
+                messageCount = 5,
+                classificationSource = "TRAI_SERVICE"
+            ),
+            ThreadSummary(
+                latestMessageId = 503L,
+                threadKey = "VM-IRCTC-S",
+                rawAddress = "VM-IRCTC-S",
+                contactName = null,
+                latestBody = "PNR update: Coach B2 berth confirmed.",
+                latestTimestampMillis = 1_700_900_040_000L,
+                category = SmsCategory.SERVICE,
+                extractedOtp = null,
+                isArchived = false,
+                unreadCount = 7,
+                messageCount = 9,
+                classificationSource = "TRAI_SERVICE"
+            ),
+            ThreadSummary(
+                latestMessageId = 504L,
+                threadKey = "JM-JIOINF-S",
+                rawAddress = "JM-JIOINF-S",
+                contactName = null,
+                latestBody = "JioFiber billing invoice generated.",
+                latestTimestampMillis = 1_700_900_030_000L,
+                category = SmsCategory.SERVICE,
+                extractedOtp = null,
+                isArchived = false,
+                unreadCount = 0,
+                messageCount = 5,
+                classificationSource = "TRAI_SERVICE"
+            ),
+            ThreadSummary(
+                latestMessageId = 505L,
+                threadKey = "JK-AXISBK-S",
+                rawAddress = "JK-AXISBK-S",
+                contactName = null,
+                latestBody = "Axis Bank e-statement delivered.",
+                latestTimestampMillis = 1_700_900_020_000L,
+                category = SmsCategory.SERVICE,
+                extractedOtp = null,
+                isArchived = false,
+                unreadCount = 0,
+                messageCount = 5,
+                classificationSource = "TRAI_SERVICE"
+            ),
+            ThreadSummary(
+                latestMessageId = 506L,
+                threadKey = "VM-AXISBK-S",
+                rawAddress = "VM-AXISBK-S",
+                contactName = null,
+                latestBody = "Axis Bank standing instruction reminder.",
+                latestTimestampMillis = 1_700_900_010_000L,
+                category = SmsCategory.SERVICE,
+                extractedOtp = null,
+                isArchived = false,
+                unreadCount = 0,
+                messageCount = 5,
+                classificationSource = "TRAI_SERVICE"
+            )
+        )
+        val counts = mapOf(
+            SmsCategory.SERVICE to CategoryUnreadCount(
+                category = SmsCategory.SERVICE,
+                unreadCount = 11,
+                totalCount = 30
+            )
+        )
+
+        withHostActivity { host ->
+            var showUnread by mutableStateOf(false)
+            var toggleCount = 0
+
+            host.setContent {
+                TraiSmsTheme {
+                    Box(modifier = Modifier.size(width = 411.dp, height = 914.dp)) {
+                        MessagesScreen(
+                            selectedCategory = SmsCategory.SERVICE,
+                            threads = if (showUnread) serviceThreads.filter { it.unreadCount > 0 } else serviceThreads,
+                            categoryCounts = counts,
+                            totalMessageCount = 30,
+                            searchQuery = "",
+                            leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                            activeRegionBadge = "IN • Network (IN)",
+                            syncProgress = SyncProgressState(),
+                            isDefaultSmsApp = true,
+                            showSetupBanner = false,
+                            showEmulatorDemoBanner = false,
+                            systemSmsHelper = systemSmsHelper,
+                            onSelectCategory = {},
+                            onSearchQueryChange = {},
+                            onOpenThread = {},
+                            onOpenCompose = {},
+                            onOpenOnboardingGuide = {},
+                            onDismissSetupBanner = {},
+                            onArchiveThread = { _, _ -> },
+                            onDeleteThread = {},
+                            onAssignSenderCategory = { _, _, _, _ -> },
+                            onDeleteAllInCurrentTab = { _, _ -> },
+                            onRequestCountInCurrentTab = { 0 },
+                            onDeleteAllInApp = {},
+                            onTriggerDeviceSync = {},
+                            onSeedDemoInbox = {},
+                            showUnreadOnly = showUnread,
+                            onToggleCategoryUnreadOnly = { _, enabled ->
+                                toggleCount += 1
+                                showUnread = enabled
+                            }
+                        )
+                    }
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            // Initial OFF state: All (30), OFF badge, Switch OFF, read threads visible
+            composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOff()
+            composeTestRule.onNodeWithTag("category_unread_state_badge", useUnmergedTree = true)
+                .assertIsDisplayed()
+                .onChild()
+                .assertTextContains("OFF")
+            composeTestRule.onNodeWithTag("category_unread_filter_summary", useUnmergedTree = true)
+                .assertTextContains("All (30)")
+            composeTestRule.onNodeWithTag("thread_row_JX-HDFCBK-S").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("thread_row_JM-JIOINF-S").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("thread_row_JK-AXISBK-S").assertIsDisplayed()
+
+            // 1. Tap Switch -> ON (single toggle, hides read threads)
+            composeTestRule.onNodeWithTag("category_unread_only_switch").performClick()
+            composeTestRule.waitForIdle()
+            assertEquals(1, toggleCount)
+            composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOn()
+            composeTestRule.onNodeWithTag("category_unread_state_badge", useUnmergedTree = true)
+                .onChild()
+                .assertTextContains("ON")
+            composeTestRule.onNodeWithTag("category_unread_filter_summary", useUnmergedTree = true)
+                .assertTextContains("Unread only (11)")
+            composeTestRule.onNodeWithTag("thread_row_JX-HDFCBK-S").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("thread_row_AD-AXISBK-S").assertIsDisplayed()
+            composeTestRule.onAllNodesWithTag("thread_row_JM-JIOINF-S").assertCountEquals(0)
+            composeTestRule.onAllNodesWithTag("thread_row_JK-AXISBK-S").assertCountEquals(0)
+            composeTestRule.onAllNodesWithTag("thread_row_VM-AXISBK-S").assertCountEquals(0)
+
+            // 2. Horizontal swipe left on Switch thumb -> OFF (single toggle, reveals read threads)
+            composeTestRule.onNodeWithTag("category_unread_only_switch").performTouchInput { swipeLeft() }
+            composeTestRule.waitForIdle()
+            assertEquals("Swipe left must fire exactly one toggle", 2, toggleCount)
+            composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOff()
+            composeTestRule.onNodeWithTag("category_unread_state_badge", useUnmergedTree = true)
+                .onChild()
+                .assertTextContains("OFF")
+            composeTestRule.onNodeWithTag("category_unread_filter_summary", useUnmergedTree = true)
+                .assertTextContains("All (30)")
+            composeTestRule.onNodeWithTag("thread_row_JM-JIOINF-S").assertIsDisplayed()
+
+            // 3. Horizontal swipe right on Switch thumb -> ON (single toggle, hides read threads)
+            composeTestRule.onNodeWithTag("category_unread_only_switch").performTouchInput { swipeRight() }
+            composeTestRule.waitForIdle()
+            assertEquals("Swipe right must fire exactly one toggle", 3, toggleCount)
+            composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOn()
+            composeTestRule.onNodeWithTag("category_unread_state_badge", useUnmergedTree = true)
+                .onChild()
+                .assertTextContains("ON")
+            composeTestRule.onAllNodesWithTag("thread_row_JM-JIOINF-S").assertCountEquals(0)
+
+            // 4. Second right-swipe while already ON is idempotent (zero extra toggle callbacks)
+            composeTestRule.onNodeWithTag("category_unread_only_switch").performTouchInput { swipeRight() }
+            composeTestRule.waitForIdle()
+            assertEquals("Idempotent right-swipe must not re-toggle", 3, toggleCount)
+            composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOn()
+        }
+    }
+
+    @Test
+    fun `MessagesScreen defensively filters stale read or mismatched-category emissions and renders footer button only when hidden read messages exist`(): Unit {
+        val unreadMultiMsgService = ThreadSummary(
+            latestMessageId = 601L,
+            threadKey = "AD-AXISBK-S",
+            rawAddress = "AD-AXISBK-S",
+            contactName = null,
+            latestBody = "Axis Bank alert: reward points updated.",
+            latestTimestampMillis = 1_700_910_050_000L,
+            category = SmsCategory.SERVICE,
+            extractedOtp = null,
+            isArchived = false,
+            unreadCount = 3,
+            messageCount = 5,
+            classificationSource = "TRAI_SERVICE"
+        )
+        val staleReadService = ThreadSummary(
+            latestMessageId = 602L,
+            threadKey = "JM-JIOINF-S",
+            rawAddress = "JM-JIOINF-S",
+            contactName = null,
+            latestBody = "Stale read service row",
+            latestTimestampMillis = 1_700_910_030_000L,
+            category = SmsCategory.SERVICE,
+            extractedOtp = null,
+            isArchived = false,
+            unreadCount = 0,
+            messageCount = 3,
+            classificationSource = "TRAI_SERVICE"
+        )
+        val staleWrongCategoryUnread = ThreadSummary(
+            latestMessageId = 603L,
+            threadKey = "+919811112222",
+            rawAddress = "+919811112222",
+            contactName = "Alice",
+            latestBody = "Stale personal unread row",
+            latestTimestampMillis = 1_700_910_040_000L,
+            category = SmsCategory.PERSONAL,
+            extractedOtp = null,
+            isArchived = false,
+            unreadCount = 1,
+            messageCount = 1,
+            classificationSource = "SAVED_CONTACT"
+        )
+
+        withHostActivity { host ->
+            var showUnread by mutableStateOf(true)
+            var totalInService by mutableIntStateOf(5)
+
+            host.setContent {
+                TraiSmsTheme {
+                    Box(modifier = Modifier.size(width = 411.dp, height = 914.dp)) {
+                        MessagesScreen(
+                            selectedCategory = SmsCategory.SERVICE,
+                            threads = listOf(unreadMultiMsgService, staleReadService, staleWrongCategoryUnread),
+                            categoryCounts = mapOf(
+                                SmsCategory.SERVICE to CategoryUnreadCount(
+                                    category = SmsCategory.SERVICE,
+                                    unreadCount = 3,
+                                    totalCount = totalInService
+                                )
+                            ),
+                            totalMessageCount = totalInService,
+                            searchQuery = "",
+                            leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                            activeRegionBadge = "IN • India",
+                            syncProgress = SyncProgressState(),
+                            isDefaultSmsApp = true,
+                            showSetupBanner = false,
+                            showEmulatorDemoBanner = false,
+                            systemSmsHelper = systemSmsHelper,
+                            onSelectCategory = {},
+                            onSearchQueryChange = {},
+                            onOpenThread = {},
+                            onOpenCompose = {},
+                            onOpenOnboardingGuide = {},
+                            onDismissSetupBanner = {},
+                            onArchiveThread = { _, _ -> },
+                            onDeleteThread = {},
+                            onAssignSenderCategory = { _, _, _, _ -> },
+                            onDeleteAllInCurrentTab = { _, _ -> },
+                            onRequestCountInCurrentTab = { 0 },
+                            onDeleteAllInApp = {},
+                            onTriggerDeviceSync = {},
+                            onSeedDemoInbox = {},
+                            showUnreadOnly = showUnread,
+                            onToggleCategoryUnreadOnly = { _, enabled -> showUnread = enabled }
+                        )
+                    }
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            // Stale read row & wrong-category row must be filtered out defensively; footer hidden when totalInTab == 5
+            composeTestRule.onNodeWithTag("thread_row_AD-AXISBK-S").assertIsDisplayed()
+            composeTestRule.onAllNodesWithTag("thread_row_JM-JIOINF-S").assertCountEquals(0)
+            composeTestRule.onAllNodesWithTag("thread_row_+919811112222").assertCountEquals(0)
+            composeTestRule.onAllNodesWithTag("show_read_threads_footer_button").assertCountEquals(0)
+
+            // Once hidden read messages exist (totalInTab = 8 > displayed messageCount 5), footer CTA appears and works
+            composeTestRule.runOnIdle { totalInService = 8 }
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("show_read_threads_footer_button")
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.waitForIdle()
+            assertFalse(showUnread)
+            composeTestRule.onNodeWithTag("thread_row_JM-JIOINF-S").assertIsDisplayed()
+            composeTestRule.onAllNodesWithTag("thread_row_+919811112222").assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun `MainViewModel resists concurrent syncDeviceSmsInChunks and lifecycle stop without snap-back or read leakage in SERVICE`(): Unit = runBlocking {
+        grantDefaultSmsRole()
+        val smsDao = app.container.database.smsDao()
+        val baseTime = 1_700_950_000_000L
+
+        smsProvider.seedExistingMessage(9101L, "JX-HDFCBK-S", "HDFC service alert", baseTime + 5_000L, Telephony.Sms.MESSAGE_TYPE_INBOX, 0)
+        smsProvider.seedExistingMessage(9102L, "AD-AXISBK-S", "Axis service alert", baseTime + 4_000L, Telephony.Sms.MESSAGE_TYPE_INBOX, 0)
+        smsProvider.seedExistingMessage(9103L, "JM-JIOINF-S", "Jio service read", baseTime + 3_000L, Telephony.Sms.MESSAGE_TYPE_INBOX, 1)
+        smsProvider.seedExistingMessage(9104L, "JK-AXISBK-S", "Axis read notice", baseTime + 2_000L, Telephony.Sms.MESSAGE_TYPE_INBOX, 1)
+        smsProvider.seedExistingMessage(9105L, "VM-AXISBK-S", "Axis read digest", baseTime + 1_000L, Telephony.Sms.MESSAGE_TYPE_INBOX, 1)
+
+        smsDao.insertMessage(
+            buildSeededMessage(
+                systemSmsId = 9101L,
+                threadKey = "JX-HDFCBK-S",
+                body = "HDFC service alert",
+                timestampMillis = baseTime + 5_000L,
+                category = SmsCategory.SERVICE,
+                isRead = false
+            )
+        )
+        smsDao.insertMessage(
+            buildSeededMessage(
+                systemSmsId = 9102L,
+                threadKey = "AD-AXISBK-S",
+                body = "Axis service alert",
+                timestampMillis = baseTime + 4_000L,
+                category = SmsCategory.SERVICE,
+                isRead = false
+            )
+        )
+        smsDao.insertMessage(
+            buildSeededMessage(
+                systemSmsId = 9103L,
+                threadKey = "JM-JIOINF-S",
+                body = "Jio service read",
+                timestampMillis = baseTime + 3_000L,
+                category = SmsCategory.SERVICE,
+                isRead = true
+            )
+        )
+        smsDao.insertMessage(
+            buildSeededMessage(
+                systemSmsId = 9104L,
+                threadKey = "JK-AXISBK-S",
+                body = "Axis read notice",
+                timestampMillis = baseTime + 2_000L,
+                category = SmsCategory.SERVICE,
+                isRead = true
+            )
+        )
+        smsDao.insertMessage(
+            buildSeededMessage(
+                systemSmsId = 9105L,
+                threadKey = "VM-AXISBK-S",
+                body = "Axis read digest",
+                timestampMillis = baseTime + 1_000L,
+                category = SmsCategory.SERVICE,
+                isRead = true
+            )
+        )
+
+        val vmStore1 = ViewModelStore()
+        val viewModel1 = ViewModelProvider(
+            vmStore1,
+            MainViewModel.provideFactory(app.container)
+        )[MainViewModel::class.java]
+        var vmStore2: ViewModelStore? = null
+
+        try {
+            val unreadSub = launch(Dispatchers.Unconfined) { viewModel1.currentCategoryUnreadOnly.collect {} }
+            val threadsSub = launch(Dispatchers.Unconfined) { viewModel1.activeThreads.collect {} }
+
+            viewModel1.selectCategory(SmsCategory.SERVICE)
+            val syncJob = launch(Dispatchers.IO) {
+                app.container.smsRepository.syncDeviceSmsInChunks()
+            }
+            viewModel1.updateCategoryUnreadOnly(SmsCategory.SERVICE, false)
+            viewModel1.selectCategory(SmsCategory.PERSONAL)
+            viewModel1.selectCategory(SmsCategory.SERVICE)
+            viewModel1.updateCategoryUnreadOnly(SmsCategory.SERVICE, true)
+            syncJob.join()
+
+            waitForCondition {
+                viewModel1.currentCategoryUnreadOnly.value &&
+                    viewModel1.activeThreads.value.map { it.threadKey } == listOf("JX-HDFCBK-S", "AD-AXISBK-S") &&
+                    app.container.settingsStore.getSettingsSnapshot().isCategoryUnreadOnly(SmsCategory.SERVICE)
+            }
+
+            // Simulate UI unsubscription (ON_STOP / background) and verify SharingStarted.Eagerly never stalls updateCategoryUnreadOnly
+            unreadSub.cancel()
+            threadsSub.cancel()
+
+            viewModel1.updateCategoryUnreadOnly(SmsCategory.SERVICE, false)
+            waitForCondition {
+                !app.container.settingsStore.getSettingsSnapshot().isCategoryUnreadOnly(SmsCategory.SERVICE)
+            }
+            viewModel1.updateCategoryUnreadOnly(SmsCategory.SERVICE, true)
+            waitForCondition {
+                app.container.settingsStore.getSettingsSnapshot().isCategoryUnreadOnly(SmsCategory.SERVICE)
+            }
+
+            // Re-attach UI to verify zero read threads leak in SERVICE
+            withHostActivitySuspend { host ->
+                host.setContent {
+                    val selectedCategory by viewModel1.selectedCategory.collectAsStateWithLifecycle()
+                    val threads by viewModel1.activeThreads.collectAsStateWithLifecycle()
+                    val counts by viewModel1.categoryCounts.collectAsStateWithLifecycle()
+                    val totalCount by viewModel1.totalMessageCount.collectAsStateWithLifecycle()
+                    val showUnreadOnly by viewModel1.currentCategoryUnreadOnly.collectAsStateWithLifecycle()
+
+                    TraiSmsTheme {
+                        Box(modifier = Modifier.size(width = 411.dp, height = 914.dp)) {
+                            MessagesScreen(
+                                selectedCategory = selectedCategory,
+                                threads = threads,
+                                categoryCounts = counts,
+                                totalMessageCount = totalCount,
+                                searchQuery = "",
+                                leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                                activeRegionBadge = "IN • Network (IN)",
+                                syncProgress = SyncProgressState(),
+                                isDefaultSmsApp = true,
+                                showSetupBanner = false,
+                                showEmulatorDemoBanner = false,
+                                systemSmsHelper = systemSmsHelper,
+                                onSelectCategory = viewModel1::selectCategory,
+                                onSearchQueryChange = {},
+                                onOpenThread = {},
+                                onOpenCompose = {},
+                                onOpenOnboardingGuide = {},
+                                onDismissSetupBanner = {},
+                                onArchiveThread = viewModel1::setThreadArchived,
+                                onDeleteThread = viewModel1::deleteThread,
+                                onAssignSenderCategory = viewModel1::assignSenderCategory,
+                                onDeleteAllInCurrentTab = viewModel1::deleteAllInCategory,
+                                onRequestCountInCurrentTab = viewModel1::countActiveMessagesInCategory,
+                                onDeleteAllInApp = viewModel1::deleteAllMessagesInApp,
+                                onTriggerDeviceSync = {},
+                                onSeedDemoInbox = {},
+                                showUnreadOnly = showUnreadOnly,
+                                onToggleCategoryUnreadOnly = viewModel1::updateCategoryUnreadOnly
+                            )
+                        }
+                    }
+                }
+
+                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle()
+                    composeTestRule.onAllNodesWithTag("thread_row_JX-HDFCBK-S").fetchSemanticsNodes().isNotEmpty() &&
+                        composeTestRule.onAllNodesWithTag("thread_row_AD-AXISBK-S").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOn()
+                composeTestRule.onAllNodesWithTag("thread_row_JM-JIOINF-S").assertCountEquals(0)
+                composeTestRule.onAllNodesWithTag("thread_row_JK-AXISBK-S").assertCountEquals(0)
+                composeTestRule.onAllNodesWithTag("thread_row_VM-AXISBK-S").assertCountEquals(0)
+            }
+
+            // Fresh ViewModelStore cold reload keeps SERVICE = true and zero read threads
+            val store2 = ViewModelStore()
+            vmStore2 = store2
+            val viewModel2 = ViewModelProvider(
+                store2,
+                MainViewModel.provideFactory(app.container)
+            )[MainViewModel::class.java]
+            val vm2UnreadSub = launch(Dispatchers.Unconfined) { viewModel2.currentCategoryUnreadOnly.collect {} }
+            val vm2ThreadsSub = launch(Dispatchers.Unconfined) { viewModel2.activeThreads.collect {} }
+            try {
+                viewModel2.selectCategory(SmsCategory.SERVICE)
+                waitForCondition {
+                    viewModel2.isSettingsReady.value &&
+                        viewModel2.currentCategoryUnreadOnly.value &&
+                        viewModel2.activeThreads.value.map { it.threadKey } == listOf("JX-HDFCBK-S", "AD-AXISBK-S")
+                }
+            } finally {
+                vm2UnreadSub.cancel()
+                vm2ThreadsSub.cancel()
+            }
+        } finally {
+            vmStore2?.clear()
+            vmStore1.clear()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
         }
     }
 

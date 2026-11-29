@@ -9,6 +9,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +34,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.Close
@@ -70,6 +74,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,14 +86,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,6 +117,7 @@ import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.visualStyle
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -153,6 +163,18 @@ fun MessagesScreen(
     val currentCatCounts = categoryCounts[selectedCategory]
     val unreadInTab = currentCatCounts?.unreadCount ?: 0
     val totalInTab = currentCatCounts?.totalCount ?: 0
+    val latestSelectedCategory by rememberUpdatedState(selectedCategory)
+    val latestShowUnreadOnly by rememberUpdatedState(showUnreadOnly)
+    val latestOnToggleCategoryUnreadOnly by rememberUpdatedState(onToggleCategoryUnreadOnly)
+    val displayedThreads = remember(threads, selectedCategory, showUnreadOnly, searchQuery) {
+        if (searchQuery.isNotBlank()) {
+            threads
+        } else {
+            threads.filter { thread ->
+                thread.category == selectedCategory && (!showUnreadOnly || thread.unreadCount > 0)
+            }
+        }
+    }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -628,7 +650,11 @@ fun MessagesScreen(
 
             if (searchQuery.isBlank()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    color = if (showUnreadOnly) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("category_unread_filter_bar")
@@ -638,7 +664,9 @@ fun MessagesScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onToggleCategoryUnreadOnly(selectedCategory, !showUnreadOnly) }
+                            .clickable(role = Role.Switch) {
+                                latestOnToggleCategoryUnreadOnly(latestSelectedCategory, !latestShowUnreadOnly)
+                            }
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Row(
@@ -667,18 +695,53 @@ fun MessagesScreen(
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.show_unread_toggle_label),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.show_unread_toggle_label),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (showUnreadOnly) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                        },
+                                        modifier = Modifier.testTag("category_unread_state_badge")
+                                    ) {
+                                        Text(
+                                            text = if (showUnreadOnly) "ON" else "OFF",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (showUnreadOnly) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = if (showUnreadOnly) "Unread only ($unreadInTab)" else "All ($totalInTab)",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (showUnreadOnly) FontWeight.Medium else FontWeight.Normal,
+                                    color = if (showUnreadOnly) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
@@ -689,7 +752,64 @@ fun MessagesScreen(
                         Switch(
                             checked = showUnreadOnly,
                             onCheckedChange = { enabled -> onToggleCategoryUnreadOnly(selectedCategory, enabled) },
-                            modifier = Modifier.testTag("category_unread_only_switch")
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (showUnreadOnly) Icons.Filled.Check else Icons.Filled.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                checkedIconColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.surface,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                                uncheckedIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            modifier = Modifier
+                                .testTag("category_unread_only_switch")
+                                .pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(
+                                            requireUnconsumed = false,
+                                            pass = PointerEventPass.Initial
+                                        )
+                                        var totalDx = 0f
+                                        var totalDy = 0f
+                                        var isHorizontalDrag = false
+                                        while (true) {
+                                            val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) {
+                                                if (isHorizontalDrag) {
+                                                    change.consume()
+                                                    val targetChecked = totalDx > 0f
+                                                    if (targetChecked != latestShowUnreadOnly) {
+                                                        latestOnToggleCategoryUnreadOnly(
+                                                            latestSelectedCategory,
+                                                            targetChecked
+                                                        )
+                                                    }
+                                                }
+                                                break
+                                            }
+                                            val delta = change.position - change.previousPosition
+                                            totalDx += delta.x
+                                            totalDy += delta.y
+                                            if (!isHorizontalDrag &&
+                                                abs(totalDx) > viewConfiguration.touchSlop &&
+                                                abs(totalDx) > abs(totalDy)
+                                            ) {
+                                                isHorizontalDrag = true
+                                            }
+                                            if (isHorizontalDrag) {
+                                                change.consume()
+                                            }
+                                        }
+                                    }
+                                }
                         )
                     }
                 }
@@ -774,7 +894,7 @@ fun MessagesScreen(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-            if (threads.isEmpty()) {
+            if (displayedThreads.isEmpty()) {
                 val style = selectedCategory.visualStyle()
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -839,7 +959,7 @@ fun MessagesScreen(
                     if (searchQuery.isBlank() && showUnreadOnly && totalInTab > 0) {
                         Spacer(Modifier.height(16.dp))
                         OutlinedButton(
-                            onClick = { onToggleCategoryUnreadOnly(selectedCategory, false) },
+                            onClick = { latestOnToggleCategoryUnreadOnly(latestSelectedCategory, false) },
                             modifier = Modifier.testTag("empty_unread_show_all_button")
                         ) {
                             Text(
@@ -871,7 +991,7 @@ fun MessagesScreen(
                         .testTag("messages_lazy_column")
                 ) {
                     items(
-                        items = threads,
+                        items = displayedThreads,
                         key = { "${it.category.name}_${it.threadKey}" }
                     ) { thread ->
                         ThreadRowItem(
@@ -901,7 +1021,7 @@ fun MessagesScreen(
                         )
                     }
 
-                    if (searchQuery.isBlank() && showUnreadOnly && totalInTab > threads.size) {
+                    if (searchQuery.isBlank() && showUnreadOnly && totalInTab > displayedThreads.sumOf { it.messageCount }) {
                         item(key = "show_read_threads_footer") {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -910,7 +1030,7 @@ fun MessagesScreen(
                                     .padding(horizontal = 16.dp, vertical = 14.dp)
                             ) {
                                 OutlinedButton(
-                                    onClick = { onToggleCategoryUnreadOnly(selectedCategory, false) },
+                                    onClick = { latestOnToggleCategoryUnreadOnly(latestSelectedCategory, false) },
                                     modifier = Modifier.testTag("show_read_threads_footer_button")
                                 ) {
                                     Text(

@@ -1,4 +1,4 @@
-# TRAISms v1.0.12 — GSMA RBM Carousel Parity, Humanized Brand Headers & Safe CTA Actions
+# TRAISms v1.0.13 — Show Unread Toggle Clarity, Gesture & Stale-List Fixes
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.12-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.13-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.12-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.13-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,16 +44,21 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.12
+## What's New in v1.0.13
 
-- **Humanized RCS for Business (RBM) Brand Headers & Space-Normalized Search:**
+- **Unmistakable `Show unread` Visual State, Thumb Drag/Swipe & Stale-List Hardening:**
+  - Updated `MessagesScreen` (`category_unread_filter_bar` & `category_unread_only_switch`) with `rememberUpdatedState` captures across `selectedCategory`, `showUnreadOnly`, and toggle callbacks, unified `Role.Switch` bar semantics, horizontal Switch thumb swipe/drag support (`PointerEventPass.Initial`, without double-toggling), an explicit `ON`/`OFF` pill badge (`category_unread_state_badge`), `Check`/`Close` thumb icons, and distinct active `primaryContainer` vs inactive `surfaceContainerLow` bar styling.
+  - Added defensive `displayedThreads` filtering in `MessagesScreen` and `activeThreads` filtering in `MainViewModel` so transient read or cross-category rows never appear during async `flatMapLatest` Room transitions when **Show unread** is enabled; fixed `show_read_threads_footer_button` to compare `totalInTab > displayedThreads.sumOf { it.messageCount }` so multi-message unread threads do not falsely show the read-threads footer.
+  - Switched `MainViewModel.settings` to `SharingStarted.Eagerly` so `updateCategoryUnreadOnly` cannot stall across `ON_STOP` lifecycle transitions, and guarded `SmsRepository.syncDeviceSmsInChunks()` `initialSyncCompleted` writes with `!isPostInitialDeltaSync` to avoid redundant DataStore re-encryption churn on foreground syncs.
+  - Added extensive Compose UI, Room, ViewModel, DataStore, and multi-viewport regression tests (`ShowUnreadToggleComprehensiveRobolectricTest`, `UiGlitchesAndUnreadPolishRobolectricTest`, `test_show_unread_toggle_fix_spec.py`, and `test_ui_polish_and_unread_spec.py`).
+
+### Previous Highlights (v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Humanized RCS for Business (RBM) Brand Headers, GSMA UP 2.0 Carousel Parity & Safe CTA Actions (`v1.0.12`):**
   - Added `PhoneAndSenderNormalizer.isRbmAgentAddress` and `formatDisplaySender` to turn raw RBM handles (such as `burger_king_india_ixyeuooe_agent@rbm.goog` or `rbm:sbi_card_..._agent@rbm.goog`) into readable brand names (**Burger King India**, **SBI Card**) with verified business badges across the Inbox, Thread Detail, Archive, swipe snackbars, category sheets, and notifications while keeping `0` `INTERNET` permissions.
   - Updated `SmsDao.searchActiveThreads` with space-normalized `REPLACE` matching (preserving all `10` literal `ESCAPE` clauses) so searching `"Burger King"` finds underscore/hyphenated RBM bot handles.
-- **GSMA UP 2.0 Carousel Parity, Existing-Thread Carousel Upgrade & Safe CTA Intents:**
   - Extended `RcsInteropCodec` and `SystemSmsHelper` to parse GSMA UP 2.0 `generalPurposeCardCarousel` / `generalPurposeCard` JSON (`urlAction.openUrl`, `dialerAction.dialPhoneNumber`, `mapAction.showLocation`) and `application/octet-stream` / `.json` / `.xml` fallback parts, plus `synthesizeBridgedMultiImageCarousel` so even already-imported multi-image RBM threads display horizontally with `1/N` page badges and tap-to-zoom previews.
   - Updated `ThreadDetailScreen` with `3`-tier carousel payload resolution, an explicit RBM read-only footer (`rcs_business_readonly_footer`), and strict scheme-validated OS intent launching (`https`/`http`/`tel`/`geo`, blocking unsafe schemes such as `javascript:` and `file:`), backed by `GsmaRbmCarouselAndSenderPolishRobolectricTest` and `test_gsma_rbm_carousel_and_sender_spec.py`.
-
-### Previous Highlights (v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
 
 - **Permanent Release Signing Key & Seamless In-Place APK Upgrades (`v1.0.11`):**
   - Replaced ephemeral CI-generated release keypairs with one permanent 4096-bit RSA PKCS12 release signing key backed by encrypted GitHub Actions secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`) and persistent `DEBUG_KEYSTORE_BASE64`.

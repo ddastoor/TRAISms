@@ -476,7 +476,11 @@ class SmsRepository(
                     }
                 }
 
-                settingsStore.updateSettings { it.copy(initialSyncCompleted = true) }
+                if (!isPostInitialDeltaSync) {
+                    settingsStore.updateSettings { current ->
+                        if (current.initialSyncCompleted) current else current.copy(initialSyncCompleted = true)
+                    }
+                }
             } finally {
                 _syncProgress.value = SyncProgressState(isSyncing = false, importedCount = 0)
             }

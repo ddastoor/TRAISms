@@ -65,7 +65,7 @@ class MainViewModel(
         .onEach { _isSettingsReady.value = true }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
+            started = SharingStarted.Eagerly,
             initialValue = AppSettings()
         )
 
@@ -121,6 +121,7 @@ class MainViewModel(
     }.distinctUntilChanged().flatMapLatest { (cat, query, unreadOnly) ->
         if (query.isEmpty()) {
             repository.observeCategoryThreads(cat, unreadOnly = unreadOnly)
+                .map { list -> list.filter { it.category == cat && (!unreadOnly || it.unreadCount > 0) } }
         } else {
             repository.searchActiveThreads(query)
         }
