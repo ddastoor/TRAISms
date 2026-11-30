@@ -268,8 +268,8 @@ fun ThreadDetailScreen(
     }
 
     val latestMessage = messages.lastOrNull()
-    val groupRecipients = remember(messages) {
-        val rawJson = messages.lastOrNull { !it.groupRecipientsJson.isNullOrBlank() }?.groupRecipientsJson
+    val scheduledRecipients = remember(pendingScheduledMessages) {
+        val rawJson = pendingScheduledMessages.lastOrNull()?.recipientsJson
         if (rawJson.isNullOrBlank()) {
             emptyList()
         } else {
@@ -278,14 +278,31 @@ fun ThreadDetailScreen(
             }.getOrDefault(emptyList())
         }
     }
-    val rawAddress = latestMessage?.rawAddress ?: threadKey
+    val groupRecipients = remember(messages, scheduledRecipients) {
+        val rawJson = messages.lastOrNull { !it.groupRecipientsJson.isNullOrBlank() }?.groupRecipientsJson
+        if (!rawJson.isNullOrBlank()) {
+            runCatching {
+                Json.decodeFromString(ListSerializer(String.serializer()), rawJson)
+            }.getOrDefault(emptyList())
+        } else if (scheduledRecipients.size > 1) {
+            scheduledRecipients
+        } else {
+            emptyList()
+        }
+    }
+    val rawAddress = latestMessage?.rawAddress
+        ?: scheduledRecipients.firstOrNull()
+        ?: threadKey
     val formattedAddress = remember(rawAddress) {
         PhoneAndSenderNormalizer.formatDisplaySender(rawAddress)
+    }
+    val resolvedContactName = remember(latestMessage?.contactName, rawAddress, contactCache) {
+        latestMessage?.contactName ?: contactCache?.resolveContactName(rawAddress)
     }
     val senderTitle = if (groupRecipients.size > 1) {
         latestMessage?.contactName ?: groupRecipients.joinToString(", ")
     } else {
-        latestMessage?.contactName ?: formattedAddress
+        resolvedContactName ?: formattedAddress
     }
     val currentCategory = latestMessage?.category ?: SmsCategory.PERSONAL
     val isArchived = latestMessage?.isArchived == true
@@ -316,6 +333,16 @@ fun ThreadDetailScreen(
             hadNonEmptyMessages = true
             listState.animateScrollToItem(messages.lastIndex)
         } else if (hadNonEmptyMessages && !didInvokeBack) {
+            didInvokeBack = true
+            onBack()
+        }
+    }
+
+    var hadNonEmptyScheduled by remember(threadKey) { mutableStateOf(false) }
+    LaunchedEffect(threadKey, pendingScheduledMessages.size, messages.size) {
+        if (pendingScheduledMessages.isNotEmpty()) {
+            hadNonEmptyScheduled = true
+        } else if (hadNonEmptyScheduled && messages.isEmpty() && !didInvokeBack) {
             didInvokeBack = true
             onBack()
         }

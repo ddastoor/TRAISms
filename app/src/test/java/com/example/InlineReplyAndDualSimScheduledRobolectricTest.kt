@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -135,25 +137,31 @@ class InlineReplyAndDualSimScheduledRobolectricTest {
         receiver.onReceive(context, blankReplyIntent)
         assertNotNull(shadowNm.getNotification(SmsNotificationHelper.notificationIdForMessage(101L)))
 
-        // Valid reply sends and cancels ONLY that pane
-        val validReplyIntent = Intent(SmsNotificationHelper.ACTION_INLINE_REPLY).apply {
-            putExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID, SmsNotificationHelper.notificationIdForMessage(101L))
-            putExtra(SmsNotificationHelper.EXTRA_THREAD_KEY, "NUM_9876543210")
-            putExtra(SmsNotificationHelper.EXTRA_RAW_ADDRESS, "+919876543210")
-            putExtra(SmsNotificationHelper.EXTRA_MESSAGE_ID, 101L)
-        }
+        // Valid reply sent through PendingIntent fillIn dispatches and cancels ONLY that pane
+        val fillInIntent = Intent()
         RemoteInput.addResultsToIntent(
             arrayOf(RemoteInput.Builder(SmsNotificationHelper.KEY_TEXT_REPLY).build()),
-            validReplyIntent,
+            fillInIntent,
             Bundle().apply { putCharSequence(SmsNotificationHelper.KEY_TEXT_REPLY, "Yes, see you at 1!") }
         )
-        receiver.onReceive(context, validReplyIntent)
-        Thread.sleep(300L)
+        replyAction.actionIntent.send(context, 0, fillInIntent)
 
-        runBlocking {
-            val threadMsgs = app.container.database.smsDao().getMessagesInThreadSnapshot("NUM_9876543210")
-            assertTrue(threadMsgs.any { !it.isIncoming && it.body == "Yes, see you at 1!" })
+        var replyPersisted = false
+        for (attempt in 0 until 60) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val msgs = runBlocking {
+                app.container.database.smsDao().getMessagesInThreadSnapshot("NUM_9876543210")
+            }
+            if (msgs.any { !it.isIncoming && it.body == "Yes, see you at 1!" } &&
+                shadowNm.getNotification(SmsNotificationHelper.notificationIdForMessage(101L)) == null
+            ) {
+                replyPersisted = true
+                break
+            }
+            Thread.sleep(50L)
         }
+        assertTrue("Expected RemoteInput PendingIntent fillIn reply to persist and dismiss pane 101", replyPersisted)
+        assertNull(shadowNm.getNotification(SmsNotificationHelper.notificationIdForMessage(101L)))
         assertNotNull(shadowNm.getNotification(SmsNotificationHelper.notificationIdForMessage(102L)))
     }
 
@@ -209,15 +217,27 @@ class InlineReplyAndDualSimScheduledRobolectricTest {
                 WorkManager.initialize(context, Configuration.Builder().build())
                 WorkManager.getInstance(context)
             }
-        app.container.workScheduler.scheduleScheduledSms(System.currentTimeMillis() + 60_000L)
+        val futureId = dao.insert(
+            ScheduledSmsEntity(
+                threadKey = "NUM_9876543210",
+                recipientsJson = "[\"+919876543210\"]",
+                body = "Future scheduled ping",
+                subscriptionId = 22,
+                scheduledAtMillis = System.currentTimeMillis() + 120_000L,
+                status = ScheduledSmsStatus.PENDING
+            )
+        )
+        wm.cancelUniqueWork(ScheduledSmsWorker.UNIQUE_WORK_NAME).result.get()
+        app.container.smsRepository.syncPendingScheduledSmsWork()
         val workInfos = wm.getWorkInfosForUniqueWork(ScheduledSmsWorker.UNIQUE_WORK_NAME).get()
-        assertTrue(workInfos.isNotEmpty())
+        assertTrue(workInfos.any { !it.state.isFinished })
 
         val sentCount = ScheduledSmsWorker.dispatchDueMessages(app)
         assertEquals(1, sentCount)
 
         val remainingPending = dao.getAllPending()
         assertTrue(remainingPending.none { it.id == dueId })
+        assertTrue(remainingPending.any { it.id == futureId })
         val sentMessages = app.container.database.smsDao().getMessagesInThreadSnapshot("NUM_9876543210")
         assertTrue(sentMessages.any { it.body == "Due scheduled ping" })
     }

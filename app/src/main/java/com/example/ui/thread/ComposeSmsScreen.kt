@@ -105,7 +105,8 @@ fun ComposeSmsScreen(
     activeSimSlots: List<SimSlotInfo> = emptyList(),
     selectedSubscriptionId: Int = -1,
     onSelectSubscriptionId: (Int) -> Unit = {},
-    onScheduleSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit)? = null
+    onScheduleSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit)? = null,
+    onScheduleSmsWithThread: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<String>) -> Unit) -> Unit)? = null
 ) {
     BackHandler(onBack = onBack)
 
@@ -311,7 +312,7 @@ fun ComposeSmsScreen(
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (onScheduleSms != null) {
+                            if (onScheduleSms != null || onScheduleSmsWithThread != null) {
                                 val canSchedule = !isSending && allRecipients.isNotEmpty() && messageBody.isNotBlank()
                                 IconButton(
                                     onClick = { showScheduleDialog = true },
@@ -650,7 +651,7 @@ fun ComposeSmsScreen(
         )
     }
 
-    if (showScheduleDialog && onScheduleSms != null) {
+    if (showScheduleDialog && (onScheduleSms != null || onScheduleSmsWithThread != null)) {
         ScheduleSmsDialog(
             onDismiss = { showScheduleDialog = false },
             onConfirmSchedule = { scheduledAtMillis ->
@@ -661,17 +662,29 @@ fun ComposeSmsScreen(
                     return@ScheduleSmsDialog
                 }
                 showScheduleDialog = false
-                onScheduleSms(recipientsToSchedule, bodyToSchedule, scheduledAtMillis) { result ->
-                    if (result.isSuccess) {
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Message scheduled offline")
+                if (onScheduleSmsWithThread != null) {
+                    onScheduleSmsWithThread(recipientsToSchedule, bodyToSchedule, scheduledAtMillis) { result ->
+                        if (result.isFailure) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    result.exceptionOrNull()?.message ?: "Failed to schedule message"
+                                )
+                            }
                         }
-                        onBack()
-                    } else {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                result.exceptionOrNull()?.message ?: "Failed to schedule message"
-                            )
+                    }
+                } else if (onScheduleSms != null) {
+                    onScheduleSms(recipientsToSchedule, bodyToSchedule, scheduledAtMillis) { result ->
+                        if (result.isSuccess) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Message scheduled offline")
+                            }
+                            onBack()
+                        } else {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    result.exceptionOrNull()?.message ?: "Failed to schedule message"
+                                )
+                            }
                         }
                     }
                 }

@@ -1,4 +1,4 @@
-# TRAISms v1.0.23 — Scam Shield, Smart Chips, Inline Reply, OLED Black, Dual-SIM Scheduled SMS & Starred Vault
+# TRAISms v1.0.24 — Android 12–16 Inline Reply Fix, Scheduled SMS Launch Recovery & OLED Polish
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.23-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.24-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.23-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.24-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,23 +44,21 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.23
+## What's New in v1.0.24
 
-- **Offline Smishing & Fake-KYC Scam Shield (`ScamShieldDetector`):**
-  - 100% local (`0` network permissions) heuristic detector flagging unsaved numeric senders pushing electricity-disconnection scams, fake PAN/Aadhaar/KYC suspension lures, customs/parcel extortion, `.apk` download links, raw IPv4 URLs, and urgency+shortener links while avoiding false positives on verified DLT headers (`-T`/`-S`/`-G`) and saved contacts.
-  - Displays high-visibility scam warning badges on conversation rows (`ThreadRowItem`) and a protective warning banner (`scam_shield_banner`) plus pre-navigation link confirmation dialog (`scam_link_confirm_dialog`) inside `ThreadDetailScreen`.
-- **Smart Action Chips for Travel, Bills & Deliveries (`SmartEntityExtractor`):**
-  - Extracts bill due dates & amounts, flight codes & PNRs, IRCTC 10-digit PNRs & train/coach/berth details, and courier AWB tracking numbers offline into compact action chips on `ThreadRowItem` and `ThreadDetailScreen` bubbles, supporting 1-tap copy and 1-tap `"Add Reminder to Calendar"` via Android's local `CalendarContract` insert intent.
-- **Inline `"Reply"` on Personal Notification Panes (`RemoteInput` + `FLAG_IMMUTABLE`):**
-  - Adds a background `Reply` action (`RemoteInput` `KEY_TEXT_REPLY`) onto eligible non-redacted, non-OTP, non-RBM `Personal` / numeric-phone notifications using `PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE` (`0` `FLAG_MUTABLE`), sending via `SmsRepository.sendOutgoingSms`, marking the thread read, and dismissing only that pane's notification in `SmsNotificationActionReceiver`.
-- **True OLED Black & System-Adaptive Dark Theme:**
-  - Upgrades `TraiSmsTheme`, `EncryptedSettingsStore`, `MainActivity` edge-to-edge system bars, and `SettingsScreen` (`settings_theme_mode_card`) to support **System**, **Light**, **Dark**, and pure **`#000000` AMOLED Black** theme modes while defaulting safely to Light Mode.
-- **Dual-SIM Selector & Scheduled SMS (`"Send Later"`):**
-  - Adds `SimSubscriptionHelper` (without adding `READ_PHONE_STATE` to `AndroidManifest.xml`) and `sim_selector_pill` in `ComposeSmsScreen` and `ThreadDetailScreen` when `>= 2` active SIMs are present, plus `scheduled_messages`, `ScheduledSmsDao`, `ScheduledSmsWorker`, schedule presets/picker dialog (`schedule_sms_dialog`), and cancellable pending banners.
-- **Pinned Conversations, Starred Vault & Room `MIGRATION_2_3`:**
-  - Adds persistent thread pinning (`pinned_threads`, pinning conversations to the top of category lists while preserving recency) and message starring (`starred_messages`, protecting starred items from Promotional/OTP auto-delete and bulk category delete), a dedicated `StarredVaultScreen`, Room `version = 3` (`MIGRATION_2_3`), and backwards-compatible `.trai` encrypted backup support.
+- **Android 12–16 (`API 31–36`) `RemoteInput` Inline Notification Reply Fix:**
+  - Updated `SmsNotificationHelper` to scope `PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE` (on Android 12+) with explicit `setPackage(appContext.packageName)` strictly to the non-exported `SmsNotificationActionReceiver` `ACTION_INLINE_REPLY` (`RemoteInput`) action so Android SystemUI delivers typed reply text reliably on physical devices, while keeping `FLAG_IMMUTABLE` on all standard PendingIntents (`slots 0..4`).
+  - Enforced single-location explicit `RemoteInput` `FLAG_MUTABLE` verification across all Python security spec suites and end-to-end `PendingIntent.send(...)` Robolectric testing in `InlineReplyAndDualSimScheduledRobolectricTest`.
+- **Cold-Start Scheduled SMS Recovery & Post-Schedule Thread Navigation:**
+  - Added `SmsRepository.syncPendingScheduledSmsWork()` called from `TraiSmsApp.onCreate()` so pending scheduled messages automatically re-arm `ScheduledSmsWorker` on app launch.
+  - Updated `ComposeSmsScreen`, `MainActivity`, and `MainViewModel` (`scheduleSmsWithThread`) to navigate cleanly to the target `ThreadDetailScreen` immediately after scheduling an SMS, with full contact/recipient title resolution and safe back-stack handling on scheduled-only threads.
+- **Dark & True OLED Black Empty-Category Badge Contrast Fix:**
+  - Updated `MessagesScreen` empty-tab category icon rendering to use `selectedCategory.visualStyle(LocalIsDarkTheme.current)`.
 
-### Previous Highlights (v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+### Previous Highlights (v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Offline Smishing Shield, Smart Action Chips, Inline Reply, OLED Black Theme, Dual-SIM Scheduled SMS & Pinned/Starred Vault (`v1.0.23`):**
+  - Added `ScamShieldDetector` offline smishing/fake-KYC/customs/`.apk`/raw-IP/shortener shield with link confirmation dialogs; `SmartEntityExtractor` bill/flight/IRCTC/AWB smart action chips with 1-tap copy & local Calendar reminders; `RemoteInput` inline notification reply; `AppThemeMode` (`SYSTEM`, `LIGHT`, `DARK`, `AMOLED_BLACK`); `SimSubscriptionHelper` dual-SIM selector + `ScheduledSmsWorker`; and `pinned_threads` + `starred_messages` (`StarredVaultScreen`, Room `version = 3` `MIGRATION_2_3`, and `.trai` backup support).
 
 - **Smart Stack App Icon & Material You Monochrome Support (`v1.0.22`):**
   - Replaced launcher artwork with the custom `108dp × 108dp` `"Smart Stack — Sapphire Bento Stack"` adaptive VectorDrawable icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`), Android 13+ Material You `<monochrome>` cutout layer (`ic_launcher_monochrome.xml`), and updated `mdpi`–`xxxhdpi` raster fallbacks.

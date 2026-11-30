@@ -926,7 +926,17 @@ fun TraiSmsPrimaryApp(
                         activeSimSlots = activeSimSlots,
                         selectedSubscriptionId = selectedSubscriptionId,
                         onSelectSubscriptionId = viewModel::selectSubscriptionId,
-                        onScheduleSms = viewModel::scheduleSms
+                        onScheduleSmsWithThread = { recipients, body, scheduledAtMillis, onResult ->
+                            viewModel.scheduleSmsWithThread(recipients, body, scheduledAtMillis) { res ->
+                                onResult(res)
+                                res.onSuccess { newThreadKey ->
+                                    safePopBackStack()
+                                    navController.navigate(ThreadDetailRoute(newThreadKey)) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                        }
                     )
                 }
             }
