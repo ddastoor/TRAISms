@@ -22,7 +22,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-apk-${{ github.ref }}
+  group: release-apk-${{ github.sha }}
   cancel-in-progress: false
 
 env:
@@ -173,6 +173,31 @@ jobs:
           echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
           echo "KEY_ALIAS=${SECRET_KEY_ALIAS}" >> "$GITHUB_ENV"
           echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
+
+      - name: Cache Robolectric Android-All Runtime Jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-m2-v1-14-robolectric-10818077-i7
+          restore-keys: |
+            robolectric-m2-v1-
+
+      - name: Pre-fetch Robolectric SDK 34 Runtime Jar with Retry
+        run: |
+          ROBO_VER="14-robolectric-10818077-i7"
+          ROBO_DIR="$HOME/.m2/repository/org/robolectric/android-all-instrumented/${ROBO_VER}"
+          BASE_URL="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/${ROBO_VER}"
+          mkdir -p "$ROBO_DIR"
+          for EXT in pom pom.sha512 jar jar.sha512; do
+            FILE="android-all-instrumented-${ROBO_VER}.${EXT}"
+            DEST="${ROBO_DIR}/${FILE}"
+            if [[ ! -s "$DEST" ]]; then
+              curl -fSL --retry 6 --retry-all-errors --retry-delay 5 \
+                "${BASE_URL}/${FILE}" -o "${DEST}.tmp"
+              mv "${DEST}.tmp" "$DEST"
+            fi
+          done
+          ls -lh "$ROBO_DIR"
 
       - name: Run Unit & Robolectric Verification Suite
         run: >-
