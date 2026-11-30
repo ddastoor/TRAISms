@@ -183,17 +183,22 @@ jobs:
             robolectric-m2-v1-
 
       - name: Pre-fetch Robolectric SDK 34 Runtime Jar with Retry
+        timeout-minutes: 5
         run: |
           ROBO_VER="14-robolectric-10818077-i7"
           ROBO_DIR="$HOME/.m2/repository/org/robolectric/android-all-instrumented/${ROBO_VER}"
-          BASE_URL="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/${ROBO_VER}"
+          GCS_BASE="https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/${ROBO_VER}"
+          CENTRAL_BASE="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/${ROBO_VER}"
           mkdir -p "$ROBO_DIR"
           for EXT in pom pom.sha512 jar jar.sha512; do
             FILE="android-all-instrumented-${ROBO_VER}.${EXT}"
             DEST="${ROBO_DIR}/${FILE}"
             if [[ ! -s "$DEST" ]]; then
-              curl -fSL --retry 6 --retry-all-errors --retry-delay 5 \
-                "${BASE_URL}/${FILE}" -o "${DEST}.tmp"
+              if ! curl -fsSL --connect-timeout 15 --max-time 120 --retry 3 --retry-delay 2 \
+                "${GCS_BASE}/${FILE}" -o "${DEST}.tmp"; then
+                curl -fsSL --connect-timeout 15 --max-time 120 \
+                  "${CENTRAL_BASE}/${FILE}" -o "${DEST}.tmp"
+              fi
               mv "${DEST}.tmp" "$DEST"
             fi
           done

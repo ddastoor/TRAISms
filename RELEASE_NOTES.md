@@ -1,4 +1,4 @@
-# TRAISms v1.0.25 — CI Robolectric Cache Hardening & Full Consolidated Release
+# TRAISms v1.0.26 — CI Google Maven Mirror Pre-Fetch & Consolidated Release
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.25-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.26-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.25-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.26-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,10 +44,10 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.25
+## What's New in v1.0.26
 
-- **CI Robolectric Maven Cache & Concurrency Hardening (`.github/workflows/release-apk.yml`):**
-  - Added `actions/cache@v4` for `~/.m2/repository/org/robolectric`, pre-fetched the SDK 34 `android-all-instrumented-14-robolectric-10818077-i7.jar` runtime artifact with `curl` retry/backoff, and serialized `main` and `v*` workflow runs by `github.sha` to eliminate intermittent Maven Central `HTTP 429` rate-limit failures during parallel tag releases.
+- **CI Google GCS Maven Mirror Pre-Fetch & Cache Hardening (`.github/workflows/release-apk.yml`):**
+  - Switched the CI Robolectric SDK 34 pre-fetch to prioritize Google's official GCS Maven Central mirror (`maven-central.storage-download.googleapis.com/maven2`) with `repo1.maven.org` fallback and strict curl timeouts, eliminating Maven Central `HTTP 429` / `Retry-After` stalls alongside `actions/cache@v4` and per-SHA concurrency serialization.
   - Consolidates all verified offline capabilities from `v1.0.23`–`v1.0.24` (Offline Smishing & Fake-KYC Scam Shield, Smart Action Chips for Travel/Bills/Deliveries, Android 12–16 `RemoteInput` Inline Reply, True `#000000` OLED Black Theme, Dual-SIM Selector & Cold-Start Scheduled SMS, and Pinned Conversations & Starred Vault with Room `MIGRATION_2_3`).
 
 ### Previous Highlights (v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
