@@ -1190,7 +1190,9 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
                 runBlocking {
                     waitForCondition {
                         val snap = app.container.settingsStore.getSettingsSnapshot()
-                        SmsCategory.entries.all { snap.autoDeleteDaysFor(it) == 90 }
+                        val workReady = wm.getWorkInfosForUniqueWork(AutoDeleteCleanupWorker.UNIQUE_WORK_NAME).get()
+                            .any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING }
+                        SmsCategory.entries.all { snap.autoDeleteDaysFor(it) == 90 } && workReady
                     }
                 }
                 val activeInfos = wm.getWorkInfosForUniqueWork(AutoDeleteCleanupWorker.UNIQUE_WORK_NAME).get()
