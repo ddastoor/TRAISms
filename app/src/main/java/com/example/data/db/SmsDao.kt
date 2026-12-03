@@ -696,4 +696,58 @@ interface SmsDao {
 
     @Query("DELETE FROM sms_messages")
     suspend fun deleteAllMessages()
+
+    @Query("SELECT * FROM sms_messages WHERE isArchived = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis DESC, id DESC")
+    fun observeAllActiveMessages(): Flow<List<SmsMessageEntity>>
+
+    @Query("SELECT DISTINCT messageId FROM mms_attachments")
+    fun observeMessageIdsWithAttachments(): Flow<List<Long>>
+
+    @Query(
+        """
+        SELECT 
+            m.id AS latestMessageId,
+            m.threadKey AS threadKey,
+            m.rawAddress AS rawAddress,
+            m.contactName AS contactName,
+            m.body AS latestBody,
+            m.timestampMillis AS latestTimestampMillis,
+            m.category AS category,
+            m.extractedOtp AS extractedOtp,
+            m.isArchived AS isArchived,
+            agg.unreadCount AS unreadCount,
+            agg.messageCount AS messageCount,
+            m.classificationSource AS classificationSource,
+            m.transportType AS transportType,
+            m.deliveryStatus AS deliveryStatus,
+            EXISTS(SELECT 1 FROM mms_attachments att WHERE att.messageId = m.id) AS hasAttachments,
+            m.mmsSubject AS mmsSubject,
+            m.groupRecipientsJson AS groupRecipientsJson,
+            0 AS isPinned
+        FROM sms_messages m
+        INNER JOIN (
+            SELECT 
+                threadKey,
+                SUM(CASE WHEN isRead = 0 AND isIncoming = 1 THEN 1 ELSE 0 END) AS unreadCount,
+                COUNT(*) AS messageCount
+            FROM sms_messages
+            WHERE isArchived = 0 AND isHiddenReaction = 0 AND threadKey IN (:threadKeys)
+            GROUP BY threadKey
+        ) agg ON m.threadKey = agg.threadKey
+        WHERE m.isArchived = 0 AND m.isHiddenReaction = 0
+          AND m.id = (
+              SELECT m2.id FROM sms_messages m2
+              WHERE m2.threadKey = m.threadKey
+                AND m2.isArchived = 0
+                AND m2.isHiddenReaction = 0
+              ORDER BY m2.timestampMillis DESC, m2.id DESC
+              LIMIT 1
+          )
+        ORDER BY m.timestampMillis DESC, m.id DESC
+        """
+    )
+    suspend fun getActiveThreadsByKeys(threadKeys: List<String>): List<ThreadSummary>
+
+    @Query("SELECT * FROM sms_messages WHERE category = :category AND isArchived = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis ASC, id ASC")
+    suspend fun getActiveMessagesByCategory(category: SmsCategory): List<SmsMessageEntity>
 }

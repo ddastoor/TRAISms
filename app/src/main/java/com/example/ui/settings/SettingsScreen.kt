@@ -30,19 +30,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LockClock
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Quickreply
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Swipe
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -51,6 +58,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -134,11 +142,22 @@ fun SettingsScreen(
             SmsCategory.OTP -> onUpdateOtpAutoDelete(days)
             else -> Unit
         }
-    }
+    },
+    onUpdateMarkOtpReadOnCopy: (Boolean) -> Unit = {},
+    onUpdateAutoClearOtpClipboard: (Boolean) -> Unit = {},
+    onUpdateAutoMarkMutedRead: (Boolean) -> Unit = {},
+    onAddQuickReplyTemplate: (String) -> Unit = {},
+    onUpdateQuickReplyTemplate: (Int, String) -> Unit = { _, _ -> },
+    onMoveQuickReplyTemplateUp: (Int) -> Unit = {},
+    onDeleteQuickReplyTemplate: (Int) -> Unit = {},
+    onResetQuickReplyTemplates: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
+    var newQuickReplyDraft by rememberSaveable { mutableStateOf("") }
+    var editingQuickReplyIndex by remember { mutableStateOf<Int?>(null) }
+    var editingQuickReplyText by remember { mutableStateOf("") }
     var customBackupDaysDraft by rememberSaveable(settings.customBackupDays) {
         mutableStateOf(settings.customBackupDays.toString())
     }
@@ -786,6 +805,160 @@ fun SettingsScreen(
                     )
                 }
 
+                // 6B. OTP WORKFLOW POLISH (FEATURE 1)
+                SettingsGroupCard(
+                    icon = Icons.Outlined.LockClock,
+                    title = "One-Tap OTP Workflow",
+                    subtitle = "Streamline OTP copying from Inbox, threads, and notification shades.",
+                    modifier = Modifier.testTag("settings_otp_workflow_card")
+                ) {
+                    SettingsToggleRow(
+                        title = "Mark OTP message read on copy",
+                        subtitle = "Automatically mark an OTP as read across Inbox, thread, and notification shade when copied.",
+                        checked = settings.markOtpReadOnCopy,
+                        onCheckedChange = onUpdateMarkOtpReadOnCopy,
+                        testTag = "toggle_mark_otp_read_on_copy"
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsToggleRow(
+                        title = "Auto-clear OTP from clipboard after 60s",
+                        subtitle = "Safely clear the copied OTP after 60 seconds if nothing else replaced it.",
+                        checked = settings.autoClearOtpClipboard,
+                        onCheckedChange = onUpdateAutoClearOtpClipboard,
+                        testTag = "toggle_auto_clear_otp_clipboard"
+                    )
+                }
+
+                // 6C. QUICK-REPLY TEMPLATES (FEATURE 5)
+                SettingsGroupCard(
+                    icon = Icons.Outlined.Quickreply,
+                    title = "1-Tap Quick-Reply Templates",
+                    subtitle = "Customize delivery and busy reply chips displayed above the conversation composer.",
+                    modifier = Modifier.testTag("settings_quick_replies_card")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = newQuickReplyDraft,
+                            onValueChange = { newQuickReplyDraft = it.take(160) },
+                            singleLine = true,
+                            label = { Text("New template") },
+                            placeholder = { Text("e.g. Call you in 10 mins") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("quick_reply_input")
+                        )
+                        Button(
+                            onClick = {
+                                val trimmed = newQuickReplyDraft.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    onAddQuickReplyTemplate(trimmed)
+                                    newQuickReplyDraft = ""
+                                }
+                            },
+                            enabled = newQuickReplyDraft.trim().isNotEmpty(),
+                            modifier = Modifier.testTag("quick_reply_add_button")
+                        ) {
+                            Text("Add")
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        settings.quickReplyTemplates.forEachIndexed { index, template ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("quick_reply_item_$index")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = template,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            editingQuickReplyIndex = index
+                                            editingQuickReplyText = template
+                                        },
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .testTag("quick_reply_edit_$index")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = "Edit template",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onMoveQuickReplyTemplateUp(index) },
+                                        enabled = index > 0,
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .testTag("quick_reply_move_up_$index")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ArrowUpward,
+                                            contentDescription = "Move up",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteQuickReplyTemplate(index) },
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .testTag("quick_reply_delete_$index")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = "Delete template",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onResetQuickReplyTemplates,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("quick_reply_reset_button")
+                    ) {
+                        Text("Reset Quick-Reply Defaults")
+                    }
+                }
+
+                // 6D. MUTE & TRAI 1909 DND SETTINGS (FEATURE 7)
+                SettingsGroupCard(
+                    icon = Icons.Outlined.NotificationsOff,
+                    title = "Muted Senders & TRAI 1909 DND",
+                    subtitle = "Control how muted conversations behave when new messages arrive offline.",
+                    modifier = Modifier.testTag("settings_mute_dnd_card")
+                ) {
+                    SettingsToggleRow(
+                        title = "Auto-mark muted threads as read",
+                        subtitle = "Automatically mark incoming SMS/MMS from muted senders as read while keeping full history.",
+                        checked = settings.autoMarkMutedRead,
+                        onCheckedChange = onUpdateAutoMarkMutedRead,
+                        testTag = "toggle_auto_mark_muted_read"
+                    )
+                }
+
                 // 7. DANGER ZONE CARD
                 Card(
                     colors = CardDefaults.cardColors(
@@ -877,6 +1050,40 @@ fun SettingsScreen(
                 onDeleteAllMessagesInApp()
                 scope.launch {
                     snackbarHostState.showSnackbar("All SMS messages wiped permanently")
+                }
+            }
+        )
+    }
+
+    editingQuickReplyIndex?.let { editIdx ->
+        AlertDialog(
+            onDismissRequest = { editingQuickReplyIndex = null },
+            title = { Text("Edit Quick Reply") },
+            text = {
+                OutlinedTextField(
+                    value = editingQuickReplyText,
+                    onValueChange = { editingQuickReplyText = it.take(160) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val updated = editingQuickReplyText.trim()
+                        editingQuickReplyIndex = null
+                        if (updated.isNotEmpty()) {
+                            onUpdateQuickReplyTemplate(editIdx, updated)
+                        }
+                    },
+                    enabled = editingQuickReplyText.trim().isNotEmpty()
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingQuickReplyIndex = null }) {
+                    Text("Cancel")
                 }
             }
         )

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="mms_pdu" path="mms_pdu/" />
+    <cache-path name="exports_cache" path="exports/" />
     <files-path name="mms_share" path="mms_share/" />
 </paths>

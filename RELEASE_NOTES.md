@@ -1,4 +1,4 @@
-# TRAISms v1.0.28 — iPhone-Style Chat Bubbles, MMS Image Auto-Compression & Save, 3-Level Mark-as-Read, Consolidated Auto-Delete & CI Determinism
+# TRAISms v1.0.29 — OTP Read-on-Copy & Auto-Clear Clipboard, Local Sender Nicknames, Quick Replies, Power Search Pills, Sender Mute & `1909` DND Reporter, and Offline PDF/CSV Export
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.28-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.29-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.28-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.29-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,13 +44,27 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.28
+## What's New in v1.0.29
 
-- **WorkManager Robolectric Determinism Follow-Up & Consolidated `v1.0.27` Feature Release:**
-  - Synchronized `BubblesMmsReadAutoDeleteRobolectricTest` WorkManager enqueue polling with `MainViewModel.setSectionAutoDeleteDays` coroutine completion so CI runners never race between DataStore persistence and `AutoDeleteCleanupWorker` scheduling.
-  - Includes all verified `v1.0.27` features below.
+- **One-Tap OTP Workflow Polish (`OtpClipboardHelper`, `EncryptedSettingsStore`, `SettingsScreen`, `ThreadRowItem`, `ThreadDetailScreen`, `SmsNotificationActionReceiver`):**
+  - Added configurable **Mark OTP read on Copy** (`markOtpReadOnCopy`) across the inbox card chip, conversation bubble chip, and inline notification `Copy OTP` action (syncing Room, system `Telephony.Sms`, and dismissing that message's notification pane).
+  - Added optional **60-second OTP clipboard auto-clear** (`autoClearOtpClipboard`) that wipes `ClipboardManager` after 60 seconds only if the primary clip still matches the copied OTP.
+- **Local Sender Nicknames & Aliases (`SenderNicknameEntity`, `SenderNicknameDao`, `TraiSmsDatabase` `v4` `MIGRATION_3_4`):**
+  - Assign, edit, or clear private on-device nicknames/aliases (e.g., `VM-HDFCBK-T` → `"HDFC Salary A/c"`) stored in encrypted SQLCipher Room and `.trai` backups without touching Android's Contacts provider, displayed alongside raw header/number subtitles across `MessagesScreen`, `ThreadDetailScreen`, `ArchiveScreen`, `StarredVaultScreen`, and search.
+- **1-Tap Quick-Reply Templates (`EncryptedSettingsStore`, `ThreadDetailScreen`, `SettingsScreen`):**
+  - Added customizable quick-reply template chips (add, edit, reorder up, delete, reset) displayed above the reply composer in reply-capable conversations to populate or send replies in one tap.
+- **Power Search Filter Pills (`PowerSearchFilter`, `MessagesScreen`, `SmsRepository`):**
+  - Added combinable search filter chips (**Unread**, **Has OTP**, **₹ Amounts**, **Has Link**, **Attachments**, **Starred**, and **Date Range**: All Time, Today, Last 7 Days, This Month) supporting both query-combined and chip-only instant filtering.
+- **Sender Mute & One-Tap TRAI `1909` DND Spam Reporter (`MutedThreadEntity`, `MutedThreadDao`, `TraiDndReporter`):**
+  - Added per-thread Mute/Unmute (`muted_threads` in Room `v4` + `.trai` backups) with inbox muted badges, notification suppression, and optional auto-read while preserving message history.
+  - Added a `"Report DND"` action (`report_dnd_1909_<id>`) on incoming Promotional and Unknown messages opening a pre-filled `1909` UCC complaint confirmation dialog (`<Description>, <Sender>, <dd/MM/yy>`).
+- **100% Offline PDF, RFC-4180 CSV & TXT Export (`MessageExportEngine`, `mms_file_paths.xml`):**
+  - Export conversation transcripts, Starred Vault messages, and active category tabs (including `Txn` expense amounts) via SAF (`CreateDocument`) or `FileProvider` share sheet with CSV formula-injection neutralization and zero network permissions.
 
-### Previous Highlights (v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+### Previous Highlights (v1.0.28, v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **WorkManager Robolectric Determinism Follow-Up (`v1.0.28`):**
+  - Synchronized `BubblesMmsReadAutoDeleteRobolectricTest` WorkManager enqueue polling with `MainViewModel.setSectionAutoDeleteDays` coroutine completion.
 
 - **Feature Pack (`v1.0.27`):**
   - **iPhone-Style Blue & Green Conversation Bubbles (`ThreadDetailScreen`, `Color.kt`, `MmsUiComponents.kt`, `SmartActionComponents.kt`):**

@@ -19,9 +19,11 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         MmsAttachmentEntity::class,
         PinnedThreadEntity::class,
         StarredMessageEntity::class,
-        ScheduledSmsEntity::class
+        ScheduledSmsEntity::class,
+        SenderNicknameEntity::class,
+        MutedThreadEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(SmsTypeConverters::class)
@@ -32,6 +34,8 @@ abstract class TraiSmsDatabase : RoomDatabase() {
     abstract fun pinnedThreadDao(): PinnedThreadDao
     abstract fun starredMessageDao(): StarredMessageDao
     abstract fun scheduledSmsDao(): ScheduledSmsDao
+    abstract fun senderNicknameDao(): SenderNicknameDao
+    abstract fun mutedThreadDao(): MutedThreadDao
 
     /**
      * Defers Keystore passphrase derivation and native `libsqlcipher.so` loading until Room
@@ -155,6 +159,31 @@ abstract class TraiSmsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sender_nicknames` (
+                        `senderKey` TEXT NOT NULL,
+                        `nickname` TEXT NOT NULL,
+                        `updatedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`senderKey`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `muted_threads` (
+                        `threadKey` TEXT NOT NULL,
+                        `autoMarkRead` INTEGER NOT NULL,
+                        `mutedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`threadKey`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var instance: TraiSmsDatabase? = null
 
@@ -169,7 +198,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
                     DB_NAME
                 )
                     .openHelperFactory(LazySqlCipherOpenHelperFactory(tinkKeyManager))
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }

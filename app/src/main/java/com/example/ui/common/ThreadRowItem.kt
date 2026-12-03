@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -236,7 +237,9 @@ fun ThreadRowItem(
         content = {
             val hasUnread = thread.unreadCount > 0
             val isRbmSender = PhoneAndSenderNormalizer.isRbmAgentAddress(thread.rawAddress)
-            val senderDisplay = thread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
+            val customNickname = thread.customNickname?.trim()?.takeIf { it.isNotEmpty() }
+            val baseSenderDisplay = thread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
+            val senderDisplay = customNickname ?: baseSenderDisplay
             val style = thread.category.visualStyle(isDark)
             val scamAssessment = remember(thread.rawAddress, thread.latestBody, thread.contactName, thread.category) {
                 ScamShieldDetector.assess(
@@ -358,7 +361,21 @@ fun ThreadRowItem(
                             )
                         }
 
-                        if (thread.contactName != null) {
+                        if (customNickname != null) {
+                            val subtitleText = if (thread.contactName != null && thread.contactName != thread.rawAddress) {
+                                "${thread.contactName} • ${thread.rawAddress}"
+                            } else {
+                                thread.rawAddress
+                            }
+                            Text(
+                                text = subtitleText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("thread_nickname_subtitle_${thread.threadKey}")
+                            )
+                        } else if (thread.contactName != null) {
                             Text(
                                 text = thread.rawAddress,
                                 style = MaterialTheme.typography.labelSmall,
@@ -413,11 +430,12 @@ fun ThreadRowItem(
                             }
                         }
 
-                        // Quick Copy OTP chip, transport badge, attachment icon, scam warning, smart chips & optional category tag
+                        // Quick Copy OTP chip, transport badge, attachment icon, scam warning, muted badge, smart chips & optional category tag
                         if (thread.extractedOtp != null ||
                             showCategoryPill ||
                             thread.transportType != "SMS" ||
                             thread.hasAttachments ||
+                            thread.isMuted ||
                             scamAssessment.isSuspicious ||
                             smartRowChips.isNotEmpty()
                         ) {
@@ -428,6 +446,33 @@ fun ThreadRowItem(
                             ) {
                                 if (showCategoryPill) {
                                     CategoryBadgePill(category = thread.category)
+                                }
+                                if (thread.isMuted) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.testTag("thread_muted_badge_${thread.threadKey}")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.NotificationsOff,
+                                                contentDescription = "Muted",
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text(
+                                                text = "Muted",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
                                 }
                                 if (scamAssessment.isSuspicious) {
                                     Surface(

@@ -101,6 +101,8 @@ import com.example.data.crypto.AppThemeMode
 import com.example.data.db.SmsCategory
 import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.classifier.PowerSearchMatcher
+import com.example.domain.classifier.TraiDndReporter
 import com.example.ui.AssignCategoryRequest
 import com.example.ui.MainViewModel
 import com.example.ui.archive.ArchiveScreen
@@ -547,12 +549,16 @@ fun TraiSmsPrimaryApp(
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
     val currentCategoryUnreadOnly by viewModel.currentCategoryUnreadOnly.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val searchFilter by viewModel.searchFilter.collectAsStateWithLifecycle()
     val activeThreads by viewModel.activeThreads.collectAsStateWithLifecycle()
+    val powerSearchThreads by viewModel.powerSearchThreads.collectAsStateWithLifecycle()
     val archivedThreads by viewModel.archivedThreads.collectAsStateWithLifecycle()
     val categoryCounts by viewModel.categoryCounts.collectAsStateWithLifecycle()
     val archivedCount by viewModel.archivedMessageCount.collectAsStateWithLifecycle()
     val totalMessageCount by viewModel.totalMessageCount.collectAsStateWithLifecycle()
     val pinnedThreadKeys by viewModel.pinnedThreadKeys.collectAsStateWithLifecycle()
+    val senderNicknames by viewModel.senderNicknames.collectAsStateWithLifecycle()
+    val mutedThreadKeys by viewModel.mutedThreadKeys.collectAsStateWithLifecycle()
     val starredMessageIds by viewModel.starredMessageIds.collectAsStateWithLifecycle()
     val starredMessages by viewModel.starredMessages.collectAsStateWithLifecycle()
     val activeSimSlots by viewModel.activeSimSlots.collectAsStateWithLifecycle()
@@ -728,7 +734,18 @@ fun TraiSmsPrimaryApp(
                             }
                         },
                         onTogglePinThread = viewModel::togglePinThread,
-                        onMarkThreadRead = viewModel::markThreadRead
+                        onMarkThreadRead = viewModel::markThreadRead,
+                        markOtpReadOnCopy = settings.markOtpReadOnCopy,
+                        autoClearOtpClipboard = settings.autoClearOtpClipboard,
+                        searchFilter = searchFilter,
+                        onSearchFilterChange = viewModel::updateSearchFilter,
+                        powerSearchThreads = powerSearchThreads,
+                        onSetSenderNickname = viewModel::setSenderNickname,
+                        onClearSenderNickname = viewModel::clearSenderNickname,
+                        onToggleMuteThread = viewModel::toggleMuteThread,
+                        onRequestExportCategory = viewModel::getExportableMessagesForCategory,
+                        onWriteExportToUri = viewModel::writeExportToUri,
+                        onShareExport = viewModel::shareExport
                     )
                 }
 
@@ -745,7 +762,10 @@ fun TraiSmsPrimaryApp(
                         onDeleteThreads = viewModel::deleteThreads,
                         onAssignSenderCategory = viewModel::assignSenderCategory,
                         leftSwipeAction = settings.leftSwipeAction,
-                        rightSwipeAction = settings.rightSwipeAction
+                        rightSwipeAction = settings.rightSwipeAction,
+                        markOtpReadOnCopy = settings.markOtpReadOnCopy,
+                        autoClearOtpClipboard = settings.autoClearOtpClipboard,
+                        onMarkThreadRead = viewModel::markThreadRead
                     )
                 }
 
@@ -799,7 +819,15 @@ fun TraiSmsPrimaryApp(
                         onUpdateSendReadReceipts = viewModel::updateSendReadReceipts,
                         themeMode = settings.themeMode,
                         onUpdateThemeMode = viewModel::updateThemeMode,
-                        onUpdateSectionAutoDelete = viewModel::setSectionAutoDeleteDays
+                        onUpdateSectionAutoDelete = viewModel::setSectionAutoDeleteDays,
+                        onUpdateMarkOtpReadOnCopy = viewModel::updateMarkOtpReadOnCopy,
+                        onUpdateAutoClearOtpClipboard = viewModel::updateAutoClearOtpClipboard,
+                        onUpdateAutoMarkMutedRead = viewModel::updateAutoMarkMutedRead,
+                        onAddQuickReplyTemplate = viewModel::addQuickReplyTemplate,
+                        onUpdateQuickReplyTemplate = viewModel::updateQuickReplyTemplate,
+                        onMoveQuickReplyTemplateUp = viewModel::moveQuickReplyTemplateUp,
+                        onDeleteQuickReplyTemplate = viewModel::deleteQuickReplyTemplate,
+                        onResetQuickReplyTemplates = viewModel::resetQuickReplyTemplates
                     )
                 }
 
@@ -838,7 +866,10 @@ fun TraiSmsPrimaryApp(
                         },
                         onUnstarMessage = { msg ->
                             viewModel.toggleStarMessage(msg.id, msg.threadKey)
-                        }
+                        },
+                        nicknamesBySender = senderNicknames,
+                        onWriteExportToUri = viewModel::writeExportToUri,
+                        onShareExport = viewModel::shareExport
                     )
                 }
 
@@ -893,7 +924,20 @@ fun TraiSmsPrimaryApp(
                         onScheduleSms = viewModel::scheduleSms,
                         onCancelScheduledSms = viewModel::cancelScheduledSms,
                         onMarkMessageRead = viewModel::markMessageAsRead,
-                        onSaveAttachmentToUri = viewModel::saveMmsAttachment
+                        onSaveAttachmentToUri = viewModel::saveMmsAttachment,
+                        markOtpReadOnCopy = settings.markOtpReadOnCopy,
+                        autoClearOtpClipboard = settings.autoClearOtpClipboard,
+                        customNickname = senderNicknames[PowerSearchMatcher.canonicalKey(route.threadKey)],
+                        onSetSenderNickname = { nick -> viewModel.setSenderNickname(route.threadKey, nick) },
+                        onClearSenderNickname = { viewModel.clearSenderNickname(route.threadKey) },
+                        isMuted = route.threadKey in mutedThreadKeys,
+                        onToggleMute = { viewModel.toggleMuteThread(route.threadKey) },
+                        quickReplyTemplates = settings.quickReplyTemplates,
+                        onReportDnd1909 = { complaintBody, onResult ->
+                            viewModel.sendSms(TraiDndReporter.TRAI_DND_SHORTCODE, complaintBody, onResult)
+                        },
+                        onWriteExportToUri = viewModel::writeExportToUri,
+                        onShareExport = viewModel::shareExport
                     )
                 }
 

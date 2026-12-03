@@ -62,6 +62,7 @@ import com.example.R
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.SmsCategory
 import com.example.data.db.ThreadSummary
+import com.example.data.sms.OtpClipboardHelper
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.ThreadRowItem
@@ -79,7 +80,10 @@ fun ArchiveScreen(
     onDeleteThreads: (List<String>) -> Unit,
     onAssignSenderCategory: (threadKey: String, senderTitle: String, target: SmsCategory, alwaysRule: Boolean) -> Unit,
     leftSwipeAction: LeftSwipeAction = LeftSwipeAction.ARCHIVE,
-    rightSwipeAction: LeftSwipeAction = LeftSwipeAction.ASSIGN_CATEGORY
+    rightSwipeAction: LeftSwipeAction = LeftSwipeAction.ASSIGN_CATEGORY,
+    markOtpReadOnCopy: Boolean = true,
+    autoClearOtpClipboard: Boolean = false,
+    onMarkThreadRead: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -151,6 +155,7 @@ fun ArchiveScreen(
                 it.rawAddress.lowercase(Locale.ROOT).contains(q) ||
                     PhoneAndSenderNormalizer.formatDisplaySender(it.rawAddress).lowercase(Locale.ROOT).contains(q) ||
                     (it.contactName?.lowercase(Locale.ROOT)?.contains(q) == true) ||
+                    (it.customNickname?.lowercase(Locale.ROOT)?.contains(q) == true) ||
                     it.latestBody.lowercase(Locale.ROOT).contains(q)
             }
         }
@@ -329,6 +334,12 @@ fun ArchiveScreen(
                             },
                             onCopyOtp = { otpCode ->
                                 copyOtpToClipboard(context, otpCode)
+                                if (autoClearOtpClipboard) {
+                                    OtpClipboardHelper.scheduleAutoClear(context, otpCode)
+                                }
+                                if (markOtpReadOnCopy) {
+                                    onMarkThreadRead(thread.threadKey)
+                                }
                                 showReplacingSnackbar(
                                     context.getString(R.string.otp_copied_toast, otpCode)
                                 )

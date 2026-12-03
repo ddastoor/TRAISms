@@ -41,7 +41,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,9 +63,14 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Subject
@@ -71,6 +78,8 @@ import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -125,6 +134,10 @@ import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.sms.ContactLookupCache
+import com.example.data.sms.ExportFormat
+import com.example.data.sms.ExportableMessage
+import com.example.data.sms.MessageExportEngine
+import com.example.data.sms.OtpClipboardHelper
 import com.example.data.sms.ParsedRbmPayload
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RbmSuggestionAction
@@ -135,13 +148,17 @@ import com.example.data.sms.suggestedSaveFileName
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderAddressType
 import com.example.domain.classifier.SmartEntityExtractor
+import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.security.ScamShieldDetector
 import com.example.ui.common.CategoryBadgePill
+import com.example.ui.common.Dnd1909ConfirmDialog
+import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.ScamLinkConfirmDialog
 import com.example.ui.common.ScamShieldBanner
 import com.example.ui.common.ScheduleSmsDialog
 import com.example.ui.common.ScheduledSmsBannerCard
+import com.example.ui.common.SenderNicknameDialog
 import com.example.ui.common.SimSelectorPill
 import com.example.ui.common.SmartActionChipPill
 import com.example.ui.common.copyOtpToClipboard
@@ -210,6 +227,23 @@ fun ThreadDetailScreen(
     onMarkMessageRead: (Long) -> Unit = {},
     onSaveAttachmentToUri: (MmsAttachmentEntity, Uri, (Result<Long>) -> Unit) -> Unit = { _, _, cb ->
         cb(Result.failure(UnsupportedOperationException("Save unavailable")))
+    },
+    markOtpReadOnCopy: Boolean = true,
+    autoClearOtpClipboard: Boolean = false,
+    customNickname: String? = null,
+    onSetSenderNickname: (String) -> Unit = {},
+    onClearSenderNickname: () -> Unit = {},
+    isMuted: Boolean = false,
+    onToggleMute: () -> Unit = {},
+    quickReplyTemplates: List<String> = emptyList(),
+    onReportDnd1909: (body: String, onResult: (Result<String>) -> Unit) -> Unit = { _, cb ->
+        cb(Result.failure(UnsupportedOperationException("DND report unavailable")))
+    },
+    onWriteExportToUri: (Uri, ExportFormat, String, List<ExportableMessage>, (Result<Int>) -> Unit) -> Unit = { _, _, _, _, cb ->
+        cb(Result.failure(UnsupportedOperationException("Export unavailable")))
+    },
+    onShareExport: (ExportFormat, String, String, List<ExportableMessage>, (Result<Uri>) -> Unit) -> Unit = { _, _, _, _, cb ->
+        cb(Result.failure(UnsupportedOperationException("Share unavailable")))
     }
 ) {
     BackHandler(onBack = onBack)
@@ -248,6 +282,11 @@ fun ThreadDetailScreen(
     var showContactVCardDialog by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
     var showScheduleDialog by remember { mutableStateOf(false) }
+    var moreMenuExpanded by remember { mutableStateOf(false) }
+    var showNicknameDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var pendingExportFormat by remember { mutableStateOf<ExportFormat?>(null) }
+    var dndReportCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var pendingScamLinkUrl by remember { mutableStateOf<String?>(null) }
     var pendingSaveAttachment by remember { mutableStateOf<MmsAttachmentEntity?>(null) }
     val pendingAttachments = remember { mutableStateListOf<PendingMmsAttachment>() }
@@ -345,6 +384,41 @@ fun ThreadDetailScreen(
     } else {
         resolvedContactName ?: formattedAddress
     }
+    val effectiveNickname = customNickname?.trim()?.takeIf { it.isNotEmpty() }
+    val displayHeaderTitle = effectiveNickname ?: senderTitle
+    val exportableThreadMessages = remember(messages, effectiveNickname) {
+        messages.map { msg ->
+            ExportableMessage(
+                id = msg.id,
+                timestampMillis = msg.timestampMillis,
+                rawAddress = msg.rawAddress,
+                contactName = msg.contactName,
+                nickname = effectiveNickname,
+                category = msg.category,
+                isIncoming = msg.isIncoming,
+                extractedOtp = msg.extractedOtp,
+                body = msg.body,
+                mmsSubject = msg.mmsSubject
+            )
+        }
+    }
+    val exportThreadLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*")
+    ) { uri ->
+        val fmt = pendingExportFormat
+        pendingExportFormat = null
+        if (uri != null && fmt != null) {
+            onWriteExportToUri(uri, fmt, "TRAISms Conversation: $displayHeaderTitle", exportableThreadMessages) { res ->
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        if (res.isSuccess) "Exported ${res.getOrDefault(0)} message(s)"
+                        else res.exceptionOrNull()?.message ?: "Export failed"
+                    )
+                }
+            }
+        }
+    }
     val currentCategory = latestMessage?.category ?: SmsCategory.PERSONAL
     val isArchived = latestMessage?.isArchived == true
     val isSyntheticThreadKey = rawAddress.startsWith("NUM_") || rawAddress.startsWith("GRP_")
@@ -413,7 +487,7 @@ fun ThreadDetailScreen(
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = senderTitle,
+                                    text = displayHeaderTitle,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -446,6 +520,15 @@ fun ThreadDetailScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("thread_group_participants_label")
                                     )
+                                } else if (effectiveNickname != null) {
+                                    Text(
+                                        text = senderTitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("thread_detail_nickname_subtitle")
+                                    )
                                 } else if (latestMessage?.contactName != null || formattedAddress != rawAddress) {
                                     Text(
                                         text = rawAddress,
@@ -454,6 +537,22 @@ fun ThreadDetailScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                }
+                                if (isMuted) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.testTag("thread_detail_muted_badge")
+                                    ) {
+                                        Text(
+                                            text = "Muted",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -474,19 +573,6 @@ fun ThreadDetailScreen(
                             Icon(
                                 imageVector = Icons.Outlined.MarkEmailRead,
                                 contentDescription = "Mark as read",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = onTogglePin,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("thread_pin_toggle_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                                contentDescription = if (isPinned) "Unpin conversation" else "Pin conversation",
-                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -520,6 +606,75 @@ fun ThreadDetailScreen(
                                 contentDescription = if (isArchived) "Unarchive" else "Archive",
                                 modifier = Modifier.size(20.dp)
                             )
+                        }
+                        Box {
+                            IconButton(
+                                onClick = { moreMenuExpanded = true },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_more_options_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.MoreVert,
+                                    contentDescription = "More thread options",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = moreMenuExpanded,
+                                onDismissRequest = { moreMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (isPinned) "Unpin conversation" else "Pin conversation") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onTogglePin()
+                                    },
+                                    modifier = Modifier.testTag("thread_pin_toggle_button")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Edit Nickname") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Edit, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        showNicknameDialog = true
+                                    },
+                                    modifier = Modifier.testTag("thread_edit_nickname_action")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (isMuted) "Unmute notifications" else "Mute notifications") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isMuted) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onToggleMute()
+                                    },
+                                    modifier = Modifier.testTag("thread_mute_toggle_action")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Export Conversation") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Download, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        showExportDialog = true
+                                    },
+                                    modifier = Modifier.testTag("thread_export_action")
+                                )
+                            }
                         }
                     }
                 )
@@ -619,6 +774,76 @@ fun ThreadDetailScreen(
                                     selectedSubscriptionId = selectedSubscriptionId,
                                     onSelectSubscription = onSelectSubscriptionId
                                 )
+                            }
+                        }
+
+                        if (quickReplyTemplates.isNotEmpty()) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("quick_reply_strip")
+                            ) {
+                                itemsIndexed(quickReplyTemplates) { index, template ->
+                                    Surface(
+                                        onClick = { replyText = template },
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+                                        modifier = Modifier.testTag("quick_reply_chip_$index")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = template,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.widthIn(max = 180.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            IconButton(
+                                                onClick = {
+                                                    val outgoing = template.trim()
+                                                    if (outgoing.isNotEmpty()) {
+                                                        val targetRecipients = if (groupRecipients.size > 1) groupRecipients else listOf(rawAddress)
+                                                        val quoteId = replyTarget?.id
+                                                        replyTarget = null
+                                                        val onQuickSendComplete: (Result<String>) -> Unit = { res ->
+                                                            if (res.isFailure) {
+                                                                scope.launch {
+                                                                    snackbarHostState.showSnackbar(
+                                                                        res.exceptionOrNull()?.message ?: "Unable to send message"
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                        if (targetRecipients.size > 1 && onSendMmsReply != null) {
+                                                            onSendMmsReply(targetRecipients, outgoing, null, emptyList(), quoteId, onQuickSendComplete)
+                                                        } else if (quoteId != null && onSendReplyWithQuote != null) {
+                                                            onSendReplyWithQuote(rawAddress, outgoing, quoteId, onQuickSendComplete)
+                                                        } else {
+                                                            onSendReply(rawAddress, outgoing, onQuickSendComplete)
+                                                        }
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .testTag("quick_reply_send_$index")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                                    contentDescription = "Send quick reply",
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -1141,6 +1366,12 @@ fun ThreadDetailScreen(
                                         .combinedClickable(
                                             onClick = {
                                                 copyOtpToClipboard(context, otpCode)
+                                                if (autoClearOtpClipboard) {
+                                                    OtpClipboardHelper.scheduleAutoClear(context, otpCode)
+                                                }
+                                                if (markOtpReadOnCopy) {
+                                                    onMarkMessageRead(msg.id)
+                                                }
                                                 scope.launch {
                                                     snackbarHostState.showSnackbar(
                                                         context.getString(R.string.otp_copied_toast, otpCode)
@@ -1389,6 +1620,35 @@ fun ThreadDetailScreen(
                                 tint = if (isMsgStarred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
                             )
+                        }
+                        if (isIncoming && (msg.category == SmsCategory.PROMOTIONAL || msg.category == SmsCategory.UNKNOWN)) {
+                            Surface(
+                                onClick = { dndReportCandidate = msg },
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
+                                contentColor = MaterialTheme.colorScheme.error,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.testTag("report_dnd_1909_${msg.id}")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Report,
+                                        contentDescription = "Report spam to 1909",
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "Report DND",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                         IconButton(
                             onClick = { deleteCandidate = msg },
@@ -1688,6 +1948,93 @@ fun ThreadDetailScreen(
                 if (!opened) {
                     scope.launch {
                         snackbarHostState.showSnackbar("Blocked unsafe link or no browser app available")
+                    }
+                }
+            }
+        )
+    }
+
+    if (showNicknameDialog) {
+        SenderNicknameDialog(
+            senderDisplay = senderTitle,
+            initialNickname = effectiveNickname.orEmpty(),
+            onDismiss = { showNicknameDialog = false },
+            onSave = { newNick ->
+                showNicknameDialog = false
+                onSetSenderNickname(newNick)
+                scope.launch {
+                    snackbarHostState.showSnackbar("Saved nickname \"$newNick\"")
+                }
+            },
+            onClear = {
+                showNicknameDialog = false
+                onClearSenderNickname()
+                scope.launch {
+                    snackbarHostState.showSnackbar("Cleared nickname")
+                }
+            }
+        )
+    }
+
+    dndReportCandidate?.let { candidate ->
+        val candidateSender = candidate.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(candidate.rawAddress)
+        Dnd1909ConfirmDialog(
+            senderDisplay = candidateSender,
+            rawAddress = candidate.rawAddress,
+            timestampMillis = candidate.timestampMillis,
+            initialDescription = TraiDndReporter.defaultDescriptionFor(candidate.category, candidate.body),
+            onDismiss = { dndReportCandidate = null },
+            onConfirmSend = { _, formattedSmsBody ->
+                dndReportCandidate = null
+                onReportDnd1909(formattedSmsBody) { res ->
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            if (res.isSuccess) "DND spam complaint sent to 1909"
+                            else res.exceptionOrNull()?.message ?: "Failed to send DND report to 1909"
+                        )
+                    }
+                }
+            }
+        )
+    }
+
+    if (showExportDialog) {
+        ExportOptionsDialog(
+            title = displayHeaderTitle,
+            includeTxt = true,
+            onDismiss = { showExportDialog = false },
+            onSaveFormat = { fmt ->
+                showExportDialog = false
+                pendingExportFormat = fmt
+                exportThreadLauncher.launch(
+                    MessageExportEngine.buildSuggestedFileName("traisms_$displayHeaderTitle", fmt)
+                )
+            },
+            onShareFormat = { fmt ->
+                showExportDialog = false
+                onShareExport(
+                    fmt,
+                    "traisms_$displayHeaderTitle",
+                    "TRAISms Conversation: $displayHeaderTitle",
+                    exportableThreadMessages
+                ) { res ->
+                    res.onSuccess { uri ->
+                        if (!MessageExportEngine.launchShareExportIntent(
+                                context,
+                                uri,
+                                fmt,
+                                "TRAISms Conversation: $displayHeaderTitle"
+                            )
+                        ) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("No app available to share export")
+                            }
+                        }
+                    }.onFailure { err ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(err.message ?: "Share export failed")
+                        }
                     }
                 }
             }

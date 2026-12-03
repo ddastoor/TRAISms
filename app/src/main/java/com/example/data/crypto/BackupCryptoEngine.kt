@@ -66,6 +66,20 @@ data class ScheduledBackupRecord(
 )
 
 @Serializable
+data class SenderNicknameBackupRecord(
+    val senderKey: String,
+    val nickname: String,
+    val updatedAtMillis: Long
+)
+
+@Serializable
+data class MutedThreadBackupRecord(
+    val threadKey: String,
+    val autoMarkRead: Boolean = false,
+    val mutedAtMillis: Long
+)
+
+@Serializable
 data class EncryptedBackupPayload(
     val formatVersion: Int = 1,
     val createdAtMillis: Long,
@@ -73,7 +87,9 @@ data class EncryptedBackupPayload(
     val senderRules: List<BackupSenderRuleRecord>,
     val pinnedThreadKeys: List<String> = emptyList(),
     val starredMessageFingerprints: List<StarredBackupFingerprint> = emptyList(),
-    val scheduledMessages: List<ScheduledBackupRecord> = emptyList()
+    val scheduledMessages: List<ScheduledBackupRecord> = emptyList(),
+    val senderNicknames: List<SenderNicknameBackupRecord> = emptyList(),
+    val mutedThreads: List<MutedThreadBackupRecord> = emptyList()
 )
 
 /**

@@ -2,6 +2,7 @@ package com.example.data.db
 
 import androidx.room.Embedded
 import androidx.room.Entity
+import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
@@ -83,7 +84,7 @@ data class SenderCategoryRuleEntity(
     val updatedAtMillis: Long
 )
 
-data class ThreadSummary(
+data class ThreadSummary @Ignore constructor(
     val latestMessageId: Long,
     val threadKey: String,
     val rawAddress: String,
@@ -101,8 +102,54 @@ data class ThreadSummary(
     val hasAttachments: Boolean = false,
     val mmsSubject: String? = null,
     val groupRecipientsJson: String? = null,
-    val isPinned: Boolean = false
-)
+    val isPinned: Boolean = false,
+    @field:Ignore
+    val customNickname: String? = null,
+    @field:Ignore
+    val isMuted: Boolean = false
+) {
+    constructor(
+        latestMessageId: Long,
+        threadKey: String,
+        rawAddress: String,
+        contactName: String?,
+        latestBody: String,
+        latestTimestampMillis: Long,
+        category: SmsCategory,
+        extractedOtp: String?,
+        isArchived: Boolean,
+        unreadCount: Int,
+        messageCount: Int,
+        classificationSource: String,
+        transportType: String,
+        deliveryStatus: String,
+        hasAttachments: Boolean,
+        mmsSubject: String?,
+        groupRecipientsJson: String?,
+        isPinned: Boolean
+    ) : this(
+        latestMessageId = latestMessageId,
+        threadKey = threadKey,
+        rawAddress = rawAddress,
+        contactName = contactName,
+        latestBody = latestBody,
+        latestTimestampMillis = latestTimestampMillis,
+        category = category,
+        extractedOtp = extractedOtp,
+        isArchived = isArchived,
+        unreadCount = unreadCount,
+        messageCount = messageCount,
+        classificationSource = classificationSource,
+        transportType = transportType,
+        deliveryStatus = deliveryStatus,
+        hasAttachments = hasAttachments,
+        mmsSubject = mmsSubject,
+        groupRecipientsJson = groupRecipientsJson,
+        isPinned = isPinned,
+        customNickname = null,
+        isMuted = false
+    )
+}
 
 data class CategoryUnreadCount(
     val category: SmsCategory,

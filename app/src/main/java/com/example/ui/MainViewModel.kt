@@ -17,11 +17,15 @@ import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsMessageWithAttachments
 import com.example.data.db.ThreadSummary
+import com.example.data.sms.ExportFormat
+import com.example.data.sms.ExportableMessage
+import com.example.data.sms.MessageExportEngine
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RestoreSummary
 import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimSubscriptionHelper
 import com.example.data.sms.SyncProgressState
+import com.example.domain.classifier.PowerSearchFilter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -80,6 +84,23 @@ class MainViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _searchFilter = MutableStateFlow(PowerSearchFilter())
+    val searchFilter: StateFlow<PowerSearchFilter> = _searchFilter.asStateFlow()
+
+    val senderNicknames: StateFlow<Map<String, String>> = repository.observeSenderNicknames()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyMap()
+        )
+
+    val mutedThreadKeys: StateFlow<Set<String>> = repository.observeMutedThreadKeys()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet()
+        )
+
     private val _isDefaultSmsApp = MutableStateFlow(systemSmsHelper.isDefaultSmsApp())
     val isDefaultSmsApp: StateFlow<Boolean> = _isDefaultSmsApp.asStateFlow()
 
@@ -129,6 +150,23 @@ class MainViewModel(
                 .map { list -> list.filter { it.category == cat && (!unreadOnly || it.unreadCount > 0) } }
         } else {
             repository.searchActiveThreads(query)
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    val powerSearchThreads: StateFlow<List<ThreadSummary>> = combine(
+        _searchQuery,
+        _searchFilter
+    ) { query, filter ->
+        query.trim() to filter
+    }.distinctUntilChanged().flatMapLatest { (query, filter) ->
+        if (query.isEmpty() && !filter.hasActiveFilters()) {
+            kotlinx.coroutines.flow.flowOf(emptyList())
+        } else {
+            repository.searchActiveThreadsWithFilters(query, filter)
         }
     }.stateIn(
         scope = viewModelScope,
@@ -290,6 +328,32 @@ class MainViewModel(
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
+    }
+
+    fun updateSearchFilter(filter: PowerSearchFilter) {
+        _searchFilter.value = filter
+    }
+
+    fun clearSearchFilter() {
+        _searchFilter.value = PowerSearchFilter()
+    }
+
+    fun setSenderNickname(threadKeyOrAddress: String, nickname: String) {
+        viewModelScope.launch {
+            repository.setSenderNickname(threadKeyOrAddress, nickname)
+        }
+    }
+
+    fun clearSenderNickname(threadKeyOrAddress: String) {
+        viewModelScope.launch {
+            repository.clearSenderNickname(threadKeyOrAddress)
+        }
+    }
+
+    fun toggleMuteThread(threadKey: String) {
+        viewModelScope.launch {
+            repository.toggleMuteThread(threadKey)
+        }
     }
 
     fun observeThreadMessages(threadKey: String): Flow<List<SmsMessageEntity>> =
@@ -756,6 +820,99 @@ class MainViewModel(
     fun updateAppLockEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(appLockEnabled = enabled) }
+        }
+    }
+
+    fun updateMarkOtpReadOnCopy(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(markOtpReadOnCopy = enabled) }
+        }
+    }
+
+    fun updateAutoClearOtpClipboard(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(autoClearOtpClipboard = enabled) }
+        }
+    }
+
+    fun updateAutoMarkMutedRead(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(autoMarkMutedRead = enabled) }
+        }
+    }
+
+    fun addQuickReplyTemplate(text: String) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.withAddedQuickReply(text) }
+        }
+    }
+
+    fun updateQuickReplyTemplate(index: Int, text: String) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.withUpdatedQuickReply(index, text) }
+        }
+    }
+
+    fun moveQuickReplyTemplateUp(index: Int) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.withMovedQuickReplyUp(index) }
+        }
+    }
+
+    fun deleteQuickReplyTemplate(index: Int) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.withDeletedQuickReply(index) }
+        }
+    }
+
+    fun resetQuickReplyTemplates() {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.withResetQuickReplies() }
+        }
+    }
+
+    suspend fun getExportableMessagesForCategory(category: SmsCategory): List<ExportableMessage> =
+        repository.getExportableMessagesForCategory(category)
+
+    fun writeExportToUri(
+        targetUri: Uri,
+        format: ExportFormat,
+        title: String,
+        messages: List<ExportableMessage>,
+        onResult: (Result<Int>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                MessageExportEngine.writeExportToUri(
+                    context = container.appContext,
+                    targetUri = targetUri,
+                    format = format,
+                    title = title,
+                    messages = messages
+                )
+            }
+            onResult(result)
+        }
+    }
+
+    fun shareExport(
+        format: ExportFormat,
+        fileNamePrefix: String,
+        title: String,
+        messages: List<ExportableMessage>,
+        onResult: (Result<Uri>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                MessageExportEngine.stageExportForShare(
+                    context = container.appContext,
+                    format = format,
+                    fileNamePrefix = fileNamePrefix,
+                    title = title,
+                    messages = messages
+                )
+            }
+            onResult(result)
         }
     }
 

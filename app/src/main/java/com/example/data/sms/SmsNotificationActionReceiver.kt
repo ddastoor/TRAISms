@@ -117,6 +117,33 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
                         ).show()
                     }
                 }
+                val app = context.applicationContext as? TraiSmsApp
+                if (app != null) {
+                    val messageId = intent.getLongExtra(SmsNotificationHelper.EXTRA_MESSAGE_ID, -1L)
+                    val pendingResult: PendingResult? = goAsync()
+                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                        try {
+                            val settings = runCatching {
+                                app.container.settingsStore.getSettingsSnapshot()
+                            }.getOrNull()
+                            if (settings?.autoClearOtpClipboard == true) {
+                                OtpClipboardHelper.scheduleAutoClear(context.applicationContext, otp)
+                            }
+                            if (settings?.markOtpReadOnCopy != false) {
+                                if (messageId > 0L) {
+                                    app.container.smsRepository.markMessageAsRead(messageId)
+                                } else if (!threadKey.isNullOrEmpty()) {
+                                    app.container.smsRepository.markThreadAsRead(threadKey)
+                                }
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                        } finally {
+                            runCatching { pendingResult?.finish() }
+                        }
+                    }
+                }
             }
             return
         }

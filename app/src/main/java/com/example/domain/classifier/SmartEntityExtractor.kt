@@ -31,6 +31,9 @@ object SmartEntityExtractor {
     private val amountRegex = Regex(
         """(?i)(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)"""
     )
+    private val webLinkRegex = Regex(
+        """(?i)\bhttps?://[^\s<>"']+|\bwww\.[^\s<>"']+"""
+    )
     private val billContextRegex = Regex(
         """(?i)\b(?:bill|due(?:\s*date|\s*on|\s*by)?|statement|electricity|postpaid|broadband|emi|installment|minimum\s*due|total\s*due|payable)\b"""
     )
@@ -92,6 +95,13 @@ object SmartEntityExtractor {
         "nov" to Calendar.NOVEMBER, "november" to Calendar.NOVEMBER,
         "dec" to Calendar.DECEMBER, "december" to Calendar.DECEMBER
     )
+
+    fun extractPrimaryAmount(text: String): String? =
+        amountRegex.find(text)?.value?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun containsAmount(text: String): Boolean = amountRegex.containsMatchIn(text)
+
+    fun containsWebLink(text: String): Boolean = webLinkRegex.containsMatchIn(text)
 
     fun extract(
         rawAddress: String,

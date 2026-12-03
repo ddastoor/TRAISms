@@ -12,14 +12,18 @@ import com.example.data.crypto.BackupMessageRecord
 import com.example.data.crypto.BackupSenderRuleRecord
 import com.example.data.crypto.EncryptedBackupPayload
 import com.example.data.crypto.EncryptedSettingsStore
+import com.example.data.crypto.MutedThreadBackupRecord
 import com.example.data.crypto.ScheduledBackupRecord
+import com.example.data.crypto.SenderNicknameBackupRecord
 import com.example.data.crypto.StarredBackupFingerprint
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
+import com.example.data.db.MutedThreadEntity
 import com.example.data.db.PinnedThreadEntity
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.ScheduledSmsStatus
 import com.example.data.db.SenderCategoryRuleEntity
+import com.example.data.db.SenderNicknameEntity
 import com.example.data.db.SenderRuleDao
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsDao
@@ -29,6 +33,8 @@ import com.example.data.db.StarredMessageEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.db.TraiSmsDatabase
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.domain.classifier.PowerSearchFilter
+import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmsCategorizationPipeline
 import com.example.worker.WorkScheduler
@@ -111,31 +117,217 @@ class SmsRepository(
         } else {
             smsDao.observeCategoryThreads(category)
         }
-        return combineWithPinnedThreads(baseFlow)
+        return enrichThreadSummaries(baseFlow, sortPinnedFirst = true)
     }
 
     fun searchActiveThreads(query: String): Flow<List<ThreadSummary>> {
+        val trimmed = query.trim()
         val escaped = query
             .replace("\\", "\\\\")
             .replace("%", "\\%")
             .replace("_", "\\_")
-        return combineWithPinnedThreads(smsDao.searchActiveThreads(escaped))
+        val baseFlow = smsDao.searchActiveThreads(escaped)
+        val nicknameDao = database?.senderNicknameDao()
+        val combinedFlow = if (nicknameDao == null || trimmed.isEmpty()) {
+            baseFlow
+        } else {
+            combine(baseFlow, nicknameDao.observeAllNicknames()) { sqlThreads, allNicknames ->
+                val matchingKeys = allNicknames
+                    .filter { it.nickname.contains(trimmed, ignoreCase = true) }
+                    .map { it.senderKey }
+                    .distinct()
+                if (matchingKeys.isEmpty()) {
+                    sqlThreads
+                } else {
+                    val existingKeys = sqlThreads.mapTo(HashSet()) { it.threadKey }
+                    val extraKeys = matchingKeys.filterNot { it in existingKeys }
+                    if (extraKeys.isEmpty()) {
+                        sqlThreads
+                    } else {
+                        val extraThreads = withContext(Dispatchers.IO) {
+                            extraKeys.chunked(500).flatMap { chunk ->
+                                smsDao.getActiveThreadsByKeys(chunk)
+                            }
+                        }
+                        (sqlThreads + extraThreads).distinctBy { it.threadKey }
+                    }
+                }
+            }
+        }
+        return enrichThreadSummaries(combinedFlow, sortPinnedFirst = true)
     }
 
-    private fun combineWithPinnedThreads(baseFlow: Flow<List<ThreadSummary>>): Flow<List<ThreadSummary>> {
-        val pinnedDao = database?.pinnedThreadDao() ?: return baseFlow
-        return combine(baseFlow, pinnedDao.observePinnedThreadKeys()) { threads, pinnedList ->
-            if (pinnedList.isEmpty()) {
+    fun canonicalNicknameKey(threadKeyOrAddress: String): String {
+        val trimmed = threadKeyOrAddress.trim()
+        if (trimmed.isEmpty()) return "UNKNOWN_SENDER"
+        if (trimmed.startsWith("NUM_") || trimmed.startsWith("GRP_") || trimmed == "UNKNOWN_SENDER") {
+            return trimmed
+        }
+        return PhoneAndSenderNormalizer.normalizeThreadKey(trimmed)
+    }
+
+    fun observeSenderNicknames(): Flow<Map<String, String>> {
+        val nicknameDao = database?.senderNicknameDao() ?: return flowOf(emptyMap())
+        return nicknameDao.observeAllNicknames().map { list ->
+            list.associate { it.senderKey to it.nickname }
+        }
+    }
+
+    suspend fun setSenderNickname(threadKeyOrAddress: String, nickname: String) = withContext(Dispatchers.IO) {
+        val nicknameDao = database?.senderNicknameDao() ?: return@withContext
+        val key = canonicalNicknameKey(threadKeyOrAddress)
+        val clean = nickname.trim()
+        if (clean.isEmpty()) {
+            nicknameDao.deleteNickname(key)
+        } else {
+            nicknameDao.upsertNickname(
+                SenderNicknameEntity(
+                    senderKey = key,
+                    nickname = clean,
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    suspend fun clearSenderNickname(threadKeyOrAddress: String) = withContext(Dispatchers.IO) {
+        database?.senderNicknameDao()?.deleteNickname(canonicalNicknameKey(threadKeyOrAddress))
+    }
+
+    fun observeMutedThreadKeys(): Flow<Set<String>> {
+        val mutedDao = database?.mutedThreadDao() ?: return flowOf(emptySet())
+        return mutedDao.observeMutedThreadKeys().map { it.toHashSet() }
+    }
+
+    suspend fun toggleMuteThread(threadKey: String, autoMarkRead: Boolean? = null): Boolean = withContext(Dispatchers.IO) {
+        val mutedDao = database?.mutedThreadDao() ?: return@withContext false
+        val existing = mutedDao.getMutedThread(threadKey)
+        if (existing != null) {
+            mutedDao.unmuteThread(threadKey)
+            false
+        } else {
+            val resolvedAutoMark = autoMarkRead ?: runCatching {
+                settingsStore.getSettingsSnapshot().autoMarkMutedRead
+            }.getOrDefault(false)
+            mutedDao.muteThread(
+                MutedThreadEntity(
+                    threadKey = threadKey,
+                    autoMarkRead = resolvedAutoMark,
+                    mutedAtMillis = System.currentTimeMillis()
+                )
+            )
+            true
+        }
+    }
+
+    suspend fun setThreadMuted(threadKey: String, muted: Boolean, autoMarkRead: Boolean = false) = withContext(Dispatchers.IO) {
+        val mutedDao = database?.mutedThreadDao() ?: return@withContext
+        if (muted) {
+            mutedDao.muteThread(
+                MutedThreadEntity(
+                    threadKey = threadKey,
+                    autoMarkRead = autoMarkRead,
+                    mutedAtMillis = System.currentTimeMillis()
+                )
+            )
+        } else {
+            mutedDao.unmuteThread(threadKey)
+        }
+    }
+
+    fun searchActiveThreadsWithFilters(
+        query: String,
+        filter: PowerSearchFilter
+    ): Flow<List<ThreadSummary>> {
+        val activeMsgsFlow = smsDao.observeAllActiveMessages()
+        val attIdsFlow = smsDao.observeMessageIdsWithAttachments()
+        val pinnedFlow = database?.pinnedThreadDao()?.observePinnedThreadKeys() ?: flowOf(emptyList())
+        val starredFlow = database?.starredMessageDao()?.observeStarredMessageIds() ?: flowOf(emptyList())
+        val nicknameFlow = database?.senderNicknameDao()?.observeAllNicknames() ?: flowOf(emptyList())
+        val mutedFlow = database?.mutedThreadDao()?.observeMutedThreadKeys() ?: flowOf(emptyList())
+
+        val auxFlow = combine(pinnedFlow, starredFlow, nicknameFlow, mutedFlow) { pinned, starred, nicknames, muted ->
+            listOf(pinned, starred, nicknames, muted)
+        }
+
+        return combine(activeMsgsFlow, attIdsFlow, auxFlow) { msgs, attIds, aux ->
+            @Suppress("UNCHECKED_CAST")
+            val pinnedKeys = (aux[0] as List<String>).toHashSet()
+            @Suppress("UNCHECKED_CAST")
+            val starredIds = (aux[1] as List<Long>).toHashSet()
+            @Suppress("UNCHECKED_CAST")
+            val nicknameMap = (aux[2] as List<SenderNicknameEntity>).associate { it.senderKey to it.nickname }
+            @Suppress("UNCHECKED_CAST")
+            val mutedKeys = (aux[3] as List<String>).toHashSet()
+
+            PowerSearchMatcher.filterActiveThreads(
+                allActiveMessages = msgs,
+                attachmentMessageIds = attIds.toHashSet(),
+                starredMessageIds = starredIds,
+                nicknamesByKey = nicknameMap,
+                pinnedKeys = pinnedKeys,
+                mutedKeys = mutedKeys,
+                query = query,
+                filter = filter
+            )
+        }
+    }
+
+    suspend fun getExportableMessagesForCategory(category: SmsCategory): List<ExportableMessage> = withContext(Dispatchers.IO) {
+        val msgs = smsDao.getActiveMessagesByCategory(category)
+        getExportableMessagesForMessages(msgs)
+    }
+
+    suspend fun getExportableMessagesForMessages(messages: List<SmsMessageEntity>): List<ExportableMessage> = withContext(Dispatchers.IO) {
+        val nicknameMap = database?.senderNicknameDao()?.getAllNicknames()
+            ?.associate { it.senderKey to it.nickname }
+            .orEmpty()
+        messages.map { msg ->
+            ExportableMessage(
+                id = msg.id,
+                timestampMillis = msg.timestampMillis,
+                rawAddress = msg.rawAddress,
+                contactName = msg.contactName,
+                nickname = nicknameMap[canonicalNicknameKey(msg.threadKey)],
+                category = msg.category,
+                isIncoming = msg.isIncoming,
+                extractedOtp = msg.extractedOtp,
+                body = msg.body,
+                mmsSubject = msg.mmsSubject
+            )
+        }
+    }
+
+    private fun enrichThreadSummaries(
+        baseFlow: Flow<List<ThreadSummary>>,
+        sortPinnedFirst: Boolean
+    ): Flow<List<ThreadSummary>> {
+        val pinnedFlow = database?.pinnedThreadDao()?.observePinnedThreadKeys() ?: flowOf(emptyList())
+        val nicknameFlow = database?.senderNicknameDao()?.observeAllNicknames() ?: flowOf(emptyList())
+        val mutedFlow = database?.mutedThreadDao()?.observeMutedThreadKeys() ?: flowOf(emptyList())
+        return combine(baseFlow, pinnedFlow, nicknameFlow, mutedFlow) { threads, pinnedList, nicknameList, mutedList ->
+            if (pinnedList.isEmpty() && nicknameList.isEmpty() && mutedList.isEmpty()) {
                 threads
             } else {
                 val pinnedSet = pinnedList.toHashSet()
-                threads
-                    .map { it.copy(isPinned = it.threadKey in pinnedSet) }
-                    .sortedWith(
+                val nicknameMap = nicknameList.associate { it.senderKey to it.nickname }
+                val mutedSet = mutedList.toHashSet()
+                val enriched = threads.map { thread ->
+                    thread.copy(
+                        isPinned = thread.threadKey in pinnedSet,
+                        customNickname = nicknameMap[canonicalNicknameKey(thread.threadKey)],
+                        isMuted = thread.threadKey in mutedSet
+                    )
+                }
+                if (sortPinnedFirst && pinnedSet.isNotEmpty()) {
+                    enriched.sortedWith(
                         compareByDescending<ThreadSummary> { it.isPinned }
                             .thenByDescending { it.latestTimestampMillis }
                             .thenByDescending { it.latestMessageId }
                     )
+                } else {
+                    enriched
+                }
             }
         }
     }
@@ -280,7 +472,7 @@ class SmsRepository(
     }
 
     fun observeArchivedThreads(): Flow<List<ThreadSummary>> =
-        smsDao.observeArchivedThreads()
+        enrichThreadSummaries(smsDao.observeArchivedThreads(), sortPinnedFirst = false)
 
     fun observeCategoryCounts(): Flow<List<CategoryUnreadCount>> =
         smsDao.observeCategoryCounts()
@@ -321,6 +513,9 @@ class SmsRepository(
                 val isPostInitialDeltaSync = settings.initialSyncCompleted
                 val (region, _) = regionDetector.detectActiveRegion(settings.regionOverride)
                 val existingRules = senderRuleDao.getAllRules().associateBy { it.normalizedSender }
+                val mutedMap = database?.mutedThreadDao()?.getAllMutedThreads()
+                    ?.associateBy { it.threadKey }
+                    .orEmpty()
                 val alreadyImportedIds = smsDao.getImportedSystemSmsIds().toHashSet()
 
                 var runningImported = 0
@@ -368,12 +563,15 @@ class SmsRepository(
                                 customRuleCategory = ruleCategory,
                                 activeRegion = region
                             )
-                            val effectiveIsRead = if (isPostInitialDeltaSync && outcome.category == SmsCategory.PROMOTIONAL) {
+                            val mutedEntry = mutedMap[threadKey]
+                            val muteAutoRead = isPostInitialDeltaSync && mutedEntry != null &&
+                                (mutedEntry.autoMarkRead || settings.autoMarkMutedRead)
+                            val effectiveIsRead = if ((isPostInitialDeltaSync && outcome.category == SmsCategory.PROMOTIONAL) || muteAutoRead) {
                                 true
                             } else {
                                 raw.isRead
                             }
-                            if (isPostInitialDeltaSync && outcome.category == SmsCategory.PROMOTIONAL && !raw.isRead) {
+                            if (((isPostInitialDeltaSync && outcome.category == SmsCategory.PROMOTIONAL) || muteAutoRead) && !raw.isRead) {
                                 promoSystemIdsToMarkRead.add(raw.systemId)
                             }
 
@@ -542,12 +740,15 @@ class SmsRepository(
                             val resolvedCategory = if (existingIncomplete != null && preserveManualCategory) existingIncomplete.category else outcome.category
                             val resolvedSource = if (existingIncomplete != null && preserveManualCategory) existingIncomplete.classificationSource else outcome.source
                             val resolvedConfidence = if (existingIncomplete != null && preserveManualCategory) existingIncomplete.confidenceScore else outcome.confidenceScore
-                            val effectiveIsRead = if (isPostInitialDeltaSync && resolvedCategory == SmsCategory.PROMOTIONAL) {
+                            val mutedEntry = mutedMap[threadKey]
+                            val muteAutoRead = isPostInitialDeltaSync && mutedEntry != null &&
+                                (mutedEntry.autoMarkRead || settings.autoMarkMutedRead)
+                            val effectiveIsRead = if ((isPostInitialDeltaSync && resolvedCategory == SmsCategory.PROMOTIONAL) || muteAutoRead) {
                                 true
                             } else {
                                 rawMms.isRead
                             }
-                            if (isPostInitialDeltaSync && resolvedCategory == SmsCategory.PROMOTIONAL && !rawMms.isRead) {
+                            if (((isPostInitialDeltaSync && resolvedCategory == SmsCategory.PROMOTIONAL) || muteAutoRead) && !rawMms.isRead) {
                                 promoMmsIdsToMarkRead.add(rawMms.systemMmsId)
                             }
 
@@ -738,7 +939,10 @@ class SmsRepository(
                 source = "FALLBACK"
             )
         }
-        val autoMarkRead = outcome.category == SmsCategory.PROMOTIONAL
+        val mutedEntity = database?.mutedThreadDao()?.getMutedThread(threadKey)
+        val isThreadMuted = mutedEntity != null
+        val muteAutoMarkRead = mutedEntity != null && (mutedEntity.autoMarkRead || settings.autoMarkMutedRead)
+        val autoMarkRead = outcome.category == SmsCategory.PROMOTIONAL || muteAutoMarkRead
 
         var insertedMessageId = 0L
         var keepArchived = false
@@ -753,7 +957,11 @@ class SmsRepository(
                     timestampMillis = safeTimestamp
                 )
                 if (syncedMatch != null) {
-                    if (!syncedMatch.isArchived && !syncedMatch.isHiddenReaction &&
+                    if (muteAutoMarkRead && !syncedMatch.isRead) {
+                        smsDao.markMessageReadById(syncedMatch.id)
+                        systemSmsHelper.markSingleMessageAsRead(syncedMatch)
+                    }
+                    if (!isThreadMuted && !syncedMatch.isArchived && !syncedMatch.isHiddenReaction &&
                         markNotificationDispatchedIfNew("${syncedMatch.threadKey}|${syncedMatch.bodySha256}|${safeTimestamp / 15_000L}")
                     ) {
                         try {
@@ -845,7 +1053,7 @@ class SmsRepository(
                     )
                 )
             }
-            shouldNotify = !keepArchived && !folded &&
+            shouldNotify = !isThreadMuted && !keepArchived && !folded &&
                 markNotificationDispatchedIfNew("msg:$insertedMessageId")
         }
 
@@ -960,7 +1168,10 @@ class SmsRepository(
                         source = "FALLBACK"
                     )
                 }
-                val autoMarkRead = outcome.category == SmsCategory.PROMOTIONAL
+                val mutedEntity = database?.mutedThreadDao()?.getMutedThread(threadKey)
+                val isThreadMuted = mutedEntity != null
+                val muteAutoMarkRead = mutedEntity != null && (mutedEntity.autoMarkRead || settings.autoMarkMutedRead)
+                val autoMarkRead = outcome.category == SmsCategory.PROMOTIONAL || muteAutoMarkRead
 
                 var pendingId = -1L
                 var keepArchived = false
@@ -1013,7 +1224,7 @@ class SmsRepository(
                 } else {
                     false
                 }
-                if (!downloadDispatched && !keepArchived) {
+                if (!downloadDispatched && !keepArchived && !isThreadMuted) {
                     try {
                         notificationHelper.postIncomingSmsNotification(
                             messageId = pendingId,
@@ -1283,7 +1494,10 @@ class SmsRepository(
                 RcsInteropCodec.isRbmJsonContentType(it.contentType) ||
                 RcsInteropCodec.isGsmaFtHttpContentType(it.contentType)
         } || isRcsTransportAddress(rawSender)
-        val autoMarkRead = outcome.category == SmsCategory.PROMOTIONAL
+        val mutedEntity = database?.mutedThreadDao()?.getMutedThread(threadKey)
+        val isThreadMuted = mutedEntity != null
+        val muteAutoMarkRead = mutedEntity != null && (mutedEntity.autoMarkRead || settings.autoMarkMutedRead)
+        val autoMarkRead = outcome.category == SmsCategory.PROMOTIONAL || muteAutoMarkRead
         val timestampMillis = normalizeEpochMillis(parsed.dateEpochSeconds, fallbackTimestampMillis)
         val parsedReaction = RcsInteropCodec.parseReactionFallback(bodyText)
 
@@ -1367,21 +1581,23 @@ class SmsRepository(
         }
 
         if (!keepArchived && !folded) {
-            try {
-                notificationHelper.postIncomingSmsNotification(
-                    messageId = targetId,
-                    threadKey = threadKey,
-                    rawAddress = rawSender,
-                    senderTitle = contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(rawSender),
-                    body = bodyText,
-                    category = outcome.category,
-                    extractedOtp = outcome.extractedOtp,
-                    redactPreviewForAppLock = settings.appLockEnabled,
-                    timestampMillis = timestampMillis
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
+            if (!isThreadMuted) {
+                try {
+                    notificationHelper.postIncomingSmsNotification(
+                        messageId = targetId,
+                        threadKey = threadKey,
+                        rawAddress = rawSender,
+                        senderTitle = contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(rawSender),
+                        body = bodyText,
+                        category = outcome.category,
+                        extractedOtp = outcome.extractedOtp,
+                        redactPreviewForAppLock = settings.appLockEnabled,
+                        timestampMillis = timestampMillis
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                }
             }
         }
     }
@@ -2419,6 +2635,8 @@ class SmsRepository(
         database?.starredMessageDao()?.deleteAllStarredMessages()
         database?.pinnedThreadDao()?.deleteAllPinnedThreads()
         database?.scheduledSmsDao()?.deleteAllScheduledMessages()
+        database?.senderNicknameDao()?.deleteAllNicknames()
+        database?.mutedThreadDao()?.deleteAllMutedThreads()
         smsDao.deleteAllMessages()
     }
 
@@ -2585,6 +2803,23 @@ class SmsRepository(
                     )
                 }
 
+            val nicknameRecords = database?.senderNicknameDao()?.getAllNicknames().orEmpty()
+                .map { n ->
+                    SenderNicknameBackupRecord(
+                        senderKey = n.senderKey,
+                        nickname = n.nickname,
+                        updatedAtMillis = n.updatedAtMillis
+                    )
+                }
+            val mutedRecords = database?.mutedThreadDao()?.getAllMutedThreads().orEmpty()
+                .map { m ->
+                    MutedThreadBackupRecord(
+                        threadKey = m.threadKey,
+                        autoMarkRead = m.autoMarkRead,
+                        mutedAtMillis = m.mutedAtMillis
+                    )
+                }
+
             val payload = EncryptedBackupPayload(
                 formatVersion = 1,
                 createdAtMillis = System.currentTimeMillis(),
@@ -2592,7 +2827,9 @@ class SmsRepository(
                 senderRules = rules,
                 pinnedThreadKeys = pinnedKeys,
                 starredMessageFingerprints = starredFingerprints,
-                scheduledMessages = scheduledRecords
+                scheduledMessages = scheduledRecords,
+                senderNicknames = nicknameRecords,
+                mutedThreads = mutedRecords
             )
             val encryptedBytes = BackupCryptoEngine.encryptPayload(payload, passphrase)
 
@@ -2799,6 +3036,40 @@ class SmsRepository(
                             }
                         }
                         earliestFuture?.let { WorkScheduler.scheduleScheduledSms(appContext, it) }
+                    }
+                }
+
+                if (payload.senderNicknames.isNotEmpty()) {
+                    database?.senderNicknameDao()?.let { nicknameDao ->
+                        val restoredNicknames = payload.senderNicknames
+                            .filter { it.senderKey.isNotBlank() && it.nickname.isNotBlank() }
+                            .map { rec ->
+                                SenderNicknameEntity(
+                                    senderKey = canonicalNicknameKey(rec.senderKey),
+                                    nickname = rec.nickname.trim(),
+                                    updatedAtMillis = rec.updatedAtMillis
+                                )
+                            }
+                        if (restoredNicknames.isNotEmpty()) {
+                            nicknameDao.upsertNicknames(restoredNicknames)
+                        }
+                    }
+                }
+
+                if (payload.mutedThreads.isNotEmpty()) {
+                    database?.mutedThreadDao()?.let { mutedDao ->
+                        val restoredMuted = payload.mutedThreads
+                            .filter { it.threadKey.isNotBlank() }
+                            .map { rec ->
+                                MutedThreadEntity(
+                                    threadKey = rec.threadKey,
+                                    autoMarkRead = rec.autoMarkRead,
+                                    mutedAtMillis = rec.mutedAtMillis
+                                )
+                            }
+                        if (restoredMuted.isNotEmpty()) {
+                            mutedDao.muteThreads(restoredMuted)
+                        }
                     }
                 }
 

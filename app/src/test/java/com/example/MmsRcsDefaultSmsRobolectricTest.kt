@@ -409,10 +409,10 @@ class MmsRcsDefaultSmsRobolectricTest {
         }
         v1Helper.close()
 
-        // 2. Open with Room v3 + MIGRATION_1_2, MIGRATION_2_3 (Room validates full schema against entities)
+        // 2. Open with Room v4 + MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4 (Room validates full schema against entities)
         val v2Db = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
             .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-            .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3)
+            .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         try {

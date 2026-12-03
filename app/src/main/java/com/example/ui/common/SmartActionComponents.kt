@@ -27,10 +27,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -63,8 +67,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.db.ScheduledSmsEntity
+import com.example.data.sms.ExportFormat
 import com.example.data.sms.SimSlotInfo
 import com.example.domain.classifier.SmartActionChip
+import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.security.ScamAssessment
 import com.example.ui.theme.JetBrainsMonoFamily
 import java.text.SimpleDateFormat
@@ -576,4 +582,254 @@ fun ScheduledSmsBannerCard(
             }
         }
     }
+}
+
+@Composable
+fun SenderNicknameDialog(
+    senderDisplay: String,
+    initialNickname: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+    onClear: () -> Unit
+) {
+    var draft by remember(initialNickname) { mutableStateOf(initialNickname) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+        title = { Text("Local Sender Nickname") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = "Save a private local alias for $senderDisplay inside TRAISms without modifying phone Contacts.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(60) },
+                    singleLine = true,
+                    label = { Text("Nickname / Alias") },
+                    placeholder = { Text("e.g. Mom, Landlord, HDFC Credit") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sender_nickname_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(draft.trim()) },
+                enabled = draft.trim().isNotEmpty(),
+                modifier = Modifier.testTag("sender_nickname_save_button")
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = onClear,
+                    enabled = initialNickname.isNotBlank(),
+                    modifier = Modifier.testTag("sender_nickname_clear_button")
+                ) {
+                    Text("Clear")
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("sender_nickname_cancel_button")
+                ) {
+                    Text("Cancel")
+                }
+            }
+        },
+        modifier = Modifier.testTag("sender_nickname_dialog")
+    )
+}
+
+@Composable
+fun Dnd1909ConfirmDialog(
+    senderDisplay: String,
+    rawAddress: String,
+    timestampMillis: Long,
+    initialDescription: String,
+    onDismiss: () -> Unit,
+    onConfirmSend: (briefDescription: String, formattedSmsBody: String) -> Unit
+) {
+    var descriptionDraft by remember(initialDescription) { mutableStateOf(initialDescription) }
+    val previewSms = remember(descriptionDraft, rawAddress, timestampMillis) {
+        TraiDndReporter.formatComplaintSms(
+            briefDescription = descriptionDraft,
+            rawAddress = rawAddress,
+            timestampMillis = timestampMillis
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Outlined.Report,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+        },
+        title = { Text("Report Spam to TRAI 1909") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = "Send an official UCC DND complaint SMS to 1909 for $senderDisplay:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = descriptionDraft,
+                    onValueChange = { descriptionDraft = it.take(100) },
+                    label = { Text("Brief category / description") },
+                    maxLines = 2,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dnd_1909_description_input")
+                )
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(10.dp)
+                    ) {
+                        Text(
+                            text = "SMS to 1909:",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = previewSms,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
+                            modifier = Modifier.testTag("dnd_1909_preview_text")
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirmSend(descriptionDraft, previewSms) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                modifier = Modifier.testTag("dnd_1909_send_button")
+            ) {
+                Text("Send to 1909")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("dnd_1909_cancel_button")
+            ) {
+                Text("Cancel")
+            }
+        },
+        modifier = Modifier.testTag("dnd_1909_confirm_dialog")
+    )
+}
+
+@Composable
+fun ExportOptionsDialog(
+    title: String,
+    includeTxt: Boolean = true,
+    onDismiss: () -> Unit,
+    onSaveFormat: (ExportFormat) -> Unit,
+    onShareFormat: (ExportFormat) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Download, contentDescription = null) },
+        title = { Text("Export $title") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = "100% offline export. Save directly to device storage or share securely via FileProvider.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = { onSaveFormat(ExportFormat.PDF) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("export_save_pdf_button")
+                ) {
+                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Save PDF")
+                }
+                Button(
+                    onClick = { onSaveFormat(ExportFormat.CSV) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("export_save_csv_button")
+                ) {
+                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Save CSV")
+                }
+                if (includeTxt) {
+                    OutlinedButton(
+                        onClick = { onSaveFormat(ExportFormat.TXT) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("export_save_txt_button")
+                    ) {
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save TXT Transcript")
+                    }
+                }
+                OutlinedButton(
+                    onClick = { onShareFormat(ExportFormat.PDF) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("export_share_pdf_button")
+                ) {
+                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Share PDF")
+                }
+                OutlinedButton(
+                    onClick = { onShareFormat(ExportFormat.CSV) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("export_share_csv_button")
+                ) {
+                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Share CSV")
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("export_cancel_button")
+            ) {
+                Text("Cancel")
+            }
+        },
+        modifier = Modifier.testTag("export_options_dialog")
+    )
 }

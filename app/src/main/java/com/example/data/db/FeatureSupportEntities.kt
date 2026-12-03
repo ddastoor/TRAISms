@@ -131,3 +131,71 @@ interface ScheduledSmsDao {
     @Query("DELETE FROM scheduled_messages")
     suspend fun deleteAllScheduledMessages()
 }
+
+@Entity(tableName = "sender_nicknames")
+data class SenderNicknameEntity(
+    @PrimaryKey val senderKey: String,
+    val nickname: String,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "muted_threads")
+data class MutedThreadEntity(
+    @PrimaryKey val threadKey: String,
+    val autoMarkRead: Boolean = false,
+    val mutedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface SenderNicknameDao {
+    @Query("SELECT * FROM sender_nicknames ORDER BY updatedAtMillis DESC")
+    fun observeAllNicknames(): Flow<List<SenderNicknameEntity>>
+
+    @Query("SELECT * FROM sender_nicknames")
+    suspend fun getAllNicknames(): List<SenderNicknameEntity>
+
+    @Query("SELECT * FROM sender_nicknames WHERE senderKey = :senderKey LIMIT 1")
+    suspend fun getNickname(senderKey: String): SenderNicknameEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNickname(entity: SenderNicknameEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNicknames(entities: List<SenderNicknameEntity>)
+
+    @Query("DELETE FROM sender_nicknames WHERE senderKey = :senderKey")
+    suspend fun deleteNickname(senderKey: String)
+
+    @Query("DELETE FROM sender_nicknames")
+    suspend fun deleteAllNicknames()
+}
+
+@Dao
+interface MutedThreadDao {
+    @Query("SELECT * FROM muted_threads ORDER BY mutedAtMillis DESC")
+    fun observeAllMutedThreads(): Flow<List<MutedThreadEntity>>
+
+    @Query("SELECT threadKey FROM muted_threads")
+    fun observeMutedThreadKeys(): Flow<List<String>>
+
+    @Query("SELECT * FROM muted_threads")
+    suspend fun getAllMutedThreads(): List<MutedThreadEntity>
+
+    @Query("SELECT * FROM muted_threads WHERE threadKey = :threadKey LIMIT 1")
+    suspend fun getMutedThread(threadKey: String): MutedThreadEntity?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM muted_threads WHERE threadKey = :threadKey)")
+    suspend fun isMuted(threadKey: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun muteThread(entity: MutedThreadEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun muteThreads(entities: List<MutedThreadEntity>)
+
+    @Query("DELETE FROM muted_threads WHERE threadKey = :threadKey")
+    suspend fun unmuteThread(threadKey: String)
+
+    @Query("DELETE FROM muted_threads")
+    suspend fun deleteAllMutedThreads()
+}

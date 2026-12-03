@@ -76,7 +76,11 @@ data class AppSettings(
     val autoDownloadMms: Boolean = true,
     val sendReadReceipts: Boolean = true,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
-    val sectionAutoDeleteDays: Map<String, Int> = emptyMap()
+    val sectionAutoDeleteDays: Map<String, Int> = emptyMap(),
+    val markOtpReadOnCopy: Boolean = true,
+    val autoClearOtpClipboard: Boolean = false,
+    val autoMarkMutedRead: Boolean = false,
+    val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES
 ) {
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =
         categoryShowUnreadOnly[category.name] ?: true
@@ -110,8 +114,46 @@ data class AppSettings(
         )
     }
 
+    fun withAddedQuickReply(text: String): AppSettings {
+        val clean = text.trim().take(160)
+        if (clean.isEmpty()) return this
+        if (quickReplyTemplates.any { it.equals(clean, ignoreCase = true) }) return this
+        return copy(quickReplyTemplates = quickReplyTemplates + clean)
+    }
+
+    fun withUpdatedQuickReply(index: Int, text: String): AppSettings {
+        val clean = text.trim().take(160)
+        if (clean.isEmpty() || index !in quickReplyTemplates.indices) return this
+        val mutable = quickReplyTemplates.toMutableList()
+        mutable[index] = clean
+        return copy(quickReplyTemplates = mutable)
+    }
+
+    fun withMovedQuickReplyUp(index: Int): AppSettings {
+        if (index !in 1 until quickReplyTemplates.size) return this
+        val mutable = quickReplyTemplates.toMutableList()
+        val item = mutable.removeAt(index)
+        mutable.add(index - 1, item)
+        return copy(quickReplyTemplates = mutable)
+    }
+
+    fun withDeletedQuickReply(index: Int): AppSettings {
+        if (index !in quickReplyTemplates.indices) return this
+        val mutable = quickReplyTemplates.toMutableList()
+        mutable.removeAt(index)
+        return copy(quickReplyTemplates = mutable)
+    }
+
+    fun withResetQuickReplies(): AppSettings = copy(quickReplyTemplates = DEFAULT_QUICK_REPLY_TEMPLATES)
+
     companion object {
         val VALID_AUTO_DELETE_DAYS: Set<Int> = setOf(0, 1, 3, 7, 15, 30, 90)
+        val DEFAULT_QUICK_REPLY_TEMPLATES: List<String> = listOf(
+            "Leave parcel at the door",
+            "In a meeting, will call back",
+            "On my way",
+            "Thanks!"
+        )
 
         fun sanitizeAutoDeleteDays(days: Int): Int =
             if (days in VALID_AUTO_DELETE_DAYS) days else 0

@@ -1,6 +1,7 @@
 package com.example.ui.messages
 
 import android.Manifest
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,9 +43,13 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
@@ -112,11 +118,20 @@ import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.SmsCategory
 import com.example.data.db.ThreadSummary
+import com.example.data.sms.ExportFormat
+import com.example.data.sms.ExportableMessage
+import com.example.data.sms.MessageExportEngine
+import com.example.data.sms.OtpClipboardHelper
 import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.domain.classifier.PowerSearchFilter
+import com.example.domain.classifier.PowerSearchMatcher
+import com.example.domain.classifier.SearchDateRange
+import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.common.SenderNicknameDialog
 import com.example.ui.common.ThreadRowItem
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.visualStyle
@@ -179,7 +194,22 @@ fun MessagesScreen(
     onOpenStarredVault: () -> Unit = {},
     onTogglePinThread: (String) -> Unit = {},
     onMarkThreadRead: (String) -> Unit = {},
-    appVersion: String = BuildConfig.VERSION_NAME
+    appVersion: String = BuildConfig.VERSION_NAME,
+    markOtpReadOnCopy: Boolean = true,
+    autoClearOtpClipboard: Boolean = false,
+    searchFilter: PowerSearchFilter = PowerSearchFilter(),
+    onSearchFilterChange: (PowerSearchFilter) -> Unit = {},
+    powerSearchThreads: List<ThreadSummary>? = null,
+    onSetSenderNickname: (threadKeyOrAddress: String, nickname: String) -> Unit = { _, _ -> },
+    onClearSenderNickname: (threadKeyOrAddress: String) -> Unit = {},
+    onToggleMuteThread: (String) -> Unit = {},
+    onRequestExportCategory: suspend (SmsCategory) -> List<ExportableMessage> = { emptyList() },
+    onWriteExportToUri: (Uri, ExportFormat, String, List<ExportableMessage>, (Result<Int>) -> Unit) -> Unit = { _, _, _, _, cb ->
+        cb(Result.failure(UnsupportedOperationException("Export unavailable")))
+    },
+    onShareExport: (ExportFormat, String, String, List<ExportableMessage>, (Result<Uri>) -> Unit) -> Unit = { _, _, _, _, cb ->
+        cb(Result.failure(UnsupportedOperationException("Share unavailable")))
+    }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -224,15 +254,75 @@ fun MessagesScreen(
     }
 
     var isSearchExpanded by rememberSaveable { mutableStateOf(searchQuery.isNotEmpty()) }
+    var internalSearchFilter by remember { mutableStateOf(searchFilter) }
     var overflowExpanded by remember { mutableStateOf(false) }
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
     var pinContextThreadKey by remember { mutableStateOf<String?>(null) }
+    var nicknameTargetThread by remember { mutableStateOf<ThreadSummary?>(null) }
     var pendingSwipeDeleteThread by remember { mutableStateOf<ThreadSummary?>(null) }
     var tabDeleteCountDialog by remember { mutableStateOf<Pair<SmsCategory, Int>?>(null) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
+    var categoryExportTarget by remember { mutableStateOf<Pair<SmsCategory, List<ExportableMessage>>?>(null) }
+    var pendingExportFormat by remember { mutableStateOf<ExportFormat?>(null) }
+
+    LaunchedEffect(searchFilter) {
+        internalSearchFilter = searchFilter
+    }
+
+    fun updateFilter(next: PowerSearchFilter) {
+        internalSearchFilter = next
+        onSearchFilterChange(next)
+    }
+
+    val isPowerFilterActive = internalSearchFilter.hasActiveFilters()
+    val powerFilteredThreads = remember(
+        displayedThreads,
+        powerSearchThreads,
+        threads,
+        searchQuery,
+        internalSearchFilter,
+        isPowerFilterActive
+    ) {
+        if (!isPowerFilterActive) {
+            displayedThreads
+        } else {
+            powerSearchThreads ?: PowerSearchMatcher.filterSummaryListFallback(
+                threads = threads,
+                query = searchQuery,
+                filter = internalSearchFilter
+            )
+        }
+    }
+
+    val exportCategoryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*")
+    ) { uri ->
+        val fmt = pendingExportFormat
+        val target = categoryExportTarget
+        pendingExportFormat = null
+        categoryExportTarget = null
+        if (uri != null && fmt != null && target != null) {
+            val (cat, exportMessages) = target
+            onWriteExportToUri(uri, fmt, "TRAISms ${cat.title} Messages", exportMessages) { res ->
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        if (res.isSuccess) "Exported ${res.getOrDefault(0)} ${cat.title} message(s)"
+                        else res.exceptionOrNull()?.message ?: "Export failed"
+                    )
+                }
+            }
+        }
+    }
 
     LaunchedEffect(searchQuery) {
         if (searchQuery.isNotEmpty()) {
+            isSearchExpanded = true
+        }
+    }
+
+    LaunchedEffect(internalSearchFilter) {
+        if (internalSearchFilter.hasActiveFilters()) {
             isSearchExpanded = true
         }
     }
@@ -241,6 +331,9 @@ fun MessagesScreen(
         isSearchExpanded = false
         if (searchQuery.isNotEmpty()) {
             onSearchQueryChange("")
+        }
+        if (internalSearchFilter.hasActiveFilters()) {
+            updateFilter(PowerSearchFilter())
         }
     }
 
@@ -327,8 +420,13 @@ fun MessagesScreen(
                         IconButton(
                             onClick = {
                                 isSearchExpanded = !isSearchExpanded
-                                if (!isSearchExpanded && searchQuery.isNotEmpty()) {
-                                    onSearchQueryChange("")
+                                if (!isSearchExpanded) {
+                                    if (searchQuery.isNotEmpty()) {
+                                        onSearchQueryChange("")
+                                    }
+                                    if (internalSearchFilter.hasActiveFilters()) {
+                                        updateFilter(PowerSearchFilter())
+                                    }
                                 }
                             },
                             modifier = Modifier.testTag("inbox_search_toggle")
@@ -411,6 +509,25 @@ fun MessagesScreen(
                                     modifier = Modifier.testTag("menu_mark_all_read_in_tab")
                                 )
                                 DropdownMenuItem(
+                                    text = { Text("Export ${selectedCategory.title}") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Download, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        val targetCat = selectedCategory
+                                        overflowExpanded = false
+                                        scope.launch {
+                                            val exportMsgs = onRequestExportCategory(targetCat)
+                                            if (exportMsgs.isEmpty()) {
+                                                showReplacingSnackbar("No ${targetCat.title} messages to export")
+                                            } else {
+                                                categoryExportTarget = targetCat to exportMsgs
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("menu_export_category")
+                                )
+                                DropdownMenuItem(
                                     text = {
                                         Text(stringResource(R.string.delete_all_in_tab, selectedCategory.title))
                                     },
@@ -454,25 +571,139 @@ fun MessagesScreen(
                 )
 
                 AnimatedVisibility(visible = isSearchExpanded) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.search_messages_hint)) },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchQueryChange("") }) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = onSearchQueryChange,
+                            singleLine = true,
+                            placeholder = { Text(stringResource(R.string.search_messages_hint)) },
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { onSearchQueryChange("") }) {
+                                        Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                                    }
                                 }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .testTag("inbox_search_input")
+                        )
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("search_filter_pills_row")
+                        ) {
+                            item(key = "unread") {
+                                FilterChip(
+                                    selected = internalSearchFilter.unreadOnly,
+                                    onClick = {
+                                        updateFilter(internalSearchFilter.copy(unreadOnly = !internalSearchFilter.unreadOnly))
+                                    },
+                                    label = { Text("Unread", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_unread")
+                                )
                             }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .testTag("inbox_search_input")
-                    )
+                            item(key = "otp") {
+                                FilterChip(
+                                    selected = internalSearchFilter.hasOtp,
+                                    onClick = {
+                                        updateFilter(internalSearchFilter.copy(hasOtp = !internalSearchFilter.hasOtp))
+                                    },
+                                    label = { Text("Has OTP", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_otp")
+                                )
+                            }
+                            item(key = "amount") {
+                                FilterChip(
+                                    selected = internalSearchFilter.hasAmount,
+                                    onClick = {
+                                        updateFilter(internalSearchFilter.copy(hasAmount = !internalSearchFilter.hasAmount))
+                                    },
+                                    label = { Text("₹ Amounts", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_amount")
+                                )
+                            }
+                            item(key = "link") {
+                                FilterChip(
+                                    selected = internalSearchFilter.hasLink,
+                                    onClick = {
+                                        updateFilter(internalSearchFilter.copy(hasLink = !internalSearchFilter.hasLink))
+                                    },
+                                    label = { Text("Has Link", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_link")
+                                )
+                            }
+                            item(key = "attachments") {
+                                FilterChip(
+                                    selected = internalSearchFilter.hasAttachments,
+                                    onClick = {
+                                        updateFilter(internalSearchFilter.copy(hasAttachments = !internalSearchFilter.hasAttachments))
+                                    },
+                                    label = { Text("Attachments", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_attachments")
+                                )
+                            }
+                            item(key = "starred") {
+                                FilterChip(
+                                    selected = internalSearchFilter.starredOnly,
+                                    onClick = {
+                                        updateFilter(internalSearchFilter.copy(starredOnly = !internalSearchFilter.starredOnly))
+                                    },
+                                    label = { Text("Starred", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_starred")
+                                )
+                            }
+                            item(key = "date_all") {
+                                FilterChip(
+                                    selected = internalSearchFilter.dateRange == SearchDateRange.ALL,
+                                    onClick = {
+                                        updateFilter(internalSearchFilter.copy(dateRange = SearchDateRange.ALL))
+                                    },
+                                    label = { Text("All Time", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_date_ALL")
+                                )
+                            }
+                            item(key = "date_today") {
+                                FilterChip(
+                                    selected = internalSearchFilter.dateRange == SearchDateRange.TODAY,
+                                    onClick = {
+                                        val next = if (internalSearchFilter.dateRange == SearchDateRange.TODAY) SearchDateRange.ALL else SearchDateRange.TODAY
+                                        updateFilter(internalSearchFilter.copy(dateRange = next))
+                                    },
+                                    label = { Text("Today", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_date_TODAY")
+                                )
+                            }
+                            item(key = "date_7d") {
+                                FilterChip(
+                                    selected = internalSearchFilter.dateRange == SearchDateRange.LAST_7_DAYS,
+                                    onClick = {
+                                        val next = if (internalSearchFilter.dateRange == SearchDateRange.LAST_7_DAYS) SearchDateRange.ALL else SearchDateRange.LAST_7_DAYS
+                                        updateFilter(internalSearchFilter.copy(dateRange = next))
+                                    },
+                                    label = { Text("Last 7 Days", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_date_7D")
+                                )
+                            }
+                            item(key = "date_month") {
+                                FilterChip(
+                                    selected = internalSearchFilter.dateRange == SearchDateRange.THIS_MONTH,
+                                    onClick = {
+                                        val next = if (internalSearchFilter.dateRange == SearchDateRange.THIS_MONTH) SearchDateRange.ALL else SearchDateRange.THIS_MONTH
+                                        updateFilter(internalSearchFilter.copy(dateRange = next))
+                                    },
+                                    label = { Text("This Month", maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.testTag("search_filter_date_MONTH")
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (syncProgress.isSyncing) {
@@ -493,7 +724,7 @@ fun MessagesScreen(
                 }
 
                 // Exhaustive 8-Category PrimaryScrollableTabRow with unread badges
-                if (searchQuery.isBlank()) {
+                if (searchQuery.isBlank() && !isPowerFilterActive) {
                     val tabs = SmsCategory.orderedTabs
                     val selectedIndex = tabs.indexOf(selectedCategory).coerceAtLeast(0)
                     PrimaryScrollableTabRow(
@@ -574,7 +805,7 @@ fun MessagesScreen(
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            if (!isDefaultSmsApp && showSetupBanner && searchQuery.isBlank()) {
+            if (!isDefaultSmsApp && showSetupBanner && searchQuery.isBlank() && !isPowerFilterActive) {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -685,7 +916,7 @@ fun MessagesScreen(
                 }
             }
 
-            if (searchQuery.isBlank()) {
+            if (searchQuery.isBlank() && !isPowerFilterActive) {
                 Surface(
                     color = if (showUnreadOnly) {
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
@@ -858,95 +1089,62 @@ fun MessagesScreen(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-            if (displayedThreads.isEmpty()) {
-                val style = selectedCategory.visualStyle(LocalIsDarkTheme.current)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 96.dp)
-                        .widthIn(max = 420.dp)
-                        .align(Alignment.Center)
-                        .testTag("messages_empty_state")
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
+            if (isPowerFilterActive) {
+                if (powerFilteredThreads.isEmpty()) {
+                    MessagesEmptyStateContent(
+                        selectedCategory = selectedCategory,
+                        isSearching = true,
+                        showUnreadOnly = showUnreadOnly,
+                        totalInTab = totalInTab,
+                        showEmulatorDemoBanner = false,
+                        onShowAllInCategory = { latestOnToggleCategoryUnreadOnly(latestSelectedCategory, false) },
+                        onSeedDemoInbox = onSeedDemoInbox,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(bottom = 88.dp),
                         modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(style.containerColor)
+                            .fillMaxSize()
+                            .testTag("messages_lazy_column")
                     ) {
-                        Icon(
-                            imageVector = style.icon,
-                            contentDescription = null,
-                            tint = style.contentColor,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = when {
-                            searchQuery.isNotBlank() -> "No matching messages"
-                            showUnreadOnly -> stringResource(
-                                R.string.empty_unread_category_title,
-                                selectedCategory.title
+                        items(
+                            items = powerFilteredThreads,
+                            key = { "${it.category.name}_${it.threadKey}" }
+                        ) { thread ->
+                            MessagesThreadItemRow(
+                                thread = thread,
+                                leftSwipeAction = leftSwipeAction,
+                                rightSwipeAction = rightSwipeAction,
+                                showCategoryPill = true,
+                                isContextMenuExpanded = pinContextThreadKey == thread.threadKey,
+                                markOtpReadOnCopy = markOtpReadOnCopy,
+                                autoClearOtpClipboard = autoClearOtpClipboard,
+                                onOpenThread = onOpenThread,
+                                onOpenContextMenu = { pinContextThreadKey = thread.threadKey },
+                                onDismissContextMenu = { pinContextThreadKey = null },
+                                onMarkThreadRead = onMarkThreadRead,
+                                onTogglePinThread = onTogglePinThread,
+                                onEditNickname = { nicknameTargetThread = it },
+                                onToggleMuteThread = onToggleMuteThread,
+                                onSwipeLeftAction = { swiped -> executeInboxSwipeAction(leftSwipeAction, swiped) },
+                                onSwipeRightAction = { swiped -> executeInboxSwipeAction(rightSwipeAction, swiped) },
+                                onFeedback = { msg -> showReplacingSnackbar(message = msg, duration = SnackbarDuration.Short) }
                             )
-                            else -> stringResource(
-                                R.string.empty_category_title,
-                                selectedCategory.title
-                            )
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = when {
-                            searchQuery.isNotBlank() -> "Try searching by sender header, contact name, or OTP digits."
-                            showUnreadOnly && totalInTab > 0 -> stringResource(
-                                R.string.empty_unread_with_read_subtitle,
-                                totalInTab,
-                                selectedCategory.title
-                            )
-                            else -> stringResource(
-                                R.string.empty_category_subtitle,
-                                selectedCategory.title
-                            )
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-
-                    if (searchQuery.isBlank() && showUnreadOnly && totalInTab > 0) {
-                        Spacer(Modifier.height(16.dp))
-                        OutlinedButton(
-                            onClick = { latestOnToggleCategoryUnreadOnly(latestSelectedCategory, false) },
-                            modifier = Modifier.testTag("empty_unread_show_all_button")
-                        ) {
-                            Text(
-                                stringResource(
-                                    R.string.show_all_in_category_button,
-                                    selectedCategory.title
-                                )
-                            )
-                        }
-                    }
-
-                    if (showEmulatorDemoBanner && searchQuery.isBlank()) {
-                        Spacer(modifier = Modifier.height(20.dp))
-                        OutlinedButton(
-                            onClick = onSeedDemoInbox,
-                            modifier = Modifier.testTag("empty_inbox_demo_seed_button")
-                        ) {
-                            Icon(Icons.Outlined.Science, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.onboarding_demo_seed))
                         }
                     }
                 }
+            } else if (displayedThreads.isEmpty()) {
+                MessagesEmptyStateContent(
+                    selectedCategory = selectedCategory,
+                    isSearching = searchQuery.isNotBlank(),
+                    showUnreadOnly = showUnreadOnly,
+                    totalInTab = totalInTab,
+                    showEmulatorDemoBanner = showEmulatorDemoBanner && searchQuery.isBlank(),
+                    onShowAllInCategory = { latestOnToggleCategoryUnreadOnly(latestSelectedCategory, false) },
+                    onSeedDemoInbox = onSeedDemoInbox,
+                    modifier = Modifier.align(Alignment.Center)
+                )
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(bottom = 88.dp),
@@ -958,75 +1156,24 @@ fun MessagesScreen(
                         items = displayedThreads,
                         key = { "${it.category.name}_${it.threadKey}" }
                     ) { thread ->
-                        Box {
-                            ThreadRowItem(
-                                thread = thread,
-                                isArchiveScreen = false,
-                                leftSwipeAction = leftSwipeAction,
-                                rightSwipeAction = rightSwipeAction,
-                                showCategoryPill = searchQuery.isNotBlank(),
-                                onClick = { onOpenThread(thread.threadKey) },
-                                onLongClick = { pinContextThreadKey = thread.threadKey },
-                                onCopyOtp = { code ->
-                                    copyOtpToClipboard(context, code)
-                                    showReplacingSnackbar(
-                                        message = context.getString(R.string.otp_copied_toast, code),
-                                        duration = SnackbarDuration.Short
-                                    )
-                                },
-                                onSwipeLeftAction = { swiped ->
-                                    executeInboxSwipeAction(leftSwipeAction, swiped)
-                                },
-                                onSwipeRightAction = { swiped ->
-                                    executeInboxSwipeAction(rightSwipeAction, swiped)
-                                },
-                                onSmartActionFeedback = { feedback ->
-                                    showReplacingSnackbar(message = feedback, duration = SnackbarDuration.Short)
-                                }
-                            )
-                            DropdownMenu(
-                                expanded = pinContextThreadKey == thread.threadKey,
-                                onDismissRequest = { pinContextThreadKey = null }
-                            ) {
-                                if (thread.unreadCount > 0) {
-                                    DropdownMenuItem(
-                                        text = { Text("Mark as read") },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Outlined.DoneAll,
-                                                contentDescription = null
-                                            )
-                                        },
-                                        onClick = {
-                                            pinContextThreadKey = null
-                                            onMarkThreadRead(thread.threadKey)
-                                        },
-                                        modifier = Modifier.testTag("mark_thread_read_action")
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (thread.isPinned) "Unpin conversation" else "Pin conversation"
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = if (thread.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                                            contentDescription = null
-                                        )
-                                    },
-                                    onClick = {
-                                        pinContextThreadKey = null
-                                        onTogglePinThread(thread.threadKey)
-                                    },
-                                    modifier = Modifier.testTag("thread_pin_action_${thread.threadKey}")
-                                )
-                            }
-                        }
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-                            modifier = Modifier.padding(start = 73.dp, end = 16.dp)
+                        MessagesThreadItemRow(
+                            thread = thread,
+                            leftSwipeAction = leftSwipeAction,
+                            rightSwipeAction = rightSwipeAction,
+                            showCategoryPill = searchQuery.isNotBlank(),
+                            isContextMenuExpanded = pinContextThreadKey == thread.threadKey,
+                            markOtpReadOnCopy = markOtpReadOnCopy,
+                            autoClearOtpClipboard = autoClearOtpClipboard,
+                            onOpenThread = onOpenThread,
+                            onOpenContextMenu = { pinContextThreadKey = thread.threadKey },
+                            onDismissContextMenu = { pinContextThreadKey = null },
+                            onMarkThreadRead = onMarkThreadRead,
+                            onTogglePinThread = onTogglePinThread,
+                            onEditNickname = { nicknameTargetThread = it },
+                            onToggleMuteThread = onToggleMuteThread,
+                            onSwipeLeftAction = { swiped -> executeInboxSwipeAction(leftSwipeAction, swiped) },
+                            onSwipeRightAction = { swiped -> executeInboxSwipeAction(rightSwipeAction, swiped) },
+                            onFeedback = { msg -> showReplacingSnackbar(message = msg, duration = SnackbarDuration.Short) }
                         )
                     }
 
@@ -1156,6 +1303,287 @@ fun MessagesScreen(
             }
         )
     }
+
+    nicknameTargetThread?.let { target ->
+        val senderDisplay = formatConversationSenderTitle(target)
+        SenderNicknameDialog(
+            senderDisplay = senderDisplay,
+            initialNickname = target.customNickname.orEmpty(),
+            onDismiss = { nicknameTargetThread = null },
+            onSave = { newNick ->
+                nicknameTargetThread = null
+                onSetSenderNickname(target.threadKey, newNick)
+                showReplacingSnackbar("Saved nickname \"$newNick\"")
+            },
+            onClear = {
+                nicknameTargetThread = null
+                onClearSenderNickname(target.threadKey)
+                showReplacingSnackbar("Cleared nickname")
+            }
+        )
+    }
+
+    categoryExportTarget?.let { (cat, exportMessages) ->
+        if (pendingExportFormat == null) {
+            ExportOptionsDialog(
+                title = "${cat.title} Messages",
+                includeTxt = false,
+                onDismiss = { categoryExportTarget = null },
+                onSaveFormat = { fmt ->
+                    pendingExportFormat = fmt
+                    exportCategoryLauncher.launch(
+                        MessageExportEngine.buildSuggestedFileName(
+                            "traisms_${cat.name.lowercase(Locale.ROOT)}",
+                            fmt
+                        )
+                    )
+                },
+                onShareFormat = { fmt ->
+                    categoryExportTarget = null
+                    onShareExport(
+                        fmt,
+                        "traisms_${cat.name.lowercase(Locale.ROOT)}",
+                        "TRAISms ${cat.title} Messages",
+                        exportMessages
+                    ) { res ->
+                        res.onSuccess { uri ->
+                            if (!MessageExportEngine.launchShareExportIntent(
+                                    context,
+                                    uri,
+                                    fmt,
+                                    "TRAISms ${cat.title} Messages"
+                                )
+                            ) {
+                                showReplacingSnackbar("No app available to share export")
+                            }
+                        }.onFailure { err ->
+                            showReplacingSnackbar(err.message ?: "Share export failed")
+                        }
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun MessagesEmptyStateContent(
+    selectedCategory: SmsCategory,
+    isSearching: Boolean,
+    showUnreadOnly: Boolean,
+    totalInTab: Int,
+    showEmulatorDemoBanner: Boolean,
+    onShowAllInCategory: () -> Unit,
+    onSeedDemoInbox: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val style = selectedCategory.visualStyle(LocalIsDarkTheme.current)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 96.dp)
+            .widthIn(max = 420.dp)
+            .testTag("messages_empty_state")
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(style.containerColor)
+        ) {
+            Icon(
+                imageVector = style.icon,
+                contentDescription = null,
+                tint = style.contentColor,
+                modifier = Modifier.size(30.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = when {
+                isSearching -> "No matching messages"
+                showUnreadOnly -> stringResource(
+                    R.string.empty_unread_category_title,
+                    selectedCategory.title
+                )
+                else -> stringResource(
+                    R.string.empty_category_title,
+                    selectedCategory.title
+                )
+            },
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = when {
+                isSearching -> "Try searching by sender header, nickname, contact name, or OTP digits."
+                showUnreadOnly && totalInTab > 0 -> stringResource(
+                    R.string.empty_unread_with_read_subtitle,
+                    totalInTab,
+                    selectedCategory.title
+                )
+                else -> stringResource(
+                    R.string.empty_category_subtitle,
+                    selectedCategory.title
+                )
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        if (!isSearching && showUnreadOnly && totalInTab > 0) {
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = onShowAllInCategory,
+                modifier = Modifier.testTag("empty_unread_show_all_button")
+            ) {
+                Text(
+                    stringResource(
+                        R.string.show_all_in_category_button,
+                        selectedCategory.title
+                    )
+                )
+            }
+        }
+
+        if (showEmulatorDemoBanner) {
+            Spacer(modifier = Modifier.height(20.dp))
+            OutlinedButton(
+                onClick = onSeedDemoInbox,
+                modifier = Modifier.testTag("empty_inbox_demo_seed_button")
+            ) {
+                Icon(Icons.Outlined.Science, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.onboarding_demo_seed))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessagesThreadItemRow(
+    thread: ThreadSummary,
+    leftSwipeAction: LeftSwipeAction,
+    rightSwipeAction: LeftSwipeAction,
+    showCategoryPill: Boolean,
+    isContextMenuExpanded: Boolean,
+    markOtpReadOnCopy: Boolean,
+    autoClearOtpClipboard: Boolean,
+    onOpenThread: (String) -> Unit,
+    onOpenContextMenu: () -> Unit,
+    onDismissContextMenu: () -> Unit,
+    onMarkThreadRead: (String) -> Unit,
+    onTogglePinThread: (String) -> Unit,
+    onEditNickname: (ThreadSummary) -> Unit,
+    onToggleMuteThread: (String) -> Unit,
+    onSwipeLeftAction: (ThreadSummary) -> Unit,
+    onSwipeRightAction: (ThreadSummary) -> Unit,
+    onFeedback: (String) -> Unit
+) {
+    val context = LocalContext.current
+    Box {
+        ThreadRowItem(
+            thread = thread,
+            isArchiveScreen = false,
+            leftSwipeAction = leftSwipeAction,
+            rightSwipeAction = rightSwipeAction,
+            showCategoryPill = showCategoryPill,
+            onClick = { onOpenThread(thread.threadKey) },
+            onLongClick = onOpenContextMenu,
+            onCopyOtp = { code ->
+                copyOtpToClipboard(context, code)
+                if (autoClearOtpClipboard) {
+                    OtpClipboardHelper.scheduleAutoClear(context, code)
+                }
+                if (markOtpReadOnCopy) {
+                    onMarkThreadRead(thread.threadKey)
+                }
+                onFeedback(context.getString(R.string.otp_copied_toast, code))
+            },
+            onSwipeLeftAction = onSwipeLeftAction,
+            onSwipeRightAction = onSwipeRightAction,
+            onSmartActionFeedback = onFeedback
+        )
+        DropdownMenu(
+            expanded = isContextMenuExpanded,
+            onDismissRequest = onDismissContextMenu
+        ) {
+            if (thread.unreadCount > 0) {
+                DropdownMenuItem(
+                    text = { Text("Mark as read") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.DoneAll,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        onDismissContextMenu()
+                        onMarkThreadRead(thread.threadKey)
+                    },
+                    modifier = Modifier.testTag("mark_thread_read_action")
+                )
+            }
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (thread.isPinned) "Unpin conversation" else "Pin conversation"
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (thread.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = null
+                    )
+                },
+                onClick = {
+                    onDismissContextMenu()
+                    onTogglePinThread(thread.threadKey)
+                },
+                modifier = Modifier.testTag("thread_pin_action_${thread.threadKey}")
+            )
+            DropdownMenuItem(
+                text = { Text("Edit Nickname") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = null
+                    )
+                },
+                onClick = {
+                    onDismissContextMenu()
+                    onEditNickname(thread)
+                },
+                modifier = Modifier.testTag("edit_nickname_thread_action")
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(if (thread.isMuted) "Unmute notifications" else "Mute notifications")
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (thread.isMuted) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
+                        contentDescription = null
+                    )
+                },
+                onClick = {
+                    onDismissContextMenu()
+                    onToggleMuteThread(thread.threadKey)
+                },
+                modifier = Modifier.testTag("mute_thread_action")
+            )
+        }
+    }
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+        modifier = Modifier.padding(start = 73.dp, end = 16.dp)
+    )
 }
 
 @Composable
