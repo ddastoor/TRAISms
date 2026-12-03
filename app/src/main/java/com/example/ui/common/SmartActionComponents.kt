@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -101,14 +102,17 @@ fun SmartActionChipPill(
     label: String,
     isCalendar: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    borderColor: Color? = null
 ) {
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = containerColor,
+        contentColor = contentColor,
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f)),
+        border = BorderStroke(1.dp, borderColor ?: MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f)),
         modifier = modifier
             .minimumInteractiveComponentSize()
             .defaultMinSize(minHeight = 32.dp)

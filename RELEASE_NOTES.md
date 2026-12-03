@@ -1,4 +1,4 @@
-# TRAISms v1.0.26 — CI Google Maven Mirror Pre-Fetch & Consolidated Release
+# TRAISms v1.0.27 — iPhone-Style Chat Bubbles, MMS Image Auto-Compression & Save, 3-Level Mark-as-Read & Consolidated Auto-Delete
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.26-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.27-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.26-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.27-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,13 +44,24 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.26
+## What's New in v1.0.27
 
-- **CI Google GCS Maven Mirror Pre-Fetch & Cache Hardening (`.github/workflows/release-apk.yml`):**
-  - Switched the CI Robolectric SDK 34 pre-fetch to prioritize Google's official GCS Maven Central mirror (`maven-central.storage-download.googleapis.com/maven2`) with `repo1.maven.org` fallback and strict curl timeouts, eliminating Maven Central `HTTP 429` / `Retry-After` stalls alongside `actions/cache@v4` and per-SHA concurrency serialization.
-  - Consolidates all verified offline capabilities from `v1.0.23`–`v1.0.24` (Offline Smishing & Fake-KYC Scam Shield, Smart Action Chips for Travel/Bills/Deliveries, Android 12–16 `RemoteInput` Inline Reply, True `#000000` OLED Black Theme, Dual-SIM Selector & Cold-Start Scheduled SMS, and Pinned Conversations & Starred Vault with Room `MIGRATION_2_3`).
+- **iPhone-Style Blue & Green Conversation Bubbles (`ThreadDetailScreen`, `Color.kt`, `MmsUiComponents.kt`, `SmartActionComponents.kt`):**
+  - Outgoing messages render right-aligned in rounded Light Blue chat bubbles (`IphoneOutgoingBubbleBg`) with black text and dark metadata; incoming messages render left-aligned in rounded Light Green chat bubbles (`IphoneIncomingBubbleBg`) with black text and dark metadata, maintaining crisp legibility across Light, Dark, and True OLED Black (`#000000`) outer themes and responsive screen widths.
+- **Save Attachments in Incoming MMS Messages (`SystemSmsHelper`, `SmsRepository`, `MainViewModel`, `ThreadDetailScreen`):**
+  - Added one-tap `"Save"` actions (`save_mms_attachment_<msgId>_<idx>`) on incoming MMS attachments using Android's zero-permission Storage Access Framework (`ActivityResultContracts.CreateDocument`) with stream copy verification and Snackbar feedback.
+- **Outgoing Image MMS Delivery Fix & Automatic Carrier-Limit Compression (`SystemSmsHelper`, `MmsPduCodec`, `SmsRepository`):**
+  - Fixed outgoing image MMS failures caused by oversized raw photos exceeding carrier MMSC size caps (`300–600 KB`), non-canonical formats (`WebP`/`HEIC`/large `PNG`) & missing EXIF orientation handling, `To` `/TYPE=PLMN` & `Content-Location` encoding edge cases, missing `X-Mms-Message-Class: Personal`, default SMS subscription resolution, temp `.pdu` filename collision / `com.android.providers.telephony` URI grant gaps, and `M-Send.conf` response status checks.
+  - Added offline `prepareOutgoingMmsAttachments` image downscaling, EXIF rotation correction, and iterative JPEG compression scaled to carrier MMSC limits (`<= 276 KB` safe default image budget so full encoded `M-Send.req` PDUs remain `< 300 KB`).
+- **"Mark as Read" Across Single Messages, Entire Conversations & Category Tabs:**
+  - Single unread messages in `ThreadDetailScreen` (`mark_message_read_<id>`), whole conversations from `MessagesScreen` long-press menus (`mark_thread_read_action`) and `ThreadDetailScreen` top bar (`thread_mark_read_action`), and all conversations in a category tab (`menu_mark_all_read_in_tab`) update encrypted Room state, system `Telephony.Sms`/`Telephony.Mms` (`READ=1, SEEN=1`), and stacked notifications cleanly.
+- **Consolidated Single Auto-Delete Card Across All Sections (`SettingsScreen`, `EncryptedSettingsStore`, `AutoDeleteCleanupWorker`):**
+  - Combined the separate Promotional and OTP auto-delete cards into one consolidated card (`settings_consolidated_auto_delete_card`) with presets for **Off**, **1 day**, **3 days**, **7 days**, **15 days**, **30 days**, and **90 days**, radio buttons for **All Sections** plus each individual section (**Personal**, **Txn**, **Svc**, **OTP**, **Promo**, **Govt**, **Unknown**, **Othr**), and **Off** as the default for every section while continuing to protect Archived and Starred messages.
 
-### Previous Highlights (v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+### Previous Highlights (v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **CI Google GCS Maven Mirror Pre-Fetch & Cache Hardening (`v1.0.26`):**
+  - Switched the CI Robolectric SDK 34 pre-fetch to prioritize Google's official GCS Maven Central mirror (`maven-central.storage-download.googleapis.com/maven2`) with `repo1.maven.org` fallback and strict curl timeouts alongside `actions/cache@v4` and per-SHA concurrency serialization.
 
 - **Android 12–16 Inline Reply Fix, Scheduled SMS Launch Recovery & OLED Polish (`v1.0.24`):**
   - Scoped `PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE` (on `API 31+`) with explicit `setPackage(appContext.packageName)` strictly to the non-exported `ACTION_INLINE_REPLY` action in `SmsNotificationHelper`, keeping `FLAG_IMMUTABLE` on all standard PendingIntents (`slots 0..4`).

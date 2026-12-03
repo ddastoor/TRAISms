@@ -8,7 +8,9 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.example.data.crypto.AppSettings
 import com.example.data.crypto.BackupSchedule
+import com.example.data.db.SmsCategory
 import java.util.concurrent.TimeUnit
 
 /**
@@ -58,6 +60,10 @@ class WorkScheduler(context: Context) {
         )
     }
 
+    fun syncAutoDeleteWork(settings: AppSettings) {
+        syncAutoDeleteWork(appContext, settings)
+    }
+
     fun syncBackupSchedule(schedule: BackupSchedule, customDays: Int) {
         val workManager = runCatching { WorkManager.getInstance(appContext) }.getOrNull() ?: return
         val intervalDays = when (schedule) {
@@ -90,6 +96,26 @@ class WorkScheduler(context: Context) {
     }
 
     companion object {
+        fun syncAutoDeleteWork(context: Context, settings: AppSettings) {
+            val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            val anyEnabled = SmsCategory.entries.any { settings.autoDeleteDaysFor(it) > 0 }
+            if (!anyEnabled) {
+                workManager.cancelUniqueWork(AutoDeleteCleanupWorker.UNIQUE_WORK_NAME)
+                return
+            }
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+                .build()
+            val request = PeriodicWorkRequestBuilder<AutoDeleteCleanupWorker>(12, TimeUnit.HOURS)
+                .setConstraints(constraints)
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                AutoDeleteCleanupWorker.UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        }
+
         fun scheduleScheduledSms(context: Context, triggerAtMillis: Long) {
             val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
             val delayMillis = (triggerAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)

@@ -180,7 +180,7 @@ class InboxUiRefinementsRobolectricTest {
         app.container.database.smsDao().deleteAllMessages()
         app.container.settingsStore.updateSettings {
             AppSettings(
-                promoAutoDeleteDays = 7,
+                promoAutoDeleteDays = 0,
                 otpAutoDeleteDays = 0,
                 appLockEnabled = false,
                 initialSyncCompleted = true,
@@ -206,7 +206,7 @@ class InboxUiRefinementsRobolectricTest {
         app.container.database.smsDao().deleteAllMessages()
         app.container.settingsStore.updateSettings {
             AppSettings(
-                promoAutoDeleteDays = 7,
+                promoAutoDeleteDays = 0,
                 otpAutoDeleteDays = 0,
                 appLockEnabled = false,
                 initialSyncCompleted = true,
@@ -444,28 +444,37 @@ class InboxUiRefinementsRobolectricTest {
                     composeTestRule.onAllNodesWithTag("settings_screen").fetchSemanticsNodes().isNotEmpty()
                 }
 
-                composeTestRule.onNodeWithTag("settings_promo_auto_delete_card")
+                composeTestRule.onNodeWithTag("settings_consolidated_auto_delete_card")
                     .performScrollTo()
                     .assertIsDisplayed()
-                composeTestRule.onNodeWithTag("settings_otp_auto_delete_card")
-                    .performScrollTo()
-                    .assertIsDisplayed()
+                composeTestRule.onAllNodesWithTag("settings_promo_auto_delete_card").assertCountEquals(0)
+                composeTestRule.onAllNodesWithTag("settings_otp_auto_delete_card").assertCountEquals(0)
 
-                // Verify all 6 presets exist with expected labels on both cards
-                PRESET_LABELS.forEach { (days, label) ->
-                    composeTestRule.onNodeWithTag("promo_preset_$days")
+                composeTestRule.onNodeWithTag("auto_delete_section_radio_ALL")
+                    .performScrollTo()
+                    .assertIsDisplayed()
+                SmsCategory.orderedTabs.forEach { cat ->
+                    composeTestRule.onNodeWithTag("auto_delete_section_radio_${cat.name}")
                         .performScrollTo()
                         .assertIsDisplayed()
-                        .assertTextContains(label)
-                    composeTestRule.onNodeWithTag("otp_preset_$days")
-                        .performScrollTo()
-                        .assertIsDisplayed()
-                        .assertTextContains(label)
                 }
 
-                // Cycle all OTP presets independently of Promotional (initially 7)
-                for (targetDays in listOf(1, 3, 7, 15, 30, 0)) {
-                    composeTestRule.onNodeWithTag("otp_preset_$targetDays")
+                // Verify all 7 presets exist with expected labels and Off (0) selected by default
+                PRESET_LABELS.forEach { (days, label) ->
+                    val chip = composeTestRule.onNodeWithTag("auto_delete_preset_$days")
+                    chip.performScrollTo()
+                        .assertIsDisplayed()
+                        .assertTextContains(label)
+                    if (days == 0) chip.assertIsSelected() else chip.assertIsNotSelected()
+                }
+
+                // Cycle all OTP presets independently of Promotional (initially 0)
+                composeTestRule.onNodeWithTag("auto_delete_section_radio_OTP")
+                    .performScrollTo()
+                    .performClick()
+                composeTestRule.waitForIdle()
+                for (targetDays in listOf(1, 3, 7, 15, 30, 90, 0)) {
+                    composeTestRule.onNodeWithTag("auto_delete_preset_$targetDays")
                         .performScrollTo()
                         .performClick()
                     composeTestRule.mainClock.advanceTimeBy(5_000)
@@ -476,17 +485,21 @@ class InboxUiRefinementsRobolectricTest {
                     }
                     val snap = app.container.settingsStore.getSettingsSnapshot()
                     assertEquals(targetDays, snap.otpAutoDeleteDays)
-                    assertEquals(7, snap.promoAutoDeleteDays)
+                    assertEquals(0, snap.promoAutoDeleteDays)
 
                     PRESET_DAYS.forEach { d ->
-                        val chip = composeTestRule.onNodeWithTag("otp_preset_$d")
+                        val chip = composeTestRule.onNodeWithTag("auto_delete_preset_$d")
                         if (d == targetDays) chip.assertIsSelected() else chip.assertIsNotSelected()
                     }
                 }
 
-                // Cycle all Promotional presets independently of OTP (now 0)
-                for (targetDays in listOf(0, 1, 3, 15, 30, 7)) {
-                    composeTestRule.onNodeWithTag("promo_preset_$targetDays")
+                // Cycle all Promotional presets independently of OTP (now 0), ending on 7 days
+                composeTestRule.onNodeWithTag("auto_delete_section_radio_PROMOTIONAL")
+                    .performScrollTo()
+                    .performClick()
+                composeTestRule.waitForIdle()
+                for (targetDays in listOf(1, 3, 15, 30, 90, 0, 7)) {
+                    composeTestRule.onNodeWithTag("auto_delete_preset_$targetDays")
                         .performScrollTo()
                         .performClick()
                     composeTestRule.mainClock.advanceTimeBy(5_000)
@@ -500,23 +513,27 @@ class InboxUiRefinementsRobolectricTest {
                     assertEquals(0, snap.otpAutoDeleteDays)
 
                     PRESET_DAYS.forEach { d ->
-                        val chip = composeTestRule.onNodeWithTag("promo_preset_$d")
+                        val chip = composeTestRule.onNodeWithTag("auto_delete_preset_$d")
                         if (d == targetDays) chip.assertIsSelected() else chip.assertIsNotSelected()
                     }
                 }
 
-                // Rapid sequential taps must dismiss prior snackbars cleanly and persist final selection
-                composeTestRule.onNodeWithTag("otp_preset_1").performScrollTo().performClick()
-                composeTestRule.onNodeWithTag("otp_preset_7").performScrollTo().performClick()
-                composeTestRule.onNodeWithTag("otp_preset_30").performScrollTo().performClick()
+                // Rapid sequential taps on OTP must dismiss prior snackbars cleanly and persist final selection
+                composeTestRule.onNodeWithTag("auto_delete_section_radio_OTP")
+                    .performScrollTo()
+                    .performClick()
+                composeTestRule.waitForIdle()
+                composeTestRule.onNodeWithTag("auto_delete_preset_1").performScrollTo().performClick()
+                composeTestRule.onNodeWithTag("auto_delete_preset_7").performScrollTo().performClick()
+                composeTestRule.onNodeWithTag("auto_delete_preset_30").performScrollTo().performClick()
                 composeTestRule.mainClock.advanceTimeBy(5_000)
                 composeTestRule.waitForIdle()
                 waitForCondition {
                     app.container.settingsStore.getSettingsSnapshot().otpAutoDeleteDays == 30
                 }
 
-                // Re-select 7 Days for OTP so expired 10-day OTP is purged while recent OTP & Personal survive
-                composeTestRule.onNodeWithTag("otp_preset_7").performScrollTo().performClick()
+                // Re-select 7 days for OTP so expired 10-day OTP & Promo are purged while recent OTP & Personal survive
+                composeTestRule.onNodeWithTag("auto_delete_preset_7").performScrollTo().performClick()
                 composeTestRule.mainClock.advanceTimeBy(5_000)
                 composeTestRule.waitForIdle()
                 waitForCondition {
@@ -529,6 +546,20 @@ class InboxUiRefinementsRobolectricTest {
                 assertFalse("Expired unarchived Promo must be purged", expiredPromoId in remainingIds)
                 assertTrue("Recent OTP must be preserved", recentOtpId in remainingIds)
                 assertTrue("Personal message must never be purged", personalId in remainingIds)
+
+                // Select All Sections -> 90 days applies to all 8 categories, then return to Off (0)
+                composeTestRule.onNodeWithTag("auto_delete_section_radio_ALL")
+                    .performScrollTo()
+                    .performClick()
+                composeTestRule.onNodeWithTag("auto_delete_preset_90")
+                    .performScrollTo()
+                    .performClick()
+                composeTestRule.mainClock.advanceTimeBy(5_000)
+                composeTestRule.waitForIdle()
+                waitForCondition {
+                    val snap = app.container.settingsStore.getSettingsSnapshot()
+                    SmsCategory.entries.all { snap.autoDeleteDaysFor(it) == 90 }
+                }
 
                 // Navigate back to Messages and confirm zero auto-delete bars
                 composeTestRule.onNodeWithTag("bottom_nav_messages").performClick()
@@ -1536,14 +1567,15 @@ class InboxUiRefinementsRobolectricTest {
     companion object {
         private const val HOUR_MILLIS = 3_600_000L
         private const val DAY_MILLIS = 86_400_000L
-        private val PRESET_DAYS = listOf(0, 1, 3, 7, 15, 30)
+        private val PRESET_DAYS = listOf(0, 1, 3, 7, 15, 30, 90)
         private val PRESET_LABELS = listOf(
             0 to "Off",
-            1 to "1 Day",
-            3 to "3 Days",
-            7 to "7 Days",
-            15 to "15 Days",
-            30 to "30 Days"
+            1 to "1 day",
+            3 to "3 days",
+            7 to "7 days",
+            15 to "15 days",
+            30 to "30 days",
+            90 to "90 days"
         )
     }
 }

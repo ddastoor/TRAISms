@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.outlined.ContactPage
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocationOn
@@ -56,6 +58,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -417,7 +420,15 @@ fun PendingAttachmentsStrip(
 fun MmsAttachmentBubbleContent(
     attachment: MmsAttachmentEntity,
     isIncoming: Boolean,
-    systemSmsHelper: SystemSmsHelper?
+    systemSmsHelper: SystemSmsHelper?,
+    messageId: Long = attachment.messageId,
+    attIndex: Int = attachment.partIndex,
+    subCardBgColor: Color? = null,
+    subCardContentColor: Color? = null,
+    chipBgColor: Color? = null,
+    chipContentColor: Color? = null,
+    borderColor: Color? = null,
+    onSaveAttachment: ((MmsAttachmentEntity) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val mime = attachment.contentType.lowercase(Locale.ROOT)
@@ -432,123 +443,167 @@ fun MmsAttachmentBubbleContent(
             .padding(bottom = 6.dp)
             .testTag("mms_attachment_${attachment.id}")
     ) {
-        when {
-            RcsInteropCodec.isGsmaFtHttpContentType(mime) -> {
-                val ftInfo = remember(attachment.textContent) {
-                    RcsInteropCodec.parseGsmaFtHttpXml(attachment.textContent.orEmpty())
-                }
-                val resolvedSize = ftInfo?.fileSizeBytes?.takeIf { it > 0L } ?: attachment.sizeBytes
-                val subtitleParts = listOfNotNull(
-                    ftInfo?.contentType?.takeIf { it.isNotBlank() },
-                    formatSize(resolvedSize).takeIf { it.isNotBlank() },
-                    "100% Offline Mode"
-                )
-                MediaFallbackCard(
-                    icon = Icons.Outlined.Description,
-                    title = ftInfo?.fileName ?: attachment.fileName ?: "RCS File",
-                    subtitle = subtitleParts.joinToString(" • "),
-                    isIncoming = isIncoming,
-                    modifier = Modifier.testTag("mms_file_card_${attachment.id}")
-                )
-            }
-
-            mime.startsWith("image/") -> {
-                val bitmap by produceState<Bitmap?>(initialValue = null, attachment.localFilePath) {
-                    value = withContext(Dispatchers.IO) {
-                        decodeSampledBitmap(attachment.localFilePath, maxDim = 900)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            when {
+                RcsInteropCodec.isGsmaFtHttpContentType(mime) -> {
+                    val ftInfo = remember(attachment.textContent) {
+                        RcsInteropCodec.parseGsmaFtHttpXml(attachment.textContent.orEmpty())
                     }
-                }
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap!!.asImageBitmap(),
-                        contentDescription = attachment.fileName ?: "MMS Image",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 120.dp, max = 220.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { showFullScreenImage = true }
-                            .testTag("mms_image_preview_${attachment.id}")
+                    val resolvedSize = ftInfo?.fileSizeBytes?.takeIf { it > 0L } ?: attachment.sizeBytes
+                    val subtitleParts = listOfNotNull(
+                        ftInfo?.contentType?.takeIf { it.isNotBlank() },
+                        formatSize(resolvedSize).takeIf { it.isNotBlank() },
+                        "100% Offline Mode"
                     )
-                } else {
                     MediaFallbackCard(
-                        icon = Icons.Outlined.Image,
-                        title = attachment.fileName ?: "Photo",
-                        subtitle = formatSize(attachment.sizeBytes),
+                        icon = Icons.Outlined.Description,
+                        title = ftInfo?.fileName ?: attachment.fileName ?: "RCS File",
+                        subtitle = subtitleParts.joinToString(" • "),
                         isIncoming = isIncoming,
-                        modifier = Modifier.testTag("mms_image_preview_${attachment.id}")
+                        containerColorOverride = subCardBgColor,
+                        contentColorOverride = subCardContentColor,
+                        modifier = Modifier.testTag("mms_file_card_${attachment.id}")
                     )
                 }
 
-                if (showFullScreenImage && bitmap != null) {
-                    Dialog(onDismissRequest = { showFullScreenImage = false }) {
-                        Surface(
-                            color = Color.Black,
-                            shape = RoundedCornerShape(12.dp),
+                mime.startsWith("image/") -> {
+                    val bitmap by produceState<Bitmap?>(initialValue = null, attachment.localFilePath) {
+                        value = withContext(Dispatchers.IO) {
+                            decodeSampledBitmap(attachment.localFilePath, maxDim = 900)
+                        }
+                    }
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap!!.asImageBitmap(),
+                            contentDescription = attachment.fileName ?: "MMS Image",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("mms_image_fullscreen_dialog")
-                        ) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                IconButton(onClick = { showFullScreenImage = false }) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Close",
-                                        tint = Color.White
+                                .heightIn(min = 120.dp, max = 220.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { showFullScreenImage = true }
+                                .testTag("mms_image_preview_${attachment.id}")
+                        )
+                    } else {
+                        MediaFallbackCard(
+                            icon = Icons.Outlined.Image,
+                            title = attachment.fileName ?: "Photo",
+                            subtitle = formatSize(attachment.sizeBytes),
+                            isIncoming = isIncoming,
+                            containerColorOverride = subCardBgColor,
+                            contentColorOverride = subCardContentColor,
+                            modifier = Modifier.testTag("mms_image_preview_${attachment.id}")
+                        )
+                    }
+
+                    if (showFullScreenImage && bitmap != null) {
+                        Dialog(onDismissRequest = { showFullScreenImage = false }) {
+                            Surface(
+                                color = Color.Black,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("mms_image_fullscreen_dialog")
+                            ) {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    IconButton(onClick = { showFullScreenImage = false }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Close",
+                                            tint = Color.White
+                                        )
+                                    }
+                                    Image(
+                                        bitmap = bitmap!!.asImageBitmap(),
+                                        contentDescription = attachment.fileName ?: "Full image",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 480.dp)
+                                            .padding(bottom = 16.dp)
                                     )
                                 }
-                                Image(
-                                    bitmap = bitmap!!.asImageBitmap(),
-                                    contentDescription = attachment.fileName ?: "Full image",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 480.dp)
-                                        .padding(bottom = 16.dp)
-                                )
                             }
                         }
                     }
                 }
+
+                mime.startsWith("video/") -> {
+                    MediaFallbackCard(
+                        icon = Icons.Outlined.Videocam,
+                        title = attachment.fileName ?: "Video clip",
+                        subtitle = "Tap to play • ${formatSize(attachment.sizeBytes)}",
+                        isIncoming = isIncoming,
+                        containerColorOverride = subCardBgColor,
+                        contentColorOverride = subCardContentColor,
+                        modifier = Modifier
+                            .clickable {
+                                openFileExternally(context, systemSmsHelper, attachment.localFilePath, attachment.contentType)
+                            }
+                            .testTag("mms_video_card_${attachment.id}")
+                    )
+                }
+
+                mime.startsWith("audio/") -> {
+                    AudioAttachmentPlayerCard(
+                        attachment = attachment,
+                        isIncoming = isIncoming,
+                        containerColorOverride = subCardBgColor,
+                        contentColorOverride = subCardContentColor
+                    )
+                }
+
+                else -> {
+                    val vCardSummary = if (mime.contains("vcard") && !attachment.textContent.isNullOrBlank()) {
+                        RcsInteropCodec.parseVCardSummary(attachment.textContent)
+                    } else null
+                    MediaFallbackCard(
+                        icon = if (vCardSummary != null) Icons.Outlined.ContactPage else Icons.Outlined.Description,
+                        title = vCardSummary?.first ?: attachment.fileName ?: "Attachment",
+                        subtitle = vCardSummary?.second?.takeIf { it.isNotBlank() }
+                            ?: "${attachment.contentType} • ${formatSize(attachment.sizeBytes)}",
+                        isIncoming = isIncoming,
+                        containerColorOverride = subCardBgColor,
+                        contentColorOverride = subCardContentColor,
+                        modifier = Modifier
+                            .clickable {
+                                openFileExternally(context, systemSmsHelper, attachment.localFilePath, attachment.contentType)
+                            }
+                            .testTag("mms_file_card_${attachment.id}")
+                    )
+                }
             }
 
-            mime.startsWith("video/") -> {
-                MediaFallbackCard(
-                    icon = Icons.Outlined.Videocam,
-                    title = attachment.fileName ?: "Video clip",
-                    subtitle = "Tap to play • ${formatSize(attachment.sizeBytes)}",
-                    isIncoming = isIncoming,
+            if (isIncoming && onSaveAttachment != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = { onSaveAttachment(attachment) },
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, borderColor ?: MaterialTheme.colorScheme.outlineVariant),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = chipBgColor ?: MaterialTheme.colorScheme.surface,
+                        contentColor = chipContentColor ?: MaterialTheme.colorScheme.onSurface
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     modifier = Modifier
-                        .clickable {
-                            openFileExternally(context, systemSmsHelper, attachment.localFilePath, attachment.contentType)
-                        }
-                        .testTag("mms_video_card_${attachment.id}")
-                )
-            }
-
-            mime.startsWith("audio/") -> {
-                AudioAttachmentPlayerCard(
-                    attachment = attachment,
-                    isIncoming = isIncoming
-                )
-            }
-
-            else -> {
-                val vCardSummary = if (mime.contains("vcard") && !attachment.textContent.isNullOrBlank()) {
-                    RcsInteropCodec.parseVCardSummary(attachment.textContent)
-                } else null
-                MediaFallbackCard(
-                    icon = if (vCardSummary != null) Icons.Outlined.ContactPage else Icons.Outlined.Description,
-                    title = vCardSummary?.first ?: attachment.fileName ?: "Attachment",
-                    subtitle = vCardSummary?.second?.takeIf { it.isNotBlank() }
-                        ?: "${attachment.contentType} • ${formatSize(attachment.sizeBytes)}",
-                    isIncoming = isIncoming,
-                    modifier = Modifier
-                        .clickable {
-                            openFileExternally(context, systemSmsHelper, attachment.localFilePath, attachment.contentType)
-                        }
-                        .testTag("mms_file_card_${attachment.id}")
-                )
+                        .defaultMinSize(minHeight = 32.dp)
+                        .testTag("save_mms_attachment_${messageId}_$attIndex")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Download,
+                        contentDescription = "Save attachment",
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Save",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -561,18 +616,24 @@ fun RbmRichCardCarousel(
     payload: ParsedRbmPayload,
     imageAttachments: List<MmsAttachmentEntity>,
     isIncoming: Boolean,
-    onActionClick: (RbmSuggestionAction) -> Unit
+    onActionClick: (RbmSuggestionAction) -> Unit,
+    cardContainerColorOverride: Color? = null,
+    cardContentColorOverride: Color? = null,
+    buttonContentColorOverride: Color? = null,
+    buttonBorderColorOverride: Color? = null
 ) {
-    val cardContainerColor = if (isIncoming) {
+    val cardContainerColor = cardContainerColorOverride ?: if (isIncoming) {
         MaterialTheme.colorScheme.surface
     } else {
         MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f)
     }
-    val cardContentColor = if (isIncoming) {
+    val cardContentColor = cardContentColorOverride ?: if (isIncoming) {
         MaterialTheme.colorScheme.onSurface
     } else {
         MaterialTheme.colorScheme.onPrimary
     }
+    val resolvedButtonColor = buttonContentColorOverride ?: cardContentColor
+    val resolvedButtonBorder = buttonBorderColorOverride ?: MaterialTheme.colorScheme.outlineVariant
 
     if (payload.cards.isNotEmpty()) {
         LazyRow(
@@ -595,7 +656,7 @@ fun RbmRichCardCarousel(
                     color = cardContainerColor,
                     contentColor = cardContentColor,
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = BorderStroke(1.dp, resolvedButtonBorder),
                     modifier = cardModifier.testTag("rbm_card_${messageId}_$cardIndex")
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -641,21 +702,21 @@ fun RbmRichCardCarousel(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    .background(cardContainerColorOverride ?: MaterialTheme.colorScheme.surfaceContainerLow)
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                                     .testTag("rbm_card_offline_media_${messageId}_$cardIndex")
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Image,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = resolvedButtonColor,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = card.mediaAltText ?: "Rich media (100% Offline Mode)",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = cardContentColor.copy(alpha = 0.85f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -694,6 +755,12 @@ fun RbmRichCardCarousel(
                                             OutlinedButton(
                                                 onClick = { onActionClick(action) },
                                                 shape = RoundedCornerShape(10.dp),
+                                                border = BorderStroke(1.dp, resolvedButtonBorder),
+                                                colors = if (buttonContentColorOverride != null) {
+                                                    ButtonDefaults.outlinedButtonColors(contentColor = resolvedButtonColor)
+                                                } else {
+                                                    ButtonDefaults.outlinedButtonColors()
+                                                },
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -772,6 +839,15 @@ fun RbmRichCardCarousel(
                 OutlinedButton(
                     onClick = { onActionClick(action) },
                     shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, resolvedButtonBorder),
+                    colors = if (buttonContentColorOverride != null) {
+                        ButtonDefaults.outlinedButtonColors(
+                            containerColor = cardContainerColorOverride ?: Color.Transparent,
+                            contentColor = resolvedButtonColor
+                        )
+                    } else {
+                        ButtonDefaults.outlinedButtonColors()
+                    },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.testTag("rbm_card_action_${messageId}_${baseCardIdx}_$actionIndex")
                 ) {
@@ -800,7 +876,9 @@ fun RbmRichCardCarousel(
 @Composable
 private fun AudioAttachmentPlayerCard(
     attachment: MmsAttachmentEntity,
-    isIncoming: Boolean
+    isIncoming: Boolean,
+    containerColorOverride: Color? = null,
+    contentColorOverride: Color? = null
 ) {
     var isPlaying by remember { mutableStateOf(false) }
     val player = remember(attachment.localFilePath) { MediaPlayer() }
@@ -814,12 +892,12 @@ private fun AudioAttachmentPlayerCard(
         }
     }
 
-    val containerColor = if (isIncoming) {
+    val containerColor = containerColorOverride ?: if (isIncoming) {
         MaterialTheme.colorScheme.surface
     } else {
         MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
     }
-    val contentColor = if (isIncoming) {
+    val contentColor = contentColorOverride ?: if (isIncoming) {
         MaterialTheme.colorScheme.onSurface
     } else {
         MaterialTheme.colorScheme.onPrimary
@@ -895,14 +973,16 @@ private fun MediaFallbackCard(
     title: String,
     subtitle: String,
     isIncoming: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    containerColorOverride: Color? = null,
+    contentColorOverride: Color? = null
 ) {
-    val containerColor = if (isIncoming) {
+    val containerColor = containerColorOverride ?: if (isIncoming) {
         MaterialTheme.colorScheme.surface
     } else {
         MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
     }
-    val contentColor = if (isIncoming) {
+    val contentColor = contentColorOverride ?: if (isIncoming) {
         MaterialTheme.colorScheme.onSurface
     } else {
         MaterialTheme.colorScheme.onPrimary
@@ -951,20 +1031,23 @@ fun QuotedReplyPreviewCard(
     sender: String?,
     snippet: String?,
     isIncoming: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    containerColorOverride: Color? = null,
+    contentColorOverride: Color? = null,
+    accentColorOverride: Color? = null
 ) {
     if (sender.isNullOrBlank() && snippet.isNullOrBlank()) return
-    val bgColor = if (isIncoming) {
+    val bgColor = containerColorOverride ?: if (isIncoming) {
         MaterialTheme.colorScheme.surface
     } else {
         MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.15f)
     }
-    val fgColor = if (isIncoming) {
+    val fgColor = contentColorOverride ?: if (isIncoming) {
         MaterialTheme.colorScheme.onSurface
     } else {
         MaterialTheme.colorScheme.onPrimary
     }
-    val accent = if (isIncoming) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
+    val accent = accentColorOverride ?: if (isIncoming) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
 
     Surface(
         color = bgColor,

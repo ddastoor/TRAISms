@@ -340,6 +340,12 @@ interface SmsDao {
     @Query("UPDATE sms_messages SET isRead = 1 WHERE threadKey = :threadKey AND isRead = 0")
     suspend fun markThreadRead(threadKey: String)
 
+    @Query("UPDATE sms_messages SET isRead = 1 WHERE id = :id")
+    suspend fun markMessageReadById(id: Long)
+
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages)")
+    suspend fun getExpiredActiveUnstarredIdsByCategory(category: SmsCategory, cutoffMillis: Long): List<Long>
+
     @Query("UPDATE sms_messages SET isArchived = :archived WHERE threadKey = :threadKey")
     suspend fun setThreadArchived(threadKey: String, archived: Boolean)
 

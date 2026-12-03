@@ -99,32 +99,35 @@ class InboxUiRefinementsSpecTest(unittest.TestCase):
                 f"MainActivity should omit {omitted} from MessagesScreen(...)",
             )
 
-        # SettingsScreen must expose both Promotional & OTP auto-delete cards and all 6 presets
-        self.assertIn('testTag("settings_promo_auto_delete_card")', settings_code)
-        self.assertIn('testTag("settings_otp_auto_delete_card")', settings_code)
-        self.assertIn('testTag("promo_preset_$days")', settings_code)
-        self.assertIn('testTag("otp_preset_$days")', settings_code)
-        self.assertIn("onUpdatePromoAutoDelete(days)", settings_code)
-        self.assertIn("onUpdateOtpAutoDelete(days)", settings_code)
+        # SettingsScreen must expose the single consolidated Auto-Delete card with ALL + 8 section radios and 7 presets (0..90)
+        self.assertIn('testTag("settings_consolidated_auto_delete_card")', settings_code)
+        self.assertIn('testTag("auto_delete_section_radio_ALL")', settings_code)
+        self.assertIn('testTag("auto_delete_section_radio_${category.name}")', settings_code)
+        self.assertIn('testTag("auto_delete_preset_$days")', settings_code)
+        self.assertNotIn("settings_promo_auto_delete_card", settings_code)
+        self.assertNotIn("settings_otp_auto_delete_card", settings_code)
+        self.assertNotIn("promo_preset_", settings_code)
+        self.assertNotIn("otp_preset_", settings_code)
+        self.assertIn("onUpdateSectionAutoDelete(selectedAutoDeleteCategory, days)", settings_code)
         self.assertGreaterEqual(
             settings_code.count("snackbarHostState.currentSnackbarData?.dismiss()"),
-            2,
+            1,
         )
         for days, label in (
             (0, "Off"),
-            (1, "1 Day"),
-            (3, "3 Days"),
-            (7, "7 Days"),
-            (15, "15 Days"),
-            (30, "30 Days"),
+            (1, "1 day"),
+            (3, "3 days"),
+            (7, "7 days"),
+            (15, "15 days"),
+            (30, "30 days"),
+            (90, "90 days"),
         ):
             self.assertIn(f'{days} to "{label}"', settings_code)
 
-        # MainActivity still wires both auto-delete handlers to SettingsScreen
+        # MainActivity wires consolidated section auto-delete handler to SettingsScreen
         settings_call = re.search(r"SettingsScreen\s*\(([\s\S]*?)\n\s{20}\)", main_code)
         self.assertIsNotNone(settings_call, "Expected SettingsScreen(...) call in MainActivity.kt")
-        self.assertIn("onUpdatePromoAutoDelete = viewModel::updatePromoAutoDeleteDays", settings_call.group(1))
-        self.assertIn("onUpdateOtpAutoDelete = viewModel::updateOtpAutoDeleteDays", settings_call.group(1))
+        self.assertIn("onUpdateSectionAutoDelete = viewModel::setSectionAutoDeleteDays", settings_call.group(1))
 
     def test_b_compose_fab_is_light_blue_icon_only_without_new_message_text(self) -> None:
         color_code = strip_kotlin_comments(

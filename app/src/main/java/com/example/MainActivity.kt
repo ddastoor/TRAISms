@@ -727,7 +727,8 @@ fun TraiSmsPrimaryApp(
                                 navController.navigate(StarredVaultRoute) { launchSingleTop = true }
                             }
                         },
-                        onTogglePinThread = viewModel::togglePinThread
+                        onTogglePinThread = viewModel::togglePinThread,
+                        onMarkThreadRead = viewModel::markThreadRead
                     )
                 }
 
@@ -797,7 +798,8 @@ fun TraiSmsPrimaryApp(
                         onUpdateAutoDownloadMms = viewModel::updateAutoDownloadMms,
                         onUpdateSendReadReceipts = viewModel::updateSendReadReceipts,
                         themeMode = settings.themeMode,
-                        onUpdateThemeMode = viewModel::updateThemeMode
+                        onUpdateThemeMode = viewModel::updateThemeMode,
+                        onUpdateSectionAutoDelete = viewModel::setSectionAutoDeleteDays
                     )
                 }
 
@@ -889,7 +891,9 @@ fun TraiSmsPrimaryApp(
                         onSelectSubscriptionId = viewModel::selectSubscriptionId,
                         pendingScheduledMessages = pendingScheduledMessages,
                         onScheduleSms = viewModel::scheduleSms,
-                        onCancelScheduledSms = viewModel::cancelScheduledSms
+                        onCancelScheduledSms = viewModel::cancelScheduledSms,
+                        onMarkMessageRead = viewModel::markMessageAsRead,
+                        onSaveAttachmentToUri = viewModel::saveMmsAttachment
                     )
                 }
 

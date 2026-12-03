@@ -1518,10 +1518,11 @@ class SmsRepository(
         }
 
         val settings = settingsStore.getSettingsSnapshot()
+        val preparedAttachments = systemSmsHelper.prepareOutgoingMmsAttachments(attachments, subscriptionId)
         val (region, _) = regionDetector.detectActiveRegion(settings.regionOverride)
         val rule = senderRuleDao.getRuleForSender(threadKey)
         val displayBody = trimmedBody.ifEmpty {
-            trimmedSubject ?: buildAttachmentFallbackSummary(attachments.map { it.contentType })
+            trimmedSubject ?: buildAttachmentFallbackSummary(preparedAttachments.map { it.contentType })
         }
         val outcome = pipeline.categorize(
             rawAddress = primaryAddress,
@@ -1554,7 +1555,7 @@ class SmsRepository(
         }
 
         val attachmentEntities = mutableListOf<MmsAttachmentEntity>()
-        attachments.forEachIndexed { idx, att ->
+        preparedAttachments.forEachIndexed { idx, att ->
             val bytes = when {
                 !att.localFilePath.isNullOrBlank() && File(att.localFilePath).exists() ->
                     File(att.localFilePath).readBytes()
@@ -1567,13 +1568,14 @@ class SmsRepository(
                 systemSmsHelper.persistMmsPartBytes(idx, att.contentType, att.fileName, bytes)?.absolutePath
             } else null
 
+            val safeName = MmsPduCodec.sanitizeContentLocation(att.fileName, att.contentType, idx)
             val cid = "<part_$idx>"
             pduParts.add(
                 MmsPart(
                     contentType = att.contentType,
                     contentId = cid,
-                    contentLocation = att.fileName,
-                    fileName = att.fileName,
+                    contentLocation = safeName,
+                    fileName = safeName,
                     data = bytes
                 )
             )
@@ -1582,7 +1584,7 @@ class SmsRepository(
                     messageId = 0L,
                     partIndex = idx,
                     contentType = att.contentType,
-                    fileName = att.fileName,
+                    fileName = safeName,
                     localFilePath = persistedPath,
                     contentId = cid,
                     sizeBytes = bytes.size.toLong().coerceAtLeast(att.sizeBytes),
@@ -1684,7 +1686,10 @@ class SmsRepository(
     ) = withContext(Dispatchers.IO) {
         pduFilePath?.let { path -> runCatching { File(path).delete() } }
         val msg = smsDao.getMessageById(messageId) ?: return@withContext
-        if (resultCode == Activity.RESULT_OK) {
+        val sendConfStatus = MmsPduCodec.parseSendConfStatus(responsePduBytes)
+        val isCarrierAccepted = resultCode == Activity.RESULT_OK &&
+            (sendConfStatus == null || sendConfStatus == MmsPduCodec.RESPONSE_STATUS_OK)
+        if (isCarrierAccepted) {
             val decodedResp = responsePduBytes?.let { MmsPduCodec.decodePdu(it) }
             val updatedMsgId = decodedResp?.messageId
             if (!updatedMsgId.isNullOrBlank()) {
@@ -1714,9 +1719,20 @@ class SmsRepository(
             val recipients = decodeRecipientsList(msg.groupRecipientsJson)
                 .ifEmpty { listOf(msg.rawAddress) }
             val attachments = smsDao.getAttachmentsForMessage(messageId)
+            val pendingInput = attachments.mapIndexed { idx, att ->
+                PendingMmsAttachment(
+                    uri = null,
+                    contentType = att.contentType,
+                    fileName = att.fileName ?: "part_$idx",
+                    localFilePath = att.localFilePath,
+                    sizeBytes = att.sizeBytes,
+                    textContent = att.textContent
+                )
+            }
+            val prepared = systemSmsHelper.prepareOutgoingMmsAttachments(pendingInput)
             val pduParts = mutableListOf<MmsPart>()
-            val fallbackSummary = if (attachments.isNotEmpty()) {
-                buildAttachmentFallbackSummary(attachments.map { it.contentType })
+            val fallbackSummary = if (prepared.isNotEmpty()) {
+                buildAttachmentFallbackSummary(prepared.map { it.contentType })
             } else null
             val hasTextBody = msg.body.isNotBlank() &&
                 msg.body != msg.mmsSubject &&
@@ -1732,19 +1748,41 @@ class SmsRepository(
                     )
                 )
             }
-            attachments.forEachIndexed { idx, att ->
+            val updatedEntities = mutableListOf<MmsAttachmentEntity>()
+            var attachmentsChanged = false
+            prepared.forEachIndexed { idx, att ->
+                val orig = attachments.getOrNull(idx)
                 val data = att.localFilePath?.let { File(it) }?.takeIf { it.exists() }?.readBytes()
                     ?: att.textContent?.toByteArray(Charsets.UTF_8)
                     ?: ByteArray(0)
+                val safeName = MmsPduCodec.sanitizeContentLocation(att.fileName, att.contentType, idx)
+                if (orig != null && (orig.localFilePath != att.localFilePath || orig.contentType != att.contentType || orig.fileName != safeName)) {
+                    attachmentsChanged = true
+                }
+                val cid = orig?.contentId ?: "<part_$idx>"
                 pduParts.add(
                     MmsPart(
                         contentType = att.contentType,
-                        contentId = att.contentId ?: "<part_$idx>",
-                        contentLocation = att.fileName ?: "part_$idx",
-                        fileName = att.fileName,
+                        contentId = cid,
+                        contentLocation = safeName,
+                        fileName = safeName,
                         data = data
                     )
                 )
+                if (orig != null) {
+                    updatedEntities.add(
+                        orig.copy(
+                            contentType = att.contentType,
+                            fileName = safeName,
+                            localFilePath = att.localFilePath,
+                            sizeBytes = data.size.toLong().coerceAtLeast(att.sizeBytes)
+                        )
+                    )
+                }
+            }
+            if (attachmentsChanged && updatedEntities.isNotEmpty()) {
+                smsDao.deleteAttachmentsForMessage(messageId)
+                smsDao.insertAttachments(updatedEntities)
             }
             val txId = msg.mmsTransactionId ?: "retry_${System.currentTimeMillis()}"
             val pdu = MmsPduCodec.encodeSendReq(
@@ -2027,6 +2065,22 @@ class SmsRepository(
         bytes < 1024L -> "$bytes B"
         bytes < 1024L * 1024L -> "${bytes / 1024L} KB"
         else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+    }
+
+    suspend fun saveAttachmentToUri(
+        attachment: MmsAttachmentEntity,
+        destinationUri: Uri
+    ): Result<Long> = withContext(Dispatchers.IO) {
+        systemSmsHelper.saveAttachmentToUri(attachment, destinationUri)
+    }
+
+    suspend fun markMessageAsRead(messageId: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        val msg = smsDao.getMessageById(messageId)
+            ?: return@withContext Result.failure(IllegalArgumentException("Message not found."))
+        smsDao.markMessageReadById(messageId)
+        systemSmsHelper.markSingleMessageAsRead(msg)
+        SmsNotificationHelper.cancelMessageNotification(appContext, msg.id, msg.threadKey)
+        Result.success(Unit)
     }
 
     suspend fun markThreadAsRead(threadKey: String) = withContext(Dispatchers.IO) {
@@ -2313,6 +2367,42 @@ class SmsRepository(
         val starredIds = database?.starredMessageDao()?.getAllStarredMessageIds()?.toHashSet().orEmpty()
         val deletableIds = if (starredIds.isEmpty()) candidateIds else candidateIds.filterNot { it in starredIds }
         deleteMessageIdsChunked(deletableIds)
+    }
+
+    /**
+     * Strictly deletes ONLY unarchived, unstarred messages in [category] older than [daysOld] days
+     * from both SQLCipher Room and Android's `Telephony.Sms` / `Telephony.Mms` ContentProviders.
+     */
+    suspend fun purgeExpiredMessagesForCategory(category: SmsCategory, daysOld: Int): Int = withContext(Dispatchers.IO) {
+        if (daysOld <= 0) return@withContext 0
+        val cutoffMillis = System.currentTimeMillis() - (daysOld.toLong() * 24L * 60L * 60L * 1000L)
+        val deletableIds = smsDao.getExpiredActiveUnstarredIdsByCategory(category, cutoffMillis)
+        if (deletableIds.isEmpty()) return@withContext 0
+        val affectedThreads = smsDao.getMessagesByIds(deletableIds).map { it.threadKey }.distinct()
+        deletableIds.filter { it > 0L }
+            .map(SmsNotificationHelper::notificationIdForMessage)
+            .distinct()
+            .forEach { SmsNotificationHelper.cancelNotification(appContext, it) }
+        val deleted = deleteMessageIdsChunked(deletableIds)
+        affectedThreads.forEach { threadKey ->
+            if (smsDao.countVisibleMessagesInThread(threadKey) == 0) {
+                smsDao.deleteHiddenReactionsForThread(threadKey)
+                database?.pinnedThreadDao()?.unpinThread(threadKey)
+                SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
+            }
+        }
+        deleted
+    }
+
+    suspend fun purgeAllConfiguredExpiredMessages(settings: AppSettings): Int = withContext(Dispatchers.IO) {
+        var total = 0
+        for (category in SmsCategory.entries) {
+            val days = settings.autoDeleteDaysFor(category)
+            if (days > 0) {
+                total += purgeExpiredMessagesForCategory(category, days)
+            }
+        }
+        total
     }
 
     suspend fun deleteAllMessagesInApp() = withContext(Dispatchers.IO) {

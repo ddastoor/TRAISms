@@ -358,6 +358,10 @@ class SmsNotificationHelper(private val context: Context) {
         }
     }
 
+    fun cancelMessageNotification(messageId: Long, threadId: String) {
+        Companion.cancelMessageNotification(appContext, messageId, threadId)
+    }
+
     companion object {
         const val CHANNEL_PRIORITY = "traisms_channel_priority"
         const val CHANNEL_STANDARD = "traisms_channel_standard"
@@ -457,6 +461,20 @@ class SmsNotificationHelper(private val context: Context) {
                     findActiveNotificationIdsForThread(context, threadKey)
                 ).distinct()
             ids.forEach { cancelNotification(context, it) }
+        }
+
+        fun cancelMessageNotification(context: Context, messageId: Long, threadId: String) {
+            val messageNotifIds = (
+                (if (messageId > 0L) listOf(notificationIdForMessage(messageId)) else emptyList()) +
+                    findActiveNotificationIdsForMessage(context, messageId)
+                ).distinct()
+            messageNotifIds.forEach { cancelNotification(context, it) }
+            val summaryId = notificationIdForThread(threadId)
+            val remainingForThread = findActiveNotificationIdsForThread(context, threadId)
+                .filterNot { it == summaryId || it in messageNotifIds }
+            if (remainingForThread.isEmpty()) {
+                cancelNotification(context, summaryId)
+            }
         }
     }
 }

@@ -11,6 +11,7 @@ import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.CategoryUnreadCount
+import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
@@ -372,6 +373,23 @@ class MainViewModel(
         }
     }
 
+    fun markMessageAsRead(messageId: Long) {
+        viewModelScope.launch {
+            repository.markMessageAsRead(messageId)
+        }
+    }
+
+    fun saveMmsAttachment(
+        attachment: MmsAttachmentEntity,
+        destinationUri: Uri,
+        onComplete: (Result<Long>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = repository.saveAttachmentToUri(attachment, destinationUri)
+            onComplete(result)
+        }
+    }
+
     fun setThreadArchived(threadKey: String, archived: Boolean) {
         viewModelScope.launch {
             repository.setThreadArchived(threadKey, archived)
@@ -541,24 +559,36 @@ class MainViewModel(
     }
 
     // Settings updates
-    fun updatePromoAutoDeleteDays(days: Int) {
+    fun setSectionAutoDeleteDays(category: SmsCategory?, days: Int) {
         viewModelScope.launch {
-            settingsStore.updateSettings { it.copy(promoAutoDeleteDays = days) }
-            workScheduler.syncPromotionalCleanupSchedule(days)
+            val updated = settingsStore.setSectionAutoDeleteDays(category, days)
+            workScheduler.syncAutoDeleteWork(updated)
+            workScheduler.syncPromotionalCleanupSchedule(updated.promoAutoDeleteDays)
+            workScheduler.syncOtpCleanupSchedule(updated.otpAutoDeleteDays)
             if (days > 0) {
-                repository.purgeExpiredPromotionalMessages(days)
+                if (category == null) {
+                    repository.purgeAllConfiguredExpiredMessages(updated)
+                } else {
+                    repository.purgeExpiredMessagesForCategory(category, updated.autoDeleteDaysFor(category))
+                }
             }
         }
     }
 
+    fun setPromoAutoDeleteDays(days: Int) {
+        setSectionAutoDeleteDays(SmsCategory.PROMOTIONAL, days)
+    }
+
+    fun setOtpAutoDeleteDays(days: Int) {
+        setSectionAutoDeleteDays(SmsCategory.OTP, days)
+    }
+
+    fun updatePromoAutoDeleteDays(days: Int) {
+        setSectionAutoDeleteDays(SmsCategory.PROMOTIONAL, days)
+    }
+
     fun updateOtpAutoDeleteDays(days: Int) {
-        viewModelScope.launch {
-            settingsStore.updateSettings { it.copy(otpAutoDeleteDays = days) }
-            workScheduler.syncOtpCleanupSchedule(days)
-            if (days > 0) {
-                repository.purgeExpiredOtpMessages(days)
-            }
-        }
+        setSectionAutoDeleteDays(SmsCategory.OTP, days)
     }
 
     fun updateLeftSwipeAction(action: LeftSwipeAction) {

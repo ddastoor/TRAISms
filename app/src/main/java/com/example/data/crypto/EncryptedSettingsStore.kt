@@ -52,8 +52,8 @@ enum class BackupSchedule(val label: String, val intervalDays: Int) {
 
 @Serializable
 data class AppSettings(
-    val promoAutoDeleteDays: Int = 7, // Default: 7 Days (0 = Off, 1, 3, 7, 15, 30)
-    val otpAutoDeleteDays: Int = 0, // Default: 0 = Off; options: 0, 1, 3, 7, 15, 30
+    val promoAutoDeleteDays: Int = 0, // Default: 0 = Off (0, 1, 3, 7, 15, 30, 90)
+    val otpAutoDeleteDays: Int = 0, // Default: 0 = Off; options: 0, 1, 3, 7, 15, 30, 90
     val leftSwipeAction: LeftSwipeAction = LeftSwipeAction.ARCHIVE,
     val unarchiveOnNewSms: Boolean = true,
     val regionOverride: String = "AUTO", // AUTO, IN, US, GB, CA, EU_EN, GLOBAL_EN
@@ -75,10 +75,47 @@ data class AppSettings(
     val rcsChatsEnabled: Boolean = true,
     val autoDownloadMms: Boolean = true,
     val sendReadReceipts: Boolean = true,
-    val themeMode: AppThemeMode = AppThemeMode.LIGHT
+    val themeMode: AppThemeMode = AppThemeMode.LIGHT,
+    val sectionAutoDeleteDays: Map<String, Int> = emptyMap()
 ) {
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =
         categoryShowUnreadOnly[category.name] ?: true
+
+    fun autoDeleteDaysFor(category: SmsCategory): Int {
+        val mapped = sectionAutoDeleteDays[category.name]
+        if (mapped != null) return sanitizeAutoDeleteDays(mapped)
+        return when (category) {
+            SmsCategory.PROMOTIONAL -> sanitizeAutoDeleteDays(promoAutoDeleteDays)
+            SmsCategory.OTP -> sanitizeAutoDeleteDays(otpAutoDeleteDays)
+            else -> 0
+        }
+    }
+
+    fun uniformAllSectionsAutoDeleteDaysOrNull(): Int? =
+        SmsCategory.entries.map { autoDeleteDaysFor(it) }.distinct().singleOrNull()
+
+    fun withSectionAutoDeleteDays(category: SmsCategory?, days: Int): AppSettings {
+        val safeDays = sanitizeAutoDeleteDays(days)
+        val updatedMap = if (category == null) {
+            SmsCategory.entries.associate { it.name to safeDays }
+        } else {
+            val base = SmsCategory.entries.associate { it.name to autoDeleteDaysFor(it) }.toMutableMap()
+            base[category.name] = safeDays
+            base
+        }
+        return copy(
+            sectionAutoDeleteDays = updatedMap,
+            promoAutoDeleteDays = updatedMap[SmsCategory.PROMOTIONAL.name] ?: 0,
+            otpAutoDeleteDays = updatedMap[SmsCategory.OTP.name] ?: 0
+        )
+    }
+
+    companion object {
+        val VALID_AUTO_DELETE_DAYS: Set<Int> = setOf(0, 1, 3, 7, 15, 30, 90)
+
+        fun sanitizeAutoDeleteDays(days: Int): Int =
+            if (days in VALID_AUTO_DELETE_DAYS) days else 0
+    }
 }
 
 /**
@@ -137,5 +174,14 @@ class EncryptedSettingsStore(
 
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
         dataStore.updateData(transform)
+    }
+
+    suspend fun setSectionAutoDeleteDays(category: SmsCategory?, days: Int): AppSettings {
+        var updated = getSettingsSnapshot()
+        dataStore.updateData { current ->
+            updated = current.withSectionAutoDeleteDays(category, days)
+            updated
+        }
+        return updated
     }
 }

@@ -9,16 +9,27 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.provider.Telephony
+import android.telephony.CarrierConfigManager
 import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
+import android.webkit.MimeTypeMap
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.example.data.db.MmsAttachmentEntity
+import com.example.data.db.SmsMessageEntity
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import kotlinx.coroutines.CancellationException
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -1141,15 +1152,26 @@ class SystemSmsHelper(private val context: Context) {
     ): Result<PendingMmsAttachment> {
         return runCatching {
             val resolver = appContext.contentResolver
-            val detectedMime = resolver.getType(sourceUri)?.trim()?.takeIf { it.isNotEmpty() }
-                ?: fallbackMime
+            val rawMime = resolver.getType(sourceUri)?.trim()?.takeIf { it.isNotEmpty() }
             var rawDisplayName = fallbackName
             resolver.query(sourceUri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
                     c.getString(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { rawDisplayName = it }
                 }
             }
+            if (rawDisplayName == fallbackName) {
+                sourceUri.lastPathSegment?.substringAfterLast('/')?.trim()?.takeIf { it.contains('.') }?.let {
+                    rawDisplayName = it
+                }
+            }
             val displayName = sanitizeFileName(rawDisplayName, sanitizeFileName(fallbackName, "attachment"))
+            val inferredMime = inferMimeFromFileName(displayName)
+            val detectedMime = when {
+                rawMime == null -> inferredMime ?: fallbackMime
+                rawMime.equals("application/octet-stream", ignoreCase = true) -> inferredMime ?: rawMime
+                rawMime.equals("image/jpg", ignoreCase = true) -> "image/jpeg"
+                else -> rawMime
+            }
 
             val mediaDir = getMmsMediaDir()
             val ext = extensionForMime(detectedMime, displayName)
@@ -1186,6 +1208,309 @@ class SystemSmsHelper(private val context: Context) {
                 textContent = textContent
             )
         }
+    }
+
+    fun saveAttachmentToUri(
+        attachment: MmsAttachmentEntity,
+        destinationUri: Uri
+    ): Result<Long> {
+        return runCatching {
+            val resolver = appContext.contentResolver
+            val rawPath = attachment.localFilePath?.trim()?.takeIf { it.isNotEmpty() }
+            val localFile = rawPath
+                ?.takeUnless { it.startsWith("content://", ignoreCase = true) }
+                ?.let(::File)
+                ?.takeIf { it.exists() && it.isFile && it.canRead() && it.length() > 0L }
+            val contentUriSource = rawPath
+                ?.takeIf { it.startsWith("content://", ignoreCase = true) }
+                ?.let(Uri::parse)
+            val textFallbackBytes = attachment.textContent
+                ?.takeIf { it.isNotEmpty() }
+                ?.toByteArray(Charsets.UTF_8)
+
+            // Open and validate readable source stream BEFORE opening/truncating destinationUri
+            val sourceStream = when {
+                localFile != null -> localFile.inputStream()
+                contentUriSource != null -> resolver.openInputStream(contentUriSource)
+                    ?: throw IllegalStateException("Unable to open attachment content URI.")
+                textFallbackBytes != null -> ByteArrayInputStream(textFallbackBytes)
+                else -> throw IllegalStateException("Attachment file is unavailable on device.")
+            }
+
+            var totalBytes = 0L
+            sourceStream.use { input ->
+                val output = resolver.openOutputStream(destinationUri, "w")
+                    ?: resolver.openOutputStream(destinationUri)
+                    ?: throw IllegalStateException("Unable to open destination file for writing.")
+                output.use { out ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        out.write(buffer, 0, read)
+                        totalBytes += read
+                    }
+                    out.flush()
+                }
+            }
+            if (totalBytes <= 0L) {
+                throw IllegalStateException("Saved attachment is empty.")
+            }
+            totalBytes
+        }
+    }
+
+    fun resolveMmsMaxMessageSizeBytes(subscriptionId: Int = -1): Int {
+        val effectiveSubId = resolveEffectiveSubscriptionId(subscriptionId)
+        val carrierConfigSize = runCatching {
+            val ccm = appContext.getSystemService(CarrierConfigManager::class.java)
+            @Suppress("MissingPermission")
+            val bundle = if (effectiveSubId > 0) ccm?.getConfigForSubId(effectiveSubId) else ccm?.config
+            bundle?.getInt(CarrierConfigManager.KEY_MMS_MAX_MESSAGE_SIZE_INT, 0) ?: 0
+        }.getOrDefault(0)
+        if (carrierConfigSize > 0) {
+            return carrierConfigSize.coerceAtLeast(65_536)
+        }
+        val smsManagerSize = runCatching {
+            resolveSmsManager(subscriptionId)?.carrierConfigValues
+                ?.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE, 0)
+                ?: 0
+        }.getOrDefault(0)
+        if (smsManagerSize > 0) {
+            return smsManagerSize.coerceAtLeast(65_536)
+        }
+        return DEFAULT_MMS_MAX_MESSAGE_SIZE_BYTES
+    }
+
+    fun prepareOutgoingMmsAttachments(
+        attachments: List<PendingMmsAttachment>,
+        subscriptionId: Int = -1
+    ): List<PendingMmsAttachment> {
+        if (attachments.isEmpty()) return emptyList()
+
+        val stagedList = attachments.map { att ->
+            val hasReadableLocal = !att.localFilePath.isNullOrBlank() && File(att.localFilePath).let {
+                it.exists() && it.isFile && it.length() > 0L
+            }
+            val resolvedAtt = if (!hasReadableLocal && att.uri != null) {
+                stageLocalAttachmentFromUri(att.uri, att.contentType, att.fileName).getOrNull() ?: att
+            } else {
+                att
+            }
+            val inferred = if (resolvedAtt.contentType.equals("application/octet-stream", ignoreCase = true)) {
+                inferMimeFromFileName(resolvedAtt.fileName) ?: resolvedAtt.contentType
+            } else {
+                resolvedAtt.contentType
+            }
+            val normalizedMime = if (inferred.equals("image/jpg", ignoreCase = true)) "image/jpeg" else inferred
+            resolvedAtt.copy(
+                contentType = normalizedMime,
+                fileName = sanitizeFileName(resolvedAtt.fileName, "attachment")
+            )
+        }
+
+        val maxMmsBytes = resolveMmsMaxMessageSizeBytes(subscriptionId)
+        val totalMediaBudget = (maxMmsBytes - MMS_PDU_OVERHEAD_RESERVE_BYTES).coerceAtLeast(32_768)
+
+        val imageFlags = stagedList.map(::isImageAttachment)
+        val imageCount = imageFlags.count { it }
+        if (imageCount == 0) {
+            return stagedList
+        }
+
+        val nonImageBytes = stagedList.zip(imageFlags).sumOf { (att, isImg) ->
+            if (isImg) 0L else resolveAttachmentByteSize(att)
+        }
+        val remainingImageBudget = (totalMediaBudget.toLong() - nonImageBytes)
+            .coerceAtLeast(imageCount.toLong() * MIN_PER_IMAGE_BUDGET_BYTES)
+        val perImageBudget = (remainingImageBudget / imageCount.toLong())
+            .coerceAtLeast(MIN_PER_IMAGE_BUDGET_BYTES.toLong())
+            .toInt()
+
+        return stagedList.mapIndexed { idx, att ->
+            if (!imageFlags[idx]) att else optimizeImageAttachment(att, perImageBudget)
+        }
+    }
+
+    private fun resolveAttachmentByteSize(att: PendingMmsAttachment): Long {
+        val localLen = att.localFilePath?.let(::File)?.takeIf { it.exists() }?.length() ?: 0L
+        if (localLen > 0L) return localLen
+        if (att.textContent != null) return att.textContent.toByteArray(Charsets.UTF_8).size.toLong()
+        return att.sizeBytes.coerceAtLeast(0L)
+    }
+
+    private fun isImageAttachment(att: PendingMmsAttachment): Boolean {
+        val mime = att.contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
+        if (mime.startsWith("image/")) return true
+        return inferMimeFromFileName(att.fileName)?.startsWith("image/") == true
+    }
+
+    private fun optimizeImageAttachment(
+        att: PendingMmsAttachment,
+        perImageBudgetBytes: Int
+    ): PendingMmsAttachment {
+        val file = att.localFilePath?.takeIf { it.isNotBlank() }?.let(::File)
+            ?.takeIf { it.exists() && it.isFile && it.length() > 0L }
+            ?: return att
+
+        val cleanMime = att.contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
+        val exifOrientation = readExifOrientation(file)
+        val needsExifTransform = exifOrientation != ExifInterface.ORIENTATION_NORMAL &&
+            exifOrientation != ExifInterface.ORIENTATION_UNDEFINED
+        val isCanonicalPassthrough = cleanMime == "image/jpeg" ||
+            cleanMime == "image/png" ||
+            cleanMime == "image/gif"
+        val isOversized = file.length() > perImageBudgetBytes.toLong()
+
+        if (isCanonicalPassthrough && !isOversized && !needsExifTransform) {
+            return att
+        }
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { BitmapFactory.decodeFile(file.absolutePath, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            return att
+        }
+
+        val targetMaxDim = if (perImageBudgetBytes <= 120_000) 1280 else 1600
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > targetMaxDim * 2 ||
+            bounds.outHeight / sampleSize > targetMaxDim * 2
+        ) {
+            sampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = runCatching { BitmapFactory.decodeFile(file.absolutePath, decodeOpts) }.getOrNull()
+            ?: return att
+
+        var working = applyExifTransform(decoded, exifOrientation)
+        if (working !== decoded) {
+            decoded.recycle()
+        }
+
+        if (working.width > targetMaxDim || working.height > targetMaxDim) {
+            val scale = minOf(
+                targetMaxDim.toFloat() / working.width.toFloat(),
+                targetMaxDim.toFloat() / working.height.toFloat()
+            )
+            if (scale < 0.99f) {
+                val scaled = Bitmap.createScaledBitmap(
+                    working,
+                    (working.width * scale).toInt().coerceAtLeast(1),
+                    (working.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+                if (scaled !== working) {
+                    working.recycle()
+                    working = scaled
+                }
+            }
+        }
+
+        var compressedBytes: ByteArray? = null
+        val primaryQualities = intArrayOf(88, 78, 68, 56, 44, 32)
+        val fallbackQualities = intArrayOf(78, 64, 48, 32)
+
+        for (round in 0..4) {
+            val qualities = if (round == 0) primaryQualities else fallbackQualities
+            for (q in qualities) {
+                val baos = ByteArrayOutputStream()
+                working.compress(Bitmap.CompressFormat.JPEG, q, baos)
+                val candidate = baos.toByteArray()
+                compressedBytes = candidate
+                if (candidate.size <= perImageBudgetBytes) {
+                    break
+                }
+            }
+            val current = compressedBytes
+            if (current != null && current.size <= perImageBudgetBytes) {
+                break
+            }
+            if (working.width <= 120 || working.height <= 120) {
+                break
+            }
+            val nextW = (working.width * 0.75f).toInt().coerceAtLeast(1)
+            val nextH = (working.height * 0.75f).toInt().coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(working, nextW, nextH, true)
+            if (scaled !== working) {
+                working.recycle()
+                working = scaled
+            }
+        }
+        working.recycle()
+
+        val finalBytes = compressedBytes ?: return att
+        val outFile = File(getMmsShareDir(), "opt_${UUID.randomUUID().toString().take(12)}.jpg")
+        val wrote = runCatching {
+            outFile.writeBytes(finalBytes)
+            true
+        }.getOrDefault(false)
+        if (!wrote || outFile.length() <= 0L) {
+            runCatching { outFile.delete() }
+            return att
+        }
+
+        val baseName = sanitizeFileName(att.fileName, "photo")
+            .substringBeforeLast('.')
+            .trim('.', '_')
+            .ifEmpty { "photo" }
+            .take(56)
+        return att.copy(
+            uri = null,
+            contentType = "image/jpeg",
+            fileName = "$baseName.jpg",
+            localFilePath = outFile.absolutePath,
+            sizeBytes = finalBytes.size.toLong()
+        )
+    }
+
+    private fun readExifOrientation(file: File): Int {
+        return runCatching {
+            file.inputStream().use { input ->
+                ExifInterface(input).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            }
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    }
+
+    private fun applyExifTransform(bitmap: Bitmap, orientation: Int): Bitmap {
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                matrix.setRotate(180f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.setRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.setRotate(-90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+            else -> return bitmap
+        }
+        return runCatching {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        }.getOrDefault(bitmap)
+    }
+
+    private fun inferMimeFromFileName(fileName: String?): String? {
+        val ext = fileName?.substringAfterLast('.', "")?.trim()?.lowercase(Locale.ROOT)
+            ?.takeIf { it.isNotEmpty() && SAFE_EXT_REGEX.matches(it) }
+            ?: return null
+        return FALLBACK_EXT_TO_MIME[ext]
+            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
     }
 
     fun stageTextAttachment(
@@ -1378,7 +1703,10 @@ class SystemSmsHelper(private val context: Context) {
     fun markSystemMessagesRead(systemIds: List<Long>) {
         if (!isDefaultSmsApp() || systemIds.isEmpty()) return
         runCatching {
-            val values = ContentValues().apply { put(Telephony.Sms.READ, 1) }
+            val values = ContentValues().apply {
+                put(Telephony.Sms.READ, 1)
+                put(Telephony.Sms.SEEN, 1)
+            }
             for (chunk in systemIds.chunked(200)) {
                 val placeholders = chunk.joinToString(",") { "?" }
                 val args = chunk.map { it.toString() }.toTypedArray()
@@ -1395,7 +1723,10 @@ class SystemSmsHelper(private val context: Context) {
     fun markSystemMmsRead(systemMmsIds: List<Long>) {
         if (!isDefaultSmsApp() || systemMmsIds.isEmpty()) return
         runCatching {
-            val values = ContentValues().apply { put(Telephony.Mms.READ, 1) }
+            val values = ContentValues().apply {
+                put(Telephony.Mms.READ, 1)
+                put(Telephony.Mms.SEEN, 1)
+            }
             for (chunk in systemMmsIds.chunked(200)) {
                 val placeholders = chunk.joinToString(",") { "?" }
                 val args = chunk.map { it.toString() }.toTypedArray()
@@ -1404,6 +1735,52 @@ class SystemSmsHelper(private val context: Context) {
                     values,
                     "${Telephony.Mms._ID} IN ($placeholders)",
                     args
+                )
+            }
+        }
+    }
+
+    fun markSingleMessageAsRead(message: SmsMessageEntity) {
+        if (!isDefaultSmsApp()) return
+        runCatching {
+            val sysSmsId = message.systemSmsId
+            if (sysSmsId != null) {
+                val values = ContentValues().apply {
+                    put(Telephony.Sms.READ, 1)
+                    put(Telephony.Sms.SEEN, 1)
+                }
+                val updated = appContext.contentResolver.update(
+                    Telephony.Sms.CONTENT_URI,
+                    values,
+                    "${Telephony.Sms._ID} = ?",
+                    arrayOf(sysSmsId.toString())
+                )
+                if (updated > 0) return@runCatching
+            }
+            val sysMmsId = message.systemMmsId
+            if (sysMmsId != null) {
+                val values = ContentValues().apply {
+                    put(Telephony.Mms.READ, 1)
+                    put(Telephony.Mms.SEEN, 1)
+                }
+                appContext.contentResolver.update(
+                    Telephony.Mms.CONTENT_URI,
+                    values,
+                    "${Telephony.Mms._ID} = ?",
+                    arrayOf(sysMmsId.toString())
+                )
+                return@runCatching
+            }
+            if (!message.transportType.equals("MMS", ignoreCase = true) && message.rawAddress.isNotBlank()) {
+                val values = ContentValues().apply {
+                    put(Telephony.Sms.READ, 1)
+                    put(Telephony.Sms.SEEN, 1)
+                }
+                appContext.contentResolver.update(
+                    Telephony.Sms.CONTENT_URI,
+                    values,
+                    "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.DATE} = ?",
+                    arrayOf(message.rawAddress, message.timestampMillis.toString())
                 )
             }
         }
@@ -1548,7 +1925,12 @@ class SystemSmsHelper(private val context: Context) {
         return runCatching {
             val smsManager = resolveSmsManager(subscriptionId)
                 ?: throw IllegalStateException("Device SmsManager unavailable.")
-            val pduFile = File(getMmsPduCacheDir(), "send_req_${messageId}_${System.currentTimeMillis()}.pdu")
+            val now = System.currentTimeMillis()
+            val pduDir = getMmsPduCacheDir()
+            pruneStalePduCacheFiles(pduDir, now)
+
+            val suffix = transientRequestCodeSeq.incrementAndGet()
+            val pduFile = File(pduDir, "send_req_${messageId}_${now}_$suffix.pdu")
             pduFile.writeBytes(pduBytes)
             val contentUri = buildFileProviderUri(pduFile)
 
@@ -1570,14 +1952,30 @@ class SystemSmsHelper(private val context: Context) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            smsManager.sendMultimediaMessage(
-                appContext,
-                contentUri,
-                null,
-                null,
-                pendingIntent
-            )
+            try {
+                smsManager.sendMultimediaMessage(
+                    appContext,
+                    contentUri,
+                    null,
+                    null,
+                    pendingIntent
+                )
+            } catch (t: Throwable) {
+                runCatching { pduFile.delete() }
+                throw t
+            }
             pduFile
+        }
+    }
+
+    private fun pruneStalePduCacheFiles(pduDir: File, nowMillis: Long) {
+        val cutoff = nowMillis - STALE_PDU_TTL_MILLIS
+        runCatching {
+            pduDir.listFiles()?.forEach { file ->
+                if (file.isFile && file.name.endsWith(".pdu") && file.lastModified() < cutoff) {
+                    runCatching { file.delete() }
+                }
+            }
         }
     }
 
@@ -1630,21 +2028,43 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     private fun grantCarrierUriPermissions(uri: Uri, flags: Int) {
-        val carrierPackages = listOf("com.android.mms.service", "com.android.phone")
+        val carrierPackages = linkedSetOf(
+            "com.android.mms.service",
+            "com.android.phone",
+            "com.android.providers.telephony"
+        )
+        runCatching {
+            val resolveIntent = Intent("android.service.carrier.CarrierMessagingService")
+            appContext.packageManager.queryIntentServices(resolveIntent, 0).forEach { info ->
+                info.serviceInfo?.packageName?.takeIf { it.isNotBlank() }?.let(carrierPackages::add)
+            }
+        }
         carrierPackages.forEach { pkg ->
             runCatching { appContext.grantUriPermission(pkg, uri, flags) }
         }
     }
 
+    private fun resolveEffectiveSubscriptionId(subscriptionId: Int): Int {
+        if (subscriptionId > 0) return subscriptionId
+        val defaultSmsSubId = runCatching { SubscriptionManager.getDefaultSmsSubscriptionId() }
+            .getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        return if (defaultSmsSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID && defaultSmsSubId > 0) {
+            defaultSmsSubId
+        } else {
+            -1
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun resolveSmsManager(subscriptionId: Int): SmsManager? {
-        return if (subscriptionId >= 0) {
+        val effectiveSubId = resolveEffectiveSubscriptionId(subscriptionId)
+        return if (effectiveSubId > 0) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 appContext.getSystemService(SmsManager::class.java)
-                    ?.createForSubscriptionId(subscriptionId)
+                    ?.createForSubscriptionId(effectiveSubId)
                     ?: runCatching { SmsManager.getDefault() }.getOrNull()
             } else {
-                runCatching { SmsManager.getSmsManagerForSubscriptionId(subscriptionId) }.getOrNull()
+                runCatching { SmsManager.getSmsManagerForSubscriptionId(effectiveSubId) }.getOrNull()
                     ?: runCatching { SmsManager.getDefault() }.getOrNull()
             }
         } else {
@@ -1670,7 +2090,32 @@ class SystemSmsHelper(private val context: Context) {
         private const val REQ_MMS_SENT = 3
         private const val REQ_MMS_DOWNLOADED = 4
 
+        private const val DEFAULT_MMS_MAX_MESSAGE_SIZE_BYTES = 307_200
+        private const val MMS_PDU_OVERHEAD_RESERVE_BYTES = 24_576
+        private const val MIN_PER_IMAGE_BUDGET_BYTES = 24_576
+        private const val STALE_PDU_TTL_MILLIS = 900_000L
+
         private val SAFE_EXT_REGEX = Regex("^[a-z0-9]{1,6}$")
+
+        private val FALLBACK_EXT_TO_MIME = mapOf(
+            "jpg" to "image/jpeg",
+            "jpeg" to "image/jpeg",
+            "png" to "image/png",
+            "gif" to "image/gif",
+            "webp" to "image/webp",
+            "heic" to "image/heic",
+            "heif" to "image/heif",
+            "bmp" to "image/bmp",
+            "mp4" to "video/mp4",
+            "3gp" to "video/3gpp",
+            "mp3" to "audio/mpeg",
+            "aac" to "audio/aac",
+            "amr" to "audio/amr",
+            "ogg" to "audio/ogg",
+            "vcf" to "text/x-vcard",
+            "txt" to "text/plain",
+            "pdf" to "application/pdf"
+        )
 
         private val TRUSTED_STORE_INSTALLERS = setOf(
             "com.android.vending",
@@ -1678,4 +2123,30 @@ class SystemSmsHelper(private val context: Context) {
             "com.sec.android.app.samsungapps"
         )
     }
+}
+
+fun MmsAttachmentEntity.suggestedSaveFileName(): String {
+    val ext = when (contentType.substringBefore(';').trim().lowercase(Locale.ROOT)) {
+        "image/jpeg", "image/jpg" -> "jpg"
+        "image/png" -> "png"
+        "image/gif" -> "gif"
+        "image/webp" -> "webp"
+        "image/heic" -> "heic"
+        "image/heif" -> "heif"
+        "video/mp4" -> "mp4"
+        "video/3gpp" -> "3gp"
+        "audio/mpeg", "audio/mp3" -> "mp3"
+        "audio/aac" -> "aac"
+        "audio/amr" -> "amr"
+        "audio/ogg" -> "ogg"
+        "text/x-vcard", "text/vcard" -> "vcf"
+        "text/plain" -> "txt"
+        "application/pdf" -> "pdf"
+        else -> "bin"
+    }
+    val raw = fileName?.trim()?.takeIf { it.isNotEmpty() }
+        ?: localFilePath?.let { File(it).name }?.takeIf { it.isNotEmpty() }
+        ?: "mms_attachment_${id.coerceAtLeast(1L)}.$ext"
+    val safe = raw.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('_').ifEmpty { "mms_attachment.$ext" }
+    return if (safe.contains('.')) safe else "$safe.$ext"
 }

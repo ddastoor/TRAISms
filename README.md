@@ -2,7 +2,7 @@
 
 **Production-grade, security-hardened, 100% offline Android SMS organizer** built with Kotlin, Jetpack Compose, Material Design 3, SQLCipher, Google Tink, Jetpack DataStore, LiteRT, and WorkManager.
 
-> **Latest Release & APK Download (`v1.0.26`):** Visit the [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) page to download `TRAISms-v1.0.26-release.apk` (pattern: `TRAISms-v<version>-release.apk`) and `SHA256SUMS.txt`.
+> **Latest Release & APK Download (`v1.0.27`):** Visit the [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) page to download `TRAISms-v1.0.27-release.apk` (pattern: `TRAISms-v<version>-release.apk`) and `SHA256SUMS.txt`.
 >
 > **Permanent Release Signing Certificate SHA-256:**
 > - Hex: `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`
@@ -42,8 +42,8 @@ Each tab includes a dedicated horizontal **Show unread** toggle strip (enabled b
 1. **Personal** — Saved device contacts & user-assigned personal senders
 2. **Transactional** — Banking, UPI, cards, invoices & TRAI `-T` headers
 3. **Service** — Telecom, deliveries, travel/IRCTC, `127xxx` consent & TRAI `-S` headers
-4. **OTP** — Priority-extracted 4–8 char 2FA/verification codes with one-tap **Copy OTP** chips (with optional 1–30 day auto-cleanup)
-5. **Promotional** — Offers, marketing & TRAI `-P` headers (automatically marked as read on arrival, with 7-day default auto-cleanup)
+4. **OTP** — Priority-extracted 4–8 char 2FA/verification codes with one-tap **Copy OTP** chips (with optional 1–90 day auto-cleanup, Off by default)
+5. **Promotional** — Offers, marketing & TRAI `-P` headers (automatically marked as read on arrival, with optional 1–90 day auto-cleanup, Off by default)
 6. **Government** — Civic advisories, emergency alerts, NHS/GOVUK/IRS/CRA/NDMA & TRAI `-G` headers
 7. **Unknown** — Unsaved raw 7–15 digit phone numbers without alphanumeric headers
 8. **Other** — Safe catch-all for messages below the `0.60` local ML confidence threshold

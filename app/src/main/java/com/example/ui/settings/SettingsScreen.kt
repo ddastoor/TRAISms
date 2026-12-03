@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -75,6 +76,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +87,7 @@ import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.SmsFontSize
+import com.example.data.db.SmsCategory
 import com.example.data.sms.SystemSmsHelper
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.onboarding.RestrictedSettingsGuidanceCard
@@ -120,7 +123,18 @@ fun SettingsScreen(
     onUpdateAutoDownloadMms: (Boolean) -> Unit = {},
     onUpdateSendReadReceipts: (Boolean) -> Unit = {},
     themeMode: AppThemeMode = settings.themeMode,
-    onUpdateThemeMode: (AppThemeMode) -> Unit = {}
+    onUpdateThemeMode: (AppThemeMode) -> Unit = {},
+    onUpdateSectionAutoDelete: (SmsCategory?, Int) -> Unit = { category, days ->
+        when (category) {
+            null -> {
+                onUpdatePromoAutoDelete(days)
+                onUpdateOtpAutoDelete(days)
+            }
+            SmsCategory.PROMOTIONAL -> onUpdatePromoAutoDelete(days)
+            SmsCategory.OTP -> onUpdateOtpAutoDelete(days)
+            else -> Unit
+        }
+    }
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -165,14 +179,33 @@ fun SettingsScreen(
         }
     }
 
-    val promoPresets = listOf(
+    val autoDeletePresets = listOf(
         0 to "Off",
-        1 to "1 Day",
-        3 to "3 Days",
-        7 to "7 Days",
-        15 to "15 Days",
-        30 to "30 Days"
+        1 to "1 day",
+        3 to "3 days",
+        7 to "7 days",
+        15 to "15 days",
+        30 to "30 days",
+        90 to "90 days"
     )
+    var selectedAutoDeleteScope by rememberSaveable { mutableStateOf("ALL") }
+    val selectedAutoDeleteCategory = remember(selectedAutoDeleteScope) {
+        if (selectedAutoDeleteScope == "ALL") null
+        else runCatching { SmsCategory.valueOf(selectedAutoDeleteScope) }.getOrNull()
+    }
+    val activeAutoDeleteDays = remember(settings, selectedAutoDeleteCategory) {
+        if (selectedAutoDeleteCategory == null) {
+            settings.uniformAllSectionsAutoDeleteDaysOrNull()
+        } else {
+            settings.autoDeleteDaysFor(selectedAutoDeleteCategory)
+        }
+    }
+    fun autoDeleteLabelFor(days: Int?): String = when (days) {
+        null -> "Mixed"
+        0 -> "Off"
+        1 -> "1 day"
+        else -> "$days days"
+    }
 
     val regionOptions = listOf(
         "AUTO" to "Auto-Detect ($detectedRegionLabel)",
@@ -396,63 +429,115 @@ fun SettingsScreen(
                     }
                 }
 
-                // 2. PROMOTIONAL AUTO-DELETE CARD
+                // 2. CONSOLIDATED AUTO-DELETE CARD
                 SettingsGroupCard(
                     icon = Icons.Outlined.AutoDelete,
-                    title = "Promotional Auto-Delete",
-                    subtitle = "Strictly restricted to unarchived Promotional (-P) messages. Never touches Personal, Transactional, Service, OTP, Gov, Unknown, Other, or Archived.",
-                    modifier = Modifier.testTag("settings_promo_auto_delete_card")
+                    title = "Auto-Delete Old Messages",
+                    subtitle = "Automatically delete unarchived, unstarred messages older than the selected retention period. Apply across all sections or configure each section individually.",
+                    modifier = Modifier.testTag("settings_consolidated_auto_delete_card")
                 ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        promoPresets.forEach { (days, label) ->
-                            FilterChip(
-                                selected = settings.promoAutoDeleteDays == days,
-                                onClick = {
-                                    onUpdatePromoAutoDelete(days)
-                                    scope.launch {
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        snackbarHostState.showSnackbar(
-                                            if (days == 0) "Promotional auto-delete disabled"
-                                            else "Promotional SMS older than $label will auto-delete"
-                                        )
-                                    }
-                                },
-                                label = { Text(label) },
-                                modifier = Modifier.testTag("promo_preset_$days")
+                    Text(
+                        text = "Target Section",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val allSelected = selectedAutoDeleteScope == "ALL"
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .selectable(
+                                    selected = allSelected,
+                                    onClick = { selectedAutoDeleteScope = "ALL" },
+                                    role = Role.RadioButton
+                                )
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .testTag("auto_delete_section_radio_ALL")
+                        ) {
+                            RadioButton(
+                                selected = allSelected,
+                                onClick = null
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "All Sections",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = autoDeleteLabelFor(settings.uniformAllSectionsAutoDeleteDaysOrNull()),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                }
 
-                // OTP AUTO-DELETE CARD
-                SettingsGroupCard(
-                    icon = Icons.Outlined.AutoDelete,
-                    title = stringResource(R.string.settings_otp_auto_delete_title),
-                    subtitle = stringResource(R.string.settings_otp_auto_delete_subtitle),
-                    modifier = Modifier.testTag("settings_otp_auto_delete_card")
-                ) {
+                        SmsCategory.orderedTabs.forEach { category ->
+                            val isCatSelected = selectedAutoDeleteScope == category.name
+                            val catDays = settings.autoDeleteDaysFor(category)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .selectable(
+                                        selected = isCatSelected,
+                                        onClick = { selectedAutoDeleteScope = category.name },
+                                        role = Role.RadioButton
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .testTag("auto_delete_section_radio_${category.name}")
+                            ) {
+                                RadioButton(
+                                    selected = isCatSelected,
+                                    onClick = null
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = category.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = autoDeleteLabelFor(catDays),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Text(
+                        text = if (selectedAutoDeleteCategory == null) {
+                            "Retention Period (All Sections: ${autoDeleteLabelFor(activeAutoDeleteDays)})"
+                        } else {
+                            "Retention Period (${selectedAutoDeleteCategory.title}: ${autoDeleteLabelFor(activeAutoDeleteDays)})"
+                        },
+                        style = MaterialTheme.typography.labelLarge
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        promoPresets.forEach { (days, label) ->
+                        autoDeletePresets.forEach { (days, label) ->
                             FilterChip(
-                                selected = settings.otpAutoDeleteDays == days,
+                                selected = activeAutoDeleteDays == days,
                                 onClick = {
-                                    onUpdateOtpAutoDelete(days)
+                                    onUpdateSectionAutoDelete(selectedAutoDeleteCategory, days)
+                                    val targetLabel = selectedAutoDeleteCategory?.title ?: "All sections"
                                     scope.launch {
                                         snackbarHostState.currentSnackbarData?.dismiss()
                                         snackbarHostState.showSnackbar(
-                                            if (days == 0) "OTP auto-delete disabled"
-                                            else "OTP SMS older than $label will auto-delete"
+                                            if (days == 0) "$targetLabel auto-delete disabled"
+                                            else "$targetLabel messages older than $label will auto-delete"
                                         )
                                     }
                                 },
                                 label = { Text(label) },
-                                modifier = Modifier.testTag("otp_preset_$days")
+                                modifier = Modifier.testTag("auto_delete_preset_$days")
                             )
                         }
                     }

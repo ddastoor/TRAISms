@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,8 +58,10 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Schedule
@@ -73,6 +76,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -88,6 +92,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -126,6 +131,7 @@ import com.example.data.sms.RbmSuggestionAction
 import com.example.data.sms.RcsInteropCodec
 import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SystemSmsHelper
+import com.example.data.sms.suggestedSaveFileName
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderAddressType
 import com.example.domain.classifier.SmartEntityExtractor
@@ -147,6 +153,16 @@ import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
 import com.example.ui.theme.DarkCategoryOtpBg
 import com.example.ui.theme.DarkCategoryOtpFg
+import com.example.ui.theme.ErrorContainerRose
+import com.example.ui.theme.ErrorCrimson
+import com.example.ui.theme.IphoneBubbleChipBg
+import com.example.ui.theme.IphoneBubbleMetadataDark
+import com.example.ui.theme.IphoneBubbleSubCardBg
+import com.example.ui.theme.IphoneBubbleTextBlack
+import com.example.ui.theme.IphoneIncomingBubbleBg
+import com.example.ui.theme.IphoneIncomingBubbleBorder
+import com.example.ui.theme.IphoneOutgoingBubbleBg
+import com.example.ui.theme.IphoneOutgoingBubbleBorder
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalSmsTextPreferences
@@ -190,7 +206,11 @@ fun ThreadDetailScreen(
     onSelectSubscriptionId: (Int) -> Unit = {},
     pendingScheduledMessages: List<ScheduledSmsEntity> = emptyList(),
     onScheduleSms: (recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
-    onCancelScheduledSms: (Long) -> Unit = {}
+    onCancelScheduledSms: (Long) -> Unit = {},
+    onMarkMessageRead: (Long) -> Unit = {},
+    onSaveAttachmentToUri: (MmsAttachmentEntity, Uri, (Result<Long>) -> Unit) -> Unit = { _, _, cb ->
+        cb(Result.failure(UnsupportedOperationException("Save unavailable")))
+    }
 ) {
     BackHandler(onBack = onBack)
 
@@ -229,7 +249,28 @@ fun ThreadDetailScreen(
     var showLocationDialog by remember { mutableStateOf(false) }
     var showScheduleDialog by remember { mutableStateOf(false) }
     var pendingScamLinkUrl by remember { mutableStateOf<String?>(null) }
+    var pendingSaveAttachment by remember { mutableStateOf<MmsAttachmentEntity?>(null) }
     val pendingAttachments = remember { mutableStateListOf<PendingMmsAttachment>() }
+
+    val saveAttachmentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*")
+    ) { uri ->
+        val targetAtt = pendingSaveAttachment
+        pendingSaveAttachment = null
+        if (uri != null && targetAtt != null) {
+            onSaveAttachmentToUri(targetAtt, uri) { result ->
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val feedback = if (result.isSuccess) {
+                        "Saved ${targetAtt.suggestedSaveFileName()}"
+                    } else {
+                        result.exceptionOrNull()?.message ?: "Failed to save attachment"
+                    }
+                    snackbarHostState.showSnackbar(feedback)
+                }
+            }
+        }
+    }
 
     val mediaPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(5)
@@ -419,22 +460,46 @@ fun ThreadDetailScreen(
                     },
                     actions = {
                         IconButton(
+                            onClick = {
+                                onMarkThreadRead(threadKey)
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar("Conversation marked as read")
+                                }
+                            },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("thread_mark_read_action")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MarkEmailRead,
+                                contentDescription = "Mark as read",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(
                             onClick = onTogglePin,
-                            modifier = Modifier.testTag("thread_pin_toggle_button")
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("thread_pin_toggle_button")
                         ) {
                             Icon(
                                 imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                                 contentDescription = if (isPinned) "Unpin conversation" else "Pin conversation",
-                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         IconButton(
                             onClick = { showMoveSheet = true },
-                            modifier = Modifier.testTag("thread_move_category_button")
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("thread_move_category_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DriveFileMove,
-                                contentDescription = "Move sender category"
+                                contentDescription = "Move sender category",
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         IconButton(
@@ -446,11 +511,14 @@ fun ThreadDetailScreen(
                                     )
                                 }
                             },
-                            modifier = Modifier.testTag("thread_archive_toggle_button")
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("thread_archive_toggle_button")
                         ) {
                             Icon(
                                 imageVector = if (isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
-                                contentDescription = if (isArchived) "Unarchive" else "Archive"
+                                contentDescription = if (isArchived) "Unarchive" else "Archive",
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -870,11 +938,13 @@ fun ThreadDetailScreen(
                     RcsInteropCodec.decodeReactions(msg.reactionsJson)
                 }
                 val bubbleShape = RoundedCornerShape(
-                    topStart = 16.dp,
-                    topEnd = 16.dp,
-                    bottomStart = if (isIncoming) 4.dp else 16.dp,
-                    bottomEnd = if (isIncoming) 16.dp else 4.dp
+                    topStart = 20.dp,
+                    topEnd = 20.dp,
+                    bottomStart = if (isIncoming) 6.dp else 20.dp,
+                    bottomEnd = if (isIncoming) 20.dp else 6.dp
                 )
+                val bubbleBgColor = if (isIncoming) IphoneIncomingBubbleBg else IphoneOutgoingBubbleBg
+                val bubbleBorderColor = if (isIncoming) IphoneIncomingBubbleBorder else IphoneOutgoingBubbleBorder
                 Column(
                     horizontalAlignment = if (isIncoming) Alignment.Start else Alignment.End,
                     modifier = Modifier
@@ -897,11 +967,10 @@ fun ThreadDetailScreen(
                         }
                 ) {
                     Surface(
-                        color = if (isIncoming) MaterialTheme.colorScheme.surfaceContainer
-                        else MaterialTheme.colorScheme.primary,
-                        contentColor = if (isIncoming) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onPrimary,
+                        color = bubbleBgColor,
+                        contentColor = IphoneBubbleTextBlack,
                         shape = bubbleShape,
+                        border = BorderStroke(1.dp, bubbleBorderColor),
                         modifier = Modifier
                             .widthIn(max = bubbleMaxWidth)
                             .clip(bubbleShape)
@@ -914,12 +983,23 @@ fun ThreadDetailScreen(
                             )
                             .testTag("thread_message_bubble_${msg.id}")
                     ) {
+                        Box(modifier = Modifier.testTag("msg_bubble_${msg.id}")) {
+                            Box(
+                                modifier = Modifier.testTag(
+                                    if (isIncoming) "msg_bubble_incoming_${msg.id}"
+                                    else "msg_bubble_outgoing_${msg.id}"
+                                )
+                            ) {
+                                CompositionLocalProvider(LocalContentColor provides IphoneBubbleTextBlack) {
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                             QuotedReplyPreviewCard(
                                 messageId = msg.id,
                                 sender = msg.replyToSender,
                                 snippet = msg.replyToSnippet,
                                 isIncoming = isIncoming,
+                                containerColorOverride = IphoneBubbleSubCardBg,
+                                contentColorOverride = IphoneBubbleTextBlack,
+                                accentColorOverride = IphoneBubbleMetadataDark,
                                 onClick = {
                                     val targetIdx = messages.indexOfFirst { it.id == msg.replyToMessageId }
                                     if (targetIdx >= 0) {
@@ -933,6 +1013,7 @@ fun ThreadDetailScreen(
                                     text = "Subject: $subj",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
+                                    color = IphoneBubbleMetadataDark,
                                     modifier = Modifier
                                         .padding(bottom = 4.dp)
                                         .testTag("mms_subject_header_${msg.id}")
@@ -941,7 +1022,8 @@ fun ThreadDetailScreen(
 
                             if (msg.deliveryStatus == "PENDING_DOWNLOAD") {
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surface,
+                                    color = IphoneBubbleSubCardBg,
+                                    contentColor = IphoneBubbleTextBlack,
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -955,10 +1037,15 @@ fun ThreadDetailScreen(
                                         Text(
                                             text = stringResource(R.string.mms_offline_notice),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = IphoneBubbleMetadataDark
                                         )
                                         OutlinedButton(
                                             onClick = { onDownloadMms(msg.id) },
+                                            border = BorderStroke(1.dp, bubbleBorderColor),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = IphoneBubbleChipBg,
+                                                contentColor = IphoneBubbleTextBlack
+                                            ),
                                             modifier = Modifier.testTag("download_mms_button_${msg.id}")
                                         ) {
                                             Icon(
@@ -973,11 +1060,24 @@ fun ThreadDetailScreen(
                                 }
                             }
 
-                            displayAttachments.forEach { att ->
+                            displayAttachments.forEachIndexed { attIndex, att ->
                                 MmsAttachmentBubbleContent(
                                     attachment = att,
                                     isIncoming = isIncoming,
-                                    systemSmsHelper = systemSmsHelper
+                                    systemSmsHelper = systemSmsHelper,
+                                    messageId = msg.id,
+                                    attIndex = attIndex,
+                                    subCardBgColor = IphoneBubbleSubCardBg,
+                                    subCardContentColor = IphoneBubbleTextBlack,
+                                    chipBgColor = IphoneBubbleChipBg,
+                                    chipContentColor = IphoneBubbleTextBlack,
+                                    borderColor = bubbleBorderColor,
+                                    onSaveAttachment = if (isIncoming) {
+                                        { targetAtt ->
+                                            pendingSaveAttachment = targetAtt
+                                            saveAttachmentLauncher.launch(targetAtt.suggestedSaveFileName())
+                                        }
+                                    } else null
                                 )
                             }
 
@@ -987,6 +1087,10 @@ fun ThreadDetailScreen(
                                     payload = rbmPayload,
                                     imageAttachments = imageAttachments,
                                     isIncoming = isIncoming,
+                                    cardContainerColorOverride = IphoneBubbleSubCardBg,
+                                    cardContentColorOverride = IphoneBubbleTextBlack,
+                                    buttonContentColorOverride = IphoneBubbleTextBlack,
+                                    buttonBorderColorOverride = bubbleBorderColor,
                                     onActionClick = { action ->
                                         val feedback = launchRbmSuggestionAction(context, action)
                                         scope.launch {
@@ -1011,6 +1115,7 @@ fun ThreadDetailScreen(
                             if (shouldRenderBodyText) {
                                 Text(
                                     text = msg.body,
+                                    color = IphoneBubbleTextBlack,
                                     style = smsMessageBodyStyle(
                                         MaterialTheme.typography.bodyLarge,
                                         smsTextPrefs.fontSize,
@@ -1021,8 +1126,8 @@ fun ThreadDetailScreen(
                             }
 
                             msg.extractedOtp?.let { otpCode ->
-                                val otpBg = if (isDark) DarkCategoryOtpBg else CategoryOtpBg
-                                val otpFg = if (isDark) DarkCategoryOtpFg else CategoryOtpFg
+                                val otpBg = CategoryOtpBg
+                                val otpFg = CategoryOtpFg
                                 Spacer(modifier = Modifier.height(8.dp))
                                 val otpChipShape = RoundedCornerShape(8.dp)
                                 Surface(
@@ -1031,7 +1136,7 @@ fun ThreadDetailScreen(
                                     shape = otpChipShape,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .border(1.dp, otpFg.copy(alpha = 0.4f), otpChipShape)
+                                        .border(1.dp, otpFg.copy(alpha = 0.45f), otpChipShape)
                                         .clip(otpChipShape)
                                         .combinedClickable(
                                             onClick = {
@@ -1083,9 +1188,10 @@ fun ThreadDetailScreen(
                                     msgScamAssessment.detectedUrls.forEachIndexed { idx, detectedUrl ->
                                         Surface(
                                             onClick = { pendingScamLinkUrl = detectedUrl },
-                                            color = MaterialTheme.colorScheme.errorContainer,
-                                            contentColor = MaterialTheme.colorScheme.error,
+                                            color = ErrorContainerRose,
+                                            contentColor = ErrorCrimson,
                                             shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, ErrorCrimson.copy(alpha = 0.35f)),
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
                                                 .testTag("scam_link_chip_${msg.id}_$idx")
@@ -1140,6 +1246,9 @@ fun ThreadDetailScreen(
                                         SmartActionChipPill(
                                             label = chip.label,
                                             isCalendar = isCalendar,
+                                            containerColor = IphoneBubbleChipBg,
+                                            contentColor = IphoneBubbleTextBlack,
+                                            borderColor = bubbleBorderColor,
                                             onClick = {
                                                 if (chip.copyValue != null) {
                                                     copyPlainTextToClipboard(context, chip.kind.name, chip.copyValue)
@@ -1158,6 +1267,9 @@ fun ThreadDetailScreen(
                                             modifier = Modifier.testTag(chipTag)
                                         )
                                     }
+                                }
+                            }
+                        }
                                 }
                             }
                         }
@@ -1201,6 +1313,35 @@ fun ThreadDetailScreen(
                                 deliveryStatus = msg.deliveryStatus,
                                 onRetry = { onRetryMessage(msg.id) }
                             )
+                        }
+                        if (!msg.isRead && isIncoming) {
+                            Surface(
+                                onClick = { onMarkMessageRead(msg.id) },
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.testTag("mark_message_read_${msg.id}")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Done,
+                                        contentDescription = "Mark read",
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "Mark read",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                         if (canReply) {
                             IconButton(

@@ -82,7 +82,7 @@ class OtpAutoDeleteRobolectricTest {
             app.container.database.smsDao().deleteAllMessages()
             app.container.settingsStore.updateSettings {
                 AppSettings(
-                    promoAutoDeleteDays = 7,
+                    promoAutoDeleteDays = 0,
                     otpAutoDeleteDays = 0,
                     initialSyncCompleted = true,
                     onboardingDismissed = true
@@ -97,8 +97,9 @@ class OtpAutoDeleteRobolectricTest {
             app.container.database.smsDao().deleteAllMessages()
             app.container.settingsStore.updateSettings {
                 it.copy(
-                    promoAutoDeleteDays = 7,
+                    promoAutoDeleteDays = 0,
                     otpAutoDeleteDays = 0,
+                    sectionAutoDeleteDays = emptyMap(),
                     initialSyncCompleted = true,
                     onboardingDismissed = true
                 )
@@ -314,15 +315,17 @@ class OtpAutoDeleteRobolectricTest {
     }
 
     @Test
-    fun `SettingsScreen renders both Promotional and OTP Auto-Delete selectors exclusively and persists presets to EncryptedSettingsStore`(): Unit {
+    fun `SettingsScreen renders consolidated Auto-Delete card with section radios and Off default and persists presets to EncryptedSettingsStore`(): Unit {
         runBlocking {
         val initialSnapshot = app.container.settingsStore.getSettingsSnapshot()
         assertEquals(0, initialSnapshot.otpAutoDeleteDays)
-        assertEquals(7, initialSnapshot.promoAutoDeleteDays)
+        assertEquals(0, initialSnapshot.promoAutoDeleteDays)
+        SmsCategory.entries.forEach { cat ->
+            assertEquals(0, initialSnapshot.autoDeleteDaysFor(cat))
+        }
 
         var uiSettings by mutableStateOf(initialSnapshot)
-        val recordedOtpSelections = mutableListOf<Int>()
-        val recordedPromoSelections = mutableListOf<Int>()
+        val recordedSelections = mutableListOf<Pair<SmsCategory?, Int>>()
 
         composeTestRule.setContent {
             TraiSmsTheme {
@@ -335,12 +338,10 @@ class OtpAutoDeleteRobolectricTest {
                         systemSmsHelper = systemSmsHelper,
                         onRefreshRoleStatus = {},
                         onUpdatePromoAutoDelete = { newPromoDays ->
-                            recordedPromoSelections.add(newPromoDays)
-                            uiSettings = uiSettings.copy(promoAutoDeleteDays = newPromoDays)
+                            recordedSelections.add(SmsCategory.PROMOTIONAL to newPromoDays)
+                            uiSettings = uiSettings.withSectionAutoDeleteDays(SmsCategory.PROMOTIONAL, newPromoDays)
                             runBlocking {
-                                app.container.settingsStore.updateSettings {
-                                    it.copy(promoAutoDeleteDays = newPromoDays)
-                                }
+                                app.container.settingsStore.setSectionAutoDeleteDays(SmsCategory.PROMOTIONAL, newPromoDays)
                             }
                         },
                         onUpdateLeftSwipeAction = {},
@@ -355,12 +356,17 @@ class OtpAutoDeleteRobolectricTest {
                         onUpdateSmsFontSize = {},
                         onUpdateSmsFontBold = {},
                         onUpdateOtpAutoDelete = { newOtpDays ->
-                            recordedOtpSelections.add(newOtpDays)
-                            uiSettings = uiSettings.copy(otpAutoDeleteDays = newOtpDays)
+                            recordedSelections.add(SmsCategory.OTP to newOtpDays)
+                            uiSettings = uiSettings.withSectionAutoDeleteDays(SmsCategory.OTP, newOtpDays)
                             runBlocking {
-                                app.container.settingsStore.updateSettings {
-                                    it.copy(otpAutoDeleteDays = newOtpDays)
-                                }
+                                app.container.settingsStore.setSectionAutoDeleteDays(SmsCategory.OTP, newOtpDays)
+                            }
+                        },
+                        onUpdateSectionAutoDelete = { category, days ->
+                            recordedSelections.add(category to days)
+                            uiSettings = uiSettings.withSectionAutoDeleteDays(category, days)
+                            runBlocking {
+                                app.container.settingsStore.setSectionAutoDeleteDays(category, days)
                             }
                         }
                     )
@@ -368,34 +374,39 @@ class OtpAutoDeleteRobolectricTest {
             }
         }
 
-        composeTestRule.onNodeWithTag("settings_promo_auto_delete_card")
+        composeTestRule.onNodeWithTag("settings_consolidated_auto_delete_card")
             .performScrollTo()
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText("Promotional Auto-Delete")
+        composeTestRule.onNodeWithText("Auto-Delete Old Messages")
             .performScrollTo()
             .assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("settings_promo_auto_delete_card").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("settings_otp_auto_delete_card").assertCountEquals(0)
 
-        composeTestRule.onNodeWithTag("settings_otp_auto_delete_card")
+        composeTestRule.onNodeWithTag("auto_delete_section_radio_ALL")
             .performScrollTo()
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText("OTP Auto-Delete")
-            .performScrollTo()
-            .assertIsDisplayed()
-
-        // Verify initial state: Off (0) selected for OTP, 7 Days selected for Promotional
-        PRESET_DAYS.forEach { days ->
-            val otpChip = composeTestRule.onNodeWithTag("otp_preset_$days")
-            otpChip.performScrollTo().assertIsDisplayed()
-            if (days == 0) otpChip.assertIsSelected() else otpChip.assertIsNotSelected()
-
-            val promoChip = composeTestRule.onNodeWithTag("promo_preset_$days")
-            promoChip.performScrollTo().assertIsDisplayed()
-            if (days == 7) promoChip.assertIsSelected() else promoChip.assertIsNotSelected()
+        SmsCategory.orderedTabs.forEach { cat ->
+            composeTestRule.onNodeWithTag("auto_delete_section_radio_${cat.name}")
+                .performScrollTo()
+                .assertIsDisplayed()
         }
 
-        // Cycle through every OTP auto-delete preset: 1, 3, 7, 15, 30, and back to 0 (Off)
-        listOf(1, 3, 7, 15, 30, 0).forEach { targetDays ->
-            composeTestRule.onNodeWithTag("otp_preset_$targetDays")
+        // Verify initial state: Off (0) selected across All Sections
+        PRESET_DAYS.forEach { days ->
+            val chip = composeTestRule.onNodeWithTag("auto_delete_preset_$days")
+            chip.performScrollTo().assertIsDisplayed()
+            if (days == 0) chip.assertIsSelected() else chip.assertIsNotSelected()
+        }
+
+        // Select OTP radio and cycle through every preset: 1, 3, 7, 15, 30, 90, and back to 0 (Off)
+        composeTestRule.onNodeWithTag("auto_delete_section_radio_OTP")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        listOf(1, 3, 7, 15, 30, 90, 0).forEach { targetDays ->
+            composeTestRule.onNodeWithTag("auto_delete_preset_$targetDays")
                 .performScrollTo()
                 .assertIsDisplayed()
                 .performClick()
@@ -403,7 +414,7 @@ class OtpAutoDeleteRobolectricTest {
             composeTestRule.waitForIdle()
 
             PRESET_DAYS.forEach { days ->
-                val chip = composeTestRule.onNodeWithTag("otp_preset_$days")
+                val chip = composeTestRule.onNodeWithTag("auto_delete_preset_$days")
                 if (days == targetDays) {
                     chip.assertIsSelected()
                 } else {
@@ -413,12 +424,18 @@ class OtpAutoDeleteRobolectricTest {
 
             val snapshot = app.container.settingsStore.getSettingsSnapshot()
             assertEquals(targetDays, snapshot.otpAutoDeleteDays)
-            assertEquals(7, snapshot.promoAutoDeleteDays)
+            assertEquals(targetDays, snapshot.autoDeleteDaysFor(SmsCategory.OTP))
+            assertEquals(0, snapshot.promoAutoDeleteDays)
         }
 
-        // Cycle Promotional auto-delete presets: 15, 30, 0, 3 without disturbing OTP (0)
-        listOf(15, 30, 0, 3).forEach { targetDays ->
-            composeTestRule.onNodeWithTag("promo_preset_$targetDays")
+        // Select Promotional radio and cycle presets: 15, 30, 90, 0, 3 without disturbing OTP (0)
+        composeTestRule.onNodeWithTag("auto_delete_section_radio_PROMOTIONAL")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        listOf(15, 30, 90, 0, 3).forEach { targetDays ->
+            composeTestRule.onNodeWithTag("auto_delete_preset_$targetDays")
                 .performScrollTo()
                 .assertIsDisplayed()
                 .performClick()
@@ -426,7 +443,7 @@ class OtpAutoDeleteRobolectricTest {
             composeTestRule.waitForIdle()
 
             PRESET_DAYS.forEach { days ->
-                val chip = composeTestRule.onNodeWithTag("promo_preset_$days")
+                val chip = composeTestRule.onNodeWithTag("auto_delete_preset_$days")
                 if (days == targetDays) {
                     chip.assertIsSelected()
                 } else {
@@ -436,11 +453,37 @@ class OtpAutoDeleteRobolectricTest {
 
             val snapshot = app.container.settingsStore.getSettingsSnapshot()
             assertEquals(targetDays, snapshot.promoAutoDeleteDays)
+            assertEquals(targetDays, snapshot.autoDeleteDaysFor(SmsCategory.PROMOTIONAL))
             assertEquals(0, snapshot.otpAutoDeleteDays)
         }
 
-        assertEquals(listOf(1, 3, 7, 15, 30, 0), recordedOtpSelections)
-        assertEquals(listOf(15, 30, 0, 3), recordedPromoSelections)
+        // Select All Sections radio -> 90 days sets all 8 sections, then reset to Off (0)
+        composeTestRule.onNodeWithTag("auto_delete_section_radio_ALL")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.onNodeWithTag("auto_delete_preset_90")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.mainClock.advanceTimeBy(5_000)
+        composeTestRule.waitForIdle()
+        val all90Snapshot = app.container.settingsStore.getSettingsSnapshot()
+        SmsCategory.entries.forEach { cat ->
+            assertEquals(90, all90Snapshot.autoDeleteDaysFor(cat))
+        }
+
+        composeTestRule.onNodeWithTag("auto_delete_preset_0")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.mainClock.advanceTimeBy(5_000)
+        composeTestRule.waitForIdle()
+        val resetSnapshot = app.container.settingsStore.getSettingsSnapshot()
+        SmsCategory.entries.forEach { cat ->
+            assertEquals(0, resetSnapshot.autoDeleteDaysFor(cat))
+        }
+
+        assertTrue(recordedSelections.contains(SmsCategory.OTP to 90))
+        assertTrue(recordedSelections.contains(SmsCategory.PROMOTIONAL to 3))
+        assertTrue(recordedSelections.contains(null to 90))
         }
     }
 
@@ -448,7 +491,10 @@ class OtpAutoDeleteRobolectricTest {
     fun `EncryptedSettingsStore persists otpAutoDeleteDays across cold reload and defaults legacy snapshots to Off`(): Unit {
         runBlocking {
         assertEquals(0, AppSettings().otpAutoDeleteDays)
-        assertEquals(7, AppSettings().promoAutoDeleteDays)
+        assertEquals(0, AppSettings().promoAutoDeleteDays)
+        SmsCategory.entries.forEach { cat ->
+            assertEquals(0, AppSettings().autoDeleteDaysFor(cat))
+        }
 
         val writerDir = createIsolatedDir("otp_settings_writer")
         val writerStore = EncryptedSettingsStore(
@@ -584,6 +630,6 @@ class OtpAutoDeleteRobolectricTest {
     companion object {
         private const val HOUR_MILLIS = 60L * 60L * 1000L
         private const val DAY_MILLIS = 24L * HOUR_MILLIS
-        private val PRESET_DAYS = listOf(0, 1, 3, 7, 15, 30)
+        private val PRESET_DAYS = listOf(0, 1, 3, 7, 15, 30, 90)
     }
 }

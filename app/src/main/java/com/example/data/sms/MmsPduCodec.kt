@@ -119,6 +119,8 @@ object MmsPduCodec {
     private const val VALUE_NO = 0x81
     private const val FROM_ADDRESS_PRESENT = 0x80
     private const val FROM_INSERT_ADDRESS = 0x81
+    private const val MESSAGE_CLASS_PERSONAL = 0x80
+    const val RESPONSE_STATUS_OK = 0x80
 
     // WSP Part Headers
     private const val PART_HEADER_CONTENT_LOCATION = 0x8E
@@ -282,6 +284,10 @@ object MmsPduCodec {
         // X-Mms-Read-Report
         out.write(HEADER_READ_REPORT)
         out.write(if (input.readReport) VALUE_YES else VALUE_NO)
+
+        // X-Mms-Message-Class: Personal (placed strictly after HEADER_MESSAGE_TYPE [0..1])
+        out.write(HEADER_MESSAGE_CLASS)
+        out.write(MESSAGE_CLASS_PERSONAL)
 
         // Build SMIL presentation + payload parts
         val hasSmilAlready = input.parts.any {
@@ -578,6 +584,13 @@ object MmsPduCodec {
         }.getOrNull()
     }
 
+    fun parseSendConfStatus(pduBytes: ByteArray?): Int? {
+        if (pduBytes == null || pduBytes.isEmpty()) return null
+        val parsed = decodePdu(pduBytes) ?: return null
+        if (parsed.messageType != MmsPduType.SEND_CONF) return null
+        return parsed.responseStatus
+    }
+
     fun extractSmilOrderedParts(parts: List<MmsPart>): List<MmsPart> {
         val smilPart = parts.firstOrNull {
             it.contentType.substringBefore(';').trim().equals("application/smil", ignoreCase = true)
@@ -618,9 +631,9 @@ object MmsPduCodec {
             writeQuotedString(headerBytes, "<$cid>")
         }
 
-        val loc = part.contentLocation?.trim()?.takeIf { it.isNotEmpty() }
+        val rawLoc = part.contentLocation?.trim()?.takeIf { it.isNotEmpty() }
             ?: part.fileName?.trim()?.takeIf { it.isNotEmpty() }
-            ?: "part_$index"
+        val loc = sanitizeContentLocation(rawLoc, part.contentType, index)
         headerBytes.write(PART_HEADER_CONTENT_LOCATION)
         writeTextString(headerBytes, loc)
 
@@ -664,7 +677,7 @@ object MmsPduCodec {
 
         part.fileName?.trim()?.takeIf { it.isNotEmpty() }?.let { name ->
             buf.write(PARAM_NAME)
-            writeTextString(buf, name)
+            writeTextString(buf, sanitizeContentLocation(name, cleanMime, 0))
         }
 
         val raw = buf.toByteArray()
@@ -746,12 +759,66 @@ object MmsPduCodec {
         return parts
     }
 
+    internal fun normalizeRecipientForPlmn(raw: String): String {
+        var cleaned = raw.trim()
+        if (cleaned.startsWith("tel:", ignoreCase = true)) {
+            cleaned = cleaned.substring(4).trim()
+        }
+        val typeIdx = cleaned.indexOf("/TYPE=", ignoreCase = true)
+        if (typeIdx >= 0) {
+            cleaned = cleaned.substring(0, typeIdx).trim()
+        }
+        if (cleaned.contains('@')) return cleaned
+        val hasLetters = cleaned.any { it.isLetter() }
+        if (hasLetters) {
+            return cleaned.filterNot { it.isWhitespace() }
+        }
+        val hasLeadingPlus = cleaned.startsWith("+")
+        val digits = cleaned.filter { it in '0'..'9' }
+        return if (digits.isNotEmpty()) {
+            if (hasLeadingPlus) "+$digits" else digits
+        } else {
+            cleaned.filterNot { it.isWhitespace() }
+        }
+    }
+
+    internal fun sanitizeContentLocation(name: String?, contentType: String, index: Int): String {
+        val ext = when (contentType.substringBefore(';').trim().lowercase(Locale.ROOT)) {
+            "application/smil" -> "xml"
+            "text/plain" -> "txt"
+            "text/x-vcard", "text/vcard" -> "vcf"
+            "image/jpeg", "image/jpg" -> "jpg"
+            "image/png" -> "png"
+            "image/gif" -> "gif"
+            "image/webp" -> "webp"
+            "video/mp4" -> "mp4"
+            "video/3gpp" -> "3gp"
+            "audio/mpeg", "audio/mp3" -> "mp3"
+            "audio/aac" -> "aac"
+            "audio/amr" -> "amr"
+            "audio/ogg" -> "ogg"
+            "application/pdf" -> "pdf"
+            else -> "bin"
+        }
+        val raw = name?.trim()?.substringAfterLast('/')?.substringAfterLast('\\')?.trim().orEmpty()
+        val asciiOnly = raw.map { ch ->
+            if (ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '.' || ch == '_' || ch == '-') {
+                ch
+            } else {
+                '_'
+            }
+        }.joinToString("").trim('.', '_').take(64)
+        return asciiOnly.ifEmpty { "part_$index.$ext" }
+    }
+
     private fun formatMmsAddress(address: String): String {
         val trimmed = address.trim()
         if (trimmed.contains("/TYPE=", ignoreCase = true) || trimmed.contains('@')) {
             return trimmed
         }
-        return "$trimmed/TYPE=PLMN"
+        val normalized = normalizeRecipientForPlmn(trimmed)
+        if (normalized.contains('@')) return normalized
+        return "$normalized/TYPE=PLMN"
     }
 
     private fun stripMmsAddressSuffix(address: String): String {

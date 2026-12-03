@@ -132,3 +132,13 @@ val DarkCategoryUnknownFg = Color(0xFFFDBA74)
 
 val DarkCategoryOtherBg = Color(0xFF1E293B)
 val DarkCategoryOtherFg = Color(0xFFCBD5E1)
+
+// iPhone-style Conversation Bubble Tokens (Theme-Invariant High Contrast)
+val IphoneOutgoingBubbleBg = Color(0xFFC7E7FF)
+val IphoneOutgoingBubbleBorder = Color(0xFF9ACCF2)
+val IphoneIncomingBubbleBg = Color(0xFFD1F7CE)
+val IphoneIncomingBubbleBorder = Color(0xFFA0DCA0)
+val IphoneBubbleTextBlack = Color(0xFF000000)
+val IphoneBubbleMetadataDark = Color(0xFF1C2B36)
+val IphoneBubbleSubCardBg = Color(0xB3FFFFFF)
+val IphoneBubbleChipBg = Color(0xCCFFFFFF)

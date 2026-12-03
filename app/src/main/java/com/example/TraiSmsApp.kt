@@ -62,6 +62,7 @@ class TraiSmsApp : Application() {
         appScope.launch {
             runCatching {
                 val settings = container.settingsStore.getSettingsSnapshot()
+                container.workScheduler.syncAutoDeleteWork(settings)
                 container.workScheduler.syncPromotionalCleanupSchedule(settings.promoAutoDeleteDays)
                 container.workScheduler.syncOtpCleanupSchedule(settings.otpAutoDeleteDays)
                 container.workScheduler.syncBackupSchedule(settings.backupSchedule, settings.customBackupDays)

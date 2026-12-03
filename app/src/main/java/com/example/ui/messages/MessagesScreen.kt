@@ -178,6 +178,7 @@ fun MessagesScreen(
     onMarkAllReadInCurrentTab: (SmsCategory, (Int) -> Unit) -> Unit = { _, onDone -> onDone(0) },
     onOpenStarredVault: () -> Unit = {},
     onTogglePinThread: (String) -> Unit = {},
+    onMarkThreadRead: (String) -> Unit = {},
     appVersion: String = BuildConfig.VERSION_NAME
 ) {
     val context = LocalContext.current
@@ -987,6 +988,22 @@ fun MessagesScreen(
                                 expanded = pinContextThreadKey == thread.threadKey,
                                 onDismissRequest = { pinContextThreadKey = null }
                             ) {
+                                if (thread.unreadCount > 0) {
+                                    DropdownMenuItem(
+                                        text = { Text("Mark as read") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DoneAll,
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            pinContextThreadKey = null
+                                            onMarkThreadRead(thread.threadKey)
+                                        },
+                                        modifier = Modifier.testTag("mark_thread_read_action")
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = {
                                         Text(
