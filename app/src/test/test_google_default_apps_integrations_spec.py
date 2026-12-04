@@ -196,15 +196,23 @@ class GoogleAndDefaultAppsIntegrationsSpecTest(unittest.TestCase):
             self.assertIn("onCopyTsv =", screen)
             self.assertIn("onExportIcsCalendar =", screen)
 
-        # Item 3: Google Tasks & Keep
+        # Item 3: Extensible "Send To" Popup (Google Tasks, Google Keep, Google Docs, Other App...)
         for token in (
             'PACKAGE_GOOGLE_TASKS = "com.google.android.apps.tasks"',
             'PACKAGE_GOOGLE_KEEP = "com.google.android.keep"',
+            "enum class SendToDestination",
             "fun buildTaskTitleAndBody(",
-            "fun launchAddToTasksOrKeep(",
+            "fun launchSendToDestination(",
         ):
             self.assertIn(token, app_helper)
-        self.assertIn('testTag("add_to_tasks_keep_${msg.id}")', thread_detail)
+        for token in (
+            "fun SendMessageToDialog(",
+            'testTag("send_to_dialog")',
+            'testTag("send_to_option_${destination.id}")',
+        ):
+            self.assertIn(token, smart_ui)
+        self.assertIn('testTag("send_to_action_${msg.id}")', thread_detail)
+        self.assertIn('text = "Send To"', thread_detail)
 
     def test_items_4_to_8_meet_calendar_dialer_upi_maps_contracts(self) -> None:
         extractor = strip_kotlin_comments(read_text("app/src/main/java/com/example/domain/classifier/SmartEntityExtractor.kt"))

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ExportFormat
+import com.example.data.sms.SendToDestination
 import com.example.data.sms.SimSlotInfo
 import com.example.domain.classifier.SmartActionChip
 import com.example.domain.classifier.SmartEntityKind
@@ -959,5 +961,63 @@ fun ExportOptionsDialog(
             }
         },
         modifier = Modifier.testTag("export_options_dialog")
+    )
+}
+
+@Composable
+fun SendMessageToDialog(
+    messagePreview: String,
+    destinations: List<SendToDestination> = SendToDestination.entries,
+    onDismiss: () -> Unit,
+    onSelectDestination: (SendToDestination) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+        title = { Text("Send To") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                if (messagePreview.isNotBlank()) {
+                    Text(
+                        text = messagePreview,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                destinations.forEach { destination ->
+                    val icon = when (destination) {
+                        SendToDestination.GOOGLE_TASKS -> Icons.Outlined.TaskAlt
+                        SendToDestination.GOOGLE_KEEP -> Icons.Outlined.Edit
+                        SendToDestination.GOOGLE_DOCS -> Icons.Outlined.Description
+                        SendToDestination.OTHER_APP -> Icons.Outlined.Share
+                    }
+                    OutlinedButton(
+                        onClick = { onSelectDestination(destination) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("send_to_option_${destination.id}")
+                    ) {
+                        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(destination.label)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("send_to_cancel_button")
+            ) {
+                Text("Cancel")
+            }
+        },
+        modifier = Modifier.testTag("send_to_dialog")
     )
 }

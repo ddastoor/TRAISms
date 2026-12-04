@@ -12,6 +12,33 @@ import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderAddressType
 import java.util.Locale
 
+enum class SendToDestination(
+    val id: String,
+    val label: String,
+    val targetPackage: String?
+) {
+    GOOGLE_TASKS(
+        id = "tasks",
+        label = "Google Tasks",
+        targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_TASKS
+    ),
+    GOOGLE_KEEP(
+        id = "keep",
+        label = "Google Keep",
+        targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_KEEP
+    ),
+    GOOGLE_DOCS(
+        id = "docs",
+        label = "Google Docs",
+        targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_DOCS
+    ),
+    OTHER_APP(
+        id = "other",
+        label = "Other App…",
+        targetPackage = null
+    )
+}
+
 /**
  * 100% offline Android 11-16 package-targeted intent builders and ActivityNotFoundException-safe
  * launchers for Google Workspace and default phone/UPI/Maps/Contacts apps without <queries>.
@@ -165,6 +192,32 @@ object AppIntegrationHelper {
 
         val keepIntent = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, PACKAGE_GOOGLE_KEEP)
         return launchWithChooserFallback(context, keepIntent, "Save to Tasks or Keep", useChooserOnFallback = true)
+    }
+
+    fun launchSendToDestination(
+        context: Context,
+        destination: SendToDestination,
+        subjectTitle: String,
+        bodyText: String
+    ): Boolean {
+        val pkg = destination.targetPackage
+        if (!pkg.isNullOrBlank()) {
+            val targeted = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, pkg)
+            return launchWithChooserFallback(
+                context = context,
+                targetedIntent = targeted,
+                chooserTitle = "Send to ${destination.label}",
+                useChooserOnFallback = true
+            )
+        }
+        val generic = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, null)
+        val chooser = Intent.createChooser(generic, "Send message to").apply {
+            applyNewTaskIfNeeded(context, this)
+        }
+        return runCatching {
+            context.startActivity(chooser)
+            true
+        }.getOrDefault(false)
     }
 
     fun buildJoinMeetingIntent(

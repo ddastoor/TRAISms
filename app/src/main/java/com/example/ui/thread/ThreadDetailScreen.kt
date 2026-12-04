@@ -149,6 +149,7 @@ import com.example.data.sms.ParsedRbmPayload
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RbmSuggestionAction
 import com.example.data.sms.RcsInteropCodec
+import com.example.data.sms.SendToDestination
 import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.suggestedSaveFileName
@@ -167,6 +168,7 @@ import com.example.ui.common.ScamLinkConfirmDialog
 import com.example.ui.common.ScamShieldBanner
 import com.example.ui.common.ScheduleSmsDialog
 import com.example.ui.common.ScheduledSmsBannerCard
+import com.example.ui.common.SendMessageToDialog
 import com.example.ui.common.SenderNicknameDialog
 import com.example.ui.common.SimSelectorPill
 import com.example.ui.common.SmartActionChipPill
@@ -290,6 +292,7 @@ fun ThreadDetailScreen(
     var activeEmojiBarMessageId by remember { mutableStateOf<Long?>(null) }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var deleteCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    var sendToCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var showMoveSheet by remember { mutableStateOf(false) }
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showContactVCardDialog by remember { mutableStateOf(false) }
@@ -1820,34 +1823,24 @@ fun ThreadDetailScreen(
                         }
                         if (msg.body.isNotBlank() || !msg.mmsSubject.isNullOrBlank()) {
                             Surface(
-                                onClick = {
-                                    val (subjectTitle, bodyText) = AppIntegrationHelper.buildTaskTitleAndBody(
-                                        msg = msg,
-                                        senderDisplay = displayHeaderTitle
-                                    )
-                                    if (!AppIntegrationHelper.launchAddToTasksOrKeep(context, subjectTitle, bodyText)) {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("No Tasks or Keep app available")
-                                        }
-                                    }
-                                },
+                                onClick = { sendToCandidate = msg },
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.testTag("add_to_tasks_keep_${msg.id}")
+                                modifier = Modifier.testTag("send_to_action_${msg.id}")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.TaskAlt,
-                                        contentDescription = "Add to Tasks or Keep",
+                                        imageVector = Icons.Outlined.OpenInNew,
+                                        contentDescription = "Send To",
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
-                                        text = "Tasks / Keep",
+                                        text = "Send To",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -2032,6 +2025,25 @@ fun ThreadDetailScreen(
             dismissButton = {
                 TextButton(onClick = { deleteCandidate = null }) {
                     Text("Cancel")
+                }
+            }
+        )
+    }
+
+    sendToCandidate?.let { candidate ->
+        SendMessageToDialog(
+            messagePreview = resolveActionableMessageText(candidate),
+            onDismiss = { sendToCandidate = null },
+            onSelectDestination = { destination ->
+                sendToCandidate = null
+                val (subjectTitle, bodyText) = AppIntegrationHelper.buildTaskTitleAndBody(
+                    msg = candidate,
+                    senderDisplay = displayHeaderTitle
+                )
+                if (!AppIntegrationHelper.launchSendToDestination(context, destination, subjectTitle, bodyText)) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("No compatible app available")
+                    }
                 }
             }
         )

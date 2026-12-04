@@ -80,6 +80,7 @@ import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.IncomingShareHandler
 import com.example.data.sms.MessageExportEngine
+import com.example.data.sms.SendToDestination
 import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.VcfCardParser
@@ -675,21 +676,30 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
     }
 
     // -------------------------------------------------------------------------
-    // Item 3: Google Tasks & Google Keep — 1-Tap Turn SMS into To-Do
+    // Item 3: Extensible "Send To" Popup (Tasks, Keep, Docs, Other App...)
     // -------------------------------------------------------------------------
 
     @Test
-    fun `item 3 add to Tasks or Keep builds pre-filled subject and body with Keep and chooser fallbacks`(): Unit = runBlocking {
-        // Fallback chain: Tasks -> Keep -> Chooser
-        val keepFallbackCtx = CapturingContextWrapper(context) { pkg -> pkg == AppIntegrationHelper.PACKAGE_GOOGLE_TASKS }
-        assertTrue(AppIntegrationHelper.launchAddToTasksOrKeep(keepFallbackCtx, "BESCOM Bill", "Pay Rs. 1,890"))
-        assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_KEEP, keepFallbackCtx.startedIntents.last().`package`)
+    fun `item 3 Send To popup allows explicit Google Tasks, Google Keep, Google Docs, and Other App selection`(): Unit = runBlocking {
+        val tasksCtx = CapturingContextWrapper(context) { false }
+        assertTrue(AppIntegrationHelper.launchSendToDestination(tasksCtx, SendToDestination.GOOGLE_TASKS, "BESCOM Bill", "Pay Rs. 1,890"))
+        assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_TASKS, tasksCtx.startedIntents.last().`package`)
 
-        val chooserCtx = CapturingContextWrapper(context) { pkg ->
-            pkg == AppIntegrationHelper.PACKAGE_GOOGLE_TASKS || pkg == AppIntegrationHelper.PACKAGE_GOOGLE_KEEP
-        }
-        assertTrue(AppIntegrationHelper.launchAddToTasksOrKeep(chooserCtx, "BESCOM Bill", "Pay Rs. 1,890"))
-        assertEquals(Intent.ACTION_CHOOSER, chooserCtx.startedIntents.last().action)
+        val keepCtx = CapturingContextWrapper(context) { false }
+        assertTrue(AppIntegrationHelper.launchSendToDestination(keepCtx, SendToDestination.GOOGLE_KEEP, "BESCOM Bill", "Pay Rs. 1,890"))
+        assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_KEEP, keepCtx.startedIntents.last().`package`)
+
+        val docsCtx = CapturingContextWrapper(context) { false }
+        assertTrue(AppIntegrationHelper.launchSendToDestination(docsCtx, SendToDestination.GOOGLE_DOCS, "BESCOM Bill", "Pay Rs. 1,890"))
+        assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_DOCS, docsCtx.startedIntents.last().`package`)
+
+        val missingFallbackCtx = CapturingContextWrapper(context) { pkg -> pkg == AppIntegrationHelper.PACKAGE_GOOGLE_KEEP }
+        assertTrue(AppIntegrationHelper.launchSendToDestination(missingFallbackCtx, SendToDestination.GOOGLE_KEEP, "BESCOM Bill", "Pay Rs. 1,890"))
+        assertEquals(Intent.ACTION_CHOOSER, missingFallbackCtx.startedIntents.last().action)
+
+        val otherAppCtx = CapturingContextWrapper(context) { false }
+        assertTrue(AppIntegrationHelper.launchSendToDestination(otherAppCtx, SendToDestination.OTHER_APP, "BESCOM Bill", "Pay Rs. 1,890"))
+        assertEquals(Intent.ACTION_CHOOSER, otherAppCtx.startedIntents.last().action)
 
         val billMsg = SmsMessageEntity(
             id = 301L,
@@ -721,21 +731,53 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 }
             }
             composeTestRule.waitUntil(5_000) {
-                composeTestRule.onAllNodesWithTag("add_to_tasks_keep_301").fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithTag("send_to_action_301").fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.onNodeWithTag("add_to_tasks_keep_301").performClick()
+            composeTestRule.onNodeWithTag("send_to_action_301").assertTextContains("Send To").performClick()
+            composeTestRule.waitUntil(5_000) {
+                composeTestRule.onAllNodesWithTag("send_to_dialog").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("send_to_option_tasks").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("send_to_option_keep").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("send_to_option_docs").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("send_to_option_other").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("send_to_option_tasks").performClick()
+
+            composeTestRule.waitUntil(5_000) { shadowApp.peekNextStartedActivity() != null }
+            val tasksIntent = shadowApp.nextStartedActivity
+            assertEquals(Intent.ACTION_SEND, tasksIntent.action)
+            assertEquals("text/plain", tasksIntent.type)
+            assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_TASKS, tasksIntent.`package`)
+            val subject = tasksIntent.getStringExtra(Intent.EXTRA_SUBJECT)
+            val text = tasksIntent.getStringExtra(Intent.EXTRA_TEXT)
+            assertFalse(subject.isNullOrBlank())
+            assertTrue(subject!!.length <= 100)
+            assertNotNull(text)
+            assertTrue(text!!.contains("Pay Rs. 1,890 BESCOM Bill - Due 12 Dec"))
+
+            composeTestRule.onNodeWithTag("send_to_action_301").performClick()
+            composeTestRule.waitUntil(5_000) {
+                composeTestRule.onAllNodesWithTag("send_to_option_keep").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("send_to_option_keep").performClick()
+
+            composeTestRule.waitUntil(5_000) { shadowApp.peekNextStartedActivity() != null }
+            val keepIntent = shadowApp.nextStartedActivity
+            assertEquals(Intent.ACTION_SEND, keepIntent.action)
+            assertEquals("text/plain", keepIntent.type)
+            assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_KEEP, keepIntent.`package`)
+            assertTrue(keepIntent.getStringExtra(Intent.EXTRA_TEXT)!!.contains("Pay Rs. 1,890 BESCOM Bill - Due 12 Dec"))
+
+            composeTestRule.onNodeWithTag("send_to_action_301").performClick()
+            composeTestRule.waitUntil(5_000) {
+                composeTestRule.onAllNodesWithTag("send_to_option_other").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("send_to_option_other").performClick()
+
+            composeTestRule.waitUntil(5_000) { shadowApp.peekNextStartedActivity() != null }
+            val chooserIntent = shadowApp.nextStartedActivity
+            assertEquals(Intent.ACTION_CHOOSER, chooserIntent.action)
         }
-        waitForCondition { shadowApp.peekNextStartedActivity() != null }
-        val todoIntent = shadowApp.nextStartedActivity
-        assertEquals(Intent.ACTION_SEND, todoIntent.action)
-        assertEquals("text/plain", todoIntent.type)
-        assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_TASKS, todoIntent.`package`)
-        val subject = todoIntent.getStringExtra(Intent.EXTRA_SUBJECT)
-        val text = todoIntent.getStringExtra(Intent.EXTRA_TEXT)
-        assertFalse(subject.isNullOrBlank())
-        assertTrue(subject!!.length <= 100)
-        assertNotNull(text)
-        assertTrue(text!!.contains("Pay Rs. 1,890 BESCOM Bill - Due 12 Dec"))
     }
 
     // -------------------------------------------------------------------------

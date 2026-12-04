@@ -1,4 +1,4 @@
-# TRAISms v1.0.31 — 100% Offline Google Workspace & Default Phone App Integrations
+# TRAISms v1.0.32 — Extensible "Send To" Popup (Tasks, Google Keep, Docs & App Chooser)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.31-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.32-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.31-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.32-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,9 +44,15 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.31
+## What's New in v1.0.32
 
-100% offline Google Workspace & Default Phone App integrations — zero `INTERNET`, `ACCESS_NETWORK_STATE`, `READ_PHONE_STATE`, `CALL_PHONE`, or storage permissions added:
+- **Extensible Per-Message `"Send To"` Action & Popup (`AppIntegrationHelper`, `SendToDestination`, `SendMessageToDialog`, `ThreadDetailScreen`):**
+  - Replaced the single `"Tasks / Keep"` pill (which previously launched Google Tasks directly whenever Tasks was installed and only fell back to Google Keep if Tasks was absent) with a **`"Send To"`** button (`send_to_action_<id>`).
+  - Tapping **`"Send To"`** opens a structured selection dialog (`send_to_dialog`) listing **Google Tasks**, **Google Keep**, **Google Docs**, and **Other App…** (system share chooser), backed by the extensible `SendToDestination` registry for easily adding future destinations.
+
+### Previous Highlights (v1.0.31, v1.0.30, v1.0.29, v1.0.28, v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **10 Offline Google Workspace & Default Phone App Integrations (`v1.0.31`):**
 
 1. **Google Sheets — 1-Tap Expense Ledger & TSV Clipboard Table (`MessageExportEngine`, `ExportOptionsDialog`, `ThreadDetailScreen`):**
    - Offline parsing of Debit/Credit `Txn` & `Svc` messages into structured ledger rows (`ExpenseLedgerRow`: Date, ISO Timestamp, Sender, Nickname, Merchant/Counterparty, Direction, Amount, Account/Card Last-4, Reference/UTR, Category, Snippet) with CSV/TSV formula-injection neutralization.
@@ -69,8 +75,6 @@ To unlock Default SMS access in 3 steps:
    - Added **"Add to Contacts"** (`thread_add_contact_action` / `add_contact_thread_action`, pre-filling phone and local nickname) plus inline `.vcf` vCard parsing (`vcf_contact_card_<id>_<idx>`) and **"Import Contact"** (`import_vcf_attachment_<id>_<idx>`) on MMS cards.
 10. **Two-Way Android Share Target (`AndroidManifest.xml`, `IncomingShareHandler`, `MainViewModel`, `ComposeSmsScreen`, `MainActivity`):**
     - Accepts `ACTION_SEND` (`text/plain`, `image/*`) and `ACTION_SEND_MULTIPLE` (`image/*`) directly on `.MainActivity` to pre-populate `ComposeSmsScreen` with shared text/images, rotation-safe `rememberSaveable` attachment state, and recent-conversation quick-pick.
-
-### Previous Highlights (v1.0.30, v1.0.29, v1.0.28, v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
 
 - **Strictly 0-Internet MMS Jio/No-MMSC Fail-Fast, Outbound Watchdog Timeout & `m-delivery-ind` Fix (`v1.0.30`):**
   - Strictly preserves `0` `INTERNET`, `0` `ACCESS_NETWORK_STATE`, and `0` `READ_PHONE_STATE` permissions while checking permissionless `SmsManager.MMS_CONFIG_MMS_ENABLED` and Reliance Jio India (`MCC=405`, MNC `840..874`, or `"Jio"` operator strings) upfront before attempting carrier MMS transmission (`mms_carrier_unsupported_banner` / `thread_mms_carrier_unsupported_banner`).
