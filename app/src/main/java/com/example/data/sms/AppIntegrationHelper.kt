@@ -1,0 +1,360 @@
+package com.example.data.sms
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.ContactsContract
+import com.example.data.db.SmsMessageEntity
+import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.domain.classifier.SenderAddressType
+import java.util.Locale
+
+/**
+ * 100% offline Android 11-16 package-targeted intent builders and ActivityNotFoundException-safe
+ * launchers for Google Workspace and default phone/UPI/Maps/Contacts apps without <queries>.
+ */
+object AppIntegrationHelper {
+    const val PACKAGE_GOOGLE_SHEETS = "com.google.android.apps.docs.editors.sheets"
+    const val PACKAGE_GOOGLE_DOCS = "com.google.android.apps.docs.editors.docs"
+    const val PACKAGE_GOOGLE_TASKS = "com.google.android.apps.tasks"
+    const val PACKAGE_GOOGLE_KEEP = "com.google.android.keep"
+    const val PACKAGE_GOOGLE_MEET = "com.google.android.apps.tachyon"
+    const val PACKAGE_GOOGLE_CALENDAR = "com.google.android.calendar"
+    const val PACKAGE_GPAY_INDIA = "com.google.android.apps.nbu.paisa.user"
+    const val PACKAGE_GOOGLE_MAPS = "com.google.android.apps.maps"
+
+    private val nonDigitOrPlusRegex = Regex("[^0-9+]")
+    private val allowedMapsHosts = setOf(
+        "maps.app.goo.gl",
+        "goo.gl",
+        "maps.google.com",
+        "www.google.com",
+        "google.com"
+    )
+
+    private fun applyNewTaskIfNeeded(context: Context, intent: Intent) {
+        if (context !is Activity) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    private fun launchWithChooserFallback(
+        context: Context,
+        targetedIntent: Intent,
+        chooserTitle: String,
+        useChooserOnFallback: Boolean = true
+    ): Boolean {
+        try {
+            context.startActivity(targetedIntent)
+            return true
+        } catch (_: ActivityNotFoundException) {
+            val fallbackIntent = Intent(targetedIntent).apply {
+                setPackage(null)
+            }
+            val launchTarget = if (useChooserOnFallback) {
+                Intent.createChooser(fallbackIntent, chooserTitle).apply {
+                    if ((targetedIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    applyNewTaskIfNeeded(context, this)
+                }
+            } else {
+                fallbackIntent
+            }
+            return runCatching {
+                context.startActivity(launchTarget)
+                true
+            }.getOrDefault(false)
+        } catch (_: Throwable) {
+            return false
+        }
+    }
+
+    fun buildTargetedFileSendIntent(
+        context: Context,
+        shareUri: Uri,
+        mimeType: String,
+        title: String,
+        targetPackage: String? = null
+    ): Intent {
+        return Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, shareUri)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newUri(context.contentResolver, title, shareUri)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun buildOpenIcsCalendarIntent(
+        context: Context,
+        shareUri: Uri,
+        targetPackage: String? = PACKAGE_GOOGLE_CALENDAR
+    ): Intent {
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(shareUri, ExportFormat.ICS.mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newUri(context.contentResolver, "Calendar Event", shareUri)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchOpenIcsCalendar(context: Context, shareUri: Uri): Boolean {
+        val targeted = buildOpenIcsCalendarIntent(context, shareUri, PACKAGE_GOOGLE_CALENDAR)
+        return launchWithChooserFallback(context, targeted, "Open in Calendar", useChooserOnFallback = true)
+    }
+
+    fun buildTasksOrKeepShareIntent(
+        context: Context,
+        subjectTitle: String,
+        bodyText: String,
+        targetPackage: String? = null
+    ): Intent {
+        return Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subjectTitle)
+            putExtra(Intent.EXTRA_TEXT, bodyText)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun buildTaskTitleAndBody(msg: SmsMessageEntity, senderDisplay: String): Pair<String, String> {
+        val cleanSender = senderDisplay.trim().ifEmpty { msg.rawAddress }
+        val subjectTitle = when {
+            !msg.mmsSubject.isNullOrBlank() -> "${msg.mmsSubject.trim()} ($cleanSender)".take(100)
+            !msg.extractedOtp.isNullOrBlank() -> "OTP / Code from $cleanSender"
+            else -> "SMS from $cleanSender"
+        }
+        val bodyContent = buildString {
+            append("From: ")
+            append(cleanSender)
+            append('\n')
+            if (!msg.mmsSubject.isNullOrBlank()) {
+                append("Subject: ")
+                append(msg.mmsSubject.trim())
+                append('\n')
+            }
+            append(msg.body.ifBlank { msg.mmsSubject.orEmpty() })
+        }.trim()
+        return subjectTitle to bodyContent
+    }
+
+    fun launchAddToTasksOrKeep(context: Context, subjectTitle: String, bodyText: String): Boolean {
+        val tasksIntent = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, PACKAGE_GOOGLE_TASKS)
+        try {
+            context.startActivity(tasksIntent)
+            return true
+        } catch (_: ActivityNotFoundException) {
+            // Fall through to Google Keep, then chooser
+        } catch (_: Throwable) {
+            return false
+        }
+
+        val keepIntent = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, PACKAGE_GOOGLE_KEEP)
+        return launchWithChooserFallback(context, keepIntent, "Save to Tasks or Keep", useChooserOnFallback = true)
+    }
+
+    fun buildJoinMeetingIntent(
+        context: Context,
+        meetingUrl: String,
+        targetPackage: String? = null
+    ): Intent? {
+        val trimmed = meetingUrl.trim()
+        if (trimmed.isEmpty()) return null
+        val normalized = if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            trimmed
+        } else {
+            "https://$trimmed"
+        }
+        val uri = runCatching { Uri.parse(normalized) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        val host = uri.host?.lowercase(Locale.ROOT)
+        if (scheme !in setOf("https", "http") || host.isNullOrBlank()) {
+            return null
+        }
+        return Intent(Intent.ACTION_VIEW, uri).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchJoinMeeting(context: Context, meetingUrl: String): Boolean {
+        val probe = buildJoinMeetingIntent(context, meetingUrl, null) ?: return false
+        val host = probe.data?.host?.lowercase(Locale.ROOT).orEmpty()
+        val targeted = if (host.contains("meet.google.com")) {
+            buildJoinMeetingIntent(context, meetingUrl, PACKAGE_GOOGLE_MEET) ?: probe
+        } else {
+            probe
+        }
+        return launchWithChooserFallback(context, targeted, "Join Meeting", useChooserOnFallback = false)
+    }
+
+    fun buildStartGoogleMeetIntent(
+        context: Context,
+        targetPackage: String? = PACKAGE_GOOGLE_MEET
+    ): Intent {
+        return Intent(Intent.ACTION_VIEW, Uri.parse("https://meet.google.com/new")).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchStartGoogleMeet(context: Context): Boolean {
+        val targeted = buildStartGoogleMeetIntent(context, PACKAGE_GOOGLE_MEET)
+        return launchWithChooserFallback(context, targeted, "Start Google Meet", useChooserOnFallback = false)
+    }
+
+    fun sanitizeDialNumber(rawNumber: String): String {
+        val unwrapped = PhoneAndSenderNormalizer.unwrapTransportAddress(rawNumber).ifBlank { rawNumber.trim() }
+        val withoutPrefix = if (unwrapped.startsWith("NUM_", ignoreCase = true)) {
+            unwrapped.substring(4)
+        } else {
+            unwrapped
+        }
+        if (withoutPrefix.any { it.isLetter() }) return ""
+        val stripped = nonDigitOrPlusRegex.replace(withoutPrefix, "")
+        if (stripped.isEmpty()) return ""
+        val hasLeadingPlus = stripped.startsWith('+')
+        val digits = stripped.filter { it.isDigit() }
+        if (digits.length < 3) return ""
+        return if (hasLeadingPlus) "+$digits" else digits
+    }
+
+    fun isCallableSender(rawAddress: String, groupRecipients: List<String> = emptyList()): Boolean {
+        if (groupRecipients.size > 1 || rawAddress.startsWith("GRP_")) return false
+        if (rawAddress.startsWith("NUM_")) {
+            return sanitizeDialNumber(rawAddress).count { it.isDigit() } >= 7
+        }
+        return PhoneAndSenderNormalizer.classifySenderType(rawAddress) == SenderAddressType.FULL_NUMERIC_PHONE
+    }
+
+    fun buildDialIntent(context: Context, phoneNumber: String): Intent? {
+        val cleaned = sanitizeDialNumber(phoneNumber)
+        if (cleaned.count { it.isDigit() } < 3) return null
+        return Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleaned")).apply {
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchDialer(context: Context, phoneNumber: String): Boolean {
+        val intent = buildDialIntent(context, phoneNumber) ?: return false
+        return runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun buildUpiPayIntent(
+        context: Context,
+        upiUriString: String,
+        targetPackage: String? = PACKAGE_GPAY_INDIA
+    ): Intent? {
+        val trimmed = upiUriString.trim()
+        val uri = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return null
+        if (!uri.scheme.equals("upi", ignoreCase = true)) return null
+        val pa = uri.getQueryParameter("pa")?.trim()
+        if (pa.isNullOrBlank() || '@' !in pa) return null
+        return Intent(Intent.ACTION_VIEW, uri).apply {
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchUpiPay(context: Context, upiUriString: String): Boolean {
+        val targeted = buildUpiPayIntent(context, upiUriString, PACKAGE_GPAY_INDIA) ?: return false
+        return launchWithChooserFallback(context, targeted, "Pay with UPI", useChooserOnFallback = false)
+    }
+
+    fun buildMapsIntent(
+        context: Context,
+        geoOrMapsUri: String,
+        targetPackage: String? = PACKAGE_GOOGLE_MAPS
+    ): Intent? {
+        val trimmed = geoOrMapsUri.trim()
+        if (trimmed.isEmpty()) return null
+        val uri = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        val isValidGeo = scheme == "geo"
+        val isValidMapsHttp = scheme in setOf("https", "http") &&
+            uri.host?.lowercase(Locale.ROOT)?.let { host ->
+                host in allowedMapsHosts || host.endsWith(".google.com")
+            } == true
+        if (!isValidGeo && !isValidMapsHttp) return null
+        return Intent(Intent.ACTION_VIEW, uri).apply {
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchOpenInMaps(context: Context, geoOrMapsUri: String): Boolean {
+        val targeted = buildMapsIntent(context, geoOrMapsUri, PACKAGE_GOOGLE_MAPS) ?: return false
+        return launchWithChooserFallback(context, targeted, "Open in Maps", useChooserOnFallback = false)
+    }
+
+    fun buildInsertContactIntent(
+        context: Context,
+        phone: String?,
+        name: String? = null,
+        email: String? = null,
+        organization: String? = null
+    ): Intent {
+        return Intent(ContactsContract.Intents.Insert.ACTION).apply {
+            type = ContactsContract.RawContacts.CONTENT_TYPE
+            val cleanPhone = phone?.takeIf { it.isNotBlank() }?.let { raw ->
+                sanitizeDialNumber(raw).ifBlank { raw.trim() }
+            }
+            if (!cleanPhone.isNullOrBlank()) {
+                putExtra(ContactsContract.Intents.Insert.PHONE, cleanPhone)
+            }
+            name?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                putExtra(ContactsContract.Intents.Insert.NAME, it)
+            }
+            email?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                putExtra(ContactsContract.Intents.Insert.EMAIL, it)
+            }
+            organization?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                putExtra(ContactsContract.Intents.Insert.COMPANY, it)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchInsertContact(
+        context: Context,
+        phone: String?,
+        name: String? = null,
+        email: String? = null,
+        organization: String? = null
+    ): Boolean {
+        val intent = buildInsertContactIntent(context, phone, name, email, organization)
+        return runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+}

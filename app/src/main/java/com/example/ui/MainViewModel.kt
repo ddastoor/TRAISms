@@ -185,6 +185,13 @@ class MainViewModel(
         initialValue = emptyList()
     )
 
+    val allActiveThreads: StateFlow<List<ThreadSummary>> = repository.searchActiveThreads("")
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
     val archivedThreads: StateFlow<List<ThreadSummary>> = repository.observeArchivedThreads()
         .stateIn(
             scope = viewModelScope,

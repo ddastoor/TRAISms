@@ -25,17 +25,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SimCard
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -61,15 +67,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.db.ScheduledSmsEntity
+import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.SimSlotInfo
 import com.example.domain.classifier.SmartActionChip
+import com.example.domain.classifier.SmartEntityKind
 import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.security.ScamAssessment
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -90,6 +99,13 @@ fun launchLocalCalendarInsert(context: Context, chip: SmartActionChip): Boolean 
         data = CalendarContract.Events.CONTENT_URI
         putExtra(CalendarContract.Events.TITLE, chip.calendarTitle ?: chip.label)
         chip.calendarDescription?.let { putExtra(CalendarContract.Events.DESCRIPTION, it) }
+        chip.eventLocation?.takeIf { it.isNotBlank() }?.let {
+            putExtra(CalendarContract.Events.EVENT_LOCATION, it)
+        }
+        chip.reminderMinutes?.takeIf { it > 0 }?.let { mins ->
+            putExtra(CalendarContract.Events.HAS_ALARM, 1)
+            putExtra(CalendarContract.Reminders.MINUTES, mins)
+        }
         putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
         putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
         putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, chip.allDay)
@@ -103,6 +119,55 @@ fun launchLocalCalendarInsert(context: Context, chip: SmartActionChip): Boolean 
     }.getOrDefault(false)
 }
 
+fun smartChipIconOverride(kind: SmartEntityKind): ImageVector? = when (kind) {
+    SmartEntityKind.MEET_JOIN -> Icons.Outlined.Videocam
+    SmartEntityKind.DIAL_NUMBER -> Icons.Outlined.Call
+    SmartEntityKind.UPI_PAY -> Icons.Outlined.Payments
+    SmartEntityKind.OPEN_MAPS -> Icons.Outlined.LocationOn
+    else -> null
+}
+
+/**
+ * Executes a non-scam-gated [SmartActionChip] action and returns an optional user feedback string.
+ */
+fun executeSmartActionChip(context: Context, chip: SmartActionChip): String? {
+    return when (chip.kind) {
+        SmartEntityKind.MEET_JOIN -> {
+            val url = chip.actionUri.orEmpty()
+            if (AppIntegrationHelper.launchJoinMeeting(context, url)) null
+            else "No meeting or browser app available"
+        }
+        SmartEntityKind.DIAL_NUMBER -> {
+            val number = chip.actionUri.orEmpty()
+            if (AppIntegrationHelper.launchDialer(context, number)) null
+            else "No dialer app available"
+        }
+        SmartEntityKind.UPI_PAY -> {
+            val upiUri = chip.actionUri.orEmpty()
+            if (AppIntegrationHelper.launchUpiPay(context, upiUri)) null
+            else "No UPI payment app installed"
+        }
+        SmartEntityKind.OPEN_MAPS -> {
+            val geoUri = chip.actionUri.orEmpty()
+            if (AppIntegrationHelper.launchOpenInMaps(context, geoUri)) null
+            else "No maps app available"
+        }
+        else -> {
+            when {
+                chip.copyValue != null -> {
+                    copyPlainTextToClipboard(context, chip.kind.name, chip.copyValue)
+                    "Copied ${chip.copyValue}"
+                }
+                chip.eventStartMillis != null -> {
+                    if (launchLocalCalendarInsert(context, chip)) null
+                    else "No calendar app available"
+                }
+                else -> null
+            }
+        }
+    }
+}
+
 @Composable
 fun SmartActionChipPill(
     label: String,
@@ -111,7 +176,8 @@ fun SmartActionChipPill(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
     contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-    borderColor: Color? = null
+    borderColor: Color? = null,
+    iconOverride: ImageVector? = null
 ) {
     Surface(
         onClick = onClick,
@@ -128,7 +194,7 @@ fun SmartActionChipPill(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         ) {
             Icon(
-                imageVector = if (isCalendar) Icons.Outlined.Event else Icons.Outlined.ContentCopy,
+                imageVector = iconOverride ?: if (isCalendar) Icons.Outlined.Event else Icons.Outlined.ContentCopy,
                 contentDescription = null,
                 modifier = Modifier.size(14.dp)
             )
@@ -751,7 +817,11 @@ fun ExportOptionsDialog(
     includeTxt: Boolean = true,
     onDismiss: () -> Unit,
     onSaveFormat: (ExportFormat) -> Unit,
-    onShareFormat: (ExportFormat) -> Unit
+    onShareFormat: (ExportFormat) -> Unit,
+    onOpenInSheets: (() -> Unit)? = null,
+    onCopyTsv: (() -> Unit)? = null,
+    onOpenInDocs: (() -> Unit)? = null,
+    onExportIcsCalendar: (() -> Unit)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -800,6 +870,16 @@ fun ExportOptionsDialog(
                     }
                 }
                 OutlinedButton(
+                    onClick = { onSaveFormat(ExportFormat.HTML) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("export_save_html_button")
+                ) {
+                    Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Save HTML Dossier")
+                }
+                OutlinedButton(
                     onClick = { onShareFormat(ExportFormat.PDF) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -818,6 +898,54 @@ fun ExportOptionsDialog(
                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Share CSV")
+                }
+                if (onOpenInSheets != null) {
+                    OutlinedButton(
+                        onClick = onOpenInSheets,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("export_open_sheets_button")
+                    ) {
+                        Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Open Ledger in Google Sheets")
+                    }
+                }
+                if (onCopyTsv != null) {
+                    OutlinedButton(
+                        onClick = onCopyTsv,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("export_copy_tsv_button")
+                    ) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Copy Ledger Table (TSV)")
+                    }
+                }
+                if (onOpenInDocs != null) {
+                    OutlinedButton(
+                        onClick = onOpenInDocs,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("export_open_docs_button")
+                    ) {
+                        Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Open Dossier in Google Docs")
+                    }
+                }
+                if (onExportIcsCalendar != null) {
+                    OutlinedButton(
+                        onClick = onExportIcsCalendar,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("export_ics_calendar_button")
+                    ) {
+                        Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export Events to Calendar (.ics)")
+                    }
                 }
             }
         },

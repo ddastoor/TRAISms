@@ -1,4 +1,4 @@
-# TRAISms v1.0.30 — Strictly 0-Internet MMS Jio/No-MMSC Fail-Fast, Outbound Watchdog Timeout & `m-delivery-ind` Fix
+# TRAISms v1.0.31 — 100% Offline Google Workspace & Default Phone App Integrations
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.30-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.31-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.30-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.31-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,18 +44,38 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.30
+## What's New in v1.0.31
 
-- **Fail-Fast Detection on Unsupported / No-MMSC Carriers (`SystemSmsHelper`, `SmsRepository`, `ComposeSmsScreen`, `ThreadDetailScreen`, `MainViewModel`, `MainActivity`):**
-  - Strictly preserves `0` `INTERNET`, `0` `ACCESS_NETWORK_STATE`, and `0` `READ_PHONE_STATE` permissions while checking permissionless `SmsManager.MMS_CONFIG_MMS_ENABLED` and Reliance Jio India (`MCC=405`, MNC `840..874`, or `"Jio"` operator strings) upfront before attempting carrier MMS transmission.
-  - Unsupported MMS sends and retries fail fast to `FAILED` (never lingering in `"Sending…"`), preserve attached media locally, and display a clear explanation banner (`mms_carrier_unsupported_banner` / `thread_mms_carrier_unsupported_banner`) and Snackbar message.
-- **Deterministic Outbound MMS Send Timeout & Cold-Start Recovery (`SmsDao`, `SmsRepository`, `TraiSmsApp`):**
-  - Added a `45s` bounded watchdog timer (`DEFAULT_MMS_SEND_TIMEOUT_MS`) on async carrier MMS dispatches so missing `mms` APNs or dropped carrier callbacks transition `"SENDING"` -> `"FAILED"` deterministically (with Room + `Telephony.Mms` `MESSAGE_BOX_FAILED` synchronization).
-  - Added `recoverStaleSendingMessages()` (`SmsDao.getStaleSendingMessages`, `STALE_SENDING_RECOVERY_AGE_MS = 120s`) invoked during cold-start `TraiSmsApp.onCreate()` and device SMS/MMS sync so previously stuck `"Sending…"` rows transition cleanly to `Failed` with working retry/delete controls.
-- **MMS-Capable Carrier Status & `m-delivery-ind` (`0x86`) Integrity (`MmsPduCodec`, `SystemSmsHelper`, `SmsRepository`):**
-  - Parsed OMA MMS `M-Send.conf` `Message-ID` (`parseSendConfMessageId`) and incoming `m-delivery-ind` (`parseDeliveryInd`, `0x81`/`0x84`/`0x86` -> `DELIVERED`, `0x80`/`0x82`/`0x85`/`0x87` -> `FAILED` with normalized `To` recipient matching and zero spurious incoming bubbles), aligned `Telephony.Mms` box states (`MESSAGE_BOX_OUTBOX` -> `MESSAGE_BOX_SENT` / `MESSAGE_BOX_FAILED`), and scoped `sentIntent` / `dlIntent` package targeting explicitly while preserving `FLAG_IMMUTABLE`.
+100% offline Google Workspace & Default Phone App integrations — zero `INTERNET`, `ACCESS_NETWORK_STATE`, `READ_PHONE_STATE`, `CALL_PHONE`, or storage permissions added:
 
-### Previous Highlights (v1.0.29, v1.0.28, v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+1. **Google Sheets — 1-Tap Expense Ledger & TSV Clipboard Table (`MessageExportEngine`, `ExportOptionsDialog`, `ThreadDetailScreen`):**
+   - Offline parsing of Debit/Credit `Txn` & `Svc` messages into structured ledger rows (`ExpenseLedgerRow`: Date, ISO Timestamp, Sender, Nickname, Merchant/Counterparty, Direction, Amount, Account/Card Last-4, Reference/UTR, Category, Snippet) with CSV/TSV formula-injection neutralization.
+   - Added **"Open in Google Sheets"** (`export_open_sheets_button`, staging `.csv` via `FileProvider` with chooser fallback), **"Copy Table for Sheets (TSV)"** (`export_copy_tsv_button`), and single-message **"Copy Ledger Row"** (`copy_ledger_row_<id>`) on transaction messages.
+2. **Google Docs — Formatted Thread Dossier & Receipt Pack (`MessageExportEngine`, `ExportOptionsDialog`):**
+   - Added **"Open in Google Docs"** (`export_open_docs_button`) and **"Save HTML"** (`export_save_html_button`) generating styled UTF-8 HTML5 dossiers with DLT sender metadata, parsed amount summaries, and HTML-escaped chronological messages.
+3. **Google Tasks & Google Keep — 1-Tap "Turn SMS into To-Do" (`AppIntegrationHelper`, `ThreadDetailScreen`):**
+   - Added **"Add to Tasks / Keep"** (`add_to_tasks_keep_<id>`) pre-filling concise task titles (`EXTRA_SUBJECT`) and SMS details (`EXTRA_TEXT`) into Google Tasks or Google Keep with chooser fallback.
+4. **Google Meet — Smart Join Chip & Quick Video Call Launch (`SmartEntityExtractor`, `ThreadRowItem`, `ThreadDetailScreen`, `AppIntegrationHelper`):**
+   - Detects `meet.google.com`, Zoom, and Teams links offline to show a 1-tap **"Join Meet"** chip (`Intent.ACTION_VIEW`, gated behind Scam Shield when suspicious) plus **"Start Google Meet / Video Call"** (`thread_start_meet_action`) in the thread overflow menu.
+5. **Google Calendar — Multi-Event `.ics` Export & Rich Venue/Ticket Parsing (`SmartEntityExtractor`, `MessageExportEngine`, `SmartActionComponents`):**
+   - Expanded calendar extraction for movie/event tickets, clinic/salon appointments, hotel check-ins, and flights/IRCTC trains (`EVENT_LOCATION`, start/end timestamps, reminder extras) plus RFC-5545 **".ics Calendar Export"** (`export_ics_calendar_button`).
+6. **Default Phone Dialer — 1-Tap Call & In-Body Phone Number Chips (`AppIntegrationHelper`, `SmartEntityExtractor`, `ThreadDetailScreen`):**
+   - Added **"Call Sender"** (`thread_dial_sender_action`) and in-body **"Call …"** chips launching `Intent.ACTION_DIAL` (`tel:...`) with zero `CALL_PHONE` permission.
+7. **UPI Bill Pay — Smart Bill Pay Chip (`SmartEntityExtractor`, `AppIntegrationHelper`, `ThreadDetailScreen`):**
+   - Extracts Indian UPI VPAs / `upi://pay` links paired with bill amounts into **"Pay ₹… via UPI"** smart chips (ignoring regular email addresses and gated behind Scam Shield when suspicious).
+8. **Google Maps — Delivery, Venue & Address Chips (`SmartEntityExtractor`, `AppIntegrationHelper`, `ThreadDetailScreen`):**
+   - Detects Google Maps URLs, coordinates, and Indian 6-digit PIN/venue addresses for 1-tap **"Open in Maps"** (`geo:0,0?q=...`) navigation.
+9. **Default Contacts App — "Save to Contacts" & Inline `.vcf` vCard Support (`VcfCardParser`, `MmsUiComponents`, `MessagesScreen`, `ThreadDetailScreen`):**
+   - Added **"Add to Contacts"** (`thread_add_contact_action` / `add_contact_thread_action`, pre-filling phone and local nickname) plus inline `.vcf` vCard parsing (`vcf_contact_card_<id>_<idx>`) and **"Import Contact"** (`import_vcf_attachment_<id>_<idx>`) on MMS cards.
+10. **Two-Way Android Share Target (`AndroidManifest.xml`, `IncomingShareHandler`, `MainViewModel`, `ComposeSmsScreen`, `MainActivity`):**
+    - Accepts `ACTION_SEND` (`text/plain`, `image/*`) and `ACTION_SEND_MULTIPLE` (`image/*`) directly on `.MainActivity` to pre-populate `ComposeSmsScreen` with shared text/images, rotation-safe `rememberSaveable` attachment state, and recent-conversation quick-pick.
+
+### Previous Highlights (v1.0.30, v1.0.29, v1.0.28, v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Strictly 0-Internet MMS Jio/No-MMSC Fail-Fast, Outbound Watchdog Timeout & `m-delivery-ind` Fix (`v1.0.30`):**
+  - Strictly preserves `0` `INTERNET`, `0` `ACCESS_NETWORK_STATE`, and `0` `READ_PHONE_STATE` permissions while checking permissionless `SmsManager.MMS_CONFIG_MMS_ENABLED` and Reliance Jio India (`MCC=405`, MNC `840..874`, or `"Jio"` operator strings) upfront before attempting carrier MMS transmission (`mms_carrier_unsupported_banner` / `thread_mms_carrier_unsupported_banner`).
+  - Added a `45s` bounded watchdog timer (`DEFAULT_MMS_SEND_TIMEOUT_MS`) and cold-start `recoverStaleSendingMessages()` (`STALE_SENDING_RECOVERY_AGE_MS = 120s`) so stuck `"Sending…"` rows transition deterministically to `FAILED` with working retry/delete controls.
+  - Parsed OMA MMS `M-Send.conf` `Message-ID` (`parseSendConfMessageId`) and incoming `m-delivery-ind` (`parseDeliveryInd`, `0x81`/`0x84`/`0x86` -> `DELIVERED`, `0x80`/`0x82`/`0x85`/`0x87` -> `FAILED`), aligned `Telephony.Mms` box states (`MESSAGE_BOX_OUTBOX` -> `MESSAGE_BOX_SENT` / `MESSAGE_BOX_FAILED`), and scoped `sentIntent` / `dlIntent` package targeting explicitly while preserving `FLAG_IMMUTABLE`.
 
 - **Productivity & Convenience Suite (`v1.0.29`):**
   - Added configurable **Mark OTP read on Copy** (`markOtpReadOnCopy`) across the inbox card chip, conversation bubble chip, and inline notification `Copy OTP` action (syncing Room, system `Telephony.Sms`, and dismissing that message's notification pane).

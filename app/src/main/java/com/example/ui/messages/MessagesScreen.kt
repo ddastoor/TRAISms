@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
@@ -118,6 +119,7 @@ import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.SmsCategory
 import com.example.data.db.ThreadSummary
+import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.MessageExportEngine
@@ -1360,6 +1362,65 @@ fun MessagesScreen(
                             showReplacingSnackbar(err.message ?: "Share export failed")
                         }
                     }
+                },
+                onOpenInSheets = {
+                    categoryExportTarget = null
+                    MessageExportEngine.launchOpenInGoogleSheets(
+                        context = context,
+                        fileNamePrefix = "traisms_${cat.name.lowercase(Locale.ROOT)}_ledger",
+                        title = "TRAISms ${cat.title} Ledger",
+                        messages = exportMessages
+                    ).onFailure { err ->
+                        showReplacingSnackbar(err.message ?: "Unable to open in Google Sheets")
+                    }
+                },
+                onCopyTsv = {
+                    categoryExportTarget = null
+                    val copied = MessageExportEngine.copyLedgerTsvToClipboard(
+                        context = context,
+                        messages = exportMessages,
+                        includeHeader = true
+                    )
+                    showReplacingSnackbar(
+                        if (copied > 0) "Copied $copied ledger row(s) as TSV"
+                        else "No transactional rows found to copy"
+                    )
+                },
+                onOpenInDocs = {
+                    categoryExportTarget = null
+                    MessageExportEngine.launchOpenInGoogleDocs(
+                        context = context,
+                        fileNamePrefix = "traisms_${cat.name.lowercase(Locale.ROOT)}",
+                        title = "TRAISms ${cat.title} Messages",
+                        messages = exportMessages
+                    ).onFailure { err ->
+                        showReplacingSnackbar(err.message ?: "Unable to open in Google Docs")
+                    }
+                },
+                onExportIcsCalendar = {
+                    val eventCount = MessageExportEngine.countCalendarEvents(exportMessages)
+                    if (eventCount == 0) {
+                        categoryExportTarget = null
+                        showReplacingSnackbar("No calendar events detected in ${cat.title}")
+                    } else {
+                        val res = MessageExportEngine.launchOpenInGoogleCalendar(
+                            context = context,
+                            fileNamePrefix = "traisms_${cat.name.lowercase(Locale.ROOT)}_events",
+                            title = "TRAISms ${cat.title} Events",
+                            messages = exportMessages
+                        )
+                        if (res.isSuccess) {
+                            categoryExportTarget = null
+                        } else {
+                            pendingExportFormat = ExportFormat.ICS
+                            exportCategoryLauncher.launch(
+                                MessageExportEngine.buildSuggestedFileName(
+                                    "traisms_${cat.name.lowercase(Locale.ROOT)}_events",
+                                    ExportFormat.ICS
+                                )
+                            )
+                        }
+                    }
                 }
             )
         }
@@ -1578,6 +1639,31 @@ private fun MessagesThreadItemRow(
                 },
                 modifier = Modifier.testTag("mute_thread_action")
             )
+            if (AppIntegrationHelper.isCallableSender(thread.rawAddress)) {
+                DropdownMenuItem(
+                    text = { Text("Add to Contacts") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.PersonAdd,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        onDismissContextMenu()
+                        val displayName = thread.customNickname?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: thread.contactName
+                        if (!AppIntegrationHelper.launchInsertContact(
+                                context = context,
+                                phone = thread.rawAddress,
+                                name = displayName
+                            )
+                        ) {
+                            onFeedback("No contacts app available")
+                        }
+                    },
+                    modifier = Modifier.testTag("add_contact_thread_action")
+                )
+            }
         }
     }
     HorizontalDivider(

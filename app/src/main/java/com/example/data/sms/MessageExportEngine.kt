@@ -1,7 +1,9 @@
 package com.example.data.sms
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -12,6 +14,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import com.example.data.db.SmsCategory
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.domain.classifier.SmartActionChip
 import com.example.domain.classifier.SmartEntityExtractor
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -20,12 +23,29 @@ import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 enum class ExportFormat(val extension: String, val mimeType: String) {
     PDF("pdf", "application/pdf"),
     CSV("csv", "text/csv"),
-    TXT("txt", "text/plain")
+    TXT("txt", "text/plain"),
+    HTML("html", "text/html"),
+    ICS("ics", "text/calendar")
 }
+
+data class ExpenseLedgerRow(
+    val dateIso: String,
+    val timestampMillis: Long,
+    val sender: String,
+    val nickname: String,
+    val merchantOrCounterparty: String,
+    val direction: String,
+    val amount: String,
+    val accountLast4: String,
+    val referenceId: String,
+    val category: String,
+    val snippet: String
+)
 
 data class ExportableMessage(
     val id: Long,
@@ -54,6 +74,28 @@ object MessageExportEngine {
     private const val STALE_EXPORT_TTL_MILLIS = 24L * 60L * 60L * 1000L
 
     private val plainE164Regex = Regex("^\\+[0-9]{7,15}$")
+    private val debitSignalRegex = Regex(
+        """(?i)\b(?:debited|debit|spent|paid|withdrawn|purchase|purchased|deducted|sent|transferred|dr|payment\s+(?:of|to)|autopay)\b"""
+    )
+    private val creditSignalRegex = Regex(
+        """(?i)\b(?:credited|received|deposited|refund|refunded|cashback|cr|credit(?!\s*card))\b"""
+    )
+    private val merchantPrepRegex = Regex(
+        """(?i)\b(?:at|to|towards|info:|merchant:|payee:|beneficiary:|paid\s+to|spent\s+at|purchase\s+at|transfer\s+to|vpa)\s+([=@+\-]?[A-Za-z0-9][A-Za-z0-9 &._'/\-]{1,48})"""
+    )
+    private val merchantTrailingStopRegex = Regex(
+        """(?i)\s+(?:on|via|using|for|from|ref|utr|rrn|avl|bal|available|balance|dated|dt)\b.*$"""
+    )
+    private val maskedAccountMerchantRegex = Regex(
+        """(?i)^(?:a/c|acct|account|card|xx+\d*|xxxx+\d*|\*+\d+|bank|upi|imps|neft|rtgs|your|the|rs\.?|inr)$"""
+    )
+    private val accountLast4Regex = Regex(
+        """(?i)(?:\b(?:a/c|acct|account|card|ending(?:\s+with)?|no\.?)\s*(?:no\.?|ending|with)?\s*[:#-]?\s*(?:x+|[*]+)?(\d{4})\b|(?:xx+|[*]{2,})(\d{4})\b)"""
+    )
+    private val ledgerRefRegex = Regex(
+        """(?i)\b(?:utr|rrn|ref(?:\s*no\.?|\s*id)?|txn(?:\s*id|\s*no\.?)?|reference(?:\s*no\.?|\s*id)?)\s*[:#-]?\s*([A-Z0-9]{6,24})\b"""
+    )
+    private val vpaFallbackRegex = Regex("""(?<![A-Za-z0-9._-])[A-Za-z0-9._-]{2,64}@[A-Za-z]{2,32}(?![A-Za-z0-9._-])""")
 
     fun buildSuggestedFileName(
         prefix: String,
@@ -388,6 +430,8 @@ object MessageExportEngine {
                 ExportFormat.PDF -> exportToPdf(title, messages, stream)
                 ExportFormat.CSV -> exportToCsv(messages, stream)
                 ExportFormat.TXT -> exportToTxt(title, messages, stream)
+                ExportFormat.HTML -> exportToHtml(title, messages, stream)
+                ExportFormat.ICS -> exportToIcs(title, messages, stream)
             }
         }
         messages.size
@@ -413,6 +457,8 @@ object MessageExportEngine {
                 ExportFormat.PDF -> exportToPdf(title, messages, stream)
                 ExportFormat.CSV -> exportToCsv(messages, stream)
                 ExportFormat.TXT -> exportToTxt(title, messages, stream)
+                ExportFormat.HTML -> exportToHtml(title, messages, stream)
+                ExportFormat.ICS -> exportToIcs(title, messages, stream)
             }
         }
         FileProvider.getUriForFile(
@@ -445,5 +491,458 @@ object MessageExportEngine {
             context.startActivity(chooser)
             true
         }.getOrDefault(false)
+    }
+
+    // -------------------------------------------------------------------------
+    // Item 1: Google Sheets Expense Ledger & TSV Clipboard Export
+    // -------------------------------------------------------------------------
+
+    fun parseExpenseLedgerRows(messages: List<ExportableMessage>): List<ExpenseLedgerRow> {
+        val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val rows = ArrayList<ExpenseLedgerRow>()
+        for (msg in messages) {
+            val amount = SmartEntityExtractor.extractPrimaryAmount(msg.body).orEmpty()
+            val isDebit = debitSignalRegex.containsMatchIn(msg.body)
+            val isCredit = creditSignalRegex.containsMatchIn(msg.body)
+            val includeRow = msg.category == SmsCategory.TRANSACTIONAL ||
+                (amount.isNotEmpty() && (isDebit || isCredit))
+            if (!includeRow) continue
+
+            val sender = msg.contactName?.takeIf { it.isNotBlank() }
+                ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+            val direction = when {
+                isDebit -> "Debit"
+                isCredit -> "Credit"
+                !msg.isIncoming -> "Debit"
+                else -> "Info"
+            }
+            val merchant = extractLedgerMerchant(msg.body)
+            val accountMatch = accountLast4Regex.find(msg.body)
+            val accountLast4 = accountMatch?.let { m ->
+                m.groupValues[1].ifEmpty { m.groupValues[2] }
+            }.orEmpty()
+            val refId = ledgerRefRegex.find(msg.body)?.groupValues?.get(1).orEmpty()
+            val snippet = msg.body.replace(Regex("\\s+"), " ").trim().take(120)
+
+            rows.add(
+                ExpenseLedgerRow(
+                    dateIso = dateFormatter.format(Date(msg.timestampMillis)),
+                    timestampMillis = msg.timestampMillis,
+                    sender = sender,
+                    nickname = msg.nickname.orEmpty(),
+                    merchantOrCounterparty = merchant,
+                    direction = direction,
+                    amount = amount,
+                    accountLast4 = accountLast4,
+                    referenceId = refId,
+                    category = msg.category.title,
+                    snippet = snippet
+                )
+            )
+        }
+        return rows
+    }
+
+    private fun extractLedgerMerchant(body: String): String {
+        var searchStart = 0
+        while (searchStart < body.length) {
+            val match = merchantPrepRegex.find(body, searchStart) ?: break
+            val raw = match.groupValues[1]
+            val cleaned = merchantTrailingStopRegex.replace(raw, "")
+                .trim()
+                .trimEnd('.', ',', ';', ':', '-', ')')
+                .trim()
+            if (cleaned.isEmpty()) {
+                searchStart = match.range.first + 1
+                continue
+            }
+            val lower = cleaned.lowercase(Locale.ROOT)
+            val firstToken = lower.split(Regex("\\s+")).firstOrNull().orEmpty()
+            if (maskedAccountMerchantRegex.matches(lower) ||
+                maskedAccountMerchantRegex.matches(firstToken) ||
+                lower.startsWith("xx") ||
+                lower.startsWith("****") ||
+                cleaned.all { it.isDigit() || it == '-' || it == '*' }
+            ) {
+                searchStart = match.range.first + 1
+                continue
+            }
+            return cleaned
+        }
+        return vpaFallbackRegex.find(body)?.value?.trim().orEmpty()
+    }
+
+    fun formatLedgerCsv(rows: List<ExpenseLedgerRow>): String {
+        val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        val sb = StringBuilder()
+        sb.append("Date,ISO Timestamp,Sender,Nickname,Merchant / Counterparty,Direction,Amount,Account / Card Last-4,Reference / UTR,Category,Message Snippet\r\n")
+        for (row in rows) {
+            val cells = listOf(
+                sanitizeCsvCell(row.dateIso),
+                isoFormatter.format(Date(row.timestampMillis)),
+                sanitizeCsvCell(row.sender, allowPlainE164Phone = true),
+                sanitizeCsvCell(row.nickname),
+                sanitizeCsvCell(row.merchantOrCounterparty),
+                sanitizeCsvCell(row.direction),
+                sanitizeCsvCell(row.amount),
+                sanitizeCsvCell(row.accountLast4),
+                sanitizeCsvCell(row.referenceId),
+                sanitizeCsvCell(row.category),
+                sanitizeCsvCell(row.snippet)
+            )
+            sb.append(cells.joinToString(",") { escapeAndQuoteCsvField(it) })
+            sb.append("\r\n")
+        }
+        return sb.toString()
+    }
+
+    fun formatLedgerTsv(rows: List<ExpenseLedgerRow>, includeHeader: Boolean = true): String {
+        val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        val sb = StringBuilder()
+        if (includeHeader) {
+            sb.append("Date\tISO Timestamp\tSender\tNickname\tMerchant / Counterparty\tDirection\tAmount\tAccount / Card Last-4\tReference / UTR\tCategory\tMessage Snippet")
+        }
+        for (row in rows) {
+            if (sb.isNotEmpty()) sb.append('\n')
+            val cells = listOf(
+                cleanTsvCell(row.dateIso),
+                isoFormatter.format(Date(row.timestampMillis)),
+                cleanTsvCell(row.sender, allowPlainE164Phone = true),
+                cleanTsvCell(row.nickname),
+                cleanTsvCell(row.merchantOrCounterparty),
+                cleanTsvCell(row.direction),
+                cleanTsvCell(row.amount),
+                cleanTsvCell(row.accountLast4),
+                cleanTsvCell(row.referenceId),
+                cleanTsvCell(row.category),
+                cleanTsvCell(row.snippet)
+            )
+            sb.append(cells.joinToString("\t"))
+        }
+        return sb.toString()
+    }
+
+    private fun cleanTsvCell(value: String, allowPlainE164Phone: Boolean = false): String {
+        val flattened = value.replace('\t', ' ').replace('\r', ' ').replace('\n', ' ')
+        return sanitizeCsvCell(flattened, allowPlainE164Phone = allowPlainE164Phone)
+    }
+
+    fun exportLedgerCsv(messages: List<ExportableMessage>, outputStream: OutputStream) {
+        val rows = parseExpenseLedgerRows(messages)
+        val csvContent = formatLedgerCsv(rows)
+        val writer = outputStream.bufferedWriter(Charsets.UTF_8)
+        writer.write(csvContent)
+        writer.flush()
+    }
+
+    fun stageLedgerCsvForShare(
+        context: Context,
+        fileNamePrefix: String,
+        messages: List<ExportableMessage>
+    ): Result<Uri> = runCatching {
+        val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val staleCutoff = System.currentTimeMillis() - STALE_EXPORT_TTL_MILLIS
+        exportDir.listFiles()?.forEach { old ->
+            if (old.isFile && old.lastModified() < staleCutoff) {
+                runCatching { old.delete() }
+            }
+        }
+        val targetFile = File(exportDir, buildSuggestedFileName(fileNamePrefix, ExportFormat.CSV))
+        FileOutputStream(targetFile).use { stream ->
+            exportLedgerCsv(messages, stream)
+        }
+        FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.mmsfileprovider",
+            targetFile
+        )
+    }
+
+    fun copyLedgerTsvToClipboard(
+        context: Context,
+        messages: List<ExportableMessage>,
+        includeHeader: Boolean = true
+    ): Int {
+        val rows = parseExpenseLedgerRows(messages)
+        if (rows.isEmpty()) return 0
+        val tsv = formatLedgerTsv(rows, includeHeader = includeHeader)
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText("TRAISms Ledger TSV", tsv))
+        return rows.size
+    }
+
+    fun buildOpenInGoogleSheetsIntent(
+        context: Context,
+        shareUri: Uri,
+        title: String,
+        targetPackage: String? = AppIntegrationHelper.PACKAGE_GOOGLE_SHEETS
+    ): Intent {
+        return AppIntegrationHelper.buildTargetedFileSendIntent(
+            context = context,
+            shareUri = shareUri,
+            mimeType = ExportFormat.CSV.mimeType,
+            title = title,
+            targetPackage = targetPackage
+        )
+    }
+
+    fun launchOpenInGoogleSheets(
+        context: Context,
+        fileNamePrefix: String,
+        title: String,
+        messages: List<ExportableMessage>
+    ): Result<Intent> = runCatching {
+        val uri = stageLedgerCsvForShare(context, fileNamePrefix, messages).getOrThrow()
+        val targeted = buildOpenInGoogleSheetsIntent(context, uri, title, AppIntegrationHelper.PACKAGE_GOOGLE_SHEETS)
+        try {
+            context.startActivity(targeted)
+            targeted
+        } catch (_: ActivityNotFoundException) {
+            val fallback = buildOpenInGoogleSheetsIntent(context, uri, title, null)
+            val chooser = Intent.createChooser(fallback, "Open in Google Sheets").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            chooser
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Item 2: Google Docs Offline HTML Dossier Export
+    // -------------------------------------------------------------------------
+
+    fun exportToHtml(
+        title: String,
+        messages: List<ExportableMessage>,
+        outputStream: OutputStream,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val dtFormatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        val amounts = messages.mapNotNull { SmartEntityExtractor.extractPrimaryAmount(it.body) }
+        val writer = outputStream.bufferedWriter(Charsets.UTF_8)
+        writer.write("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\" />\n")
+        writer.write("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n")
+        writer.write("<title>${escapeHtml(title)}</title>\n")
+        writer.write(
+            "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:840px;margin:24px auto;padding:0 16px;color:#111827;background:#ffffff;}" +
+                "header{border-bottom:2px solid #e5e7eb;padding-bottom:14px;margin-bottom:20px;}" +
+                "h1{font-size:1.4rem;margin:0 0 6px 0;} .meta{color:#4b5563;font-size:0.9rem;}" +
+                ".card{border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#f9fafb;}" +
+                ".card-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:0.85rem;color:#374151;margin-bottom:6px;}" +
+                ".badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#e0e7ff;color:#1e40af;font-weight:600;font-size:0.75rem;}" +
+                ".body{white-space:pre-wrap;line-height:1.45;font-size:0.95rem;}</style>\n"
+        )
+        writer.write("</head>\n<body>\n<header>\n")
+        writer.write("<h1>${escapeHtml(title)}</h1>\n")
+        writer.write("<div class=\"meta\">Generated: ${escapeHtml(dtFormatter.format(Date(nowMillis)))} &bull; Total messages: ${messages.size}</div>\n")
+        if (amounts.isNotEmpty()) {
+            writer.write("<div class=\"meta\">Detected amounts (${amounts.size}): ${escapeHtml(amounts.take(10).joinToString(", "))}</div>\n")
+        }
+        writer.write("</header>\n")
+        if (messages.isEmpty()) {
+            writer.write("<p>No messages matched this export.</p>\n")
+        } else {
+            for (msg in messages) {
+                val senderDisplay = msg.nickname?.takeIf { it.isNotBlank() }?.let { nick ->
+                    val raw = msg.contactName?.takeIf { it.isNotBlank() } ?: msg.rawAddress
+                    "$nick ($raw)"
+                } ?: msg.contactName?.takeIf { it.isNotBlank() }
+                ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                val direction = if (msg.isIncoming) "INCOMING" else "OUTGOING"
+                val amount = SmartEntityExtractor.extractPrimaryAmount(msg.body)
+                writer.write("<article class=\"card\">\n<div class=\"card-head\">\n")
+                writer.write("<span><strong>${escapeHtml(senderDisplay)}</strong> (${escapeHtml(msg.rawAddress)}) &bull; $direction</span>\n")
+                writer.write("<span><span class=\"badge\">${escapeHtml(msg.category.title)}</span> ${escapeHtml(dtFormatter.format(Date(msg.timestampMillis)))}</span>\n")
+                writer.write("</div>\n")
+                if (!msg.mmsSubject.isNullOrBlank()) {
+                    writer.write("<div class=\"meta\"><strong>Subject:</strong> ${escapeHtml(msg.mmsSubject)}</div>\n")
+                }
+                if (!amount.isNullOrBlank() || !msg.extractedOtp.isNullOrBlank()) {
+                    val tags = listOfNotNull(
+                        amount?.let { "Amount: $it" },
+                        msg.extractedOtp?.takeIf { it.isNotBlank() }?.let { "OTP: $it" }
+                    ).joinToString(" | ")
+                    writer.write("<div class=\"meta\">${escapeHtml(tags)}</div>\n")
+                }
+                writer.write("<div class=\"body\">${escapeHtml(msg.body).replace("\r\n", "\n").replace("\n", "<br/>")}</div>\n")
+                writer.write("</article>\n")
+            }
+        }
+        writer.write("</body>\n</html>\n")
+        writer.flush()
+    }
+
+    private fun escapeHtml(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        for (ch in raw) {
+            when (ch) {
+                '&' -> sb.append("&amp;")
+                '<' -> sb.append("&lt;")
+                '>' -> sb.append("&gt;")
+                '"' -> sb.append("&quot;")
+                '\'' -> sb.append("&#39;")
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    fun buildOpenInGoogleDocsIntent(
+        context: Context,
+        shareUri: Uri,
+        title: String,
+        targetPackage: String? = AppIntegrationHelper.PACKAGE_GOOGLE_DOCS
+    ): Intent {
+        return AppIntegrationHelper.buildTargetedFileSendIntent(
+            context = context,
+            shareUri = shareUri,
+            mimeType = ExportFormat.HTML.mimeType,
+            title = title,
+            targetPackage = targetPackage
+        )
+    }
+
+    fun launchOpenInGoogleDocs(
+        context: Context,
+        fileNamePrefix: String,
+        title: String,
+        messages: List<ExportableMessage>
+    ): Result<Intent> = runCatching {
+        val uri = stageExportForShare(context, ExportFormat.HTML, fileNamePrefix, title, messages).getOrThrow()
+        val targeted = buildOpenInGoogleDocsIntent(context, uri, title, AppIntegrationHelper.PACKAGE_GOOGLE_DOCS)
+        try {
+            context.startActivity(targeted)
+            targeted
+        } catch (_: ActivityNotFoundException) {
+            val fallback = buildOpenInGoogleDocsIntent(context, uri, title, null)
+            val chooser = Intent.createChooser(fallback, "Open in Google Docs").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            chooser
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Item 5: RFC-5545 .ics Calendar Export
+    // -------------------------------------------------------------------------
+
+    private fun extractCalendarEventChips(messages: List<ExportableMessage>): List<Pair<ExportableMessage, SmartActionChip>> {
+        val out = ArrayList<Pair<ExportableMessage, SmartActionChip>>()
+        for (msg in messages) {
+            val chips = SmartEntityExtractor.extract(
+                rawAddress = msg.rawAddress,
+                body = msg.body,
+                category = msg.category,
+                messageTimestampMillis = msg.timestampMillis,
+                isSuspiciousScam = false
+            )
+            for (chip in chips) {
+                if (chip.eventStartMillis != null) {
+                    out.add(msg to chip)
+                }
+            }
+        }
+        return out
+    }
+
+    fun countCalendarEvents(messages: List<ExportableMessage>): Int =
+        extractCalendarEventChips(messages).size
+
+    fun exportToIcs(
+        title: String,
+        messages: List<ExportableMessage>,
+        outputStream: OutputStream,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int {
+        val events = extractCalendarEventChips(messages)
+        val utcFmt = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val dateFmt = SimpleDateFormat("yyyyMMdd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val stamp = utcFmt.format(Date(nowMillis))
+        val writer = outputStream.bufferedWriter(Charsets.UTF_8)
+        writer.write("BEGIN:VCALENDAR\r\n")
+        writer.write("VERSION:2.0\r\n")
+        writer.write("PRODID:-//TRAISms//Offline Calendar Export//EN\r\n")
+        writer.write("CALSCALE:GREGORIAN\r\n")
+        writer.write("METHOD:PUBLISH\r\n")
+        writer.write("X-WR-CALNAME:${escapeIcsText(title)}\r\n")
+
+        events.forEachIndexed { idx, (msg, chip) ->
+            val startMillis = chip.eventStartMillis ?: return@forEachIndexed
+            val endMillis = chip.eventEndMillis ?: (startMillis + 60L * 60L * 1000L)
+            writer.write("BEGIN:VEVENT\r\n")
+            writer.write("UID:traisms-${msg.id}-$idx@offline.local\r\n")
+            writer.write("DTSTAMP:$stamp\r\n")
+            if (chip.allDay) {
+                writer.write("DTSTART;VALUE=DATE:${dateFmt.format(Date(startMillis))}\r\n")
+                writer.write("DTEND;VALUE=DATE:${dateFmt.format(Date(endMillis))}\r\n")
+            } else {
+                writer.write("DTSTART:${utcFmt.format(Date(startMillis))}\r\n")
+                writer.write("DTEND:${utcFmt.format(Date(endMillis))}\r\n")
+            }
+            writer.write("SUMMARY:${escapeIcsText(chip.calendarTitle ?: chip.label)}\r\n")
+            chip.calendarDescription?.takeIf { it.isNotBlank() }?.let { desc ->
+                writer.write("DESCRIPTION:${escapeIcsText(desc)}\r\n")
+            }
+            chip.eventLocation?.takeIf { it.isNotBlank() }?.let { loc ->
+                writer.write("LOCATION:${escapeIcsText(loc)}\r\n")
+            }
+            chip.reminderMinutes?.takeIf { it > 0 }?.let { mins ->
+                writer.write("BEGIN:VALARM\r\n")
+                writer.write("ACTION:DISPLAY\r\n")
+                writer.write("DESCRIPTION:Reminder\r\n")
+                writer.write("TRIGGER:-PT${mins}M\r\n")
+                writer.write("END:VALARM\r\n")
+            }
+            writer.write("END:VEVENT\r\n")
+        }
+
+        writer.write("END:VCALENDAR\r\n")
+        writer.flush()
+        return events.size
+    }
+
+    private fun escapeIcsText(raw: String): String {
+        return raw
+            .replace("\\", "\\\\")
+            .replace("\r\n", "\\n")
+            .replace("\n", "\\n")
+            .replace(";", "\\;")
+            .replace(",", "\\,")
+    }
+
+    fun launchOpenInGoogleCalendar(
+        context: Context,
+        fileNamePrefix: String,
+        title: String,
+        messages: List<ExportableMessage>
+    ): Result<Intent> = runCatching {
+        if (countCalendarEvents(messages) == 0) {
+            throw IllegalStateException("No calendar events detected in selected messages.")
+        }
+        val uri = stageExportForShare(context, ExportFormat.ICS, fileNamePrefix, title, messages).getOrThrow()
+        val targeted = AppIntegrationHelper.buildOpenIcsCalendarIntent(
+            context = context,
+            shareUri = uri,
+            targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_CALENDAR
+        )
+        try {
+            context.startActivity(targeted)
+            targeted
+        } catch (_: ActivityNotFoundException) {
+            val fallback = AppIntegrationHelper.buildOpenIcsCalendarIntent(context, uri, null)
+            val chooser = Intent.createChooser(fallback, "Open in Google Calendar").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            chooser
+        }
     }
 }

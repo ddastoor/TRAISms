@@ -43,8 +43,10 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -255,9 +257,11 @@ fun ThreadRowItem(
                     body = thread.latestBody,
                     category = thread.category,
                     messageTimestampMillis = thread.latestTimestampMillis,
-                    isSuspiciousScam = scamAssessment.isSuspicious
+                    isSuspiciousScam = scamAssessment.isSuspicious,
+                    allowGatedExternalChipsOnScam = true
                 ).take(2)
             }
+            var pendingScamGateChip by remember { mutableStateOf<SmartActionChip?>(null) }
             val otpBg = if (isDark) DarkCategoryOtpBg else CategoryOtpBg
             val otpFg = if (isDark) DarkCategoryOtpFg else CategoryOtpFg
 
@@ -574,14 +578,13 @@ fun ThreadRowItem(
                                     SmartActionChipPill(
                                         label = chip.label,
                                         isCalendar = chip.eventStartMillis != null,
+                                        iconOverride = smartChipIconOverride(chip.kind),
                                         onClick = {
-                                            if (chip.copyValue != null) {
-                                                copyPlainTextToClipboard(context, chip.kind.name, chip.copyValue)
-                                                onSmartActionFeedback?.invoke("Copied ${chip.copyValue}")
-                                            } else if (chip.eventStartMillis != null) {
-                                                val ok = launchLocalCalendarInsert(context, chip)
-                                                if (!ok) {
-                                                    onSmartActionFeedback?.invoke("No calendar app available")
+                                            if (chip.requiresScamConfirmation && chip.actionUri != null) {
+                                                pendingScamGateChip = chip
+                                            } else {
+                                                executeSmartActionChip(context, chip)?.let { msg ->
+                                                    onSmartActionFeedback?.invoke(msg)
                                                 }
                                             }
                                         },
@@ -592,6 +595,18 @@ fun ThreadRowItem(
                         }
                     }
                 }
+            }
+            pendingScamGateChip?.let { gatedChip ->
+                ScamLinkConfirmDialog(
+                    url = gatedChip.actionUri.orEmpty(),
+                    onDismiss = { pendingScamGateChip = null },
+                    onProceed = { _ ->
+                        pendingScamGateChip = null
+                        executeSmartActionChip(context, gatedChip)?.let { msg ->
+                            onSmartActionFeedback?.invoke(msg)
+                        }
+                    }
+                )
             }
         }
     )

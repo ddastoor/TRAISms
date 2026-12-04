@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
@@ -96,14 +97,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.R
 import com.example.data.db.MmsAttachmentEntity
+import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.MessageReaction
 import com.example.data.sms.ParsedRbmPayload
+import com.example.data.sms.ParsedVcfCard
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RbmSuggestionAction
 import com.example.data.sms.RcsInteropCodec
 import com.example.data.sms.SimpleContact
 import com.example.data.sms.SystemSmsHelper
+import com.example.data.sms.VcfCardParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -436,6 +440,35 @@ fun MmsAttachmentBubbleContent(
         return
     }
     var showFullScreenImage by remember { mutableStateOf(false) }
+    val isVcfAttachment = mime.contains("vcard") ||
+        attachment.fileName?.endsWith(".vcf", ignoreCase = true) == true
+    val loadedVcfText by produceState<String?>(
+        initialValue = attachment.textContent?.takeIf { it.isNotBlank() },
+        attachment.textContent,
+        attachment.localFilePath,
+        isVcfAttachment
+    ) {
+        if (!isVcfAttachment) {
+            value = null
+            return@produceState
+        }
+        if (!attachment.textContent.isNullOrBlank()) {
+            value = attachment.textContent
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) {
+            val path = attachment.localFilePath ?: return@withContext null
+            val f = File(path)
+            if (f.exists() && f.length() in 1L..262_144L) {
+                runCatching { f.readText(Charsets.UTF_8) }.getOrNull()
+            } else null
+        }
+    }
+    val parsedVcf = remember(loadedVcfText, isVcfAttachment) {
+        if (isVcfAttachment && !loadedVcfText.isNullOrBlank()) {
+            VcfCardParser.parse(loadedVcfText!!)
+        } else null
+    }
 
     Box(
         modifier = Modifier
@@ -554,53 +587,195 @@ fun MmsAttachmentBubbleContent(
                 }
 
                 else -> {
-                    val vCardSummary = if (mime.contains("vcard") && !attachment.textContent.isNullOrBlank()) {
-                        RcsInteropCodec.parseVCardSummary(attachment.textContent)
-                    } else null
-                    MediaFallbackCard(
-                        icon = if (vCardSummary != null) Icons.Outlined.ContactPage else Icons.Outlined.Description,
-                        title = vCardSummary?.first ?: attachment.fileName ?: "Attachment",
-                        subtitle = vCardSummary?.second?.takeIf { it.isNotBlank() }
-                            ?: "${attachment.contentType} • ${formatSize(attachment.sizeBytes)}",
-                        isIncoming = isIncoming,
-                        containerColorOverride = subCardBgColor,
-                        contentColorOverride = subCardContentColor,
-                        modifier = Modifier
-                            .clickable {
+                    if (parsedVcf != null) {
+                        VcfContactAttachmentCard(
+                            parsedVcf = parsedVcf,
+                            isIncoming = isIncoming,
+                            messageId = messageId,
+                            attIndex = attIndex,
+                            attachmentId = attachment.id,
+                            subCardBgColor = subCardBgColor,
+                            subCardContentColor = subCardContentColor,
+                            onClick = {
                                 openFileExternally(context, systemSmsHelper, attachment.localFilePath, attachment.contentType)
                             }
-                            .testTag("mms_file_card_${attachment.id}")
-                    )
+                        )
+                    } else {
+                        val vCardSummary = if (mime.contains("vcard") && !attachment.textContent.isNullOrBlank()) {
+                            RcsInteropCodec.parseVCardSummary(attachment.textContent)
+                        } else null
+                        MediaFallbackCard(
+                            icon = if (vCardSummary != null) Icons.Outlined.ContactPage else Icons.Outlined.Description,
+                            title = vCardSummary?.first ?: attachment.fileName ?: "Attachment",
+                            subtitle = vCardSummary?.second?.takeIf { it.isNotBlank() }
+                                ?: "${attachment.contentType} • ${formatSize(attachment.sizeBytes)}",
+                            isIncoming = isIncoming,
+                            containerColorOverride = subCardBgColor,
+                            contentColorOverride = subCardContentColor,
+                            modifier = Modifier
+                                .clickable {
+                                    openFileExternally(context, systemSmsHelper, attachment.localFilePath, attachment.contentType)
+                                }
+                                .testTag("mms_file_card_${attachment.id}")
+                        )
+                    }
                 }
             }
 
-            if (isIncoming && onSaveAttachment != null) {
+            if ((isIncoming && onSaveAttachment != null) || parsedVcf != null) {
                 Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = { onSaveAttachment(attachment) },
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, borderColor ?: MaterialTheme.colorScheme.outlineVariant),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = chipBgColor ?: MaterialTheme.colorScheme.surface,
-                        contentColor = chipContentColor ?: MaterialTheme.colorScheme.onSurface
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 32.dp)
-                        .testTag("save_mms_attachment_${messageId}_$attIndex")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Download,
-                        contentDescription = "Save attachment",
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    if (isIncoming && onSaveAttachment != null) {
+                        OutlinedButton(
+                            onClick = { onSaveAttachment(attachment) },
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, borderColor ?: MaterialTheme.colorScheme.outlineVariant),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = chipBgColor ?: MaterialTheme.colorScheme.surface,
+                                contentColor = chipContentColor ?: MaterialTheme.colorScheme.onSurface
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 32.dp)
+                                .testTag("save_mms_attachment_${messageId}_$attIndex")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = "Save attachment",
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Save",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (parsedVcf != null) {
+                        OutlinedButton(
+                            onClick = {
+                                AppIntegrationHelper.launchInsertContact(
+                                    context = context,
+                                    phone = parsedVcf.phone,
+                                    name = parsedVcf.fullName,
+                                    email = parsedVcf.email,
+                                    organization = parsedVcf.organization
+                                )
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, borderColor ?: MaterialTheme.colorScheme.outlineVariant),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = chipBgColor ?: MaterialTheme.colorScheme.surface,
+                                contentColor = chipContentColor ?: MaterialTheme.colorScheme.onSurface
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 32.dp)
+                                .testTag("import_vcf_attachment_${messageId}_$attIndex")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PersonAdd,
+                                contentDescription = "Import Contact",
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Import Contact",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VcfContactAttachmentCard(
+    parsedVcf: ParsedVcfCard,
+    isIncoming: Boolean,
+    messageId: Long,
+    attIndex: Int,
+    attachmentId: Long,
+    subCardBgColor: Color?,
+    subCardContentColor: Color?,
+    onClick: () -> Unit
+) {
+    val containerColor = subCardBgColor ?: if (isIncoming) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
+    }
+    val contentColor = subCardContentColor ?: if (isIncoming) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
+    Surface(
+        color = containerColor,
+        contentColor = contentColor,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag("mms_file_card_$attachmentId")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .testTag("vcf_contact_card_${messageId}_$attIndex")
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ContactPage,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = parsedVcf.fullName,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                parsedVcf.phone?.let { phone ->
                     Text(
-                        text = "Save",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        text = phone,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor.copy(alpha = 0.85f),
                         maxLines = 1,
-                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                parsedVcf.email?.let { email ->
+                    Text(
+                        text = email,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                parsedVcf.organization?.let { org ->
+                    Text(
+                        text = org,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor.copy(alpha = 0.75f),
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

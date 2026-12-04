@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -70,12 +71,16 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Subject
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -134,6 +139,7 @@ import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
+import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
@@ -148,7 +154,9 @@ import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.suggestedSaveFileName
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderAddressType
+import com.example.domain.classifier.SmartActionChip
 import com.example.domain.classifier.SmartEntityExtractor
+import com.example.domain.classifier.SmartEntityKind
 import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.security.ScamShieldDetector
 import com.example.ui.common.CategoryBadgePill
@@ -164,9 +172,11 @@ import com.example.ui.common.SimSelectorPill
 import com.example.ui.common.SmartActionChipPill
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.copyPlainTextToClipboard
+import com.example.ui.common.executeSmartActionChip
 import com.example.ui.common.formatFullDateTime
 import com.example.ui.common.launchLocalCalendarInsert
 import com.example.ui.common.openVerifiedHttpUrl
+import com.example.ui.common.smartChipIconOverride
 import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
 import com.example.ui.theme.DarkCategoryOtpBg
@@ -291,6 +301,7 @@ fun ThreadDetailScreen(
     var pendingExportFormat by remember { mutableStateOf<ExportFormat?>(null) }
     var dndReportCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var pendingScamLinkUrl by remember { mutableStateOf<String?>(null) }
+    var pendingScamChipAction by remember { mutableStateOf<SmartActionChip?>(null) }
     var pendingSaveAttachment by remember { mutableStateOf<MmsAttachmentEntity?>(null) }
     val pendingAttachments = remember { mutableStateListOf<PendingMmsAttachment>() }
 
@@ -690,6 +701,58 @@ fun ThreadDetailScreen(
                                     },
                                     modifier = Modifier.testTag("thread_export_action")
                                 )
+                                DropdownMenuItem(
+                                    text = { Text("Start Google Meet / Video Call") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Videocam, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        if (!AppIntegrationHelper.launchStartGoogleMeet(context)) {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("No video calling app available")
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("thread_start_meet_action")
+                                )
+                                if (AppIntegrationHelper.isCallableSender(rawAddress, groupRecipients)) {
+                                    DropdownMenuItem(
+                                        text = { Text("Call Sender") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.Call, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            if (!AppIntegrationHelper.launchDialer(context, rawAddress)) {
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar("No phone dialer app available")
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("thread_dial_sender_action")
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Add to Contacts") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.PersonAdd, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            if (!AppIntegrationHelper.launchInsertContact(
+                                                    context = context,
+                                                    phone = rawAddress,
+                                                    name = effectiveNickname ?: resolvedContactName
+                                                )
+                                            ) {
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar("No contacts app available")
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("thread_add_contact_action")
+                                    )
+                                }
                             }
                         }
                     }
@@ -1509,7 +1572,8 @@ fun ThreadDetailScreen(
                                     body = msg.body,
                                     category = msg.category,
                                     messageTimestampMillis = msg.timestampMillis,
-                                    isSuspiciousScam = msgScamAssessment?.isSuspicious == true
+                                    isSuspiciousScam = msgScamAssessment?.isSuspicious == true,
+                                    allowGatedExternalChipsOnScam = true
                                 )
                             }
                             if (smartChips.isNotEmpty()) {
@@ -1520,28 +1584,28 @@ fun ThreadDetailScreen(
                                 ) {
                                     smartChips.forEachIndexed { idx, chip ->
                                         val isCalendar = chip.eventStartMillis != null
-                                        val chipTag = if (isCalendar) {
-                                            "smart_calendar_chip_${msg.id}_$idx"
-                                        } else {
-                                            "smart_copy_chip_${msg.id}_$idx"
+                                        val chipTag = when {
+                                            chip.kind == SmartEntityKind.MEET_JOIN -> "smart_meet_chip_${msg.id}_$idx"
+                                            chip.kind == SmartEntityKind.DIAL_NUMBER -> "smart_dial_chip_${msg.id}_$idx"
+                                            chip.kind == SmartEntityKind.UPI_PAY -> "smart_upi_chip_${msg.id}_$idx"
+                                            chip.kind == SmartEntityKind.OPEN_MAPS -> "smart_maps_chip_${msg.id}_$idx"
+                                            isCalendar -> "smart_calendar_chip_${msg.id}_$idx"
+                                            else -> "smart_copy_chip_${msg.id}_$idx"
                                         }
                                         SmartActionChipPill(
                                             label = chip.label,
                                             isCalendar = isCalendar,
+                                            iconOverride = smartChipIconOverride(chip.kind),
                                             containerColor = IphoneBubbleChipBg,
                                             contentColor = IphoneBubbleTextBlack,
                                             borderColor = bubbleBorderColor,
                                             onClick = {
-                                                if (chip.copyValue != null) {
-                                                    copyPlainTextToClipboard(context, chip.kind.name, chip.copyValue)
-                                                    scope.launch {
-                                                        snackbarHostState.showSnackbar("Copied ${chip.copyValue}")
-                                                    }
-                                                } else if (isCalendar) {
-                                                    val launched = launchLocalCalendarInsert(context, chip)
-                                                    if (!launched) {
+                                                if (chip.requiresScamConfirmation && chip.actionUri != null) {
+                                                    pendingScamChipAction = chip
+                                                } else {
+                                                    executeSmartActionChip(context, chip)?.let { feedback ->
                                                         scope.launch {
-                                                            snackbarHostState.showSnackbar("No calendar app available")
+                                                            snackbarHostState.showSnackbar(feedback)
                                                         }
                                                     }
                                                 }
@@ -1692,6 +1756,98 @@ fun ThreadDetailScreen(
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = "Report DND",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        if (msg.category == SmsCategory.TRANSACTIONAL) {
+                            Surface(
+                                onClick = {
+                                    val singleExport = ExportableMessage(
+                                        id = msg.id,
+                                        timestampMillis = msg.timestampMillis,
+                                        rawAddress = msg.rawAddress,
+                                        contactName = msg.contactName,
+                                        nickname = effectiveNickname,
+                                        category = msg.category,
+                                        isIncoming = msg.isIncoming,
+                                        extractedOtp = msg.extractedOtp,
+                                        body = msg.body,
+                                        mmsSubject = msg.mmsSubject
+                                    )
+                                    val copiedCount = MessageExportEngine.copyLedgerTsvToClipboard(
+                                        context = context,
+                                        messages = listOf(singleExport),
+                                        includeHeader = false
+                                    )
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            if (copiedCount > 0) "Copied ledger row to clipboard"
+                                            else "No ledger fields found"
+                                        )
+                                    }
+                                },
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.testTag("copy_ledger_row_${msg.id}")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.TableChart,
+                                        contentDescription = "Copy Ledger Row",
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "Copy Row",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        if (msg.body.isNotBlank() || !msg.mmsSubject.isNullOrBlank()) {
+                            Surface(
+                                onClick = {
+                                    val (subjectTitle, bodyText) = AppIntegrationHelper.buildTaskTitleAndBody(
+                                        msg = msg,
+                                        senderDisplay = displayHeaderTitle
+                                    )
+                                    if (!AppIntegrationHelper.launchAddToTasksOrKeep(context, subjectTitle, bodyText)) {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("No Tasks or Keep app available")
+                                        }
+                                    }
+                                },
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.testTag("add_to_tasks_keep_${msg.id}")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.TaskAlt,
+                                        contentDescription = "Add to Tasks or Keep",
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "Tasks / Keep",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -2005,6 +2161,21 @@ fun ThreadDetailScreen(
         )
     }
 
+    pendingScamChipAction?.let { gatedChip ->
+        ScamLinkConfirmDialog(
+            url = gatedChip.actionUri.orEmpty(),
+            onDismiss = { pendingScamChipAction = null },
+            onProceed = { _ ->
+                pendingScamChipAction = null
+                executeSmartActionChip(context, gatedChip)?.let { feedback ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(feedback)
+                    }
+                }
+            }
+        )
+    }
+
     if (showNicknameDialog) {
         SenderNicknameDialog(
             senderDisplay = senderTitle,
@@ -2086,6 +2257,70 @@ fun ThreadDetailScreen(
                         scope.launch {
                             snackbarHostState.showSnackbar(err.message ?: "Share export failed")
                         }
+                    }
+                }
+            },
+            onOpenInSheets = {
+                showExportDialog = false
+                scope.launch {
+                    val res = MessageExportEngine.launchOpenInGoogleSheets(
+                        context = context,
+                        fileNamePrefix = "traisms_ledger_$displayHeaderTitle",
+                        title = "TRAISms Ledger: $displayHeaderTitle",
+                        messages = exportableThreadMessages
+                    )
+                    res.onFailure { err ->
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Sheets")
+                    }
+                }
+            },
+            onCopyTsv = {
+                showExportDialog = false
+                val copied = MessageExportEngine.copyLedgerTsvToClipboard(
+                    context = context,
+                    messages = exportableThreadMessages,
+                    includeHeader = true
+                )
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (copied > 0) "Copied $copied ledger row(s) as TSV"
+                        else "No transactional rows found to copy"
+                    )
+                }
+            },
+            onOpenInDocs = {
+                showExportDialog = false
+                scope.launch {
+                    val res = MessageExportEngine.launchOpenInGoogleDocs(
+                        context = context,
+                        fileNamePrefix = "traisms_$displayHeaderTitle",
+                        title = "TRAISms Conversation: $displayHeaderTitle",
+                        messages = exportableThreadMessages
+                    )
+                    res.onFailure { err ->
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Docs")
+                    }
+                }
+            },
+            onExportIcsCalendar = {
+                showExportDialog = false
+                val eventCount = MessageExportEngine.countCalendarEvents(exportableThreadMessages)
+                if (eventCount == 0) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("No calendar events detected in this conversation")
+                    }
+                } else {
+                    val res = MessageExportEngine.launchOpenInGoogleCalendar(
+                        context = context,
+                        fileNamePrefix = "traisms_events_$displayHeaderTitle",
+                        title = "TRAISms Events: $displayHeaderTitle",
+                        messages = exportableThreadMessages
+                    )
+                    res.onFailure {
+                        pendingExportFormat = ExportFormat.ICS
+                        exportThreadLauncher.launch(
+                            MessageExportEngine.buildSuggestedFileName("traisms_events_$displayHeaderTitle", ExportFormat.ICS)
+                        )
                     }
                 }
             }

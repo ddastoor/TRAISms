@@ -100,6 +100,8 @@ import androidx.navigation.toRoute
 import com.example.data.crypto.AppThemeMode
 import com.example.data.db.SmsCategory
 import com.example.data.sms.CarrierMmsUnsupportedException
+import com.example.data.sms.IncomingShareHandler
+import com.example.data.sms.SharedAttachmentDraft
 import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.PowerSearchMatcher
@@ -118,6 +120,8 @@ import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 // Type-Safe Navigation Routes
 @Serializable
@@ -144,13 +148,17 @@ data class ThreadDetailRoute(val threadKey: String)
 @Serializable
 data class ComposeSmsRoute(
     val initialRecipient: String = "",
-    val initialBody: String = ""
+    val initialBody: String = "",
+    val isFromShareTarget: Boolean = false,
+    val sharedAttachmentsJson: String = ""
 )
 
 data class PendingExternalAction(
     val openThreadKey: String? = null,
     val composeRecipient: String? = null,
     val composeBody: String? = null,
+    val isShareTarget: Boolean = false,
+    val sharedAttachments: List<SharedAttachmentDraft> = emptyList(),
     val assignCategoryRequest: AssignCategoryRequest? = null
 )
 
@@ -263,9 +271,11 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.LTGRAY
             )
         )
-        pendingExternalAction = parseExternalIntent(intent)
-
         val appContainer = (applicationContext as TraiSmsApp).container
+        if (savedInstanceState == null) {
+            pendingExternalAction = parseExternalIntent(intent, appContainer.systemSmsHelper)
+        }
+
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
 
         setContent {
@@ -398,10 +408,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingExternalAction = parseExternalIntent(intent)
+        val systemSmsHelper = (applicationContext as TraiSmsApp).container.systemSmsHelper
+        pendingExternalAction = parseExternalIntent(intent, systemSmsHelper)
     }
 
-    private fun parseExternalIntent(intent: Intent?): PendingExternalAction? {
+    private fun parseExternalIntent(
+        intent: Intent?,
+        systemSmsHelper: SystemSmsHelper
+    ): PendingExternalAction? {
         if (intent == null) return null
 
         val hadNotificationIdExtra = intent.hasExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID)
@@ -465,10 +479,10 @@ class MainActivity : ComponentActivity() {
             return PendingExternalAction(openThreadKey = threadKeyExtra)
         }
 
-        val isMessagingIntent = intent.action == Intent.ACTION_SEND ||
-            intent.action == Intent.ACTION_SENDTO ||
-            (intent.action == Intent.ACTION_VIEW &&
-                intent.data?.scheme?.lowercase(java.util.Locale.ROOT) in setOf("sms", "smsto", "mms", "mmsto"))
+        val scheme = intent.data?.scheme?.lowercase(java.util.Locale.ROOT)
+        val isMessagingScheme = scheme in setOf("sms", "smsto", "mms", "mmsto")
+        val isMessagingIntent = intent.action == Intent.ACTION_SENDTO ||
+            ((intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) && isMessagingScheme)
         if (isMessagingIntent) {
             val recipient = intent.data?.schemeSpecificPart
                 ?.substringBefore('?')
@@ -484,6 +498,16 @@ class MainActivity : ComponentActivity() {
             return PendingExternalAction(
                 composeRecipient = recipient,
                 composeBody = body
+            )
+        }
+
+        val shareResult = IncomingShareHandler.consumeIncomingShareIntent(intent, systemSmsHelper)
+        if (shareResult != null) {
+            return PendingExternalAction(
+                composeRecipient = shareResult.recipient,
+                composeBody = shareResult.body,
+                isShareTarget = shareResult.isShareTarget,
+                sharedAttachments = shareResult.attachments
             )
         }
         return null
@@ -552,6 +576,7 @@ fun TraiSmsPrimaryApp(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchFilter by viewModel.searchFilter.collectAsStateWithLifecycle()
     val activeThreads by viewModel.activeThreads.collectAsStateWithLifecycle()
+    val allActiveThreads by viewModel.allActiveThreads.collectAsStateWithLifecycle()
     val powerSearchThreads by viewModel.powerSearchThreads.collectAsStateWithLifecycle()
     val archivedThreads by viewModel.archivedThreads.collectAsStateWithLifecycle()
     val categoryCounts by viewModel.categoryCounts.collectAsStateWithLifecycle()
@@ -578,7 +603,9 @@ fun TraiSmsPrimaryApp(
         if (
             pendingExternalAction.openThreadKey.isNullOrBlank() &&
             pendingExternalAction.composeRecipient == null &&
-            pendingExternalAction.composeBody == null
+            pendingExternalAction.composeBody == null &&
+            !pendingExternalAction.isShareTarget &&
+            pendingExternalAction.sharedAttachments.isEmpty()
         ) {
             onConsumeExternalAction()
         }
@@ -634,11 +661,23 @@ fun TraiSmsPrimaryApp(
                 launchSingleTop = true
             }
             onConsumeExternalAction()
-        } else if (action.composeRecipient != null || action.composeBody != null) {
+        } else if (
+            action.composeRecipient != null ||
+            action.composeBody != null ||
+            action.isShareTarget ||
+            action.sharedAttachments.isNotEmpty()
+        ) {
+            val serializedAttachments = if (action.sharedAttachments.isNotEmpty()) {
+                Json.encodeToString(ListSerializer(SharedAttachmentDraft.serializer()), action.sharedAttachments)
+            } else {
+                ""
+            }
             navController.navigate(
                 ComposeSmsRoute(
                     initialRecipient = action.composeRecipient.orEmpty(),
-                    initialBody = action.composeBody.orEmpty()
+                    initialBody = action.composeBody.orEmpty(),
+                    isFromShareTarget = action.isShareTarget,
+                    sharedAttachmentsJson = serializedAttachments
                 )
             ) {
                 launchSingleTop = true
@@ -947,6 +986,18 @@ fun TraiSmsPrimaryApp(
 
                 composable<ComposeSmsRoute> { entry ->
                     val route = entry.toRoute<ComposeSmsRoute>()
+                    val decodedInitialAttachments = remember(route.sharedAttachmentsJson) {
+                        if (route.sharedAttachmentsJson.isBlank()) {
+                            emptyList()
+                        } else {
+                            runCatching {
+                                Json.decodeFromString(
+                                    ListSerializer(SharedAttachmentDraft.serializer()),
+                                    route.sharedAttachmentsJson
+                                ).map { it.toPendingMmsAttachment() }
+                            }.getOrDefault(emptyList())
+                        }
+                    }
                     ComposeSmsScreen(
                         initialRecipient = route.initialRecipient,
                         initialBody = route.initialBody,
@@ -990,7 +1041,10 @@ fun TraiSmsPrimaryApp(
                                     }
                                 }
                             }
-                        }
+                        },
+                        initialAttachments = decodedInitialAttachments,
+                        recentConversations = if (route.isFromShareTarget) allActiveThreads else emptyList(),
+                        isFromShareTarget = route.isFromShareTarget
                     )
                 }
             }

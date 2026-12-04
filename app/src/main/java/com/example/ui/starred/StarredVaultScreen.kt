@@ -340,6 +340,68 @@ fun StarredVaultScreen(
                         }
                     }
                 }
+            },
+            onOpenInSheets = {
+                showExportDialog = false
+                MessageExportEngine.launchOpenInGoogleSheets(
+                    context = context,
+                    fileNamePrefix = "traisms_starred_vault_ledger",
+                    title = "TRAISms Starred Vault Ledger",
+                    messages = exportableMessages
+                ).onFailure { err ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Sheets")
+                    }
+                }
+            },
+            onCopyTsv = {
+                showExportDialog = false
+                val copied = MessageExportEngine.copyLedgerTsvToClipboard(
+                    context = context,
+                    messages = exportableMessages,
+                    includeHeader = true
+                )
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (copied > 0) "Copied $copied ledger row(s) as TSV"
+                        else "No transactional rows found to copy"
+                    )
+                }
+            },
+            onOpenInDocs = {
+                showExportDialog = false
+                MessageExportEngine.launchOpenInGoogleDocs(
+                    context = context,
+                    fileNamePrefix = "traisms_starred_vault",
+                    title = "TRAISms Starred Vault",
+                    messages = exportableMessages
+                ).onFailure { err ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Docs")
+                    }
+                }
+            },
+            onExportIcsCalendar = {
+                showExportDialog = false
+                val eventCount = MessageExportEngine.countCalendarEvents(exportableMessages)
+                if (eventCount == 0) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("No calendar events detected in Starred Vault")
+                    }
+                } else {
+                    val res = MessageExportEngine.launchOpenInGoogleCalendar(
+                        context = context,
+                        fileNamePrefix = "traisms_starred_vault_events",
+                        title = "TRAISms Starred Vault Events",
+                        messages = exportableMessages
+                    )
+                    res.onFailure {
+                        pendingSaveFormat = ExportFormat.ICS
+                        saveExportLauncher.launch(
+                            MessageExportEngine.buildSuggestedFileName("traisms_starred_vault_events", ExportFormat.ICS)
+                        )
+                    }
+                }
             }
         )
     }

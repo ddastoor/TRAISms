@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Subject
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,8 +65,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,9 +81,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.db.ThreadSummary
 import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RcsInteropCodec
+import com.example.data.sms.SharedAttachmentDraft
 import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimpleContact
 import com.example.data.sms.SystemSmsHelper
@@ -93,6 +98,23 @@ import com.example.ui.theme.smsMessageBodyStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+private val PendingAttachmentsStateSaver: Saver<SnapshotStateList<PendingMmsAttachment>, String> = Saver(
+    save = { list ->
+        val drafts = list.map { SharedAttachmentDraft.fromPendingMmsAttachment(it) }
+        Json.encodeToString(ListSerializer(SharedAttachmentDraft.serializer()), drafts)
+    },
+    restore = { raw ->
+        val drafts = runCatching {
+            Json.decodeFromString(ListSerializer(SharedAttachmentDraft.serializer()), raw)
+        }.getOrDefault(emptyList())
+        mutableStateListOf<PendingMmsAttachment>().apply {
+            addAll(drafts.map { it.toPendingMmsAttachment() })
+        }
+    }
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,7 +130,10 @@ fun ComposeSmsScreen(
     selectedSubscriptionId: Int = -1,
     onSelectSubscriptionId: (Int) -> Unit = {},
     onScheduleSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit)? = null,
-    onScheduleSmsWithThread: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<String>) -> Unit) -> Unit)? = null
+    onScheduleSmsWithThread: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<String>) -> Unit) -> Unit)? = null,
+    initialAttachments: List<PendingMmsAttachment> = emptyList(),
+    recentConversations: List<ThreadSummary> = emptyList(),
+    isFromShareTarget: Boolean = false
 ) {
     BackHandler(onBack = onBack)
 
@@ -122,7 +147,14 @@ fun ComposeSmsScreen(
     var mmsSubject by rememberSaveable { mutableStateOf("") }
     var showSubjectInput by rememberSaveable { mutableStateOf(false) }
     val groupRecipients = remember { mutableStateListOf<String>() }
-    val pendingAttachments = remember { mutableStateListOf<PendingMmsAttachment>() }
+    val attachmentsInitKey = remember(initialAttachments) {
+        initialAttachments.joinToString("|") { "${it.uri}|${it.fileName}|${it.localFilePath}" }
+    }
+    val pendingAttachments = rememberSaveable(attachmentsInitKey, saver = PendingAttachmentsStateSaver) {
+        mutableStateListOf<PendingMmsAttachment>().apply {
+            addAll(initialAttachments)
+        }
+    }
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showContactVCardDialog by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
@@ -518,6 +550,47 @@ fun ComposeSmsScreen(
                                         .testTag("compose_remove_group_recipient_$index")
                                 )
                             }
+                        )
+                    }
+                }
+            }
+
+            if (isFromShareTarget && recentConversations.isNotEmpty()) {
+                Text(
+                    text = "Recent Conversations",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp)
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("compose_recent_conversations_row")
+                ) {
+                    items(
+                        items = recentConversations.take(12),
+                        key = { it.threadKey }
+                    ) { thread ->
+                        val displayTitle = thread.customNickname?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: thread.contactName?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
+                        FilterChip(
+                            selected = PhoneAndSenderNormalizer.normalizeThreadKey(recipient) == thread.threadKey,
+                            onClick = {
+                                recipient = thread.rawAddress
+                                runCatching { bodyFocusRequester.requestFocus() }
+                            },
+                            label = {
+                                Text(
+                                    text = displayTitle,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier.testTag("compose_recent_thread_${thread.threadKey}")
                         )
                     }
                 }
