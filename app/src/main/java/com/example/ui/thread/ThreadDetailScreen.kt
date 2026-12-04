@@ -64,6 +64,7 @@ import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -244,7 +245,9 @@ fun ThreadDetailScreen(
     },
     onShareExport: (ExportFormat, String, String, List<ExportableMessage>, (Result<Uri>) -> Unit) -> Unit = { _, _, _, _, cb ->
         cb(Result.failure(UnsupportedOperationException("Share unavailable")))
-    }
+    },
+    mmsStatusMessage: String? = null,
+    onConsumeMmsStatusMessage: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -290,6 +293,19 @@ fun ThreadDetailScreen(
     var pendingScamLinkUrl by remember { mutableStateOf<String?>(null) }
     var pendingSaveAttachment by remember { mutableStateOf<MmsAttachmentEntity?>(null) }
     val pendingAttachments = remember { mutableStateListOf<PendingMmsAttachment>() }
+
+    val carrierMmsStatus = remember(systemSmsHelper, selectedSubscriptionId, activeSimSlots) {
+        systemSmsHelper?.checkCarrierMmsSupport(selectedSubscriptionId)
+    }
+
+    LaunchedEffect(mmsStatusMessage) {
+        val msg = mmsStatusMessage?.trim()?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(msg)
+        }
+        onConsumeMmsStatusMessage()
+    }
 
     val saveAttachmentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("*/*")
@@ -748,6 +764,41 @@ fun ThreadDetailScreen(
                             },
                             modifier = Modifier.testTag("thread_pending_attachments_strip")
                         )
+
+                        val isStagingMmsReply = pendingAttachments.isNotEmpty() ||
+                            mmsSubject.isNotBlank() ||
+                            groupRecipients.size > 1
+                        if (carrierMmsStatus != null && !carrierMmsStatus.isSupported && isStagingMmsReply) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    .testTag("thread_mms_carrier_unsupported_banner")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = carrierMmsStatus.userReason ?: "Your carrier does not support carrier MMS",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
 
                         if (showSubjectInput) {
                             OutlinedTextField(

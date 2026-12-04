@@ -1,4 +1,4 @@
-# TRAISms v1.0.29 — OTP Read-on-Copy & Auto-Clear Clipboard, Local Sender Nicknames, Quick Replies, Power Search Pills, Sender Mute & `1909` DND Reporter, and Offline PDF/CSV Export
+# TRAISms v1.0.30 — Strictly 0-Internet MMS Jio/No-MMSC Fail-Fast, Outbound Watchdog Timeout & `m-delivery-ind` Fix
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.29-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.30-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.29-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.30-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,9 +44,20 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.29
+## What's New in v1.0.30
 
-- **One-Tap OTP Workflow Polish (`OtpClipboardHelper`, `EncryptedSettingsStore`, `SettingsScreen`, `ThreadRowItem`, `ThreadDetailScreen`, `SmsNotificationActionReceiver`):**
+- **Fail-Fast Detection on Unsupported / No-MMSC Carriers (`SystemSmsHelper`, `SmsRepository`, `ComposeSmsScreen`, `ThreadDetailScreen`, `MainViewModel`, `MainActivity`):**
+  - Strictly preserves `0` `INTERNET`, `0` `ACCESS_NETWORK_STATE`, and `0` `READ_PHONE_STATE` permissions while checking permissionless `SmsManager.MMS_CONFIG_MMS_ENABLED` and Reliance Jio India (`MCC=405`, MNC `840..874`, or `"Jio"` operator strings) upfront before attempting carrier MMS transmission.
+  - Unsupported MMS sends and retries fail fast to `FAILED` (never lingering in `"Sending…"`), preserve attached media locally, and display a clear explanation banner (`mms_carrier_unsupported_banner` / `thread_mms_carrier_unsupported_banner`) and Snackbar message.
+- **Deterministic Outbound MMS Send Timeout & Cold-Start Recovery (`SmsDao`, `SmsRepository`, `TraiSmsApp`):**
+  - Added a `45s` bounded watchdog timer (`DEFAULT_MMS_SEND_TIMEOUT_MS`) on async carrier MMS dispatches so missing `mms` APNs or dropped carrier callbacks transition `"SENDING"` -> `"FAILED"` deterministically (with Room + `Telephony.Mms` `MESSAGE_BOX_FAILED` synchronization).
+  - Added `recoverStaleSendingMessages()` (`SmsDao.getStaleSendingMessages`, `STALE_SENDING_RECOVERY_AGE_MS = 120s`) invoked during cold-start `TraiSmsApp.onCreate()` and device SMS/MMS sync so previously stuck `"Sending…"` rows transition cleanly to `Failed` with working retry/delete controls.
+- **MMS-Capable Carrier Status & `m-delivery-ind` (`0x86`) Integrity (`MmsPduCodec`, `SystemSmsHelper`, `SmsRepository`):**
+  - Parsed OMA MMS `M-Send.conf` `Message-ID` (`parseSendConfMessageId`) and incoming `m-delivery-ind` (`parseDeliveryInd`, `0x81`/`0x84`/`0x86` -> `DELIVERED`, `0x80`/`0x82`/`0x85`/`0x87` -> `FAILED` with normalized `To` recipient matching and zero spurious incoming bubbles), aligned `Telephony.Mms` box states (`MESSAGE_BOX_OUTBOX` -> `MESSAGE_BOX_SENT` / `MESSAGE_BOX_FAILED`), and scoped `sentIntent` / `dlIntent` package targeting explicitly while preserving `FLAG_IMMUTABLE`.
+
+### Previous Highlights (v1.0.29, v1.0.28, v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Productivity & Convenience Suite (`v1.0.29`):**
   - Added configurable **Mark OTP read on Copy** (`markOtpReadOnCopy`) across the inbox card chip, conversation bubble chip, and inline notification `Copy OTP` action (syncing Room, system `Telephony.Sms`, and dismissing that message's notification pane).
   - Added optional **60-second OTP clipboard auto-clear** (`autoClearOtpClipboard`) that wipes `ClipboardManager` after 60 seconds only if the primary clip still matches the copied OTP.
 - **Local Sender Nicknames & Aliases (`SenderNicknameEntity`, `SenderNicknameDao`, `TraiSmsDatabase` `v4` `MIGRATION_3_4`):**
@@ -60,8 +71,6 @@ To unlock Default SMS access in 3 steps:
   - Added a `"Report DND"` action (`report_dnd_1909_<id>`) on incoming Promotional and Unknown messages opening a pre-filled `1909` UCC complaint confirmation dialog (`<Description>, <Sender>, <dd/MM/yy>`).
 - **100% Offline PDF, RFC-4180 CSV & TXT Export (`MessageExportEngine`, `mms_file_paths.xml`):**
   - Export conversation transcripts, Starred Vault messages, and active category tabs (including `Txn` expense amounts) via SAF (`CreateDocument`) or `FileProvider` share sheet with CSV formula-injection neutralization and zero network permissions.
-
-### Previous Highlights (v1.0.28, v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
 
 - **WorkManager Robolectric Determinism Follow-Up (`v1.0.28`):**
   - Synchronized `BubblesMmsReadAutoDeleteRobolectricTest` WorkManager enqueue polling with `MainViewModel.setSectionAutoDeleteDays` coroutine completion.

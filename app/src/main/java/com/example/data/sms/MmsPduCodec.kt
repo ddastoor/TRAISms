@@ -78,6 +78,12 @@ data class ParsedMmsPdu(
     val parts: List<MmsPart> = emptyList()
 )
 
+data class MmsDeliveryInd(
+    val messageId: String?,
+    val toAddress: String?,
+    val status: Int
+)
+
 /**
  * Pure-Kotlin OMA-TS-MMS-ENC / WAP-209 binary MMS PDU encoder and decoder.
  * Zero hidden `@hide` framework APIs and zero network dependencies.
@@ -121,6 +127,12 @@ object MmsPduCodec {
     private const val FROM_INSERT_ADDRESS = 0x81
     private const val MESSAGE_CLASS_PERSONAL = 0x80
     const val RESPONSE_STATUS_OK = 0x80
+    const val DELIVERY_STATUS_EXPIRED = 0x80
+    const val DELIVERY_STATUS_RETRIEVED = 0x81
+    const val DELIVERY_STATUS_REJECTED = 0x82
+    const val DELIVERY_STATUS_DEFERRED = 0x83
+    const val DELIVERY_STATUS_FORWARDED = 0x84
+    const val DELIVERY_STATUS_UNREACHABLE = 0x85
 
     // WSP Part Headers
     private const val PART_HEADER_CONTENT_LOCATION = 0x8E
@@ -589,6 +601,25 @@ object MmsPduCodec {
         val parsed = decodePdu(pduBytes) ?: return null
         if (parsed.messageType != MmsPduType.SEND_CONF) return null
         return parsed.responseStatus
+    }
+
+    fun parseSendConfMessageId(pduBytes: ByteArray?): String? {
+        if (pduBytes == null || pduBytes.isEmpty()) return null
+        val parsed = decodePdu(pduBytes) ?: return null
+        if (parsed.messageType != MmsPduType.SEND_CONF) return null
+        return parsed.messageId?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    fun parseDeliveryInd(pduBytes: ByteArray): MmsDeliveryInd? {
+        if (pduBytes.isEmpty()) return null
+        val parsed = decodePdu(pduBytes) ?: return null
+        if (parsed.messageType != MmsPduType.DELIVERY_IND) return null
+        val status = parsed.statusByte ?: return null
+        return MmsDeliveryInd(
+            messageId = parsed.messageId?.trim()?.takeIf { it.isNotEmpty() },
+            toAddress = parsed.toAddresses.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() },
+            status = status
+        )
     }
 
     fun extractSmilOrderedParts(parts: List<MmsPart>): List<MmsPart> {

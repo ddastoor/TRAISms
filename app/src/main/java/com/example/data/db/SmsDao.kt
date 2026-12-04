@@ -750,4 +750,13 @@ interface SmsDao {
 
     @Query("SELECT * FROM sms_messages WHERE category = :category AND isArchived = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis ASC, id ASC")
     suspend fun getActiveMessagesByCategory(category: SmsCategory): List<SmsMessageEntity>
+
+    @Query("SELECT * FROM sms_messages WHERE isIncoming = 0 AND deliveryStatus = 'SENDING' AND timestampMillis < :cutoffMillis")
+    suspend fun getStaleSendingMessages(cutoffMillis: Long): List<SmsMessageEntity>
+
+    @Query("SELECT * FROM sms_messages WHERE isIncoming = 0 AND transportType = 'MMS' AND threadKey = :threadKey AND deliveryStatus IN ('SENDING', 'SENT') ORDER BY timestampMillis DESC, id DESC LIMIT 1")
+    suspend fun findRecentOutgoingMmsForThread(threadKey: String): SmsMessageEntity?
+
+    @Query("SELECT * FROM sms_messages WHERE isIncoming = 0 AND transportType = 'MMS' AND deliveryStatus IN ('SENDING', 'SENT') ORDER BY timestampMillis DESC, id DESC LIMIT :limit")
+    suspend fun getRecentOutgoingMmsCandidates(limit: Int = 25): List<SmsMessageEntity>
 }

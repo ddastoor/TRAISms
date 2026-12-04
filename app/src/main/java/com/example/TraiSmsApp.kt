@@ -67,6 +67,7 @@ class TraiSmsApp : Application() {
                 container.workScheduler.syncOtpCleanupSchedule(settings.otpAutoDeleteDays)
                 container.workScheduler.syncBackupSchedule(settings.backupSchedule, settings.customBackupDays)
                 container.smsRepository.syncPendingScheduledSmsWork()
+                container.smsRepository.recoverStaleSendingMessages()
             }
         }
     }

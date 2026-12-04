@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Subject
@@ -175,6 +177,9 @@ fun ComposeSmsScreen(
     val allRecipients = (groupRecipients + listOfNotNull(recipient.trim().takeIf { it.isNotEmpty() }))
         .distinctBy { PhoneAndSenderNormalizer.normalizeThreadKey(it) }
     val isMmsMode = allRecipients.size > 1 || pendingAttachments.isNotEmpty() || mmsSubject.isNotBlank()
+    val carrierMmsStatus = remember(systemSmsHelper, selectedSubscriptionId, activeSimSlots) {
+        systemSmsHelper?.checkCarrierMmsSupport(selectedSubscriptionId)
+    }
     val segments = ((messageBody.length.coerceAtLeast(1) - 1) / 160) + 1
 
     Scaffold(
@@ -221,6 +226,38 @@ fun ComposeSmsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
+                    if (carrierMmsStatus != null && !carrierMmsStatus.isSupported && isMmsMode) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp)
+                                .testTag("mms_carrier_unsupported_banner")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = carrierMmsStatus.userReason ?: "Your carrier does not support carrier MMS",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
                     PendingAttachmentsStrip(
                         attachments = pendingAttachments,
                         onRemoveAt = { idx ->

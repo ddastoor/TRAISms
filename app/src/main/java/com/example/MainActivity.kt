@@ -99,6 +99,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.data.crypto.AppThemeMode
 import com.example.data.db.SmsCategory
+import com.example.data.sms.CarrierMmsUnsupportedException
 import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.PowerSearchMatcher
@@ -567,6 +568,7 @@ fun TraiSmsPrimaryApp(
     val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
     val isBackupInProgress by viewModel.isBackupInProgress.collectAsStateWithLifecycle()
     val pendingAssignCategory by viewModel.pendingAssignCategory.collectAsStateWithLifecycle()
+    val mmsStatusMessage by viewModel.mmsStatusMessage.collectAsStateWithLifecycle()
 
     var isSessionUnlocked by rememberSaveable { mutableStateOf(false) }
 
@@ -937,7 +939,9 @@ fun TraiSmsPrimaryApp(
                             viewModel.sendSms(TraiDndReporter.TRAI_DND_SHORTCODE, complaintBody, onResult)
                         },
                         onWriteExportToUri = viewModel::writeExportToUri,
-                        onShareExport = viewModel::shareExport
+                        onShareExport = viewModel::shareExport,
+                        mmsStatusMessage = mmsStatusMessage,
+                        onConsumeMmsStatusMessage = viewModel::clearMmsStatusMessage
                     )
                 }
 
@@ -963,9 +967,11 @@ fun TraiSmsPrimaryApp(
                         onSendMms = { recipients, body, subject, attachments, onResult ->
                             viewModel.sendMms(recipients, body, subject, attachments) { res ->
                                 onResult(res)
-                                res.onSuccess { newThreadKey ->
+                                val targetThreadKey = res.getOrNull()
+                                    ?: (res.exceptionOrNull() as? CarrierMmsUnsupportedException)?.threadKey
+                                if (!targetThreadKey.isNullOrBlank()) {
                                     safePopBackStack()
-                                    navController.navigate(ThreadDetailRoute(newThreadKey)) {
+                                    navController.navigate(ThreadDetailRoute(targetThreadKey)) {
                                         launchSingleTop = true
                                     }
                                 }

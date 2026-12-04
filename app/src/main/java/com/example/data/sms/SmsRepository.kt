@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.NotificationManager
 import android.content.Context
 import android.net.Uri
+import android.provider.Telephony
 import android.telephony.SmsManager
 import androidx.room.withTransaction
 import com.example.data.crypto.AppSettings
@@ -39,7 +40,11 @@ import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmsCategorizationPipeline
 import com.example.worker.WorkScheduler
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +52,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -56,6 +62,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 data class SyncProgressState(
     val isSyncing: Boolean = false,
@@ -92,6 +99,62 @@ class SmsRepository(
     private val json = Json { ignoreUnknownKeys = true }
     private val notifiedMessageKeysLock = Any()
     private val notifiedMessageKeys = LinkedHashSet<String>()
+
+    @Volatile
+    var mmsSendTimeoutMs: Long = DEFAULT_MMS_SEND_TIMEOUT_MS
+
+    private val watchdogScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val pendingMmsWatchdogs = ConcurrentHashMap<Long, Job>()
+
+    private fun scheduleMmsSendWatchdog(messageId: Long) {
+        if (messageId <= 0L) return
+        pendingMmsWatchdogs.remove(messageId)?.cancel()
+        val timeoutMs = mmsSendTimeoutMs.coerceAtLeast(1L)
+        val job = watchdogScope.launch {
+            delay(timeoutMs)
+            try {
+                val current = smsDao.getMessageById(messageId)
+                if (current != null && !current.isIncoming && current.deliveryStatus == "SENDING") {
+                    smsDao.updateDeliveryStatus(messageId, "FAILED")
+                    current.systemMmsId?.let { sysMmsId ->
+                        systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_FAILED)
+                    }
+                    systemSmsHelper.deleteSendPduFilesForMessage(messageId)
+                }
+            } finally {
+                coroutineContext[Job]?.let { currentJob ->
+                    pendingMmsWatchdogs.remove(messageId, currentJob)
+                }
+            }
+        }
+        pendingMmsWatchdogs[messageId] = job
+    }
+
+    private fun cancelMmsSendWatchdog(messageId: Long) {
+        pendingMmsWatchdogs.remove(messageId)?.cancel()
+    }
+
+    suspend fun recoverStaleSendingMessages(
+        nowMillis: Long = System.currentTimeMillis(),
+        maxAgeMillis: Long = STALE_SENDING_RECOVERY_AGE_MS
+    ): Int = withContext(Dispatchers.IO) {
+        val cutoffMillis = nowMillis - maxAgeMillis.coerceAtLeast(0L)
+        val stale = smsDao.getStaleSendingMessages(cutoffMillis)
+        if (stale.isEmpty()) return@withContext 0
+        var recoveredCount = 0
+        for (msg in stale) {
+            cancelMmsSendWatchdog(msg.id)
+            smsDao.updateDeliveryStatus(msg.id, "FAILED")
+            if (msg.transportType == "MMS") {
+                msg.systemMmsId?.let { sysMmsId ->
+                    systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_FAILED)
+                }
+                systemSmsHelper.deleteSendPduFilesForMessage(msg.id)
+            }
+            recoveredCount++
+        }
+        recoveredCount
+    }
 
     private fun markNotificationDispatchedIfNew(key: String): Boolean = synchronized(notifiedMessageKeysLock) {
         if (!notifiedMessageKeys.add(key)) return false
@@ -508,6 +571,7 @@ class SmsRepository(
             if (!systemSmsHelper.hasReadSmsPermission()) return@withLock
             _syncProgress.value = SyncProgressState(isSyncing = true, importedCount = 0)
             try {
+                recoverStaleSendingMessages()
                 contactCache.warmCache(forceRefresh = true)
                 val settings = settingsStore.getSettingsSnapshot()
                 val isPostInitialDeltaSync = settings.initialSyncCompleted
@@ -758,6 +822,11 @@ class SmsRepository(
                             val targetDeliveryStatus = when {
                                 rawMms.isPendingDownload -> "PENDING_DOWNLOAD"
                                 rawMms.isIncoming -> "NONE"
+                                rawMms.messageBox == Telephony.Mms.MESSAGE_BOX_FAILED -> "FAILED"
+                                rawMms.messageBox == Telephony.Mms.MESSAGE_BOX_OUTBOX -> {
+                                    val isStaleOutbox = (System.currentTimeMillis() - rawMms.timestampMillis) >= STALE_SENDING_RECOVERY_AGE_MS
+                                    if (isStaleOutbox) "FAILED" else "SENDING"
+                                }
                                 else -> "SENT"
                             }
 
@@ -1106,12 +1175,57 @@ class SmsRepository(
 
         when (parsed.messageType) {
             MmsPduType.DELIVERY_IND -> {
-                val txId = parsed.transactionId ?: parsed.messageId
-                if (!txId.isNullOrBlank()) {
+                val deliveryInd = MmsPduCodec.parseDeliveryInd(pduBytes)
+                val statusCode = deliveryInd?.status ?: parsed.statusByte
+                val targetStatus = when (statusCode) {
+                    MmsPduCodec.DELIVERY_STATUS_RETRIEVED,
+                    MmsPduCodec.DELIVERY_STATUS_FORWARDED,
+                    0x86 -> "DELIVERED"
+                    MmsPduCodec.DELIVERY_STATUS_EXPIRED,
+                    MmsPduCodec.DELIVERY_STATUS_REJECTED,
+                    MmsPduCodec.DELIVERY_STATUS_UNREACHABLE,
+                    0x87 -> "FAILED"
+                    else -> null
+                }
+                if (targetStatus != null) {
+                    val primaryId = deliveryInd?.messageId?.takeIf { it.isNotBlank() }
+                    val fallbackTxId = parsed.transactionId?.takeIf { it.isNotBlank() }
+                    val toAddress = deliveryInd?.toAddress ?: parsed.toAddresses.firstOrNull()
                     livePersistMutex.withLock {
-                        val target = smsDao.getMessageByTransactionId(txId)
+                        var target = primaryId?.let { smsDao.getMessageByTransactionId(it) }
+                        if (target == null && fallbackTxId != null && fallbackTxId != primaryId) {
+                            target = smsDao.getMessageByTransactionId(fallbackTxId)
+                        }
+                        if (target == null && !toAddress.isNullOrBlank()) {
+                            val normalizedToKey = PhoneAndSenderNormalizer.normalizeThreadKey(toAddress)
+                            target = smsDao.findRecentOutgoingMmsForThread(normalizedToKey)
+                            if (target == null) {
+                                target = smsDao.getRecentOutgoingMmsCandidates().firstOrNull { candidate ->
+                                    PhoneAndSenderNormalizer.normalizeThreadKey(candidate.rawAddress) == normalizedToKey ||
+                                        decodeRecipientsList(candidate.groupRecipientsJson).any {
+                                            PhoneAndSenderNormalizer.normalizeThreadKey(it) == normalizedToKey
+                                        }
+                                }
+                            }
+                        }
                         if (target != null) {
-                            upgradeDeliveryStatus(target.id, target.deliveryStatus, "DELIVERED")
+                            cancelMmsSendWatchdog(target.id)
+                            when (targetStatus) {
+                                "DELIVERED" -> {
+                                    upgradeDeliveryStatus(target.id, target.deliveryStatus, "DELIVERED")
+                                    target.systemMmsId?.let { sysMmsId ->
+                                        systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_SENT)
+                                    }
+                                }
+                                "FAILED" -> {
+                                    if (statusRank(target.deliveryStatus) < statusRank("DELIVERED")) {
+                                        smsDao.updateDeliveryStatus(target.id, "FAILED")
+                                        target.systemMmsId?.let { sysMmsId ->
+                                            systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_FAILED)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1810,6 +1924,14 @@ class SmsRepository(
         }
 
         val txId = "traisms_${now}_${UUID.randomUUID().toString().take(6)}"
+        val carrierSupport = systemSmsHelper.checkCarrierMmsSupport(subscriptionId)
+        val initialBox = if (carrierSupport.isSupported) {
+            Telephony.Mms.MESSAGE_BOX_OUTBOX
+        } else {
+            Telephony.Mms.MESSAGE_BOX_FAILED
+        }
+        val initialDeliveryStatus = if (carrierSupport.isSupported) "SENDING" else "FAILED"
+
         val systemMmsId = systemSmsHelper.insertMmsIntoSystemProvider(
             fromAddress = "insert-address-token",
             toAddresses = cleanRecipients,
@@ -1819,7 +1941,8 @@ class SmsRepository(
             timestampMillis = now,
             isIncoming = false,
             isRead = true,
-            transactionId = txId
+            transactionId = txId,
+            messageBox = initialBox
         )
 
         val messageId = smsDao.insertMessage(
@@ -1839,7 +1962,7 @@ class SmsRepository(
                 confidenceScore = 1.0f,
                 classificationSource = "SENT",
                 transportType = "MMS",
-                deliveryStatus = "SENDING",
+                deliveryStatus = initialDeliveryStatus,
                 mmsSubject = trimmedSubject,
                 mmsTransactionId = txId,
                 mmsSizeBytes = pduParts.sumOf { it.data.size.toLong() },
@@ -1852,6 +1975,17 @@ class SmsRepository(
 
         if (attachmentEntities.isNotEmpty()) {
             smsDao.insertAttachments(attachmentEntities.map { it.copy(messageId = messageId) })
+        }
+
+        if (!carrierSupport.isSupported) {
+            val baseReason = carrierSupport.userReason ?: "Your carrier does not support carrier MMS"
+            return@withContext Result.failure(
+                CarrierMmsUnsupportedException(
+                    userMessage = "$baseReason — marked as Failed",
+                    carrierLabel = carrierSupport.carrierLabel,
+                    threadKey = threadKey
+                )
+            )
         }
 
         val pduBytes = MmsPduCodec.encodeSendReq(
@@ -1870,12 +2004,16 @@ class SmsRepository(
         if (sendResult.isFailure) {
             if (systemSmsHelper.isRunningOnEmulator()) {
                 smsDao.updateDeliveryStatus(messageId, "SENT")
+                systemMmsId?.let { systemSmsHelper.updateSystemMmsBox(it, Telephony.Mms.MESSAGE_BOX_SENT) }
             } else {
                 smsDao.updateDeliveryStatus(messageId, "FAILED")
+                systemMmsId?.let { systemSmsHelper.updateSystemMmsBox(it, Telephony.Mms.MESSAGE_BOX_FAILED) }
                 return@withContext Result.failure(
                     sendResult.exceptionOrNull() ?: IllegalStateException("Failed to transmit MMS.")
                 )
             }
+        } else {
+            scheduleMmsSendWatchdog(messageId)
         }
         Result.success(threadKey)
     }
@@ -1900,14 +2038,17 @@ class SmsRepository(
         resultCode: Int,
         responsePduBytes: ByteArray?
     ) = withContext(Dispatchers.IO) {
+        cancelMmsSendWatchdog(messageId)
         pduFilePath?.let { path -> runCatching { File(path).delete() } }
+        systemSmsHelper.deleteSendPduFilesForMessage(messageId)
         val msg = smsDao.getMessageById(messageId) ?: return@withContext
         val sendConfStatus = MmsPduCodec.parseSendConfStatus(responsePduBytes)
+        val sendConfMsgId = MmsPduCodec.parseSendConfMessageId(responsePduBytes)
         val isCarrierAccepted = resultCode == Activity.RESULT_OK &&
             (sendConfStatus == null || sendConfStatus == MmsPduCodec.RESPONSE_STATUS_OK)
         if (isCarrierAccepted) {
-            val decodedResp = responsePduBytes?.let { MmsPduCodec.decodePdu(it) }
-            val updatedMsgId = decodedResp?.messageId
+            val updatedMsgId = sendConfMsgId
+                ?: responsePduBytes?.let { MmsPduCodec.decodePdu(it)?.messageId }?.trim()?.takeIf { it.isNotEmpty() }
             if (!updatedMsgId.isNullOrBlank()) {
                 smsDao.updateMessage(
                     msg.copy(
@@ -1918,8 +2059,16 @@ class SmsRepository(
             } else {
                 upgradeDeliveryStatus(msg.id, msg.deliveryStatus, "SENT")
             }
+            msg.systemMmsId?.let { sysMmsId ->
+                systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_SENT)
+            }
         } else {
             upgradeDeliveryStatus(msg.id, msg.deliveryStatus, "FAILED")
+            if (statusRank(msg.deliveryStatus) <= statusRank("SENDING")) {
+                msg.systemMmsId?.let { sysMmsId ->
+                    systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_FAILED)
+                }
+            }
         }
     }
 
@@ -1929,9 +2078,26 @@ class SmsRepository(
         if (msg.isIncoming || msg.deliveryStatus != "FAILED") {
             return@withContext Result.failure(IllegalStateException("Only failed outgoing messages can be retried."))
         }
-        smsDao.updateDeliveryStatus(messageId, "SENDING")
 
         if (msg.transportType == "MMS") {
+            val carrierSupport = systemSmsHelper.checkCarrierMmsSupport()
+            if (!carrierSupport.isSupported) {
+                msg.systemMmsId?.let { sysMmsId ->
+                    systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_FAILED)
+                }
+                val baseReason = carrierSupport.userReason ?: "Your carrier does not support carrier MMS"
+                return@withContext Result.failure(
+                    CarrierMmsUnsupportedException(
+                        userMessage = "$baseReason — marked as Failed",
+                        carrierLabel = carrierSupport.carrierLabel,
+                        threadKey = msg.threadKey
+                    )
+                )
+            }
+            smsDao.updateDeliveryStatus(messageId, "SENDING")
+            msg.systemMmsId?.let { sysMmsId ->
+                systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_OUTBOX)
+            }
             val recipients = decodeRecipientsList(msg.groupRecipientsJson)
                 .ifEmpty { listOf(msg.rawAddress) }
             val attachments = smsDao.getAttachmentsForMessage(messageId)
@@ -2010,15 +2176,30 @@ class SmsRepository(
                     parts = pduParts
                 )
             )
-            systemSmsHelper.sendMultimediaMessage(pdu, messageId).map { Unit }
+            systemSmsHelper.sendMultimediaMessage(pdu, messageId).map { Unit }.onSuccess {
+                scheduleMmsSendWatchdog(messageId)
+            }.onFailure {
+                if (systemSmsHelper.isRunningOnEmulator()) {
+                    smsDao.updateDeliveryStatus(messageId, "SENT")
+                    msg.systemMmsId?.let { sysMmsId ->
+                        systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_SENT)
+                    }
+                } else {
+                    smsDao.updateDeliveryStatus(messageId, "FAILED")
+                    msg.systemMmsId?.let { sysMmsId ->
+                        systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_FAILED)
+                    }
+                }
+            }
         } else {
+            smsDao.updateDeliveryStatus(messageId, "SENDING")
             val carrierDest = PhoneAndSenderNormalizer.unwrapTransportAddress(msg.rawAddress).ifBlank { msg.rawAddress }
-            systemSmsHelper.sendMultipartSms(carrierDest, msg.body, messageId = messageId)
-        }.onFailure {
-            if (systemSmsHelper.isRunningOnEmulator()) {
-                smsDao.updateDeliveryStatus(messageId, "SENT")
-            } else {
-                smsDao.updateDeliveryStatus(messageId, "FAILED")
+            systemSmsHelper.sendMultipartSms(carrierDest, msg.body, messageId = messageId).onFailure {
+                if (systemSmsHelper.isRunningOnEmulator()) {
+                    smsDao.updateDeliveryStatus(messageId, "SENT")
+                } else {
+                    smsDao.updateDeliveryStatus(messageId, "FAILED")
+                }
             }
         }
     }
@@ -2382,6 +2563,8 @@ class SmsRepository(
     }
 
     suspend fun deleteSingleMessage(messageId: Long) = withContext(Dispatchers.IO) {
+        cancelMmsSendWatchdog(messageId)
+        systemSmsHelper.deleteSendPduFilesForMessage(messageId)
         val msg = smsDao.getMessageById(messageId)
         val threadKey = msg?.threadKey ?: smsDao.getThreadKeyForMessage(messageId)
         val sysId = smsDao.getSystemIdForMessage(messageId)
@@ -2436,6 +2619,10 @@ class SmsRepository(
 
     suspend fun deleteThreadPermanently(threadKey: String) = withContext(Dispatchers.IO) {
         val messageIds = smsDao.getMessageIdsForThread(threadKey)
+        messageIds.forEach { msgId ->
+            cancelMmsSendWatchdog(msgId)
+            systemSmsHelper.deleteSendPduFilesForMessage(msgId)
+        }
         val sysIds = smsDao.getSystemIdsForThread(threadKey)
         systemSmsHelper.deleteFromSystemProvider(sysIds)
         val mmsIds = smsDao.getSystemMmsIdsForThread(threadKey)
@@ -2455,6 +2642,10 @@ class SmsRepository(
     suspend fun deleteThreadsPermanently(threadKeys: List<String>) = withContext(Dispatchers.IO) {
         if (threadKeys.isEmpty()) return@withContext
         val allMessageIds = smsDao.getMessageIdsForThreads(threadKeys)
+        allMessageIds.forEach { msgId ->
+            cancelMmsSendWatchdog(msgId)
+            systemSmsHelper.deleteSendPduFilesForMessage(msgId)
+        }
         allMessageIds.filter { it > 0L }
             .map(SmsNotificationHelper::notificationIdForMessage)
             .distinct()
@@ -2489,6 +2680,10 @@ class SmsRepository(
         if (targetIds.isEmpty()) return 0
         var totalDeleted = 0
         for (chunk in targetIds.chunked(500)) {
+            chunk.forEach { msgId ->
+                cancelMmsSendWatchdog(msgId)
+                systemSmsHelper.deleteSendPduFilesForMessage(msgId)
+            }
             val sysIds = smsDao.getSystemSmsIdsForMessageIds(chunk)
             if (sysIds.isNotEmpty()) {
                 systemSmsHelper.deleteFromSystemProvider(sysIds)
@@ -2622,6 +2817,7 @@ class SmsRepository(
     }
 
     suspend fun deleteAllMessagesInApp() = withContext(Dispatchers.IO) {
+        pendingMmsWatchdogs.keys.toList().forEach(::cancelMmsSendWatchdog)
         val allSysIds = smsDao.getAllSystemIds()
         systemSmsHelper.deleteFromSystemProvider(allSysIds)
         val allMmsIds = smsDao.getAllSystemMmsIds()
@@ -3091,5 +3287,10 @@ class SmsRepository(
         } catch (err: Throwable) {
             Result.failure(err)
         }
+    }
+
+    companion object {
+        const val DEFAULT_MMS_SEND_TIMEOUT_MS = 45_000L
+        const val STALE_SENDING_RECOVERY_AGE_MS = 120_000L
     }
 }

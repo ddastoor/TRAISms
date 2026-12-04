@@ -112,6 +112,17 @@ class MainViewModel(
     private val _pendingAssignCategory = MutableStateFlow<AssignCategoryRequest?>(null)
     val pendingAssignCategory: StateFlow<AssignCategoryRequest?> = _pendingAssignCategory.asStateFlow()
 
+    private val _mmsStatusMessage = MutableStateFlow<String?>(null)
+    val mmsStatusMessage: StateFlow<String?> = _mmsStatusMessage.asStateFlow()
+
+    fun postMmsStatusMessage(message: String) {
+        _mmsStatusMessage.value = message
+    }
+
+    fun clearMmsStatusMessage() {
+        _mmsStatusMessage.value = null
+    }
+
     val syncProgress: StateFlow<SyncProgressState> = repository.syncProgress
 
     private val unreadOverrideSeq = AtomicLong(0L)
@@ -539,6 +550,10 @@ class MainViewModel(
                 replyToMessageId = replyToMessageId,
                 subscriptionId = _selectedSubscriptionId.value
             )
+            result.onFailure { err ->
+                val msg = err.message?.takeIf { it.isNotBlank() } ?: "Failed to send MMS"
+                _mmsStatusMessage.value = msg
+            }
             onResult(result)
         }
     }
@@ -570,6 +585,10 @@ class MainViewModel(
     ) {
         viewModelScope.launch {
             val result = repository.retryFailedMessage(messageId)
+            result.onFailure { err ->
+                val msg = err.message?.takeIf { it.isNotBlank() } ?: "Retry failed"
+                _mmsStatusMessage.value = msg
+            }
             onResult(result)
         }
     }

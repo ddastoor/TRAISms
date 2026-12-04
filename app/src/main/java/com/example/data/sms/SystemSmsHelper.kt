@@ -21,6 +21,7 @@ import android.provider.Telephony
 import android.telephony.CarrierConfigManager
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import android.webkit.MimeTypeMap
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -79,8 +80,21 @@ data class RawSystemMms(
     val messageType: Int = 132,
     val contentLocation: String? = null,
     val messageSizeBytes: Long = 0L,
-    val isPendingDownload: Boolean = false
+    val isPendingDownload: Boolean = false,
+    val messageBox: Int = Telephony.Mms.MESSAGE_BOX_INBOX
 )
+
+data class CarrierMmsSupportStatus(
+    val isSupported: Boolean,
+    val carrierLabel: String?,
+    val userReason: String?
+)
+
+class CarrierMmsUnsupportedException(
+    val userMessage: String,
+    val carrierLabel: String? = null,
+    val threadKey: String? = null
+) : IllegalStateException(userMessage)
 
 /**
  * Encapsulates OS-level Default SMS Role checks, `Telephony.Sms` & `Telephony.Mms` ContentProvider
@@ -91,6 +105,56 @@ class SystemSmsHelper(private val context: Context) {
 
     private val appContext = context.applicationContext
     private val transientRequestCodeSeq = AtomicInteger(0)
+
+    @Volatile
+    var carrierMmsSupportOverrideForTesting: ((Int) -> CarrierMmsSupportStatus?)? = null
+
+    fun checkCarrierMmsSupport(subscriptionId: Int = -1): CarrierMmsSupportStatus {
+        carrierMmsSupportOverrideForTesting?.invoke(subscriptionId)?.let { return it }
+        val effectiveSubId = resolveEffectiveSubscriptionId(subscriptionId)
+        val carrierConfig = runCatching { resolveSmsManager(subscriptionId)?.carrierConfigValues }.getOrNull()
+        val mmsEnabledConfig: Boolean? = if (
+            carrierConfig != null &&
+            carrierConfig.containsKey(SmsManager.MMS_CONFIG_MMS_ENABLED)
+        ) {
+            carrierConfig.getBoolean(SmsManager.MMS_CONFIG_MMS_ENABLED, true)
+        } else {
+            null
+        }
+        val baseTm = runCatching { appContext.getSystemService(TelephonyManager::class.java) }.getOrNull()
+        val subTm = if (effectiveSubId > 0) {
+            runCatching { baseTm?.createForSubscriptionId(effectiveSubId) }.getOrNull() ?: baseTm
+        } else {
+            baseTm
+        }
+        val simOperatorMccMnc = runCatching { subTm?.simOperator }.getOrNull()
+        val networkOperatorMccMnc = runCatching { subTm?.networkOperator }.getOrNull()
+        var simOperatorName = runCatching { subTm?.simOperatorName }.getOrNull()
+        val networkOperatorName = runCatching { subTm?.networkOperatorName }.getOrNull()
+
+        if (simOperatorName.isNullOrBlank()) {
+            val slotMatch = runCatching {
+                val slots = SimSubscriptionHelper.getActiveSimSlots(appContext)
+                if (effectiveSubId > 0) {
+                    slots.firstOrNull { it.subscriptionId == effectiveSubId }
+                } else {
+                    slots.firstOrNull()
+                }
+            }.getOrNull()
+            val slotLabel = slotMatch?.let { it.carrierName.ifBlank { it.displayName } }?.takeIf { it.isNotBlank() }
+            if (slotLabel != null) {
+                simOperatorName = slotLabel
+            }
+        }
+
+        return evaluateCarrierMmsSupport(
+            mmsEnabledConfig = mmsEnabledConfig,
+            simOperatorMccMnc = simOperatorMccMnc,
+            networkOperatorMccMnc = networkOperatorMccMnc,
+            simOperatorName = simOperatorName,
+            networkOperatorName = networkOperatorName
+        )
+    }
 
     fun isDefaultSmsApp(): Boolean {
         return try {
@@ -549,7 +613,8 @@ class SystemSmsHelper(private val context: Context) {
                             messageType = mType,
                             contentLocation = contentLocation,
                             messageSizeBytes = messageSize,
-                            isPendingDownload = isPendingDownload
+                            isPendingDownload = isPendingDownload,
+                            messageBox = box
                         )
                     )
 
@@ -1629,19 +1694,28 @@ class SystemSmsHelper(private val context: Context) {
         timestampMillis: Long,
         isIncoming: Boolean,
         isRead: Boolean,
-        transactionId: String? = null
+        transactionId: String? = null,
+        messageBox: Int? = null
     ): Long? {
         if (!isDefaultSmsApp()) return null
         return runCatching {
-            val targetUri = if (isIncoming) Telephony.Mms.Inbox.CONTENT_URI else Telephony.Mms.Sent.CONTENT_URI
+            val effectiveBox = messageBox ?: if (isIncoming) {
+                Telephony.Mms.MESSAGE_BOX_INBOX
+            } else {
+                Telephony.Mms.MESSAGE_BOX_SENT
+            }
+            val targetUri = when (effectiveBox) {
+                Telephony.Mms.MESSAGE_BOX_INBOX -> Telephony.Mms.Inbox.CONTENT_URI
+                Telephony.Mms.MESSAGE_BOX_SENT -> Telephony.Mms.Sent.CONTENT_URI
+                Telephony.Mms.MESSAGE_BOX_OUTBOX -> Telephony.Mms.Outbox.CONTENT_URI
+                Telephony.Mms.MESSAGE_BOX_DRAFTS -> Telephony.Mms.Draft.CONTENT_URI
+                else -> Telephony.Mms.CONTENT_URI
+            }
             val values = ContentValues().apply {
                 put(Telephony.Mms.DATE, timestampMillis / 1000L)
                 put(Telephony.Mms.READ, if (isRead) 1 else 0)
                 put(Telephony.Mms.SEEN, 1)
-                put(
-                    Telephony.Mms.MESSAGE_BOX,
-                    if (isIncoming) Telephony.Mms.MESSAGE_BOX_INBOX else Telephony.Mms.MESSAGE_BOX_SENT
-                )
+                put(Telephony.Mms.MESSAGE_BOX, effectiveBox)
                 put(Telephony.Mms.MESSAGE_TYPE, if (isIncoming) 132 else 128)
                 put(Telephony.Mms.CONTENT_TYPE, "application/vnd.wap.multipart.related")
                 subject?.takeIf { it.isNotBlank() }?.let { put(Telephony.Mms.SUBJECT, it) }
@@ -1698,6 +1772,33 @@ class SystemSmsHelper(private val context: Context) {
             }
             mmsId
         }.getOrNull()
+    }
+
+    fun updateSystemMmsBox(systemMmsId: Long, targetBox: Int) {
+        if (systemMmsId <= 0L || !isDefaultSmsApp()) return
+        runCatching {
+            val values = ContentValues().apply {
+                put(Telephony.Mms.MESSAGE_BOX, targetBox)
+            }
+            appContext.contentResolver.update(
+                Telephony.Mms.CONTENT_URI,
+                values,
+                "${Telephony.Mms._ID} = ?",
+                arrayOf(systemMmsId.toString())
+            )
+        }
+    }
+
+    fun deleteSendPduFilesForMessage(messageId: Long) {
+        if (messageId <= 0L) return
+        val prefix = "send_req_${messageId}_"
+        runCatching {
+            getMmsPduCacheDir().listFiles()?.forEach { file ->
+                if (file.isFile && file.name.startsWith(prefix) && file.name.endsWith(".pdu")) {
+                    runCatching { file.delete() }
+                }
+            }
+        }
     }
 
     fun markSystemMessagesRead(systemIds: List<Long>) {
@@ -1940,6 +2041,7 @@ class SystemSmsHelper(private val context: Context) {
             )
 
             val sentIntent = Intent(appContext, SmsMmsStatusReceiver::class.java).apply {
+                setPackage(appContext.packageName)
                 action = SmsMmsStatusReceiver.ACTION_MMS_SENT
                 putExtra(SmsMmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
                 putExtra(SmsMmsStatusReceiver.EXTRA_PDU_FILE_PATH, pduFile.absolutePath)
@@ -2003,6 +2105,7 @@ class SystemSmsHelper(private val context: Context) {
             )
 
             val dlIntent = Intent(appContext, SmsMmsStatusReceiver::class.java).apply {
+                setPackage(appContext.packageName)
                 action = SmsMmsStatusReceiver.ACTION_MMS_DOWNLOADED
                 putExtra(SmsMmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
                 putExtra(SmsMmsStatusReceiver.EXTRA_PDU_FILE_PATH, pduFile.absolutePath)
@@ -2122,6 +2225,49 @@ class SystemSmsHelper(private val context: Context) {
             "com.amazon.venezia",
             "com.sec.android.app.samsungapps"
         )
+
+        private val JIO_OPERATOR_REGEX = Regex("""(?:^|[^A-Za-z])jio(?:[^A-Za-z]|$)""", RegexOption.IGNORE_CASE)
+
+        private fun isJioMccMnc(mccMnc: String?): Boolean {
+            val clean = mccMnc?.trim()?.filter { it in '0'..'9' } ?: return false
+            if (clean.length < 5) return false
+            val mcc = clean.substring(0, 3)
+            val mnc = clean.substring(3).toIntOrNull() ?: return false
+            return mcc == "405" && mnc in 840..874
+        }
+
+        fun evaluateCarrierMmsSupport(
+            mmsEnabledConfig: Boolean?,
+            simOperatorMccMnc: String?,
+            networkOperatorMccMnc: String?,
+            simOperatorName: String?,
+            networkOperatorName: String?
+        ): CarrierMmsSupportStatus {
+            val isJioPlmn = isJioMccMnc(simOperatorMccMnc) || isJioMccMnc(networkOperatorMccMnc)
+            val isJioName = (simOperatorName != null && JIO_OPERATOR_REGEX.containsMatchIn(simOperatorName)) ||
+                (networkOperatorName != null && JIO_OPERATOR_REGEX.containsMatchIn(networkOperatorName))
+            val isJio = isJioPlmn || isJioName
+            val rawLabel = simOperatorName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: networkOperatorName?.trim()?.takeIf { it.isNotEmpty() }
+            val resolvedLabel = rawLabel ?: if (isJioPlmn) "Jio" else null
+            if (mmsEnabledConfig == false || isJio) {
+                val reason = if (resolvedLabel != null) {
+                    "Your carrier ($resolvedLabel) does not support carrier MMS"
+                } else {
+                    "Your carrier does not support carrier MMS"
+                }
+                return CarrierMmsSupportStatus(
+                    isSupported = false,
+                    carrierLabel = resolvedLabel,
+                    userReason = reason
+                )
+            }
+            return CarrierMmsSupportStatus(
+                isSupported = true,
+                carrierLabel = resolvedLabel,
+                userReason = null
+            )
+        }
     }
 }
 
