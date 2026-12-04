@@ -1,0 +1,598 @@
+package com.example
+
+import android.Manifest
+import android.app.Application
+import android.app.role.RoleManager
+import android.content.Context
+import android.os.Process
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.crypto.AppSettings
+import com.example.data.crypto.AppThemeMode
+import com.example.data.crypto.LeftSwipeAction
+import com.example.data.crypto.SmsFontSize
+import com.example.data.db.CategoryUnreadCount
+import com.example.data.db.MmsAttachmentEntity
+import com.example.data.db.SmsCategory
+import com.example.data.db.SmsMessageEntity
+import com.example.data.db.ThreadSummary
+import com.example.data.sms.ContactLookupCache
+import com.example.data.sms.ExportFormat
+import com.example.data.sms.PendingMmsAttachment
+import com.example.data.sms.SendToDestination
+import com.example.data.sms.SyncProgressState
+import com.example.data.sms.SystemSmsHelper
+import com.example.ui.common.ExportOptionsDialog
+import com.example.ui.common.SendMessageToDialog
+import com.example.ui.messages.MessagesScreen
+import com.example.ui.settings.SettingsScreen
+import com.example.ui.theme.TraiSmsTheme
+import com.example.ui.thread.ComposeSmsScreen
+import com.example.ui.thread.ThreadDetailScreen
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowRoleManager
+import java.io.File
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Native Robolectric + Roborazzi golden visual regression suite anchored to TRAISms SPEC.md
+ * across tall 20:9, mid-width accessibility (1.3f font scale), and compact 360dp displays
+ * in Light, Dark, and True OLED Black themes.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+class VisualRegressionScreenshotTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var context: Context
+    private lateinit var systemSmsHelper: SystemSmsHelper
+    private lateinit var originalLocale: Locale
+    private lateinit var originalTimeZone: TimeZone
+
+    private val roborazziOptions = RoborazziOptions(
+        compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.02f)
+    )
+
+    private val fixedNowMillis = 1_740_000_000_000L
+
+    @Before
+    fun setUp() {
+        originalLocale = Locale.getDefault()
+        originalTimeZone = TimeZone.getDefault()
+        Locale.setDefault(Locale.US)
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"))
+
+        context = ApplicationProvider.getApplicationContext()
+        systemSmsHelper = SystemSmsHelper(context)
+        Shadows.shadowOf(context as Application).grantPermissions(
+            Manifest.permission.READ_SMS,
+            Manifest.permission.SEND_SMS,
+            Manifest.permission.RECEIVE_SMS,
+            Manifest.permission.RECEIVE_MMS,
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.POST_NOTIFICATIONS
+        )
+        ShadowRoleManager.reset()
+        ShadowRoleManager.addRoleHolder(RoleManager.ROLE_SMS, context.packageName, Process.myUserHandle())
+    }
+
+    @After
+    fun tearDown() {
+        ShadowRoleManager.reset()
+        Locale.setDefault(originalLocale)
+        TimeZone.setDefault(originalTimeZone)
+    }
+
+    private fun screenshotPath(fileName: String): String {
+        val cwd = File(System.getProperty("user.dir") ?: ".")
+        val moduleDir = if (File(cwd, "src/test").isDirectory) cwd else File(cwd, "app")
+        val target = File(moduleDir, "src/test/screenshots/$fileName")
+        target.parentFile?.mkdirs()
+        return target.path
+    }
+
+    private fun sampleTransactionalThreads(): List<ThreadSummary> = listOf(
+        ThreadSummary(
+            latestMessageId = 101L,
+            threadKey = "VM_HDFCBK_T",
+            rawAddress = "VM_HDFCBK_T",
+            contactName = null,
+            latestBody = "Acct XX4812 debited INR 2,450.00 at BLINKIT. Avl Bal INR 51,220.40.",
+            latestTimestampMillis = fixedNowMillis - 120_000L,
+            category = SmsCategory.TRANSACTIONAL,
+            extractedOtp = null,
+            isArchived = false,
+            unreadCount = 2,
+            messageCount = 5,
+            classificationSource = "TRAI_SUFFIX",
+            isPinned = true,
+            customNickname = "HDFC Salary A/c",
+            isMuted = false
+        ),
+        ThreadSummary(
+            latestMessageId = 102L,
+            threadKey = "AD_BESCOM_S",
+            rawAddress = "AD_BESCOM_S",
+            contactName = null,
+            latestBody = "Pay Rs. 1,890 BESCOM Bill to bescom@sbi - Due 12 Dec. Meet helpdesk meet.google.com/abc-defg-hij",
+            latestTimestampMillis = fixedNowMillis - 600_000L,
+            category = SmsCategory.TRANSACTIONAL,
+            extractedOtp = null,
+            isArchived = false,
+            unreadCount = 1,
+            messageCount = 2,
+            classificationSource = "RULE",
+            isPinned = false,
+            customNickname = null,
+            isMuted = true
+        )
+    )
+
+    private fun sampleOtpThreads(): List<ThreadSummary> = listOf(
+        ThreadSummary(
+            latestMessageId = 201L,
+            threadKey = "VM_ICICIB_T",
+            rawAddress = "VM_ICICIB_T",
+            contactName = null,
+            latestBody = "482910 is your OTP for online payment of INR 1,299.00. Do not share it.",
+            latestTimestampMillis = fixedNowMillis - 60_000L,
+            category = SmsCategory.OTP,
+            extractedOtp = "482910",
+            isArchived = false,
+            unreadCount = 1,
+            messageCount = 1,
+            classificationSource = "OTP_RULE",
+            isPinned = false,
+            customNickname = "ICICI Cards"
+        )
+    )
+
+    private fun sampleCounts(): Map<SmsCategory, CategoryUnreadCount> = mapOf(
+        SmsCategory.PERSONAL to CategoryUnreadCount(SmsCategory.PERSONAL, 1, 4),
+        SmsCategory.TRANSACTIONAL to CategoryUnreadCount(SmsCategory.TRANSACTIONAL, 3, 7),
+        SmsCategory.SERVICE to CategoryUnreadCount(SmsCategory.SERVICE, 1, 2),
+        SmsCategory.OTP to CategoryUnreadCount(SmsCategory.OTP, 1, 3),
+        SmsCategory.PROMOTIONAL to CategoryUnreadCount(SmsCategory.PROMOTIONAL, 0, 5),
+        SmsCategory.GOVERNMENT to CategoryUnreadCount(SmsCategory.GOVERNMENT, 1, 1)
+    )
+
+    private fun sampleThreadMessages(): List<SmsMessageEntity> = listOf(
+        SmsMessageEntity(
+            id = 301L,
+            threadKey = "AD_BESCOM_S",
+            rawAddress = "AD_BESCOM_S",
+            body = "Pay Rs. 1,890 BESCOM Bill to bescom@sbi - Due 12 Dec. Support: meet.google.com/abc-defg-hij",
+            bodySha256 = "vis_in_1",
+            timestampMillis = fixedNowMillis - 900_000L,
+            isIncoming = true,
+            isRead = true,
+            category = SmsCategory.TRANSACTIONAL,
+            classificationSource = "RULE"
+        ),
+        SmsMessageEntity(
+            id = 302L,
+            threadKey = "AD_BESCOM_S",
+            rawAddress = "AD_BESCOM_S",
+            body = "482910 is your OTP to verify bill payment at 14 MG Road, Bengaluru 560001.",
+            bodySha256 = "vis_in_2",
+            timestampMillis = fixedNowMillis - 300_000L,
+            isIncoming = true,
+            isRead = true,
+            category = SmsCategory.OTP,
+            extractedOtp = "482910",
+            classificationSource = "OTP_RULE"
+        ),
+        SmsMessageEntity(
+            id = 303L,
+            threadKey = "AD_BESCOM_S",
+            rawAddress = "AD_BESCOM_S",
+            body = "Paid Rs. 1,890 and confirmed!",
+            bodySha256 = "vis_out_1",
+            timestampMillis = fixedNowMillis - 60_000L,
+            isIncoming = false,
+            isRead = true,
+            category = SmsCategory.TRANSACTIONAL,
+            deliveryStatus = "DELIVERED",
+            classificationSource = "RULE"
+        )
+    )
+
+    @Test
+    fun `01 inbox transactional light tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                MessagesScreen(
+                    selectedCategory = SmsCategory.TRANSACTIONAL,
+                    threads = sampleTransactionalThreads(),
+                    categoryCounts = sampleCounts(),
+                    totalMessageCount = 22,
+                    searchQuery = "",
+                    leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                    syncProgress = SyncProgressState(),
+                    isDefaultSmsApp = true,
+                    showSetupBanner = false,
+                    showEmulatorDemoBanner = false,
+                    systemSmsHelper = systemSmsHelper,
+                    onSelectCategory = {},
+                    onSearchQueryChange = {},
+                    onOpenThread = {},
+                    onOpenCompose = {},
+                    onOpenOnboardingGuide = {},
+                    onDismissSetupBanner = {},
+                    onArchiveThread = { _, _ -> },
+                    onDeleteThread = {},
+                    onAssignSenderCategory = { _, _, _, _ -> },
+                    onDeleteAllInCurrentTab = { _, cb -> cb(0) },
+                    onRequestCountInCurrentTab = { 0 },
+                    onDeleteAllInApp = {},
+                    onTriggerDeviceSync = {},
+                    onSeedDemoInbox = {},
+                    showUnreadOnly = false,
+                    appVersion = "1.0"
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("01_inbox_transactional_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    fun `02 inbox transactional dark tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                MessagesScreen(
+                    selectedCategory = SmsCategory.TRANSACTIONAL,
+                    threads = sampleTransactionalThreads(),
+                    categoryCounts = sampleCounts(),
+                    totalMessageCount = 22,
+                    searchQuery = "",
+                    leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                    syncProgress = SyncProgressState(),
+                    isDefaultSmsApp = true,
+                    showSetupBanner = false,
+                    showEmulatorDemoBanner = false,
+                    systemSmsHelper = systemSmsHelper,
+                    onSelectCategory = {},
+                    onSearchQueryChange = {},
+                    onOpenThread = {},
+                    onOpenCompose = {},
+                    onOpenOnboardingGuide = {},
+                    onDismissSetupBanner = {},
+                    onArchiveThread = { _, _ -> },
+                    onDeleteThread = {},
+                    onAssignSenderCategory = { _, _, _, _ -> },
+                    onDeleteAllInCurrentTab = { _, cb -> cb(0) },
+                    onRequestCountInCurrentTab = { 0 },
+                    onDeleteAllInApp = {},
+                    onTriggerDeviceSync = {},
+                    onSeedDemoInbox = {},
+                    showUnreadOnly = false,
+                    appVersion = "1.0"
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("02_inbox_transactional_dark_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    fun `03 thread detail bubbles light tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                ThreadDetailScreen(
+                    threadKey = "AD_BESCOM_S",
+                    messages = sampleThreadMessages(),
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("AD_BESCOM_S")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> },
+                    customNickname = "Electricity Board",
+                    quickReplyTemplates = listOf("Thanks!", "Received", "Call me")
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("03_thread_detail_bubbles_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    fun `04 thread detail bubbles dark tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                ThreadDetailScreen(
+                    threadKey = "AD_BESCOM_S",
+                    messages = sampleThreadMessages(),
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("AD_BESCOM_S")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> },
+                    customNickname = "Electricity Board",
+                    quickReplyTemplates = listOf("Thanks!", "Received")
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("04_thread_detail_bubbles_dark_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    fun `05 thread detail bubbles amoled tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.AMOLED_BLACK) {
+                ThreadDetailScreen(
+                    threadKey = "AD_BESCOM_S",
+                    messages = sampleThreadMessages(),
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("AD_BESCOM_S")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> },
+                    customNickname = "Electricity Board"
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("05_thread_detail_bubbles_amoled_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    fun `06 send to dialog light tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    SendMessageToDialog(
+                        messagePreview = "Pay Rs. 1,890 BESCOM Bill to bescom@sbi - Due 12 Dec",
+                        destinations = SendToDestination.entries,
+                        onDismiss = {},
+                        onSelectDestination = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("send_to_dialog").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("send_to_dialog").captureRoboImage(
+            filePath = screenshotPath("06_send_to_dialog_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    fun `07 export options dialog dark tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    ExportOptionsDialog(
+                        title = "Txn Messages",
+                        onDismiss = {},
+                        onSaveFormat = {},
+                        onShareFormat = {},
+                        onOpenInSheets = {},
+                        onCopyTsv = {},
+                        onOpenInDocs = {},
+                        onExportIcsCalendar = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("export_options_dialog").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("export_options_dialog").captureRoboImage(
+            filePath = screenshotPath("07_export_options_dialog_dark_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h854dp-xxhdpi")
+    fun `08 inbox otp accessibility 1_3x light mid`() {
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density, fontScale = 1.3f)
+            ) {
+                TraiSmsTheme(themeMode = AppThemeMode.LIGHT, smsFontSize = SmsFontSize.LARGE) {
+                    MessagesScreen(
+                        selectedCategory = SmsCategory.OTP,
+                        threads = sampleOtpThreads(),
+                        categoryCounts = sampleCounts(),
+                        totalMessageCount = 22,
+                        searchQuery = "",
+                        leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                        syncProgress = SyncProgressState(),
+                        isDefaultSmsApp = true,
+                        showSetupBanner = false,
+                        showEmulatorDemoBanner = false,
+                        systemSmsHelper = systemSmsHelper,
+                        onSelectCategory = {},
+                        onSearchQueryChange = {},
+                        onOpenThread = {},
+                        onOpenCompose = {},
+                        onOpenOnboardingGuide = {},
+                        onDismissSetupBanner = {},
+                        onArchiveThread = { _, _ -> },
+                        onDeleteThread = {},
+                        onAssignSenderCategory = { _, _, _, _ -> },
+                        onDeleteAllInCurrentTab = { _, cb -> cb(0) },
+                        onRequestCountInCurrentTab = { 0 },
+                        onDeleteAllInApp = {},
+                        onTriggerDeviceSync = {},
+                        onSeedDemoInbox = {},
+                        showUnreadOnly = false,
+                        appVersion = "1.0"
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("08_inbox_otp_a11y_light_mid.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h854dp-xxhdpi")
+    fun `09 settings top accessibility 1_3x dark mid`() {
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density, fontScale = 1.3f)
+            ) {
+                TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                    SettingsScreen(
+                        settings = AppSettings(
+                            themeMode = AppThemeMode.DARK,
+                            smsFontSize = SmsFontSize.LARGE,
+                            smsFontBold = true,
+                            sectionAutoDeleteDays = mapOf(SmsCategory.PROMOTIONAL.name to 7)
+                        ),
+                        isDefaultSmsApp = true,
+                        detectedRegionLabel = "India (IN)",
+                        totalMessageCount = 22,
+                        systemSmsHelper = systemSmsHelper,
+                        onRefreshRoleStatus = {},
+                        onUpdatePromoAutoDelete = {},
+                        onUpdateLeftSwipeAction = {},
+                        onUpdateUnarchiveOnNewSms = {},
+                        onUpdateRegionOverride = {},
+                        onUpdateBackupSchedule = { _, _ -> },
+                        onNavigateToBackupTab = {},
+                        onToggleAppLock = {},
+                        onRerunCategorization = {},
+                        onDeleteAllMessagesInApp = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("09_settings_top_a11y_dark_mid.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `10 thread detail compact 360dp light`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                ThreadDetailScreen(
+                    threadKey = "+919876543210",
+                    messages = listOf(
+                        SmsMessageEntity(
+                            id = 401L,
+                            threadKey = "+919876543210",
+                            rawAddress = "+919876543210",
+                            contactName = "Alice Sharma",
+                            body = "See you at Taj West End at 2:00 PM! Call +919811122233",
+                            bodySha256 = "compact_1",
+                            timestampMillis = fixedNowMillis - 120_000L,
+                            isIncoming = true,
+                            isRead = true,
+                            category = SmsCategory.PERSONAL,
+                            classificationSource = "RULE"
+                        ),
+                        SmsMessageEntity(
+                            id = 402L,
+                            threadKey = "+919876543210",
+                            rawAddress = "+919876543210",
+                            contactName = "Alice Sharma",
+                            body = "On my way now",
+                            bodySha256 = "compact_2",
+                            timestampMillis = fixedNowMillis - 30_000L,
+                            isIncoming = false,
+                            isRead = true,
+                            category = SmsCategory.PERSONAL,
+                            deliveryStatus = "DELIVERED",
+                            classificationSource = "RULE"
+                        )
+                    ),
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("+919876543210")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> },
+                    isPinned = true
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("10_thread_detail_compact_light.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `11 compose share target compact 360dp dark`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                ComposeSmsScreen(
+                    initialRecipient = "",
+                    initialBody = "Shared itinerary link from Google Docs",
+                    contactCache = ContactLookupCache(context),
+                    onBack = {},
+                    onSendSms = { r, _, cb -> cb(Result.success(r)) },
+                    systemSmsHelper = systemSmsHelper,
+                    recentConversations = sampleTransactionalThreads(),
+                    isFromShareTarget = true
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("11_compose_share_compact_dark.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+}

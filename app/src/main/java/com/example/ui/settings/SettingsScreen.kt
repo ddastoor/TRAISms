@@ -301,7 +301,11 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = if (isDefaultSmsApp) Icons.Outlined.CheckCircle else Icons.Outlined.Sms,
                                 contentDescription = null,
-                                tint = if (isDefaultSmsApp) EmeraldTertiary else MaterialTheme.colorScheme.primary
+                                tint = if (isDefaultSmsApp) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -312,7 +316,11 @@ fun SettingsScreen(
                                         "Not Default SMS App"
                                     },
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = if (isDefaultSmsApp) EmeraldTertiary else MaterialTheme.colorScheme.onSurface
+                                    color = if (isDefaultSmsApp) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
                                 )
                                 Text(
                                     text = if (isDefaultSmsApp) {
@@ -321,7 +329,11 @@ fun SettingsScreen(
                                         "Set TRAISms as Default to receive, send, and auto-clean carrier SMS."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (isDefaultSmsApp) EmeraldTertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (isDefaultSmsApp) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.88f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
                                 )
                             }
                         }

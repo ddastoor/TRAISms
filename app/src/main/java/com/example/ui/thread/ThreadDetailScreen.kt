@@ -119,6 +119,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -127,6 +128,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -206,7 +209,12 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalFoundationApi::class,
+    ExperimentalLayoutApi::class,
+    ExperimentalComposeUiApi::class
+)
 @Composable
 fun ThreadDetailScreen(
     threadKey: String,
@@ -652,7 +660,8 @@ fun ThreadDetailScreen(
                             }
                             DropdownMenu(
                                 expanded = moreMenuExpanded,
-                                onDismissRequest = { moreMenuExpanded = false }
+                                onDismissRequest = { moreMenuExpanded = false },
+                                modifier = Modifier.semantics { testTagsAsResourceId = true }
                             ) {
                                 DropdownMenuItem(
                                     text = { Text(if (isPinned) "Unpin conversation" else "Pin conversation") },
@@ -1878,7 +1887,9 @@ fun ThreadDetailScreen(
             onDismissRequest = { actionMenuMessage = null },
             sheetState = actionSheetState,
             containerColor = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.testTag("message_actions_prompt")
+            modifier = Modifier
+                .semantics { testTagsAsResourceId = true }
+                .testTag("message_actions_prompt")
         ) {
             Column(
                 modifier = Modifier
@@ -2001,6 +2012,7 @@ fun ThreadDetailScreen(
     deleteCandidate?.let { candidate ->
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
             title = { Text("Delete Message") },
             text = { Text(stringResource(R.string.delete_message_confirm)) },
             confirmButton = {

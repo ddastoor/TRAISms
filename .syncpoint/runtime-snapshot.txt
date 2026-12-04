@@ -2,8 +2,8 @@
 SYNCPOINT WORKSPACE & LINUX RUNTIME SNAPSHOT
 ================================================================================
 ## 1. HOST & SESSION METADATA
-Local Time : 2026-11-30T00:15:07+05:30
-UTC Time   : 2026-11-29T18:45:07+00:00
+Local Time : 2026-12-05T01:29:26+05:30
+UTC Time   : 2026-12-04T19:59:26+00:00
 Hostname   : zorin-bedroom
 Kernel     : Linux 7.0.0-44-generic
 User       : dastoor (uid=1000)
@@ -14,59 +14,59 @@ AGY Proj   : a3ed961a-473f-4a81-bb4a-7c26a8f2c565
 ## 2. GIT WORKSPACE STATE
 Repo Root  : /home/dastoor/Projects/TRAISms
 Branch     : main
-HEAD       : a4a4f8a590f7044dccdf2f54adc92a6061c176c1
+HEAD       : cd31c7764ce11164e7ca46c489efc2b4eef12fe0
 Upstream   : origin/main
 --- Remotes ---
 origin	https://github.com/ddastoor/TRAISms.git (fetch)
 origin	https://github.com/ddastoor/TRAISms.git (push)
 --- Local Branches ---
-* main a4a4f8a [origin/main] feat: add scam shield, smart chips, inline reply, OLED theme, dual-SIM scheduled SMS & starred vault (v1.0.23)
+* main cd31c77 [origin/main] v1.0.32: Replace per-message Tasks/Keep button with extensible Send To popup (Tasks, Keep, Docs, Other App)
 --- main vs origin/main ---
-local main : a4a4f8a590f7044dccdf2f54adc92a6061c176c1
-origin/main: a4a4f8a590f7044dccdf2f54adc92a6061c176c1
+local main : cd31c7764ce11164e7ca46c489efc2b4eef12fe0
+origin/main: cd31c7764ce11164e7ca46c489efc2b4eef12fe0
 Divergence : behind=0 ahead=0
 --- Stashes ---
 <none>
 --- Status (porcelain=v1 -uall) ---
- M app/src/main/java/com/example/TraiSmsApp.kt
- M app/src/main/java/com/example/data/sms/SmsNotificationHelper.kt
- M app/src/main/java/com/example/data/sms/SmsRepository.kt
- M app/src/main/java/com/example/ui/MainViewModel.kt
+ M .syncpoint/runtime-snapshot.txt
+ M app/build.gradle.kts
+ M app/src/main/java/com/example/MainActivity.kt
+ M app/src/main/java/com/example/domain/classifier/SmartEntityExtractor.kt
+ M app/src/main/java/com/example/ui/common/CategoryUiHelpers.kt
+ M app/src/main/java/com/example/ui/common/SmartActionComponents.kt
  M app/src/main/java/com/example/ui/messages/MessagesScreen.kt
- M app/src/test/test_android_tools_bug_hunt_spec.py
- M app/src/test/test_comprehensive_bug_hunt_spec.py
- M app/src/test/test_gsma_rbm_carousel_and_sender_spec.py
- M app/src/test/test_incoming_message_reception_cohort_spec.py
- M app/src/test/test_mms_rcs_default_sms_spec.py
- M app/src/test/test_new_features_offline_contract_spec.py
- M app/src/test/test_rbm_mms_sync_spec.py
- M app/src/test/test_rcs_rbm_mms_visibility_spec.py
- M app/src/test/test_screenshot_and_security_spec.py
- M app/src/test/test_stacked_notifications_spec.py
- M app/src/test/test_stacked_persistent_notifications_spec.py
- M app/src/test/test_swipe_delete_confirmation_spec.py
- M app/src/test/test_trai_simulator_and_features_spec.py
-?? .syncpoint/runtime-snapshot.txt
+ M app/src/main/java/com/example/ui/settings/SettingsScreen.kt
+ M app/src/main/java/com/example/ui/thread/ThreadDetailScreen.kt
+ M app/src/test/java/com/example/GoogleAndDefaultAppsIntegrationsRobolectricTest.kt
+ M gradle/libs.versions.toml
+?? .syncpoint/artifacts/change-code-plan-v1.0.31.md
+?? .syncpoint/history/SYNCPOINT-20261205-012926.md
+?? app/src/test/java/com/example/VisualRegressionScreenshotTest.kt
+?? app/src/test/screenshots/01_inbox_transactional_light_tall.png
+?? app/src/test/screenshots/02_inbox_transactional_dark_tall.png
+?? app/src/test/screenshots/03_thread_detail_bubbles_light_tall.png
+?? app/src/test/screenshots/04_thread_detail_bubbles_dark_tall.png
+?? app/src/test/screenshots/05_thread_detail_bubbles_amoled_tall.png
+?? app/src/test/screenshots/06_send_to_dialog_light_tall.png
+?? app/src/test/screenshots/07_export_options_dialog_dark_tall.png
+?? app/src/test/screenshots/08_inbox_otp_a11y_light_mid.png
+?? app/src/test/screenshots/09_settings_top_a11y_dark_mid.png
+?? app/src/test/screenshots/10_thread_detail_compact_light.png
+?? app/src/test/screenshots/11_compose_share_compact_dark.png
+?? scripts/android-headless-runner.sh
 --- Unstaged Diff Stat ---
- app/src/main/java/com/example/TraiSmsApp.kt             |  1 +
- .../java/com/example/data/sms/SmsNotificationHelper.kt  |  8 +++++++-
- app/src/main/java/com/example/data/sms/SmsRepository.kt |  7 +++++++
- app/src/main/java/com/example/ui/MainViewModel.kt       | 17 +++++++++++++++++
- .../main/java/com/example/ui/messages/MessagesScreen.kt |  3 ++-
- app/src/test/test_android_tools_bug_hunt_spec.py        |  9 +++++++--
- app/src/test/test_comprehensive_bug_hunt_spec.py        |  6 +++++-
- app/src/test/test_gsma_rbm_carousel_and_sender_spec.py  |  6 +++++-
- .../test/test_incoming_message_reception_cohort_spec.py |  5 ++++-
- app/src/test/test_mms_rcs_default_sms_spec.py           |  5 ++++-
- app/src/test/test_new_features_offline_contract_spec.py | 10 ++++++++--
- app/src/test/test_rbm_mms_sync_spec.py                  |  6 +++++-
- app/src/test/test_rcs_rbm_mms_visibility_spec.py        |  5 ++++-
- app/src/test/test_screenshot_and_security_spec.py       |  3 ++-
- app/src/test/test_stacked_notifications_spec.py         |  3 ++-
- .../test/test_stacked_persistent_notifications_spec.py  | 10 +++++++---
- app/src/test/test_swipe_delete_confirmation_spec.py     |  8 +++++++-
- app/src/test/test_trai_simulator_and_features_spec.py   |  6 +++++-
- 18 files changed, 99 insertions(+), 19 deletions(-)
+ .syncpoint/runtime-snapshot.txt                    | 161 ++++-----------------
+ app/build.gradle.kts                               |   4 +
+ app/src/main/java/com/example/MainActivity.kt      |   8 +
+ .../domain/classifier/SmartEntityExtractor.kt      |  14 +-
+ .../com/example/ui/common/CategoryUiHelpers.kt     |  11 +-
+ .../com/example/ui/common/SmartActionComponents.kt |  34 ++++-
+ .../java/com/example/ui/messages/MessagesScreen.kt |  18 ++-
+ .../java/com/example/ui/settings/SettingsScreen.kt |  18 ++-
+ .../com/example/ui/thread/ThreadDetailScreen.kt    |  18 ++-
+ ...gleAndDefaultAppsIntegrationsRobolectricTest.kt |  11 ++
+ gradle/libs.versions.toml                          |   3 +
+ 11 files changed, 149 insertions(+), 151 deletions(-)
 --- Staged Diff Stat ---
 
 ## 3. SECRET & LARGE-FILE HAZARD SCAN
@@ -82,45 +82,45 @@ No unstaged/untracked secret-named or >10MB files flagged.
 
 ## 6. LISTENING NETWORK SOCKETS (CURRENT MACHINE)
 Netid State  Recv-Q Send-Q                         Local Address:Port  Peer Address:PortProcess                                     
-udp   UNCONN 0      0                             192.168.29.185:52219      0.0.0.0:*    users:(("language_server",pid=6604,fd=206))
-udp   UNCONN 0      0                                  127.0.0.1:44299      0.0.0.0:*    users:(("adb",pid=7084,fd=7))              
-udp   UNCONN 0      0                                    0.0.0.0:53521      0.0.0.0:*    users:(("language_server",pid=6604,fd=204))
-udp   UNCONN 0      0                                    0.0.0.0:21119      0.0.0.0:*    users:(("rustdesk",pid=3299,fd=34))        
-udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("language_server",pid=6604,fd=191))
-udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("adb",pid=7084,fd=16))             
+udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("language_server",pid=6753,fd=176))
+udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("adb",pid=7214,fd=16))             
 udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*                                               
-udp   UNCONN 0      0                                    0.0.0.0:47048      0.0.0.0:*    users:(("language_server",pid=6604,fd=216))
-udp   UNCONN 0      0                                    0.0.0.0:55272      0.0.0.0:*    users:(("rustdesk",pid=3299,fd=35))        
-udp   UNCONN 0      0                                    0.0.0.0:47954      0.0.0.0:*                                               
+udp   UNCONN 0      0                                    0.0.0.0:54627      0.0.0.0:*    users:(("language_server",pid=6753,fd=178))
+udp   UNCONN 0      0                                    0.0.0.0:55138      0.0.0.0:*                                               
+udp   UNCONN 0      0                                    0.0.0.0:40225      0.0.0.0:*    users:(("rustdesk",pid=3593,fd=35))        
+udp   UNCONN 0      0                                    0.0.0.0:48834      0.0.0.0:*    users:(("language_server",pid=6753,fd=194))
 udp   UNCONN 0      0                              192.168.122.1:53         0.0.0.0:*                                               
 udp   UNCONN 0      0                                 127.0.0.54:53         0.0.0.0:*                                               
 udp   UNCONN 0      0                              127.0.0.53%lo:53         0.0.0.0:*                                               
 udp   UNCONN 0      0                             0.0.0.0%virbr0:67         0.0.0.0:*                                               
-udp   UNCONN 0      0                                    0.0.0.0:41141      0.0.0.0:*    users:(("language_server",pid=6604,fd=217))
-udp   UNCONN 0      0                                    0.0.0.0:57794      0.0.0.0:*    users:(("language_server",pid=6604,fd=210))
-udp   UNCONN 0      0                                    0.0.0.0:58295      0.0.0.0:*    users:(("language_server",pid=6604,fd=215))
-udp   UNCONN 0      0                              192.168.122.1:50489      0.0.0.0:*    users:(("language_server",pid=6604,fd=212))
-udp   UNCONN 0      0                                          *:36157            *:*    users:(("java",pid=8444,fd=309))           
-udp   UNCONN 0      0                                       [::]:5353          [::]:*    users:(("language_server",pid=6604,fd=193))
+udp   UNCONN 0      0                                    0.0.0.0:57900      0.0.0.0:*    users:(("language_server",pid=6753,fd=188))
+udp   UNCONN 0      0                                    0.0.0.0:50581      0.0.0.0:*    users:(("language_server",pid=6753,fd=193))
+udp   UNCONN 0      0                                  127.0.0.1:51104      0.0.0.0:*    users:(("adb",pid=7214,fd=7))              
+udp   UNCONN 0      0                                    0.0.0.0:43561      0.0.0.0:*    users:(("language_server",pid=6753,fd=187))
+udp   UNCONN 0      0                             192.168.29.185:44532      0.0.0.0:*    users:(("language_server",pid=6753,fd=180))
+udp   UNCONN 0      0                              192.168.122.1:53227      0.0.0.0:*    users:(("language_server",pid=6753,fd=184))
+udp   UNCONN 0      0                                    0.0.0.0:21119      0.0.0.0:*    users:(("rustdesk",pid=3593,fd=34))        
+udp   UNCONN 0      0                                       [::]:5353          [::]:*    users:(("language_server",pid=6753,fd=177))
 udp   UNCONN 0      0                                       [::]:5353          [::]:*                                               
-udp   UNCONN 0      0                                          *:5353             *:*    users:(("adb",pid=7084,fd=17))             
-udp   UNCONN 0      0                                          *:5353             *:*    users:(("adb",pid=7084,fd=18))             
-udp   UNCONN 0      0                                       [::]:38810         [::]:*                                               
-udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:47287         [::]:*    users:(("language_server",pid=6604,fd=211))
-udp   UNCONN 0      0                                       [::]:57319         [::]:*    users:(("language_server",pid=6604,fd=219))
-udp   UNCONN 0      0      [2405:201:c:71a1:a640:a4c8:6726:7bd6]:57551         [::]:*    users:(("language_server",pid=6604,fd=208))
-udp   UNCONN 0      0      [2405:201:c:71a1:a2c6:da68:12a0:25f9]:49691         [::]:*    users:(("language_server",pid=6604,fd=209))
+udp   UNCONN 0      0                                          *:5353             *:*    users:(("adb",pid=7214,fd=17))             
+udp   UNCONN 0      0                                          *:5353             *:*    users:(("adb",pid=7214,fd=18))             
+udp   UNCONN 0      0                                       [::]:38792         [::]:*    users:(("language_server",pid=6753,fd=186))
+udp   UNCONN 0      0                                       [::]:55269         [::]:*    users:(("language_server",pid=6753,fd=192))
+udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:48715         [::]:*    users:(("language_server",pid=6753,fd=183))
 udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:546           [::]:*                                               
-udp   UNCONN 0      0                                       [::]:50216         [::]:*    users:(("language_server",pid=6604,fd=213))
-udp   UNCONN 0      0                                       [::]:43284         [::]:*    users:(("language_server",pid=6604,fd=220))
-udp   UNCONN 0      0                                       [::]:51492         [::]:*    users:(("language_server",pid=6604,fd=218))
-udp   UNCONN 0      0                                       [::]:43329         [::]:*    users:(("language_server",pid=6604,fd=205))
-tcp   LISTEN 0      4096                               127.0.0.1:43925      0.0.0.0:*    users:(("language_server",pid=6604,fd=140))
-tcp   LISTEN 0      511                                127.0.0.1:34471      0.0.0.0:*    users:(("antigravity",pid=6734,fd=59))     
-tcp   LISTEN 0      4096                               127.0.0.1:9277       0.0.0.0:*    users:(("warp-terminal",pid=4713,fd=79))   
+udp   UNCONN 0      0                                       [::]:51308         [::]:*    users:(("language_server",pid=6753,fd=189))
+udp   UNCONN 0      0                                       [::]:51844         [::]:*                                               
+udp   UNCONN 0      0      [2405:201:c:71a1:bb23:41a1:655e:1c62]:35564         [::]:*    users:(("language_server",pid=6753,fd=181))
+udp   UNCONN 0      0                                       [::]:52421         [::]:*    users:(("language_server",pid=6753,fd=191))
+udp   UNCONN 0      0      [2405:201:c:71a1:a2c6:da68:12a0:25f9]:36674         [::]:*    users:(("language_server",pid=6753,fd=182))
+udp   UNCONN 0      0                                       [::]:53233         [::]:*    users:(("language_server",pid=6753,fd=179))
 tcp   LISTEN 0      32                             192.168.122.1:53         0.0.0.0:*                                               
+tcp   LISTEN 0      4096                               127.0.0.1:44415      0.0.0.0:*    users:(("language_server",pid=6753,fd=111))
 tcp   LISTEN 0      4096                               127.0.0.1:631        0.0.0.0:*                                               
-tcp   LISTEN 0      4096                               127.0.0.1:40981      0.0.0.0:*    users:(("language_server",pid=6604,fd=18)) 
+tcp   LISTEN 0      4096                           127.0.0.53%lo:53         0.0.0.0:*                                               
+tcp   LISTEN 0      4096                              127.0.0.54:53         0.0.0.0:*                                               
+tcp   LISTEN 0      4096                               127.0.0.1:41287      0.0.0.0:*    users:(("language_server",pid=6753,fd=103))
+tcp   LISTEN 0      4096                               127.0.0.1:9277       0.0.0.0:*    users:(("warp-terminal",pid=4534,fd=71))   
 
 ## 7. MULTIPLEXERS, CONTAINERS & USER SYSTEMD SERVICES
 --- systemctl --user running services ---

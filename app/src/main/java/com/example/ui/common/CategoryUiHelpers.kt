@@ -56,12 +56,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -268,7 +271,7 @@ fun CategoryBadgePill(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun MoveSenderCategoryBottomSheet(
     senderTitle: String,
@@ -284,7 +287,9 @@ fun MoveSenderCategoryBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.testTag("move_category_bottom_sheet")
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag("move_category_bottom_sheet")
     ) {
         Column(
             modifier = Modifier
@@ -408,6 +413,7 @@ fun MoveSenderCategoryBottomSheet(
  * Strict two-step global confirmation dialog requiring the user to type `DELETE`
  * before permanently wiping all SMS messages across the app and Android's `Telephony.Sms` provider.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun GlobalDeleteAllMessagesDialog(
     totalCount: Int,
@@ -419,6 +425,7 @@ fun GlobalDeleteAllMessagesDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
         icon = {
             Icon(
                 imageVector = Icons.Outlined.WarningAmber,

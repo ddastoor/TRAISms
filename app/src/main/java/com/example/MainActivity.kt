@@ -75,11 +75,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -557,6 +560,7 @@ private val PrimaryBottomDestinations = listOf(
  * Primary Material 3 Light Composable structure hosting the 4-tab `BottomNavigationBar`
  * (`Messages`, `Archive`, `Backup`, `Settings`) and adaptive `NavigationRail` on tablets.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TraiSmsPrimaryApp(
     activity: ComponentActivity,
@@ -1054,6 +1058,7 @@ fun TraiSmsPrimaryApp(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
+                    .semantics { testTagsAsResourceId = true }
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .consumeWindowInsets(WindowInsets.safeDrawing)
             ) {
@@ -1095,6 +1100,7 @@ fun TraiSmsPrimaryApp(
         } else {
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                modifier = Modifier.semantics { testTagsAsResourceId = true },
                 bottomBar = {
                     if (isTopLevelDestination) {
                         BottomNavigationBar(
@@ -1214,6 +1220,7 @@ private fun NavItemBadgedIcon(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun AppLockGateScreen(onUnlockRequested: () -> Unit) {
     Column(
@@ -1221,6 +1228,7 @@ private fun AppLockGateScreen(onUnlockRequested: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxSize()
+            .semantics { testTagsAsResourceId = true }
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())

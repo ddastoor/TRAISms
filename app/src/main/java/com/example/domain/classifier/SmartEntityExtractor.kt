@@ -161,6 +161,9 @@ object SmartEntityExtractor {
     private val otpOrCodePrefixRegex = Regex(
         """(?i)\b(?:otp|code|pin\s*is|mpin|tpin|cvv|pnr|awb|ref|order|txn)\s*(?:is|:|#|-)?\s*$"""
     )
+    private val otpOrCodeSuffixRegex = Regex(
+        """(?i)^\s*(?:is\s+(?:the\s+|your\s+)?(?:otp|verification\s+code|passcode|mpin|tpin|code|cvv|pin\b)|(?:otp|verification\s+code|passcode)\b)"""
+    )
 
     private val dateMonthNameRegex = Regex(
         """(?i)\b(\d{1,2})[-/\s](jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:[-/\s,]+(\d{2,4}))?\b"""
@@ -500,7 +503,11 @@ object SmartEntityExtractor {
         return null
     }
 
-    private fun extractMapsChip(text: String, isSuspiciousScam: Boolean): SmartActionChip? {
+    private fun extractMapsChip(
+        text: String,
+        isSuspiciousScam: Boolean,
+        otpCode: String? = null
+    ): SmartActionChip? {
         val urlMatch = mapsUrlRegex.find(text)?.value
         if (urlMatch != null) {
             return SmartActionChip(
@@ -526,9 +533,12 @@ object SmartEntityExtractor {
 
         if (locationContextRegex.containsMatchIn(text)) {
             for (pinMatch in pinCodeRegex.findAll(text)) {
+                val pin = pinMatch.groupValues[1]
+                if (!otpCode.isNullOrBlank() && pin == otpCode) continue
                 val prefix = text.substring((pinMatch.range.first - 24).coerceAtLeast(0), pinMatch.range.first)
                 if (otpOrCodePrefixRegex.containsMatchIn(prefix)) continue
-                val pin = pinMatch.groupValues[1]
+                val suffix = text.substring(pinMatch.range.last + 1, (pinMatch.range.last + 36).coerceAtMost(text.length))
+                if (otpOrCodeSuffixRegex.containsMatchIn(suffix)) continue
                 val venue = extractVenue(text)
                 val query = if (venue != null) "$venue $pin" else pin
                 return SmartActionChip(

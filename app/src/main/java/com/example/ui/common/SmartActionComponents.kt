@@ -66,10 +66,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -271,6 +274,7 @@ fun ScamShieldBanner(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ScamLinkConfirmDialog(
     url: String,
@@ -336,7 +340,9 @@ fun ScamLinkConfirmDialog(
                 Text("Cancel")
             }
         },
-        modifier = Modifier.testTag("scam_link_confirm_dialog")
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag("scam_link_confirm_dialog")
     )
 }
 
@@ -428,7 +434,7 @@ fun SimSelectorPill(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun ScheduleSmsDialog(
     onDismiss: () -> Unit,
@@ -590,7 +596,9 @@ fun ScheduleSmsDialog(
                 Text("Cancel")
             }
         },
-        modifier = Modifier.testTag("schedule_sms_dialog")
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag("schedule_sms_dialog")
     )
 }
 
@@ -652,6 +660,7 @@ fun ScheduledSmsBannerCard(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SenderNicknameDialog(
     senderDisplay: String,
@@ -714,10 +723,13 @@ fun SenderNicknameDialog(
                 }
             }
         },
-        modifier = Modifier.testTag("sender_nickname_dialog")
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag("sender_nickname_dialog")
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun Dnd1909ConfirmDialog(
     senderDisplay: String,
@@ -809,10 +821,13 @@ fun Dnd1909ConfirmDialog(
                 Text("Cancel")
             }
         },
-        modifier = Modifier.testTag("dnd_1909_confirm_dialog")
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag("dnd_1909_confirm_dialog")
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ExportOptionsDialog(
     title: String,
@@ -960,10 +975,13 @@ fun ExportOptionsDialog(
                 Text("Cancel")
             }
         },
-        modifier = Modifier.testTag("export_options_dialog")
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag("export_options_dialog")
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SendMessageToDialog(
     messagePreview: String,
@@ -1018,6 +1036,8 @@ fun SendMessageToDialog(
                 Text("Cancel")
             }
         },
-        modifier = Modifier.testTag("send_to_dialog")
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag("send_to_dialog")
     )
 }

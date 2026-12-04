@@ -98,6 +98,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -106,6 +107,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -156,7 +159,7 @@ private fun formatConversationSenderTitle(thread: ThreadSummary): String =
     thread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
 
 @Suppress("UNUSED_PARAMETER")
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun MessagesScreen(
     selectedCategory: SmsCategory,
@@ -452,7 +455,8 @@ fun MessagesScreen(
 
                             DropdownMenu(
                                 expanded = overflowExpanded,
-                                onDismissRequest = { overflowExpanded = false }
+                                onDismissRequest = { overflowExpanded = false },
+                                modifier = Modifier.semantics { testTagsAsResourceId = true }
                             ) {
                                 DropdownMenuItem(
                                     text = { Text("Starred Vault") },
@@ -1251,6 +1255,7 @@ fun MessagesScreen(
     tabDeleteCountDialog?.let { (targetCat, count) ->
         AlertDialog(
             onDismissRequest = { tabDeleteCountDialog = null },
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
             title = {
                 Text("Delete all in ${targetCat.title}?")
             },
@@ -1527,6 +1532,7 @@ private fun MessagesEmptyStateContent(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun MessagesThreadItemRow(
     thread: ThreadSummary,
@@ -1573,7 +1579,8 @@ private fun MessagesThreadItemRow(
         )
         DropdownMenu(
             expanded = isContextMenuExpanded,
-            onDismissRequest = onDismissContextMenu
+            onDismissRequest = onDismissContextMenu,
+            modifier = Modifier.semantics { testTagsAsResourceId = true }
         ) {
             if (thread.unreadCount > 0) {
                 DropdownMenuItem(
@@ -1672,6 +1679,7 @@ private fun MessagesThreadItemRow(
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SwipeDeleteConversationDialog(
     targetThread: ThreadSummary,
@@ -1686,7 +1694,9 @@ private fun SwipeDeleteConversationDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.testTag("swipe_delete_confirm_dialog"),
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag("swipe_delete_confirm_dialog"),
         icon = {
             Icon(
                 imageVector = Icons.Outlined.DeleteForever,

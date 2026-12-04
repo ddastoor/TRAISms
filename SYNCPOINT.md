@@ -2,97 +2,120 @@
 
 ## 1. Syncpoint Metadata
 
-- **Local Timestamp:** `2026-11-30T00:15:00+05:30`
-- **UTC Timestamp:** `2026-11-29T18:45:00Z`
+- **Local Timestamp:** `2026-12-05T01:29:26+05:30`
+- **UTC Timestamp:** `2026-12-04T19:59:26+00:00`
 - **Linux Hostname & Kernel:** `zorin-bedroom` (`Linux 7.0.0-44-generic`)
 - **Workspace Path:** `/home/dastoor/Projects/TRAISms`
 - **Antigravity Session:** `conversation://40f404b0-2977-4c36-9958-b532d28e05fd`
 - **Source Branch:** `main`
-- **Base Release Commit SHA:** `a4a4f8a590f7044dccdf2f54adc92a6061c176c1` (`tag: v1.0.23`)
+- **Pre-Syncpoint Base Commit SHA:** `cd31c7764ce11164e7ca46c489efc2b4eef12fe0` (`tag: v1.0.32`)
 - **Local Stash Count:** `0`
-- **User Syncpoint Note:** `None provided`
+- **User Syncpoint Note:** `im going to sleep now.. Gracefully shut down and make an exact sync point so that you can continue tomorrow from exactly where you left off..`
 
 ---
 
 ## 2. Accomplished This Session
 
-### Shipped Production Releases on GitHub (`https://github.com/ddastoor/TRAISms/releases`)
+### Clean Revert & Shipped GitHub Releases (`https://github.com/ddastoor/TRAISms/releases`)
 
-1. **`v1.0.18` (`395e94e`, CI run `46261741602` `success`):** Incoming SMS/MMS reception cohort hardening (`SMS_RECEIVED` / `WAP_PUSH_RECEIVED` fallback + `ROLE_SMS`), `POST_NOTIFICATIONS` / `READ_CONTACTS` runtime prompts, `ContentObserver` sync registration, `livePersistMutex` deduplication, and atomic `refreshMissingContactNames()`.
-2. **`v1.0.19` (`cf7e2f6`, CI run `46264953925` `success`):** Individual stacked, collapsed-by-default, expandable, and unlock-persistent notification panes (`BigTextStyle` + `notification_sms_otp_expanded.xml`, unique per-message notification IDs, and `MainActivity` / `ThreadDetailScreen` lockscreen-aware read marking).
-3. **`v1.0.21` (`2c1c7f2`, CI run `46270170245` `success`):** Confirmation dialog before swipe-deleting a conversation in the category pane (`SwipeDeleteConversationDialog`) and deterministic notification cancellation ordering prior to final Room deletions.
-4. **`v1.0.22` (`e6c293f`, CI run `46275829122` `success`):** New custom `"Smart Stack — Sapphire Bento Stack"` adaptive `VectorDrawable` launcher icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`), Android 13+ Material You monochrome layer (`ic_launcher_monochrome.xml`), and updated `mdpi`–`xxxhdpi` PNG assets.
-5. **`v1.0.23` (`a4a4f8a`, CI run `46294180442` `success`):** Full implementation and release of user-requested Features **2–7**:
-   - **Feature 2 (Offline Smishing & Fake-KYC Scam Shield):** `ScamShieldDetector` flagging electricity disconnection, fake PAN/KYC suspension, customs extortion, `.apk` links, raw IPv4 URLs, and urgency+shortener links while sparing verified DLT headers and saved contacts; `scam_warning_badge_<threadKey>`, `scam_shield_banner`, and `scam_link_confirm_dialog`.
-   - **Feature 3 (Smart Action Chips):** `SmartEntityExtractor` extracting bill due dates/amounts, flight codes/PNRs, IRCTC 10-digit PNRs/trains/coaches, and courier AWBs with 1-tap clipboard copy and local `CalendarContract.Events.CONTENT_URI` reminders.
-   - **Feature 4 (Inline Notification Reply):** `RemoteInput` (`KEY_TEXT_REPLY`) `"Reply"` action on eligible Personal/numeric notifications (`SmsNotificationHelper`, `SmsNotificationActionReceiver`).
-   - **Feature 5 (True OLED Black & System-Adaptive Dark Theme):** `AppThemeMode` (`SYSTEM`, `LIGHT` default, `DARK`, `AMOLED_BLACK` pure `#000000`) in `EncryptedSettingsStore`, `Color.kt`, `Theme.kt`, `MainActivity.kt`, and `SettingsScreen.kt` (with `SnackbarHost` moved to `SettingsScreen`'s `Scaffold.bottomBar`).
-   - **Feature 6 (Dual-SIM Selector & Scheduled SMS):** `SimSubscriptionHelper`, `sim_selector_pill` routing `subscriptionId` across `ComposeSmsScreen` / `ThreadDetailScreen`, `scheduled_messages`, `ScheduledSmsDao`, `ScheduledSmsWorker`, and `WorkScheduler.scheduleScheduledSms`.
-   - **Feature 7 (Pinned Conversations & Starred Vault):** `pinned_threads`, `starred_messages`, Room `version = 3` (`MIGRATION_2_3`), pin-first category/search sorting, auto-delete & bulk-delete protection for starred messages, `StarredVaultScreen`, and backwards-compatible `.trai` backup export/restore.
-   - **Verified `v1.0.23` Baseline Gate:** `gradle :app:assembleRelease :app:assembleDebug` (`BUILD SUCCESSFUL`), `python3 -m unittest discover -s app/src/test -p "test_*.py" -v` (`116/116` `OK`), `python3 tools/trai_message_simulator.py --self-test` (`25/25` scenarios `PASSED`), and `gradle :app:testDebugUnitTest` (`159/159` tests across `31` suites, `0` failures, `0` errors, `0` skipped).
+1. **Verified Clean `v1.0.30` Baseline (`8f4b021861147f2504163829c2be2dd4c122c6b3`):**
+   - Reset working tree to `v1.0.30` (`VERSION_NAME=1.0.30`, `VERSION_CODE=31`), confirmed `origin/main` identical (`status: identical`, `ahead_by: 0`), rebuilt APKs, and verified `134/134` Python spec tests and `25/25` simulator scenarios.
+2. **Released `v1.0.31` (`d7e59363b47f90d70bcdbe3cdb88b6ab19d0ae1a`, CI runs `47388064525` on `main` and `47388064561` on `v1.0.31` — `success`):**
+   - Built and shipped all 10 100%-offline Google Workspace & Default Phone App integrations:
+     - Google Sheets expense ledger parsing (`ExpenseLedgerRow`, `parseExpenseLedgerRows`, CSV/TSV formula neutralization, `export_open_sheets_button`, `export_copy_tsv_button`, `copy_ledger_row_<id>`) in `MessageExportEngine.kt`.
+     - Google Docs standalone HTML5 thread/vault/category dossiers (`export_open_docs_button`, `export_save_html_button`).
+     - Google Tasks & Keep action (`AppIntegrationHelper.kt`).
+     - Google Meet / Zoom / Teams smart join chip (`MEET_JOIN`, Scam Shield gated) and thread overflow `"Start Google Meet / Video Call"` (`thread_start_meet_action`).
+     - Google Calendar RFC-5545 `.ics` export (`export_ics_calendar_button`) + rich movie/clinic/hotel/IRCTC/flight venue & reminder extraction.
+     - Default Phone Dialer (`thread_dial_sender_action` + in-body `"Call …"` `ACTION_DIAL` chips with zero `CALL_PHONE` permission).
+     - UPI Bill Pay (`Pay ₹… via UPI` for Indian UPI VPAs / `upi://pay`, excluding standard email domains, Scam Shield gated).
+     - Google Maps navigation chips (`Open in Maps` / `geo:0,0?q=...`).
+     - Default Contacts `"Add to Contacts"` + inline `.vcf` vCard MMS preview and `"Import Contact"` (`VcfCardParser.kt`, `MmsUiComponents.kt`).
+     - Two-way Android Share Target (`ACTION_SEND` `text/plain` & `image/*`, `ACTION_SEND_MULTIPLE` `image/*`) on single `.MainActivity` (`IncomingShareHandler.kt`, `ComposeSmsScreen.kt`, `MainViewModel.kt`, `MainActivity.kt`).
+   - Verified `139/139` Python spec tests, `25/25` simulator scenarios, and `184/184` Gradle Robolectric/unit tests (`35` suites, `0` failures, `0` skipped), signed with release cert SHA-256 `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`.
+3. **Released `v1.0.32` (`cd31c7764ce11164e7ca46c489efc2b4eef12fe0`, CI runs `47393135262` on `main` and `47393136403` on `v1.0.32` — `success`):**
+   - Diagnosed and fixed the `"Tasks / Keep"` fallback issue so users can explicitly choose between Google Tasks, Google Keep, Google Docs, or Other App instead of always launching Google Tasks when both apps are installed.
+   - Renamed the per-message pill to **`"Send To"`** (`send_to_action_<id>`) in `ThreadDetailScreen.kt`, added extensible `enum class SendToDestination` and `AppIntegrationHelper.launchSendToDestination(...)` in `AppIntegrationHelper.kt`, and added `SendMessageToDialog` (`send_to_dialog`, `send_to_option_<id>`) in `SmartActionComponents.kt`.
+   - Verified `139/139` Python specs, `25/25` simulator scenarios, `184/184` Gradle Robolectric/unit tests (`35` suites, `0` failures), and live GitHub Release assets.
 
-### Started In-Flight Work (`v1.0.24` Real-Device & UX Polish Pass)
+### Started In-Flight Work: 3-Layer Headless Testing Harness & Visual Bug Fixes (`v1.0.33` WIP)
 
-- Audited all `v1.0.23` features end-to-end and started a 3-item hardening & polish pass (`50%` implemented and checkpointed in the working tree; Python spec suite verified passing at `116/116`).
+- **Completed Step 1 (`testTagsAsResourceId = true` & Roborazzi `1.81.0`):**
+  - Added `.semantics { testTagsAsResourceId = true }` across `MainActivity.kt` (`#L1055-L1105`, `#L1220-L1230`), `SmartActionComponents.kt` (`ScamLinkConfirmDialog`, `ScheduleSmsDialog`, `SenderNicknameDialog`, `Dnd1909ConfirmDialog`, `ExportOptionsDialog`, `SendMessageToDialog`), `CategoryUiHelpers.kt` (`MoveSenderCategoryBottomSheet`, `GlobalDeleteAllMessagesDialog`), `MessagesScreen.kt` (menus & confirmation dialogs), and `ThreadDetailScreen.kt` (`moreMenuExpanded`, `message_actions_prompt`, delete dialog).
+  - Configured `roborazzi = "1.81.0"` (`roborazzi`, `roborazzi-compose`) as `testImplementation` dependencies in `gradle/libs.versions.toml#L48-L50`, `#L111-L114` and `app/build.gradle.kts#L128-L130`, `#L210-L212`.
+- **Completed Step 2 (Roborazzi Visual Golden Suite & Visual Inspection Bug Fixes):**
+  - Created `app/src/test/java/com/example/VisualRegressionScreenshotTest.kt` (`@GraphicsMode(GraphicsMode.Mode.NATIVE)`) capturing 11 golden screenshots in `app/src/test/screenshots/01_inbox_transactional_light_tall.png` through `11_compose_share_compact_dark.png` covering `411x914`, `384x854` with `fontScale = 1.3f`, and compact `360x640` across Light, Dark, and True OLED Black themes.
+  - Visual inspection caught **two real bugs** that were fixed cleanly and verified in re-recorded PNGs:
+    1. **Leading OTP Matched as Maps PIN (`SmartEntityExtractor.kt#L161-L166` and `#L506-L545`):** In `"482910 is your OTP to verify bill payment at 14 MG Road, Bengaluru 560001."`, `extractMapsChip` previously matched `482910` (`Maps: 482910`) instead of skipping the OTP. Added `otpOrCodeSuffixRegex` so suffix indicators like `"is your OTP"` are excluded and `Maps: 560001` is extracted cleanly; added regression assertion in `app/src/test/java/com/example/GoogleAndDefaultAppsIntegrationsRobolectricTest.kt#L1537-L1546`.
+    2. **Dark/AMOLED Low Contrast on Active Default SMS Card (`SettingsScreen.kt#L301-L338`):** Replaced hardcoded Light-mode `EmeraldTertiary` foreground text/icon tint on `DarkTertiaryContainer` (`#0A4728`) with `MaterialTheme.colorScheme.onTertiaryContainer`, restoring high contrast across Light, Dark, and AMOLED Black themes.
+  - Re-recorded and verified `VisualRegressionScreenshotTest` cleanly (`gradle :app:testDebugUnitTest --tests "com.example.VisualRegressionScreenshotTest" --console=plain` -> `BUILD SUCCESSFUL`), plus confirmed `139/139` Python specs and `25/25` simulator scenarios pass at shutdown.
+- **Started Step 3 (Headless Runner Script):**
+  - Created and marked executable `scripts/android-headless-runner.sh`.
 
 ---
 
 ## 3. Exact In-Flight State at Shutdown
 
-### Already Implemented & Checkpointed on `main` (`18` Modified Files)
+### Files Currently Modified or Added & Checkpointed in This Syncpoint Commit
 
-1. **Android 12–16 (`API 31+`) Explicit `RemoteInput` `PendingIntent` Mutability:**
-   - `app/src/main/java/com/example/data/sms/SmsNotificationHelper.kt#L201-L226`: Added `setPackage(appContext.packageName)` on `replyIntent` and scoped `PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE` (when `Build.VERSION.SDK_INT >= Build.VERSION_CODES.S`) strictly to `replyPendingIntent` (`SLOT_INLINE_REPLY = 5`) so real Android 12–16 SystemUI delivers `RemoteInput` text via `Intent.fillIn`, while keeping `FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE` for all standard PendingIntents (`slots 0..4`).
-   - Updated all 13 Python security contract test files (`app/src/test/test_android_tools_bug_hunt_spec.py`, `test_comprehensive_bug_hunt_spec.py`, `test_gsma_rbm_carousel_and_sender_spec.py`, `test_incoming_message_reception_cohort_spec.py`, `test_mms_rcs_default_sms_spec.py`, `test_new_features_offline_contract_spec.py`, `test_rbm_mms_sync_spec.py`, `test_rcs_rbm_mms_visibility_spec.py`, `test_screenshot_and_security_spec.py`, `test_stacked_notifications_spec.py`, `test_stacked_persistent_notifications_spec.py`, `test_swipe_delete_confirmation_spec.py`, and `test_trai_simulator_and_features_spec.py`) to require `FLAG_MUTABLE` count equal to `1` paired with `setPackage(appContext.packageName)` in `SmsNotificationHelper.kt` and `0` in every other `.kt` file.
-   - **Verified after edit:** `python3 -m unittest discover -s app/src/test -p "test_*.py"` ran `116` tests in `2.609s` (`OK`).
-2. **Cold-Start Scheduled SMS Recovery Hook (Backend Ready):**
-   - `app/src/main/java/com/example/data/sms/SmsRepository.kt#L275-L280`: Added `suspend fun syncPendingScheduledSmsWork()` querying `scheduledSmsDao()?.getNextPendingScheduledAtMillis()` and arming `WorkScheduler.scheduleScheduledSms(appContext, nextMillis)`.
-   - `app/src/main/java/com/example/TraiSmsApp.kt#L65-L69`: Called `container.smsRepository.syncPendingScheduledSmsWork()` inside `onCreate()`.
-3. **Post-Schedule Thread Navigation ViewModel Method (Ready):**
-   - `app/src/main/java/com/example/ui/MainViewModel.kt#L346-L361`: Added `fun scheduleSmsWithThread(recipients, body, scheduledAtMillis, onResult: (Result<String>) -> Unit)` returning the resolved `threadKey`.
-4. **Dark / OLED Black Empty Category Icon Style Fix (Done):**
-   - `app/src/main/java/com/example/ui/messages/MessagesScreen.kt#L123-L125` and `#L860-L862`: Updated empty-state `selectedCategory.visualStyle()` call to `selectedCategory.visualStyle(LocalIsDarkTheme.current)`.
+- **Production Files Modified (8 files):**
+  - `gradle/libs.versions.toml#L48-L50`, `#L111-L114` — added `roborazzi = "1.81.0"` version and `roborazzi` / `roborazzi-compose` library entries.
+  - `app/build.gradle.kts#L128-L130`, `#L210-L212` — wired `roborazzi.test.record` / `roborazzi.test.verify` system properties and `testImplementation(libs.roborazzi*)`.
+  - `app/src/main/java/com/example/MainActivity.kt#L77-L85`, `#L563`, `#L1057-L1101`, `#L1220-L1230` — exposed `testTagsAsResourceId = true` on phone/tablet/lock-gate roots without altering `MessagesScreen(...)` / `SettingsScreen(...)` indentation.
+  - `app/src/main/java/com/example/ui/common/SmartActionComponents.kt#L68-L76`, `#L277-L348`, `#L437-L605`, `#L664-L742`, `#L831-L1048` — exposed `testTagsAsResourceId = true` on all 6 dialogs and merged duplicate `@OptIn` on `ScheduleSmsDialog`.
+  - `app/src/main/java/com/example/ui/common/CategoryUiHelpers.kt#L58-L66`, `#L274-L295`, `#L415-L426` — exposed `testTagsAsResourceId = true` on `MoveSenderCategoryBottomSheet` and `GlobalDeleteAllMessagesDialog`.
+  - `app/src/main/java/com/example/ui/messages/MessagesScreen.kt#L100-L108`, `#L161-L165`, `#L453-L460`, `#L1252-L1258`, `#L1535-L1586`, `#L1682-L1700` — exposed `testTagsAsResourceId = true` on dropdowns and confirmation dialogs.
+  - `app/src/main/java/com/example/ui/thread/ThreadDetailScreen.kt#L121-L132`, `#L212-L219`, `#L661-L666`, `#L1886-L1893`, `#L2012-L2016` — exposed `testTagsAsResourceId = true` on overflow menu, bottom sheet, and delete dialog.
+  - `app/src/main/java/com/example/domain/classifier/SmartEntityExtractor.kt#L161-L166`, `#L506-L545` — added `otpOrCodeSuffixRegex` fix for Maps PIN extraction.
+  - `app/src/main/java/com/example/ui/settings/SettingsScreen.kt#L301-L338` — switched active default-SMS card text and icon tint to `MaterialTheme.colorScheme.onTertiaryContainer`.
+- **New Test & Runner Files Added (13 files):**
+  - `app/src/test/java/com/example/VisualRegressionScreenshotTest.kt` (11 native visual golden tests).
+  - `app/src/test/screenshots/01_inbox_transactional_light_tall.png` through `11_compose_share_compact_dark.png`.
+  - `app/src/test/java/com/example/GoogleAndDefaultAppsIntegrationsRobolectricTest.kt#L1537-L1546` (Maps leading-OTP skip regression test).
+  - `scripts/android-headless-runner.sh` (`chmod +x` verified).
 
-### Remaining Files Not Yet Modified or Compiled (`4` Files + `v1.0.24` Release)
+### Remaining Work to Finish Tomorrow (Steps 3–6 of Headless Suite & Release `v1.0.33`)
 
-- Gradle `:app:compileDebugKotlin` / `:app:testDebugUnitTest` has **not** yet been run on the `18` checkpointed files because the UI/test halves of the `v1.0.24` polish pass remain to be finished:
-  1. `app/src/main/java/com/example/ui/thread/ComposeSmsScreen.kt#L97-L110`, `#L314-L330`, `#L653-L680`: Add defaulted `onScheduleSmsWithThread: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<String>) -> Unit) -> Unit)? = null` parameter (preserving existing `onScheduleSms` for standalone unit tests) and invoke `onScheduleSmsWithThread` when provided.
-  2. `app/src/main/java/com/example/MainActivity.kt#L896-L931`: In `composable<ComposeSmsRoute>`, pass `onScheduleSmsWithThread` calling `viewModel.scheduleSmsWithThread(recipients, body, scheduledAtMillis)` and popping `ComposeSmsRoute` into `ThreadDetailRoute(newThreadKey)` on success.
-  3. `app/src/main/java/com/example/ui/thread/ThreadDetailScreen.kt#L270-L325`: Decode `scheduledRecipients` from `pendingScheduledMessages.lastOrNull()?.recipientsJson` so threads with `0` existing `sms_messages` and `>= 1` pending scheduled messages still resolve `groupRecipients`, `rawAddress`, and `senderTitle` (`contactCache?.resolveContactName(rawAddress)`), and track `hadNonEmptyScheduled` in `LaunchedEffect` so canceling the sole scheduled message cleanly calls `onBack()`.
-  4. `app/src/test/java/com/example/InlineReplyAndDualSimScheduledRobolectricTest.kt#L138-L158` and `#L207-L223`: Fire the valid inline reply through `replyAction.actionIntent.send(context, 0, fillIn)` to test Android `PendingIntent` `fillIn` mutability end-to-end, and assert `syncPendingScheduledSmsWork()` re-enqueues `ScheduledSmsWorker.UNIQUE_WORK_NAME` when WorkManager work is cancelled.
+1. **Step 3 (Remaining Script, Maestro YAML Flows & Static Spec):**
+   - Create `.maestro/01_inbox_categories_and_search.yaml`, `.maestro/02_thread_detail_smart_actions_send_to_and_export.yaml`, and `.maestro/03_compose_send_navigation_and_settings.yaml`.
+   - Create executable `scripts/run-e2e-regression.sh` (wrapping `scripts/android-headless-runner.sh` when `ANDROID_E2E_INSIDE_RUNNER != 1`, assembling/installing signed `app-release.apk` with `-r -g`, granting `ACCESS_RESTRICTED_SETTINGS` and `cmd role add-role-holder --user 0 android.app.role.SMS com.traisms.app`, injecting 6 real 3GPP GSM SMS-DELIVER PDUs via `python3 tools/trai_message_simulator.py --send-adb`, asserting `dumpsys notification --noredact` contains `pkg=com.traisms.app`, running `maestro test --format=JUNIT --output=build/reports/maestro/junit.xml --no-ansi .maestro/`, testing live `ACTION_SEND` `text/plain` share target, capturing live screenshots, and failing on any entry in `adb logcat -d -b crash`).
+   - Create `app/src/test/test_headless_testing_harness_spec.py`.
+2. **Step 4 (Live Headless KVM Emulator Execution on Two Form Factors & Bug Fix Pass):**
+   - Assemble signed `app-release.apk` and run `./scripts/run-e2e-regression.sh` on `agent_phone` (`20:9`, API 36) AND `./scripts/android-headless-runner.sh --compact -- ./scripts/run-e2e-regression.sh` on `agent_small_phone` (`360x640`, API 36).
+   - Inspect live captured emulator screenshots via `read_file`, fix any UI, intent, permission, notification, or compact-layout bugs discovered (without weakening any spec assertions), update Roborazzi goldens if layout changes, and re-run until 100% green on both AVDs with `0` running emulators afterward.
+3. **Step 5 & 6 (Release `v1.0.33` per `AGENTS.md` + `traisms-auto-release`):**
+   - Update `version.properties` (`VERSION_NAME=1.0.33`, `VERSION_CODE=34`), `README.md`, and `RELEASE_NOTES.md`.
+   - Run full verification (`:app:assembleRelease :app:assembleDebug`, `apksigner verify`, `python3 -m unittest`, `tools/trai_message_simulator.py --self-test`, `gradle :app:testDebugUnitTest --console=plain` across all 36 suites, and final `./scripts/run-e2e-regression.sh` on the signed `v1.0.33` release APK).
+   - Commit cleanly on `main` (excluding `.workflow/` and `build/`), tag `v1.0.33`, push `origin main "refs/tags/v1.0.33"`, and watch both `main` and `v1.0.33` `release-apk.yml` CI runs to `success` (`TRAISms-v1.0.33-release.apk`, `TRAISms-v1.0.33-debug.apk`, `SHA256SUMS.txt`).
 
 ### Stored Syncpoint Artifacts
 
-- `.syncpoint/runtime-snapshot.txt` — sanitized Git & Linux runtime snapshot from shutdown scan
-- `.syncpoint/artifacts/change-code-plan.md` — Phase 1 architecture plan for Features 2–7
-- `.syncpoint/artifacts/learning_proposal.md` — `/learn` proposal note captured earlier in session
-- `.syncpoint/artifacts/traisms_icon_picker.html` — interactive SVG icon chooser widget used to select icon `#2`
+- `.syncpoint/runtime-snapshot.txt` — post-shutdown runtime snapshot confirming zero active Gradle daemons or emulators.
+- `.syncpoint/artifacts/change-code-plan-v1.0.31.md` — architecture plan from `v1.0.31`.
+- `.syncpoint/history/SYNCPOINT-20261205-012926.md` — archived prior syncpoint from `2026-11-30`.
 
 ---
 
 ## 4. Decisions, Constraints & Dead Ends
 
-- **Checkpoint vs. Release Rule:** Per `make-syncpoint` Critical Override #3, `version.properties` stays at `VERSION_NAME=1.0.23` (`VERSION_CODE=24`), no `v1.0.24` tag is created yet, and this checkpoint commit includes `[skip ci]` so GitHub Actions does not trigger a broken or partial APK release over `v1.0.23`.
-- **Mandatory Auto-Release After Next Edit (`AGENTS.md` + `.agents/skills/traisms-auto-release/SKILL.md`):** Once tomorrow's session finishes the `v1.0.24` edits, it must bump `version.properties` to `VERSION_NAME=1.0.24` / `VERSION_CODE=25`, update `README.md` + `RELEASE_NOTES.md`, pass all 4 verification commands cleanly, commit to `main` (without `[skip ci]`), push `main` + `refs/tags/v1.0.24`, and watch `.github/workflows/release-apk.yml` to `success`.
-- **Android 12+ `RemoteInput` Constraint:** Android 12–16 silently drops `RemoteInput` `fillIn` data on `FLAG_IMMUTABLE` PendingIntents; therefore `FLAG_MUTABLE` is now permitted **strictly once** inside `SmsNotificationHelper.kt` for `ACTION_INLINE_REPLY` on the non-exported `SmsNotificationActionReceiver` (`exported="false"`, `setPackage(appContext.packageName)`), and banned everywhere else in `app/src/main/java/`.
-- **Non-Regression & Static Spec Locks:**
-  - Preserve `20`-space closing parenthesis indentation on the `MessagesScreen` and `SettingsScreen` calls inside `MainActivity.kt`.
-  - Keep `applyStandardActions(newBaseBuilder())` and `PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE` verbatim in `SmsNotificationHelper.kt`.
-  - Keep `28`-column `sms_messages` schema and all `10` `ESCAPE '\'` clauses in `SmsDao.searchActiveThreads`.
-  - Preserve `0` `INTERNET`, `0` `ACCESS_NETWORK_STATE`, `0` `READ_PHONE_STATE` permissions, `0` `FLAG_SECURE`, and permanent signing cert SHA-256 `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`.
-- **Dead End Already Solved in `v1.0.23`:** `SettingsScreen.kt` previously hosted `SnackbarHost` inside the `snackbarHost` slot of `Scaffold`, causing the snackbar surface to intercept touch clicks on scrolled `otp_preset_*` chips; moving `SnackbarHost` into the `bottomBar` slot of `Scaffold` fixed `InboxUiRefinementsRobolectricTest` cleanly (`0.877s`, passing).
-- **Local-Only Untracked Files on Disk (Never Stage or Commit):**
+- **Checkpoint-vs-Release Override Applied Here:** Per `make-syncpoint` Rule 3, `version.properties` remains at `VERSION_NAME=1.0.32` (`VERSION_CODE=33`), no `v1.0.33` tag exists yet, and this EOD commit uses `[skip ci]`.
+- **Gradle Configuration & Non-Regression Guards:**
+  - Keep `0` `INTERNET`, `ACCESS_NETWORK_STATE`, `READ_PHONE_STATE`, `CALL_PHONE`, and storage permissions; keep single `<activity android:name=".MainActivity">`; keep `0` `FLAG_SECURE`; keep `FLAG_MUTABLE` count `== 1` strictly in `SmsNotificationHelper.kt`; keep `28`-column `sms_messages` Room `v4` schema and `10` `ESCAPE '\'` SQL clauses; keep exact `20`-space closing `)` on `MessagesScreen(...)` and `SettingsScreen(...)` in `MainActivity.kt`.
+  - Gitignored `.workflow/change-code-plan.md` must exist with the literal heading `## Outgoing MMS Root-Cause Diagnosis` because `app/src/test/test_bubbles_mms_read_autodelete_spec.py#L173-L175` checks it locally (`gradle` / `unittest` runs on this machine).
+  - Never add an extra wrapper `Box` around `TraiSmsTheme` in `MainActivity.kt`; put `.semantics { testTagsAsResourceId = true }` directly on existing root `Scaffold` / `Row` / `AlertDialog` / `DropdownMenu` / `ModalBottomSheet` modifiers, and always merge `@OptIn(...)` into a single annotation per declaration (`REPEATED_ANNOTATION` compiler error otherwise).
+  - When `MessagesScreen.kt` renders `PrimaryScrollableTabRow`, `Government` is the 6th tab off-screen on compact `360dp` displays — step sequentially across tabs or use horizontal swipe/scroll in Maestro flows rather than assuming `tab_government` is visible immediately on launch, and use `scrollUntilVisible` before tapping theme chips on `360x640` `SettingsScreen`.
+  - In Roborazzi `VisualRegressionScreenshotTest.kt`, pass explicit `appVersion = "1.0"` to `MessagesScreen` and avoid rendering `BuildConfig.VERSION_NAME` in `09_settings_top_a11y_dark_mid.png` so future version bumps do not invalidate PNG goldens.
+- **Local-Only Gitignored Signing & SDK Files (Never Stage or Commit):**
   - `/home/dastoor/Projects/TRAISms/local.properties` (`sdk.dir`)
   - `/home/dastoor/Projects/TRAISms/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)
-  - `/home/dastoor/Projects/TRAISms/my-upload-key.jks`
+  - `/home/dastoor/Projects/TRAISms/my-upload-key.jks` (release cert SHA-256 `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`)
   - `/home/dastoor/Projects/TRAISms/debug.keystore`
-  - `/home/dastoor/Projects/TRAISms/.workflow/`
 
 ---
 
 ## 5. Post-Boot Linux Restoration Checklist
 
-Run these commands after booting Linux tomorrow (all local project processes and the Gradle daemon were stopped cleanly at shutdown; no Docker containers, dev servers, or background watchers are required):
+Run these commands after booting Linux tomorrow (all Gradle daemons and emulators were stopped cleanly before power-off; no Docker containers or background daemons are needed):
 
 ```bash
 cd /home/dastoor/Projects/TRAISms
@@ -101,30 +124,30 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
 export PATH="$HOME/.maestro/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/37.0.0:$ANDROID_HOME/cmdline-tools/latest/bin:$HOME/.local/bin:$JAVA_HOME/bin:$PATH"
 
-git status --short
-git log -n 3 --oneline
+git status -sb
+git log -n 3 --oneline --decorate
 ls -la local.properties keystore.properties my-upload-key.jks debug.keystore
+emulator -list-avds
+maestro --version
+python3 -m unittest discover -s app/src/test -p "test_*.py"
 ```
+
+*(Ensure `emulator -list-avds` lists `agent_phone` and `agent_small_phone`, and verify `adb devices` shows no stale offline devices.)*
 
 ---
 
 ## 6. Ordered Next Steps
 
-1. **Step 1 — Finish the 4 Remaining `v1.0.24` Code & Test Edits:**
-   - Update `app/src/main/java/com/example/ui/thread/ComposeSmsScreen.kt` (add optional `onScheduleSmsWithThread` parameter and wire `schedule_sms_button` + `ScheduleSmsDialog`), `app/src/main/java/com/example/MainActivity.kt` (wire `onScheduleSmsWithThread` in `composable<ComposeSmsRoute>` to navigate to `ThreadDetailRoute(newThreadKey)`), and `app/src/main/java/com/example/ui/thread/ThreadDetailScreen.kt` (resolve `groupRecipients`, `rawAddress`, `senderTitle`, and `hadNonEmptyScheduled` from `pendingScheduledMessages` when `messages` is empty).
-   - Update `app/src/test/java/com/example/InlineReplyAndDualSimScheduledRobolectricTest.kt` to send the inline reply via `replyAction.actionIntent.send(context, 0, fillIn)` and test `app.container.smsRepository.syncPendingScheduledSmsWork()`, then run:
-     ```bash
-     gradle :app:testDebugUnitTest --tests "com.example.InlineReplyAndDualSimScheduledRobolectricTest" --console=plain
-     ```
-2. **Step 2 — Bump Version Metadata & Release Notes to `v1.0.24` (`VERSION_CODE=25`):**
-   - Update `version.properties` (`VERSION_NAME=1.0.24`, `VERSION_CODE=25`), `README.md`, and `RELEASE_NOTES.md`.
-3. **Step 3 — Run Full Build & Verification Gate (APKs First Before Python Specs):**
-   ```bash
-   gradle :app:assembleRelease :app:assembleDebug --console=plain
-   python3 -m unittest discover -s app/src/test -p "test_*.py" -v
-   python3 tools/trai_message_simulator.py --self-test
-   gradle :app:testDebugUnitTest --console=plain
-   ```
-   Confirm `0` failures, `0` errors, and `0` skipped across all suites.
-4. **Step 4 — Commit, Tag `v1.0.24`, Push & Verify GitHub Actions APK Release:**
-   - Stage safely (`git add -A && git reset -q -- .workflow`), verify `git diff --cached --name-only` has zero secrets or `.workflow/` files, commit without `[skip ci]`, tag `v1.0.24`, push `origin main refs/tags/v1.0.24`, watch `.github/workflows/release-apk.yml` to `success`, and confirm `TRAISms-v1.0.24-release.apk`, `TRAISms-v1.0.24-debug.apk`, and `SHA256SUMS.txt` are live.
+1. **Step 1 — Author Remaining Headless E2E & Spec Files:**
+   - Write `/home/dastoor/Projects/TRAISms/.maestro/01_inbox_categories_and_search.yaml`, `/home/dastoor/Projects/TRAISms/.maestro/02_thread_detail_smart_actions_send_to_and_export.yaml`, and `/home/dastoor/Projects/TRAISms/.maestro/03_compose_send_navigation_and_settings.yaml`.
+   - Write `/home/dastoor/Projects/TRAISms/scripts/run-e2e-regression.sh` (`chmod +x`) covering signed release APK install (`-r -g`), `ROLE_SMS` activation, `trai_message_simulator.py --send-adb` PDU injection, `dumpsys notification --noredact` verification, Maestro JUnit execution (`build/reports/maestro/junit.xml`), live `ACTION_SEND` Share Target test, screenshot capture, and `adb logcat -d -b crash` zero-crash gate.
+   - Write `/home/dastoor/Projects/TRAISms/app/src/test/test_headless_testing_harness_spec.py`.
+2. **Step 2 — Run Live Headless KVM E2E Across 20:9 & Compact `360x640` AVDs and Fix Bugs:**
+   - Run `gradle :app:assembleRelease --console=plain`.
+   - Run `./scripts/run-e2e-regression.sh` (`agent_phone`, 20:9, API 36) and inspect `build/reports/maestro/live_emulator_inbox.png` and `build/reports/maestro/live_emulator_share_target.png` with `read_file`.
+   - Run `./scripts/android-headless-runner.sh --compact -- ./scripts/run-e2e-regression.sh` (`agent_small_phone`, `360x640`, API 36).
+   - Fix any bugs discovered against `SPEC.md` and user requirements, re-record/verify Roborazzi goldens if needed, and re-run until both AVDs pass 100% green and `adb devices` shows zero running emulators.
+3. **Step 3 — Bump to `v1.0.33` (`VERSION_CODE=34`) & Full Verification:**
+   - Update `version.properties`, `README.md`, and `RELEASE_NOTES.md` (`v1.0.33`), rebuild `:app:assembleRelease :app:assembleDebug`, verify `apksigner` SHA-256 `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`, pass all `test_*.py`, `trai_message_simulator.py --self-test`, `gradle :app:testDebugUnitTest --console=plain`, and final `./scripts/run-e2e-regression.sh` on `v1.0.33`.
+4. **Step 4 — Commit, Tag `v1.0.33`, Push & Verify GitHub Release:**
+   - Stage safely (excluding `.workflow/` and `build/`), commit on `main`, tag `v1.0.33`, push `origin main "refs/tags/v1.0.33"`, watch both `release-apk.yml` workflows to `success`, and confirm `TRAISms-v1.0.33-release.apk`, `TRAISms-v1.0.33-debug.apk`, and `SHA256SUMS.txt` on GitHub Releases.

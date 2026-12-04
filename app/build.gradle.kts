@@ -126,6 +126,8 @@ android {
       isIncludeAndroidResources = true
       all {
         it.maxHeapSize = "3g"
+        it.systemProperty("roborazzi.test.record", (project.findProperty("roborazzi.test.record") ?: "false").toString())
+        it.systemProperty("roborazzi.test.verify", (project.findProperty("roborazzi.test.verify") ?: "true").toString())
         it.testLogging {
           events("failed")
           exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
@@ -207,6 +209,8 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
+  testImplementation(libs.roborazzi)
+  testImplementation(libs.roborazzi.compose)
   androidTestImplementation(platform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)

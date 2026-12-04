@@ -1534,6 +1534,17 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         ).filter { it.kind == SmartEntityKind.OPEN_MAPS }
         assertTrue(otpNonMap.isEmpty())
 
+        // Leading 6-digit OTP must be skipped in favor of the actual street PIN code
+        val otpLeadingPinMap = SmartEntityExtractor.extract(
+            rawAddress = "AD_BESCOM_S",
+            body = "482910 is your OTP to verify bill payment at 14 MG Road, Bengaluru 560001.",
+            category = SmsCategory.OTP
+        ).filter { it.kind == SmartEntityKind.OPEN_MAPS }
+        assertEquals(1, otpLeadingPinMap.size)
+        assertEquals("Maps: 560001", otpLeadingPinMap.first().label)
+        assertTrue(otpLeadingPinMap.first().actionUri!!.contains("560001"))
+        assertFalse(otpLeadingPinMap.first().actionUri!!.contains("482910"))
+
         val legitPinMsg = SmsMessageEntity(
             id = 801L,
             threadKey = "AD-DELHIV-S",
