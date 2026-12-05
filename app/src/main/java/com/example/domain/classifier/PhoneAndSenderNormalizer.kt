@@ -117,6 +117,20 @@ object PhoneAndSenderNormalizer {
     }
 
     /**
+     * Repairs GSM 03.38 7-bit decoding artifacts where ASCII `_` (`0x5F`) transmitted directly
+     * in an alphanumeric sender header decodes as `§` (`0x5F` in GSM-7 default alphabet),
+     * restoring canonical TRAI DLT headers such as `VM§HDFCBK§T` -> `VM_HDFCBK_T`.
+     */
+    fun repairGsm7AlphanumericAddress(rawAddress: String): String {
+        if ('§' !in rawAddress || '@' in rawAddress) return rawAddress
+        return if (letterRegex.containsMatchIn(rawAddress)) {
+            rawAddress.replace('§', '_')
+        } else {
+            rawAddress
+        }
+    }
+
+    /**
      * Strips transport-level URI schemes (`tel:`, `sip:`, `sips:`, `smsto:`),
      * OMA MMS `/TYPE=PLMN` suffixes, URI parameters, and `@ims...` domains on numeric handles.
      */
@@ -134,6 +148,7 @@ object PhoneAndSenderNormalizer {
                 cleaned = localPart
             }
         }
+        cleaned = repairGsm7AlphanumericAddress(cleaned)
         return iddDoubleZeroRegex.replace(cleaned, "+$1")
     }
 

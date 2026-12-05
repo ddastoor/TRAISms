@@ -1,0 +1,44 @@
+appId: com.traisms.app
+---
+- launchApp
+- assertVisible:
+    id: "inbox_app_title"
+- tapOn:
+    id: "tab_transactional"
+- assertVisible:
+    id: "thread_row_VM_HDFCBK_T"
+- tapOn:
+    id: "tab_service"
+- assertVisible:
+    id: "thread_row_AD_AIRTEL_S"
+- tapOn:
+    id: "tab_otp"
+- assertVisible:
+    id: "thread_row_JD_ZOMATO_P"
+- tapOn:
+    id: "tab_promotional"
+- assertVisible:
+    id: "empty_unread_show_all_button"
+- tapOn:
+    id: "empty_unread_show_all_button"
+- assertVisible:
+    id: "thread_row_JD_MYNTRA_P"
+- tapOn:
+    id: "tab_government"
+- assertVisible:
+    id: "thread_row_AX_NDMAEW_G"
+- tapOn:
+    id: "tab_unknown"
+- assertVisible:
+    id: "thread_row_NUM_9988776655"
+- tapOn:
+    id: "inbox_search_toggle"
+- tapOn:
+    id: "inbox_search_input"
+- inputText: "482910"
+- assertVisible:
+    id: "thread_row_JD_ZOMATO_P"
+- hideKeyboard
+- back
+- assertVisible:
+    id: "inbox_app_title"

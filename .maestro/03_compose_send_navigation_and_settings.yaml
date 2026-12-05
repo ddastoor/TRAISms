@@ -1,0 +1,41 @@
+appId: com.traisms.app
+---
+- launchApp
+- tapOn:
+    id: "compose_sms_fab"
+- tapOn:
+    id: "compose_recipient_input"
+- inputText: "+919811122233"
+- tapOn:
+    id: "compose_body_input"
+- inputText: "Headless E2E test SMS"
+- hideKeyboard
+- tapOn:
+    id: "compose_send_button"
+- assertVisible:
+    id: "thread_messages_list"
+- tapOn:
+    id: "thread_back_button"
+- assertVisible:
+    id: "bottom_nav_archive"
+- tapOn:
+    id: "bottom_nav_archive"
+- tapOn:
+    id: "bottom_nav_backup"
+- tapOn:
+    id: "bottom_nav_settings"
+- assertVisible:
+    id: "settings_screen"
+- scrollUntilVisible:
+    element:
+      id: "theme_option_dark"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "theme_option_dark"
+- tapOn:
+    id: "theme_option_light"
+- tapOn:
+    id: "bottom_nav_messages"
+- assertVisible:
+    id: "inbox_app_title"

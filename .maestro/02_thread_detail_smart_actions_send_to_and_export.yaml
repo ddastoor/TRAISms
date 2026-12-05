@@ -1,0 +1,93 @@
+appId: com.traisms.app
+---
+- launchApp
+- tapOn:
+    id: "tab_transactional"
+- tapOn:
+    id: "tab_service"
+- tapOn:
+    id: "tab_otp"
+- tapOn:
+    id: "tab_promotional"
+- tapOn:
+    id: "tab_government"
+- tapOn:
+    id: "tab_unknown"
+- assertVisible:
+    id: "thread_row_NUM_9988776655"
+- tapOn:
+    id: "thread_row_NUM_9988776655"
+- assertVisible:
+    id: "thread_messages_list"
+# Test Reply-To arrow + cancel_reply_button + arrow toggle + quoted send
+- tapOn:
+    id: "reply_msg_button_.*"
+    index: 0
+- assertVisible:
+    id: "reply_context_banner"
+- tapOn:
+    id: "cancel_reply_button"
+- assertNotVisible:
+    id: "reply_context_banner"
+- tapOn:
+    id: "reply_msg_button_.*"
+    index: 0
+- assertVisible:
+    id: "reply_context_banner"
+- hideKeyboard
+- tapOn:
+    id: "reply_msg_button_.*"
+    index: 0
+- assertNotVisible:
+    id: "reply_context_banner"
+- tapOn:
+    id: "reply_msg_button_.*"
+    index: 0
+- assertVisible:
+    id: "reply_context_banner"
+- tapOn:
+    id: "thread_reply_input"
+- inputText: "On my way now"
+- hideKeyboard
+- tapOn:
+    id: "thread_send_button"
+- assertNotVisible:
+    id: "reply_context_banner"
+- assertVisible:
+    id: "quoted_reply_preview_.*"
+# Test Send To dialog options (Tasks, Keep, Docs, Other App)
+- scrollUntilVisible:
+    element:
+      id: "send_to_action_.*"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "send_to_action_.*"
+    index: 0
+- assertVisible:
+    id: "send_to_dialog"
+- assertVisible:
+    id: "send_to_option_tasks"
+- assertVisible:
+    id: "send_to_option_keep"
+- assertVisible:
+    id: "send_to_option_docs"
+- assertVisible:
+    id: "send_to_option_other"
+- tapOn:
+    id: "send_to_cancel_button"
+- assertNotVisible:
+    id: "send_to_dialog"
+# Test Thread Export dialog
+- tapOn:
+    id: "thread_more_options_button"
+- tapOn:
+    id: "thread_export_action"
+- assertVisible:
+    id: "export_options_dialog"
+- tapOn:
+    id: "export_cancel_button"
+- tapOn:
+    id: "thread_back_button"
+- assertVisible:
+    id: "inbox_app_title"

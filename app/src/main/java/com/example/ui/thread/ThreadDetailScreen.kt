@@ -122,10 +122,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -287,17 +291,55 @@ fun ThreadDetailScreen(
         }
     }
     val hapticFeedback = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val isDark = LocalIsDarkTheme.current
     val smsTextPrefs = LocalSmsTextPreferences.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
+    val replyInputFocusRequester = remember { FocusRequester() }
 
     var replyText by rememberSaveable { mutableStateOf("") }
     var mmsSubject by rememberSaveable { mutableStateOf("") }
     var showSubjectInput by rememberSaveable { mutableStateOf(false) }
     var replyTarget by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var activeEmojiBarMessageId by remember { mutableStateOf<Long?>(null) }
+
+    val activateReplyTarget: (SmsMessageEntity) -> Unit = { targetMsg ->
+        replyTarget = targetMsg
+        scope.launch {
+            runCatching { replyInputFocusRequester.requestFocus() }
+            keyboardController?.show()
+        }
+    }
+
+    val dismissReplyTarget: () -> Unit = {
+        replyTarget = null
+        if (replyText.isEmpty()) {
+            keyboardController?.hide()
+        }
+    }
+
+    BackHandler(enabled = replyTarget != null || activeEmojiBarMessageId != null) {
+        if (activeEmojiBarMessageId != null) {
+            activeEmojiBarMessageId = null
+        } else {
+            dismissReplyTarget()
+        }
+    }
+
+    LaunchedEffect(threadKey) {
+        replyTarget = null
+        activeEmojiBarMessageId = null
+    }
+
+    LaunchedEffect(messages) {
+        val currentTargetId = replyTarget?.id
+        if (currentTargetId != null && messages.none { it.id == currentTargetId }) {
+            replyTarget = null
+        }
+    }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var deleteCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var sendToCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
@@ -816,9 +858,10 @@ fun ThreadDetailScreen(
                                     )
                                 }
                                 IconButton(
-                                    onClick = { replyTarget = null },
+                                    onClick = dismissReplyTarget,
                                     modifier = Modifier
-                                        .size(28.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .size(36.dp)
                                         .testTag("cancel_reply_button")
                                 ) {
                                     Icon(
@@ -1040,6 +1083,7 @@ fun ThreadDetailScreen(
                                 shape = RoundedCornerShape(20.dp),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .focusRequester(replyInputFocusRequester)
                                     .testTag("thread_reply_input")
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1298,24 +1342,7 @@ fun ThreadDetailScreen(
                 val bubbleBorderColor = if (isIncoming) IphoneIncomingBubbleBorder else IphoneOutgoingBubbleBorder
                 Column(
                     horizontalAlignment = if (isIncoming) Alignment.Start else Alignment.End,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pointerInput(msg.id, canReply) {
-                            if (!canReply) return@pointerInput
-                            var totalDrag = 0f
-                            detectHorizontalDragGestures(
-                                onDragStart = { totalDrag = 0f },
-                                onDragEnd = {
-                                    if (kotlin.math.abs(totalDrag) > 56f) {
-                                        replyTarget = msg
-                                    }
-                                    totalDrag = 0f
-                                },
-                                onHorizontalDrag = { _, dragAmount ->
-                                    totalDrag += dragAmount
-                                }
-                            )
-                        }
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Surface(
                         color = bubbleBgColor,
@@ -1325,6 +1352,24 @@ fun ThreadDetailScreen(
                         modifier = Modifier
                             .widthIn(max = bubbleMaxWidth)
                             .clip(bubbleShape)
+                            .pointerInput(msg.id, canReply, density) {
+                                if (!canReply) return@pointerInput
+                                val swipeThresholdPx = with(density) { 72.dp.toPx() }
+                                var totalDrag = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { totalDrag = 0f },
+                                    onDragCancel = { totalDrag = 0f },
+                                    onDragEnd = {
+                                        if (totalDrag >= swipeThresholdPx) {
+                                            activateReplyTarget(msg)
+                                        }
+                                        totalDrag = 0f
+                                    },
+                                    onHorizontalDrag = { _, dragAmount ->
+                                        totalDrag = (totalDrag + dragAmount).coerceAtLeast(0f)
+                                    }
+                                )
+                            }
                             .combinedClickable(
                                 onClick = {},
                                 onLongClick = {
@@ -1702,8 +1747,15 @@ fun ThreadDetailScreen(
                             }
                         }
                         if (canReply) {
+                            val isSelectedReplyTarget = replyTarget?.id == msg.id
                             IconButton(
-                                onClick = { replyTarget = msg },
+                                onClick = {
+                                    if (isSelectedReplyTarget) {
+                                        dismissReplyTarget()
+                                    } else {
+                                        activateReplyTarget(msg)
+                                    }
+                                },
                                 modifier = Modifier
                                     .size(28.dp)
                                     .testTag("reply_msg_button_${msg.id}")
@@ -1711,7 +1763,11 @@ fun ThreadDetailScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Reply,
                                     contentDescription = "Reply to message",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (isSelectedReplyTarget) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     modifier = Modifier.size(15.dp)
                                 )
                             }

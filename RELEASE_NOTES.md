@@ -1,4 +1,4 @@
-# TRAISms v1.0.32 — Extensible "Send To" Popup (Tasks, Google Keep, Docs & App Chooser)
+# TRAISms v1.0.33 — Quoted Reply Fixes, GSM-7 DLT Header Repair & 3-Layer Headless Testing Suite
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.32-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.33-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.32-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.33-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,13 +44,22 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.32
+## What's New in v1.0.33
 
-- **Extensible Per-Message `"Send To"` Action & Popup (`AppIntegrationHelper`, `SendToDestination`, `SendMessageToDialog`, `ThreadDetailScreen`):**
-  - Replaced the single `"Tasks / Keep"` pill (which previously launched Google Tasks directly whenever Tasks was installed and only fell back to Google Keep if Tasks was absent) with a **`"Send To"`** button (`send_to_action_<id>`).
-  - Tapping **`"Send To"`** opens a structured selection dialog (`send_to_dialog`) listing **Google Tasks**, **Google Keep**, **Google Docs**, and **Other App…** (system share chooser), backed by the extensible `SendToDestination` registry for easily adding future destinations.
+- **Quoted Reply (`"Replying to"`) Fixes & UX Polish (`ThreadDetailScreen`, `SmsRepository`):**
+  - Replaced the accidental `56px` raw-pixel full-row horizontal drag trigger with a density-scaled `72.dp` intentional rightward swipe strictly on the message bubble (`thread_message_bubble_<id>`), preventing scroll wiggles from unexpectedly re-opening `"Replying to"`.
+  - Made per-message reply arrows (`reply_msg_button_<id>`) toggleable on/off with active primary-color highlighting, automatic composer focus (`FocusRequester`), and clean keyboard dismissal when cancelling an empty draft.
+  - Enlarged `cancel_reply_button` touch target, added Android Back gesture/button interception to dismiss `"Replying to"` before exiting the conversation, auto-cleared stale reply banners on message deletion or thread switch, added `"Attachment"` quote snippet fallback for media-only MMS, and guarded `sendOutgoingSms` / `sendOutgoingMms` with `livePersistMutex` against `ContentObserver` sync races.
+- **GSM-7 `§` → `_` TRAI DLT Header Repair & Smart Chip / Dark Theme Fixes (`PhoneAndSenderNormalizer`, `SmartEntityExtractor`, `SettingsScreen`):**
+  - Automatically repairs GSM 03.38 `0x5F` (`§`) mis-encoded alphanumeric sender headers (`VM§HDFCBK§T` → `VM_HDFCBK_T`) for accurate TRAI `-T`/`-S`/`-P`/`-G` categorization.
+  - Prevented leading 6-digit OTPs (`"482910 is your OTP..."`) from matching as Google Maps postal PIN chips, and restored high-contrast text/icon legibility on the active Default SMS status card in Dark and True OLED Black themes.
+- **Checked-In 3-Layer Unattended Headless Testing Suite:**
+  - Added `VisualRegressionScreenshotTest` (12 native Roborazzi golden screenshots across tall 20:9, accessibility `1.3x`, and compact `360dp` displays), `QuotedReplyBehaviorRobolectricTest`, `.maestro/` E2E YAML journeys, and `scripts/android-headless-runner.sh` + `scripts/run-e2e-regression.sh`.
 
-### Previous Highlights (v1.0.31, v1.0.30, v1.0.29, v1.0.28, v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+### Previous Highlights (v1.0.32, v1.0.31, v1.0.30, v1.0.29, v1.0.28, v1.0.27, v1.0.26, v1.0.24, v1.0.23, v1.0.22, v1.0.21, v1.0.19, v1.0.18, v1.0.15, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6, v1.0.5, v1.0.4, v1.0.3, v1.0.2 & v1.0.1)
+
+- **Extensible Per-Message `"Send To"` Action & Popup (`v1.0.32`):**
+  - Replaced `"Tasks / Keep"` with **`"Send To"`** (`send_to_action_<id>`) and structured `SendMessageToDialog` (`Google Tasks`, `Google Keep`, `Google Docs`, `Other App…`).
 
 - **10 Offline Google Workspace & Default Phone App Integrations (`v1.0.31`):**
 

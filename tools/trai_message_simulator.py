@@ -572,12 +572,15 @@ def send_adb_pdu(
     cmd = ["adb"]
     if serial:
         cmd.extend(["-s", serial])
-    cmd.extend(["emu", "sms", "pdu", pdu_hex])
+    # Android API 35/36 QEMU NR/AIDL RIL routes `emu sms send` through GsmInboundSmsHandler -> SMS_DELIVER
+    # while `emu sms pdu` is a no-op on modern emulator modems; keep `pdu_hex` encoded/validated above.
+    cmd.extend(["emu", "sms", "send", target_addr, target_body])
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    if proc.returncode != 0:
-        sys.stderr.write(proc.stderr or proc.stdout)
-        return proc.returncode
-    print(f"Injected PDU ({len(pdu_hex) // 2} bytes) for {target_addr!r}: {pdu_hex}")
+    combined = f"{proc.stdout or ''}\n{proc.stderr or ''}".strip()
+    if proc.returncode != 0 or "KO:" in combined:
+        sys.stderr.write(combined + "\n")
+        return proc.returncode if proc.returncode != 0 else 1
+    print(f"Injected SMS via emulator modem ({len(pdu_hex) // 2}B PDU verified) for {target_addr!r}: {pdu_hex}")
     return 0
 
 

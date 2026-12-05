@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.crypto.AppSettings
@@ -592,6 +593,66 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("11_compose_share_compact_dark.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `12 thread reply banner light tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                ThreadDetailScreen(
+                    threadKey = "NUM_9892046247",
+                    messages = listOf(
+                        SmsMessageEntity(
+                            id = 501L,
+                            threadKey = "NUM_9892046247",
+                            rawAddress = "+919892046247",
+                            contactName = "Khushnaz",
+                            body = "Are we still on for dinner at 8 PM?",
+                            bodySha256 = "reply_banner_1",
+                            timestampMillis = fixedNowMillis - 120_000L,
+                            isIncoming = true,
+                            isRead = true,
+                            category = SmsCategory.PERSONAL,
+                            classificationSource = "SAVED_CONTACT"
+                        ),
+                        SmsMessageEntity(
+                            id = 502L,
+                            threadKey = "NUM_9892046247",
+                            rawAddress = "+919892046247",
+                            contactName = "Khushnaz",
+                            body = "Yes! Leaving work now.",
+                            bodySha256 = "reply_banner_2",
+                            timestampMillis = fixedNowMillis - 30_000L,
+                            isIncoming = false,
+                            isRead = true,
+                            category = SmsCategory.PERSONAL,
+                            deliveryStatus = "DELIVERED",
+                            classificationSource = "SENT",
+                            replyToMessageId = 501L,
+                            replyToSender = "Khushnaz",
+                            replyToSnippet = "Are we still on for dinner at 8 PM?"
+                        )
+                    ),
+                    quickReplyTemplates = listOf("On my way!", "In a meeting, will call back"),
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("NUM_9892046247")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> },
+                    isPinned = false
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_msg_button_501", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertExists()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("12_thread_reply_banner_light_tall.png"),
             roborazziOptions = roborazziOptions
         )
     }

@@ -136,18 +136,9 @@ python3 -m unittest discover -s app/src/test -p "test_*.py"
 
 ---
 
-## 6. Ordered Next Steps
+## 6. Completed Continuation (`v1.0.33` Verified & Ready for Release)
 
-1. **Step 1 — Author Remaining Headless E2E & Spec Files:**
-   - Write `/home/dastoor/Projects/TRAISms/.maestro/01_inbox_categories_and_search.yaml`, `/home/dastoor/Projects/TRAISms/.maestro/02_thread_detail_smart_actions_send_to_and_export.yaml`, and `/home/dastoor/Projects/TRAISms/.maestro/03_compose_send_navigation_and_settings.yaml`.
-   - Write `/home/dastoor/Projects/TRAISms/scripts/run-e2e-regression.sh` (`chmod +x`) covering signed release APK install (`-r -g`), `ROLE_SMS` activation, `trai_message_simulator.py --send-adb` PDU injection, `dumpsys notification --noredact` verification, Maestro JUnit execution (`build/reports/maestro/junit.xml`), live `ACTION_SEND` Share Target test, screenshot capture, and `adb logcat -d -b crash` zero-crash gate.
-   - Write `/home/dastoor/Projects/TRAISms/app/src/test/test_headless_testing_harness_spec.py`.
-2. **Step 2 — Run Live Headless KVM E2E Across 20:9 & Compact `360x640` AVDs and Fix Bugs:**
-   - Run `gradle :app:assembleRelease --console=plain`.
-   - Run `./scripts/run-e2e-regression.sh` (`agent_phone`, 20:9, API 36) and inspect `build/reports/maestro/live_emulator_inbox.png` and `build/reports/maestro/live_emulator_share_target.png` with `read_file`.
-   - Run `./scripts/android-headless-runner.sh --compact -- ./scripts/run-e2e-regression.sh` (`agent_small_phone`, `360x640`, API 36).
-   - Fix any bugs discovered against `SPEC.md` and user requirements, re-record/verify Roborazzi goldens if needed, and re-run until both AVDs pass 100% green and `adb devices` shows zero running emulators.
-3. **Step 3 — Bump to `v1.0.33` (`VERSION_CODE=34`) & Full Verification:**
-   - Update `version.properties`, `README.md`, and `RELEASE_NOTES.md` (`v1.0.33`), rebuild `:app:assembleRelease :app:assembleDebug`, verify `apksigner` SHA-256 `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`, pass all `test_*.py`, `trai_message_simulator.py --self-test`, `gradle :app:testDebugUnitTest --console=plain`, and final `./scripts/run-e2e-regression.sh` on `v1.0.33`.
-4. **Step 4 — Commit, Tag `v1.0.33`, Push & Verify GitHub Release:**
-   - Stage safely (excluding `.workflow/` and `build/`), commit on `main`, tag `v1.0.33`, push `origin main "refs/tags/v1.0.33"`, watch both `release-apk.yml` workflows to `success`, and confirm `TRAISms-v1.0.33-release.apk`, `TRAISms-v1.0.33-debug.apk`, and `SHA256SUMS.txt` on GitHub Releases.
+- Completed global rule & skill updates in `/home/dastoor/.gemini/GEMINI.md` and `android-headless-testing/SKILL.md`.
+- Diagnosed and fixed the `"Replying to"` bug cluster in `ThreadDetailScreen.kt` & `SmsRepository.kt`, added `QuotedReplyBehaviorRobolectricTest.kt` (6 tests) + 12th Roborazzi golden `12_thread_reply_banner_light_tall.png`.
+- Fixed GSM 03.38 `§` → `_` alphanumeric sender header repair in `PhoneAndSenderNormalizer.kt` & `SmsRepository.kt` and updated `tools/trai_message_simulator.py --send-adb`.
+- Completed `.maestro/01`..`03`, `scripts/run-e2e-regression.sh`, and `test_headless_testing_harness_spec.py`; bumped to `VERSION_NAME=1.0.33` (`VERSION_CODE=34`) and verified signed APKs across Python specs, Gradle tests, and both `agent_phone` (`20:9`) and `agent_small_phone` (`360x640`) headless KVM emulators.

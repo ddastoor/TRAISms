@@ -94,6 +94,7 @@ else
     -no-window \
     -no-audio \
     -no-boot-anim \
+    -no-snapshot-save \
     -gpu swiftshader_indirect \
     -memory 2048 \
     >"$LOG_FILE" 2>&1 &

@@ -599,9 +599,11 @@ class SmsRepository(
                             }
                             val parsedRbm = RcsInteropCodec.parseRbmPayload(raw.body)
                             val displayBody = parsedRbm?.summaryText?.takeIf { it.isNotBlank() } ?: raw.body
-                            val rawSender = parsedRbm?.senderName
-                                ?.takeIf { PhoneAndSenderNormalizer.isPlaceholderSender(raw.address) && it.isNotBlank() }
-                                ?: raw.address
+                            val rawSender = PhoneAndSenderNormalizer.repairGsm7AlphanumericAddress(
+                                parsedRbm?.senderName
+                                    ?.takeIf { PhoneAndSenderNormalizer.isPlaceholderSender(raw.address) && it.isNotBlank() }
+                                    ?: raw.address
+                            )
                             val threadKey = PhoneAndSenderNormalizer.normalizeThreadKey(rawSender)
                             val bodySha = BackupCryptoEngine.sha256Hex(displayBody)
                             val existingUnsynced = smsDao.findMatchingUnsyncedSms(
@@ -976,7 +978,9 @@ class SmsRepository(
         val effectiveRawAddress = parsedRbm?.senderName
             ?.takeIf { PhoneAndSenderNormalizer.isPlaceholderSender(trimmedInputAddress) && it.isNotBlank() }
             ?: trimmedInputAddress
-        val cleanAddress = effectiveRawAddress.trim().ifEmpty { "UNKNOWN" }
+        val cleanAddress = PhoneAndSenderNormalizer.repairGsm7AlphanumericAddress(
+            effectiveRawAddress.trim().ifEmpty { "UNKNOWN" }
+        )
         val threadKey = PhoneAndSenderNormalizer.normalizeThreadKey(cleanAddress)
         val bodySha = BackupCryptoEngine.sha256Hex(displayBody)
 
@@ -1756,38 +1760,40 @@ class SmsRepository(
 
         val (quotedId, replyToSender, replyToSnippet) = resolveReplyContext(replyToMessageId)
 
-        val systemId = systemSmsHelper.insertIntoSystemProvider(
-            address = trimmedDest,
-            body = trimmedBody,
-            timestampMillis = now,
-            isIncoming = false,
-            isRead = true,
-            subscriptionId = subscriptionId
-        )
-
-        val insertedId = smsDao.insertMessage(
-            SmsMessageEntity(
-                systemSmsId = systemId,
-                threadKey = threadKey,
-                rawAddress = trimmedDest,
-                contactName = contactName,
+        val insertedId = livePersistMutex.withLock {
+            val systemId = systemSmsHelper.insertIntoSystemProvider(
+                address = trimmedDest,
                 body = trimmedBody,
-                bodySha256 = BackupCryptoEngine.sha256Hex(trimmedBody),
                 timestampMillis = now,
                 isIncoming = false,
                 isRead = true,
-                isArchived = false,
-                category = assignedCategory,
-                extractedOtp = null,
-                confidenceScore = 1.0f,
-                classificationSource = "SENT",
-                transportType = "SMS",
-                deliveryStatus = "SENDING",
-                replyToMessageId = quotedId,
-                replyToSender = replyToSender,
-                replyToSnippet = replyToSnippet
+                subscriptionId = subscriptionId
             )
-        )
+
+            smsDao.insertMessage(
+                SmsMessageEntity(
+                    systemSmsId = systemId,
+                    threadKey = threadKey,
+                    rawAddress = trimmedDest,
+                    contactName = contactName,
+                    body = trimmedBody,
+                    bodySha256 = BackupCryptoEngine.sha256Hex(trimmedBody),
+                    timestampMillis = now,
+                    isIncoming = false,
+                    isRead = true,
+                    isArchived = false,
+                    category = assignedCategory,
+                    extractedOtp = null,
+                    confidenceScore = 1.0f,
+                    classificationSource = "SENT",
+                    transportType = "SMS",
+                    deliveryStatus = "SENDING",
+                    replyToMessageId = quotedId,
+                    replyToSender = replyToSender,
+                    replyToSnippet = replyToSnippet
+                )
+            )
+        }
 
         val carrierDest = PhoneAndSenderNormalizer.unwrapTransportAddress(trimmedDest).ifBlank { trimmedDest }
         val sendResult = systemSmsHelper.sendMultipartSms(
@@ -1932,49 +1938,52 @@ class SmsRepository(
         }
         val initialDeliveryStatus = if (carrierSupport.isSupported) "SENDING" else "FAILED"
 
-        val systemMmsId = systemSmsHelper.insertMmsIntoSystemProvider(
-            fromAddress = "insert-address-token",
-            toAddresses = cleanRecipients,
-            subject = trimmedSubject,
-            body = trimmedBody,
-            parts = pduParts,
-            timestampMillis = now,
-            isIncoming = false,
-            isRead = true,
-            transactionId = txId,
-            messageBox = initialBox
-        )
-
-        val messageId = smsDao.insertMessage(
-            SmsMessageEntity(
-                systemMmsId = systemMmsId,
-                threadKey = threadKey,
-                rawAddress = primaryAddress,
-                contactName = contactName,
-                body = displayBody,
-                bodySha256 = BackupCryptoEngine.sha256Hex("$txId|$displayBody"),
+        val (systemMmsId, messageId) = livePersistMutex.withLock {
+            val insertedSystemMmsId = systemSmsHelper.insertMmsIntoSystemProvider(
+                fromAddress = "insert-address-token",
+                toAddresses = cleanRecipients,
+                subject = trimmedSubject,
+                body = trimmedBody,
+                parts = pduParts,
                 timestampMillis = now,
                 isIncoming = false,
                 isRead = true,
-                isArchived = false,
-                category = assignedCategory,
-                extractedOtp = null,
-                confidenceScore = 1.0f,
-                classificationSource = "SENT",
-                transportType = "MMS",
-                deliveryStatus = initialDeliveryStatus,
-                mmsSubject = trimmedSubject,
-                mmsTransactionId = txId,
-                mmsSizeBytes = pduParts.sumOf { it.data.size.toLong() },
-                groupRecipientsJson = encodeRecipientsList(if (isGroup) cleanRecipients else emptyList()),
-                replyToMessageId = quotedId,
-                replyToSender = replyToSender,
-                replyToSnippet = replyToSnippet
+                transactionId = txId,
+                messageBox = initialBox
             )
-        )
 
-        if (attachmentEntities.isNotEmpty()) {
-            smsDao.insertAttachments(attachmentEntities.map { it.copy(messageId = messageId) })
+            val insertedMessageId = smsDao.insertMessage(
+                SmsMessageEntity(
+                    systemMmsId = insertedSystemMmsId,
+                    threadKey = threadKey,
+                    rawAddress = primaryAddress,
+                    contactName = contactName,
+                    body = displayBody,
+                    bodySha256 = BackupCryptoEngine.sha256Hex("$txId|$displayBody"),
+                    timestampMillis = now,
+                    isIncoming = false,
+                    isRead = true,
+                    isArchived = false,
+                    category = assignedCategory,
+                    extractedOtp = null,
+                    confidenceScore = 1.0f,
+                    classificationSource = "SENT",
+                    transportType = "MMS",
+                    deliveryStatus = initialDeliveryStatus,
+                    mmsSubject = trimmedSubject,
+                    mmsTransactionId = txId,
+                    mmsSizeBytes = pduParts.sumOf { it.data.size.toLong() },
+                    groupRecipientsJson = encodeRecipientsList(if (isGroup) cleanRecipients else emptyList()),
+                    replyToMessageId = quotedId,
+                    replyToSender = replyToSender,
+                    replyToSnippet = replyToSnippet
+                )
+            )
+
+            if (attachmentEntities.isNotEmpty()) {
+                smsDao.insertAttachments(attachmentEntities.map { it.copy(messageId = insertedMessageId) })
+            }
+            insertedSystemMmsId to insertedMessageId
         }
 
         if (!carrierSupport.isSupported) {
@@ -2362,6 +2371,10 @@ class SmsRepository(
         val snippetSource = quotedTarget.body.trim().ifEmpty { quotedTarget.mmsSubject?.trim().orEmpty() }
         val replyToSnippet = snippetSource.takeIf { it.isNotEmpty() }?.let {
             RcsInteropCodec.takeCodePointSafe(it, 100)
+        } ?: if (smsDao.getAttachmentsForMessage(quotedTarget.id).isNotEmpty()) {
+            "Attachment"
+        } else {
+            null
         }
         return Triple(quotedTarget.id, replyToSender, replyToSnippet)
     }
