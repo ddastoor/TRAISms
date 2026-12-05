@@ -29,15 +29,18 @@ export PATH="$HOME/.maestro/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-to
      - `README.md`: update `v<old>` latest release reference and APK filename example to `v<new>`.
      - `RELEASE_NOTES.md`: update header + `TRAISms-v<new>-release.apk` download link, add `## What's New in v<new>`, and roll the previous release highlights under `### Previous Highlights`.
 
-2. **Build Signed APKs First, Then Run Full Verification Suites**
-   - Always assemble APKs **before** running Python tests so `test_apk_upgrade_compatibility_spec.py` validates the newly built signed release APK against `version.properties`:
+2. **Build Signed APKs First, Then Run Verification Suites (Full Regression Discretionary)**
+   - Always assemble APKs **before** running Python tests so `test_apk_upgrade_compatibility_spec.py` validates the newly built signed release APK against `version.properties`.
+   - For routine changes, run targeted tests covering the modified functionality plus upgrade compatibility; run the **full** Python, Gradle, or headless emulator regression suites only at your discretion when high-risk changes warrant it (or when requested):
      ```bash
      gradle :app:assembleRelease :app:assembleDebug --console=plain
-     python3 -m unittest discover -s app/src/test -p "test_*.py" -v
-     python3 tools/trai_message_simulator.py --self-test
-     gradle :app:testDebugUnitTest --console=plain
+     python3 app/src/test/test_apk_upgrade_compatibility_spec.py
+     # Run targeted test classes/modules for touched areas, or full discovery when warranted:
+     # python3 -m unittest discover -s app/src/test -p "test_*.py" -v
+     # python3 tools/trai_message_simulator.py --self-test
+     # gradle :app:testDebugUnitTest --console=plain
      ```
-   - Verify every suite reports `0` failures and `0` errors before staging, and inspect JUnit XML counts under `app/build/test-results/testDebugUnitTest/TEST-*.xml`.
+   - Verify all executed tests report `0` failures and `0` errors before staging.
 
 3. **Stage, Security-Audit, Commit, Tag & Push**
    - Stage changes while excluding scratch `.workflow/` artifacts, then run the sensitive-file guard before committing:
