@@ -196,7 +196,8 @@ class SmsNotificationHelper(private val context: Context) {
                 rawAddress = rawAddress,
                 category = category,
                 actionableOtp = actionableOtp,
-                redactPreviewForAppLock = redactPreviewForAppLock
+                redactPreviewForAppLock = redactPreviewForAppLock,
+                threadKey = threadKey
             )
             val replyAction = if (canInlineReply) {
                 val replyIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
@@ -394,14 +395,17 @@ class SmsNotificationHelper(private val context: Context) {
             rawAddress: String,
             category: SmsCategory,
             actionableOtp: String?,
-            redactPreviewForAppLock: Boolean
+            redactPreviewForAppLock: Boolean,
+            threadKey: String = rawAddress
         ): Boolean {
             if (redactPreviewForAppLock || actionableOtp != null) return false
             if (PhoneAndSenderNormalizer.isRbmAgentAddress(rawAddress)) return false
             if (PhoneAndSenderNormalizer.isPlaceholderSender(rawAddress)) return false
-            if (rawAddress.startsWith("GRP_")) return false
+            if (rawAddress.startsWith("GRP_") || threadKey.startsWith("GRP_")) return false
+            val senderType = PhoneAndSenderNormalizer.classifySenderType(rawAddress)
+            if (senderType == SenderAddressType.ALPHANUMERIC_HEADER) return false
             return category == SmsCategory.PERSONAL ||
-                PhoneAndSenderNormalizer.classifySenderType(rawAddress) == SenderAddressType.FULL_NUMERIC_PHONE
+                senderType == SenderAddressType.FULL_NUMERIC_PHONE
         }
 
         fun notificationIdForMessage(messageId: Long): Int =

@@ -36,6 +36,9 @@ class TinkKeyManager(context: Context) {
         }
     }
 
+    private fun hasAndroidKeyStore(): Boolean =
+        runCatching { java.security.KeyStore.getInstance("AndroidKeyStore") }.isSuccess
+
     private fun createKeystoreBackedAead(): Aead {
         return try {
             val handle = AndroidKeysetManager.Builder()
@@ -45,7 +48,10 @@ class TinkKeyManager(context: Context) {
                 .build()
                 .keysetHandle
             handle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (hasAndroidKeyStore()) {
+                throw IllegalStateException("AndroidKeyStore initialization failed", e)
+            }
             // Fallback only for local JVM/Robolectric unit tests where AndroidKeyStore provider is absent
             val handle = KeysetHandle.generateNew(KeyTemplates.get("AES256_GCM"))
             handle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
@@ -61,15 +67,31 @@ class TinkKeyManager(context: Context) {
             val keyFile = File(appContext.noBackupFilesDir, DB_PASSPHRASE_FILE)
             val aead = getAead()
 
-            if (keyFile.exists()) {
+            if (keyFile.exists() && keyFile.length() > 0L) {
+                val encryptedBytes = keyFile.readBytes()
                 try {
-                    val encryptedBytes = keyFile.readBytes()
                     val decrypted = aead.decrypt(encryptedBytes, DB_KEY_ASSOCIATED_DATA)
                     if (decrypted.size == 32) {
                         return decrypted
                     }
-                } catch (_: Exception) {
-                    // Keyset rotated or corrupted in fresh install; regenerate cleanly
+                } catch (e: Exception) {
+                    val dbExists = appContext.getDatabasePath("traisms_encrypted_vault.db").exists()
+                    if (dbExists) {
+                        cachedAead = null
+                        try {
+                            val retried = getAead().decrypt(encryptedBytes, DB_KEY_ASSOCIATED_DATA)
+                            if (retried.size == 32) {
+                                return retried
+                            }
+                        } catch (retryErr: Exception) {
+                            if (hasAndroidKeyStore()) {
+                                throw IllegalStateException("Unable to unlock database key from Android Keystore", retryErr)
+                            }
+                        }
+                        if (hasAndroidKeyStore()) {
+                            throw IllegalStateException("Unable to unlock database key from Android Keystore", e)
+                        }
+                    }
                 }
             }
 

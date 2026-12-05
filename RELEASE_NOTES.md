@@ -1,4 +1,4 @@
-# TRAISms v1.0.33 — Quoted Reply Fixes, GSM-7 DLT Header Repair & 3-Layer Headless Testing Suite
+# TRAISms v1.0.34 — Spec-Anchored Bug-Hunt Sweep, Quoted Reply & Google Suite Fixes
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.33-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.34-release.apk`** from the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.33-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.34-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,22 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.34 (versionCode 35)
+
+- **Quoted Reply, Scroll-to-Quote & Under-Bubble Alignment Fixes (`ThreadDetailScreen`):**
+  - Made `replyTarget` rotation-safe (`rememberSaveable(threadKey)` storing `replyTargetId`) without resetting it on restoration `LaunchedEffect`, added offset accounting for Scam Shield & Pending Scheduled header items when tapping a quoted reply card or jumping to the latest message, prevented auto-closing a thread when only pending scheduled messages remain, separated lifecycle-resume mark-read from auto-scrolling, focused the compose field when tapping a quick-reply chip, and dismissed the soft keyboard consistently after send/schedule.
+  - Eliminated the staircase vertical drop in under-bubble action rows (`Send To`, `Copy Row`, star, react, reply, delete) via compact `28.dp` minimum touch-target sizing and `Alignment.CenterVertically` across the `FlowRow`, plus RBM rich-card summary fallback for blank-body `Send To` / `Copy` / `Forward`.
+- **Real Google Suite Intent Compatibility & Share Target Fixes (`AppIntegrationHelper`, `MessageExportEngine`):**
+  - Aligned **Google Docs** (`text/html`) and **Google Sheets** (`text/csv`) launches to `Intent.ACTION_VIEW` with `setDataAndType(uri, mimeType)` matching real Google Workspace APK filters, added HTML staging for **Send To → Google Docs**, and preserved `ClipData` + `FLAG_GRANT_READ_URI_PERMISSION` on `Intent.createChooser` fallbacks.
+- **RFC 5724 `sms:` / `smsto:` URI, Dual-SIM Headless Service & Share Target Fixes (`PhoneAndSenderNormalizer`, `MainActivity`, `HeadlessSmsSendService`, `ComposeSmsScreen`):**
+  - Decoded `%26` and query-param `+` spaces cleanly while normalizing multi-recipient separators (`;`/`,`) and leading `//` transport prefixes, forwarded explicit SIM `subscriptionId` extras with synchronized `stopSelfResult` in `HeadlessSmsSendService`, preserved `groupRecipients` across rotation, and excluded non-replyable `@rbm.goog` agent handles from Share Target quick-pick threads.
+- **Backup/Restore, SQLite Chunking, Workers, Cache & Dark/OLED Contrast (`BackupCryptoEngine`, `SmsRepository`, `OtpCleanupWorker`, `PromotionalCleanupWorker`, `ContactLookupCache`, `PowerSearchFilter`, `OnboardingScreen`):**
+  - Added `isHiddenReaction`, `replyToFingerprint` cross-device ID remapping, `BackupSettingsSnapshot`, and passphrase whitespace-trim fallback on decrypt; chunked multi-thread deletion (`chunked(500)`) with `muted_threads` / `scheduled_messages` cleanup; unarchived threads on outgoing replies; routed outgoing `1909` DND complaints cleanly to `SERVICE`; preserved `MANUAL_MOVE` / `SENT` affinity during re-categorization; guarded inline notifications on group/alphanumeric threads; added `O(1)` 60s miss caching in `ContactLookupCache`; fixed per-message `Unread + Has OTP` filtering in `PowerSearchMatcher`; and hardened Dark/AMOLED Restricted Settings contrast.
+- **Expanded 3-Layer Spec-Anchored Regression Suite (`FullSpecSweepAndCrossAppRegressionRobolectricTest`, `VisualRegressionScreenshotTest` 01–14, `.maestro/04_...yaml`, `run-e2e-regression.sh`):**
+  - Checked in comprehensive Robolectric, Python spec, 14 Roborazzi light/dark/AMOLED/compact/a11y screenshot goldens, and 4 live KVM Maestro + Google Workspace intent resolution flows verified on both `agent_phone` (20:9) and `agent_small_phone` (`360x640`).
 
 ---
 

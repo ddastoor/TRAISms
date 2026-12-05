@@ -1,0 +1,87 @@
+appId: com.traisms.app
+---
+- launchApp
+- tapOn:
+    id: "tab_transactional"
+- assertVisible:
+    id: "thread_row_VM_HDFCBK_T"
+- tapOn:
+    id: "thread_row_VM_HDFCBK_T"
+- assertVisible:
+    id: "thread_messages_list"
+# Star first message
+- tapOn:
+    id: "star_message_button_.*"
+    index: 0
+# Pin, Edit Nickname, Mute & Unmute, then Archive
+- tapOn:
+    id: "thread_more_options_button"
+- tapOn:
+    id: "thread_pin_toggle_button"
+- tapOn:
+    id: "thread_more_options_button"
+- tapOn:
+    id: "thread_edit_nickname_action"
+- assertVisible:
+    id: "sender_nickname_dialog"
+- tapOn:
+    id: "sender_nickname_input"
+- inputText: "HDFC Salary"
+- hideKeyboard
+- tapOn:
+    id: "sender_nickname_save_button"
+- assertVisible:
+    id: "thread_detail_nickname_subtitle"
+- tapOn:
+    id: "thread_more_options_button"
+- tapOn:
+    id: "thread_mute_toggle_action"
+- assertVisible:
+    id: "thread_detail_muted_badge"
+- tapOn:
+    id: "thread_more_options_button"
+- tapOn:
+    id: "thread_mute_toggle_action"
+- tapOn:
+    id: "thread_archive_toggle_button"
+- tapOn:
+    id: "thread_back_button"
+# Verify in Archive & Unarchive cleanly back to Inbox
+- tapOn:
+    id: "bottom_nav_archive"
+- assertVisible:
+    id: "thread_row_VM_HDFCBK_T"
+- tapOn:
+    id: "thread_row_VM_HDFCBK_T"
+- tapOn:
+    id: "thread_archive_toggle_button"
+- tapOn:
+    id: "thread_back_button"
+- tapOn:
+    id: "bottom_nav_messages"
+# Open Starred Vault and confirm starred message is listed
+- tapOn:
+    id: "inbox_overflow_menu_button"
+- tapOn:
+    id: "menu_starred_vault"
+- assertVisible:
+    id: "starred_vault_screen"
+- assertVisible:
+    id: "starred_vault_item_.*"
+- tapOn:
+    id: "starred_vault_back_button"
+# Verify Power Search filter pills (Unread + Has OTP) with empty text query
+- tapOn:
+    id: "inbox_search_toggle"
+- assertVisible:
+    id: "search_filter_pills_row"
+- tapOn:
+    id: "search_filter_unread"
+- tapOn:
+    id: "search_filter_otp"
+- assertVisible:
+    id: "thread_row_JD_ZOMATO_P"
+- tapOn:
+    id: "inbox_search_toggle"
+- assertVisible:
+    id: "inbox_app_title"

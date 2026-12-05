@@ -128,6 +128,12 @@ interface ScheduledSmsDao {
     @Query("UPDATE scheduled_messages SET status = :status, failureReason = :failureReason WHERE id = :id")
     suspend fun updateStatus(id: Long, status: String, failureReason: String? = null)
 
+    @Query("DELETE FROM scheduled_messages WHERE threadKey = :threadKey")
+    suspend fun deleteForThread(threadKey: String)
+
+    @Query("DELETE FROM scheduled_messages WHERE threadKey IN (:threadKeys)")
+    suspend fun deleteForThreads(threadKeys: List<String>)
+
     @Query("DELETE FROM scheduled_messages")
     suspend fun deleteAllScheduledMessages()
 }

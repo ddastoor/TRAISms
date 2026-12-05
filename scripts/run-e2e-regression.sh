@@ -116,7 +116,7 @@ maestro --device "$ANDROID_SERIAL" test \
   --format=JUNIT \
   --output="$REPORT_DIR/junit.xml" \
   --no-ansi \
-  "$REPO_ROOT/.maestro/"
+  "$REPO_ROOT/.maestro/"[0-9]*.yaml
 
 echo "==> Testing OS ACTION_SEND text/plain Share Target integration..."
 adb -s "$ANDROID_SERIAL" shell am start -W \
@@ -134,6 +134,55 @@ if ! grep -q "Shared offline note from Android OS" <<<"$SHARE_XML"; then
   exit 1
 fi
 echo "    Live ACTION_SEND Share Target verified cleanly."
+
+echo "==> Testing OS RFC 5724 sms: URI query-body parsing (sms:+919811122233?body=...)..."
+adb -s "$ANDROID_SERIAL" shell am start -W \
+  -a android.intent.action.VIEW \
+  -d "'sms:+919811122233?body=Browser%20URI%20Quote%20Check'" \
+  -n com.traisms.app/com.example.MainActivity
+sleep 2
+adb -s "$ANDROID_SERIAL" shell uiautomator dump /data/local/tmp/traisms_uri_dump.xml
+URI_XML="$(adb -s "$ANDROID_SERIAL" shell cat /data/local/tmp/traisms_uri_dump.xml | tr -d '\r')"
+adb -s "$ANDROID_SERIAL" shell rm -f /data/local/tmp/traisms_uri_dump.xml >/dev/null 2>&1 || true
+if ! grep -q "Browser URI Quote Check" <<<"$URI_XML"; then
+  echo "ERROR: sms: URI query body did not populate ComposeSmsScreen!" >&2
+  exit 1
+fi
+if ! grep -q "+919811122233" <<<"$URI_XML"; then
+  echo "ERROR: sms: URI recipient did not populate ComposeSmsScreen cleanly!" >&2
+  exit 1
+fi
+echo "    Live RFC 5724 sms: URI query-body launch verified cleanly."
+
+echo "==> Verifying live Google Suite cross-app intent resolution on emulator..."
+check_intent_resolves_to_pkg() {
+  local label="$1"
+  local expected_pkg="$2"
+  shift 2
+  local resolved
+  resolved="$(adb -s "$ANDROID_SERIAL" shell cmd package resolve-activity "$@" 2>/dev/null | tr -d '\r' || true)"
+  if [[ "$resolved" != *"$expected_pkg"* ]]; then
+    echo "ERROR: Intent [$label] did not resolve to $expected_pkg! Got:" >&2
+    echo "$resolved" >&2
+    exit 1
+  fi
+  echo "    Verified [$label] -> $expected_pkg"
+}
+
+check_intent_resolves_to_pkg "Google Sheets VIEW text/csv" "com.google.android.apps.docs.editors.sheets" \
+  -a android.intent.action.VIEW -d "content://com.traisms.app.mmsfileprovider/exports/test.csv" -t "text/csv" -p "com.google.android.apps.docs.editors.sheets"
+check_intent_resolves_to_pkg "Google Docs VIEW text/html" "com.google.android.apps.docs.editors.docs" \
+  -a android.intent.action.VIEW -d "content://com.traisms.app.mmsfileprovider/exports/test.html" -t "text/html" -p "com.google.android.apps.docs.editors.docs"
+check_intent_resolves_to_pkg "Google Tasks SEND text/plain" "com.google.android.apps.tasks" \
+  -a android.intent.action.SEND -t "text/plain" -p "com.google.android.apps.tasks"
+check_intent_resolves_to_pkg "Google Keep SEND text/plain" "com.google.android.keep" \
+  -a android.intent.action.SEND -t "text/plain" -p "com.google.android.keep"
+check_intent_resolves_to_pkg "Google Meet VIEW https://meet.google.com" "com.google.android.apps.tachyon" \
+  -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "https://meet.google.com/abc-defg-hij" -p "com.google.android.apps.tachyon"
+check_intent_resolves_to_pkg "Google Maps VIEW geo:" "com.google.android.apps.maps" \
+  -a android.intent.action.VIEW -d "geo:0,0?q=Bengaluru" -p "com.google.android.apps.maps"
+check_intent_resolves_to_pkg "Phone Dialer ACTION_DIAL tel:" "com.google.android.dialer" \
+  -a android.intent.action.DIAL -d "tel:+919811122233" -p "com.google.android.dialer"
 
 echo "==> Checking adb logcat crash buffer (zero-crash gate)..."
 CRASH_LOG="$(adb -s "$ANDROID_SERIAL" logcat -d -b crash | grep -vE '^-+ beginning of crash' | sed '/^[[:space:]]*$/d' || true)"

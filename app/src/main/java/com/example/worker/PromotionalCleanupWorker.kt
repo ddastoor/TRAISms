@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.TraiSmsApp
+import com.example.data.db.SmsCategory
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -18,23 +19,27 @@ class PromotionalCleanupWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext as? TraiSmsApp ?: return Result.success()
-        val settings = app.container.settingsStore.getSettingsSnapshot()
-        val days = settings.promoAutoDeleteDays
-        if (days <= 0) {
-            return Result.success()
-        }
-
-        return try {
-            app.container.smsRepository.purgeExpiredPromotionalMessages(days)
-            Result.success()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            if (runAttemptCount >= 3) Result.failure() else Result.retry()
-        }
+        return runOnce(app, runAttemptCount)
     }
 
     companion object {
         const val UNIQUE_WORK_NAME = "traisms_promotional_auto_cleanup_work"
+
+        internal suspend fun runOnce(app: TraiSmsApp, runAttemptCount: Int = 0): Result {
+            val settings = app.container.settingsStore.getSettingsSnapshot()
+            val days = settings.autoDeleteDaysFor(SmsCategory.PROMOTIONAL)
+            if (days <= 0) {
+                return Result.success()
+            }
+
+            return try {
+                app.container.smsRepository.purgeExpiredPromotionalMessages(days)
+                Result.success()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (runAttemptCount >= 3) Result.failure() else Result.retry()
+            }
+        }
     }
 }

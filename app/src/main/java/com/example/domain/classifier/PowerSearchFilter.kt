@@ -112,7 +112,8 @@ object PowerSearchMatcher {
                 }
 
             val qualifyingMsgs = msgs.filter { m ->
-                (!filter.hasOtp || !m.extractedOtp.isNullOrBlank()) &&
+                (!filter.unreadOnly || (!m.isRead && m.isIncoming)) &&
+                    (!filter.hasOtp || !m.extractedOtp.isNullOrBlank()) &&
                     (!filter.hasAmount || SmartEntityExtractor.containsAmount(m.body)) &&
                     (!filter.hasLink || SmartEntityExtractor.containsWebLink(m.body)) &&
                     (!filter.hasAttachments || m.id in attachmentMessageIds) &&

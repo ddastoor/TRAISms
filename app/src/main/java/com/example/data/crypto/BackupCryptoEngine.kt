@@ -35,7 +35,9 @@ data class BackupMessageRecord(
     val replyToSender: String? = null,
     val replyToSnippet: String? = null,
     val reactionsJson: String? = null,
-    val groupRecipientsJson: String? = null
+    val groupRecipientsJson: String? = null,
+    val isHiddenReaction: Boolean = false,
+    val replyToFingerprint: String? = null
 )
 
 @Serializable
@@ -80,6 +82,28 @@ data class MutedThreadBackupRecord(
 )
 
 @Serializable
+data class BackupSettingsSnapshot(
+    val promoAutoDeleteDays: Int = 0,
+    val otpAutoDeleteDays: Int = 0,
+    val leftSwipeAction: LeftSwipeAction = LeftSwipeAction.ARCHIVE,
+    val rightSwipeAction: LeftSwipeAction = LeftSwipeAction.ASSIGN_CATEGORY,
+    val unarchiveOnNewSms: Boolean = true,
+    val regionOverride: String = "AUTO",
+    val smsFontSize: SmsFontSize = SmsFontSize.DEFAULT,
+    val smsFontBold: Boolean = false,
+    val categoryShowUnreadOnly: Map<String, Boolean> = emptyMap(),
+    val rcsChatsEnabled: Boolean = true,
+    val autoDownloadMms: Boolean = true,
+    val sendReadReceipts: Boolean = true,
+    val themeMode: AppThemeMode = AppThemeMode.LIGHT,
+    val sectionAutoDeleteDays: Map<String, Int> = emptyMap(),
+    val markOtpReadOnCopy: Boolean = true,
+    val autoClearOtpClipboard: Boolean = false,
+    val autoMarkMutedRead: Boolean = false,
+    val quickReplyTemplates: List<String> = AppSettings.DEFAULT_QUICK_REPLY_TEMPLATES
+)
+
+@Serializable
 data class EncryptedBackupPayload(
     val formatVersion: Int = 1,
     val createdAtMillis: Long,
@@ -89,7 +113,8 @@ data class EncryptedBackupPayload(
     val starredMessageFingerprints: List<StarredBackupFingerprint> = emptyList(),
     val scheduledMessages: List<ScheduledBackupRecord> = emptyList(),
     val senderNicknames: List<SenderNicknameBackupRecord> = emptyList(),
-    val mutedThreads: List<MutedThreadBackupRecord> = emptyList()
+    val mutedThreads: List<MutedThreadBackupRecord> = emptyList(),
+    val settingsSnapshot: BackupSettingsSnapshot? = null
 )
 
 /**
@@ -170,15 +195,27 @@ object BackupCryptoEngine {
         val iv = encryptedArchive.copyOfRange(ivStart, payloadStart)
         val cipherTextWithTag = encryptedArchive.copyOfRange(payloadStart, encryptedArchive.size)
 
-        val secretKey = deriveAesKey(passphrase, salt)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
-        cipher.updateAAD(MAGIC_HEADER)
+        fun tryDecrypt(candidatePassphrase: String): ByteArray {
+            val secretKey = deriveAesKey(candidatePassphrase, salt)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.updateAAD(MAGIC_HEADER)
+            return cipher.doFinal(cipherTextWithTag)
+        }
 
         val compressedBytes = try {
-            cipher.doFinal(cipherTextWithTag)
+            tryDecrypt(passphrase)
         } catch (e: Exception) {
-            throw SecurityException("Incorrect backup password or corrupted archive (AES-GCM verification failed).", e)
+            val trimmedPassphrase = passphrase.trim()
+            if (trimmedPassphrase != passphrase && trimmedPassphrase.isNotEmpty()) {
+                try {
+                    tryDecrypt(trimmedPassphrase)
+                } catch (retryErr: Exception) {
+                    throw SecurityException("Incorrect backup password or corrupted archive (AES-GCM verification failed).", retryErr)
+                }
+            } else {
+                throw SecurityException("Incorrect backup password or corrupted archive (AES-GCM verification failed).", e)
+            }
         }
 
         val decompressedBytes = ByteArrayOutputStream().use { baos ->

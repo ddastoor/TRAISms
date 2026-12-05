@@ -138,6 +138,7 @@ object PhoneAndSenderNormalizer {
         var cleaned = rawAddress.trim()
         if (cleaned.isEmpty()) return ""
         cleaned = schemePrefixRegex.replace(cleaned, "").trim()
+        cleaned = cleaned.trimStart('/').trim()
         cleaned = mmsTypeSuffixRegex.replace(cleaned, "").trim()
         cleaned = cleaned.substringBefore('?').trim()
         cleaned = cleaned.substringBefore(';').trim()
@@ -150,6 +151,44 @@ object PhoneAndSenderNormalizer {
         }
         cleaned = repairGsm7AlphanumericAddress(cleaned)
         return iddDoubleZeroRegex.replace(cleaned, "+$1")
+    }
+
+    /**
+     * Parses RFC 5724 / Android `sms:` / `smsto:` / `mms:` / `mmsto:` URIs safely,
+     * preserving percent-encoded parameters (`?body=A%26B`), stripping leading hierarchical `//`,
+     * and normalizing semicolon/comma multi-recipient lists.
+     */
+    fun parseMessagingUri(uri: android.net.Uri?): Pair<String, String?> {
+        if (uri == null) return "" to null
+        val rawSsp = uri.encodedSchemeSpecificPart
+            ?: uri.schemeSpecificPart
+            ?: return "" to null
+        val rawAddressPart = rawSsp.substringBefore('?')
+        val rawQuery = rawSsp.substringAfter('?', "")
+        val decodedAddress = android.net.Uri.decode(rawAddressPart)
+            .trim()
+            .trimStart('/')
+            .trim()
+        val cleanRecipient = decodedAddress
+            .split(';', ',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(", ")
+
+        var queryBody: String? = null
+        if (rawQuery.isNotEmpty()) {
+            for (param in rawQuery.split('&')) {
+                val eqIdx = param.indexOf('=')
+                if (eqIdx <= 0) continue
+                val key = android.net.Uri.decode(param.substring(0, eqIdx)).trim().lowercase(Locale.ROOT)
+                if (key == "body" || key == "sms_body") {
+                    val rawVal = param.substring(eqIdx + 1)
+                    queryBody = android.net.Uri.decode(rawVal.replace("+", "%20"))
+                    break
+                }
+            }
+        }
+        return cleanRecipient to queryBody
     }
 
     /**

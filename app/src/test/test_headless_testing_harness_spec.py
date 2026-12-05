@@ -72,8 +72,8 @@ class HeadlessTestingHarnessSpecTest(unittest.TestCase):
 
         screenshots_dir = REPO_ROOT / "app/src/test/screenshots"
         pngs = sorted(p.name for p in screenshots_dir.glob("*.png"))
-        self.assertGreaterEqual(len(pngs), 12, f"Expected >= 12 Roborazzi golden PNGs, found: {pngs}")
-        for idx in range(1, 13):
+        self.assertGreaterEqual(len(pngs), 14, f"Expected >= 14 Roborazzi golden PNGs, found: {pngs}")
+        for idx in range(1, 15):
             prefix = f"{idx:02d}_"
             matching = [screenshots_dir / name for name in pngs if name.startswith(prefix)]
             self.assertTrue(matching, f"Missing golden screenshot starting with {prefix}")

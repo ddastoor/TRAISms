@@ -288,7 +288,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         assertTrue(directRes.isSuccess)
         assertEquals(1, directCtx.startedIntents.size)
         val directIntent = directCtx.startedIntents.first()
-        assertEquals(Intent.ACTION_SEND, directIntent.action)
+        assertEquals(Intent.ACTION_VIEW, directIntent.action)
         assertEquals("text/csv", directIntent.type)
         assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_SHEETS, directIntent.`package`)
         assertTrue((directIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
@@ -385,12 +385,11 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
             }
             waitForCondition { shadowApp.peekNextStartedActivity() != null }
             val sheetsIntent = shadowApp.nextStartedActivity
-            assertEquals(Intent.ACTION_SEND, sheetsIntent.action)
+            assertEquals(Intent.ACTION_VIEW, sheetsIntent.action)
             assertEquals("text/csv", sheetsIntent.type)
             assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_SHEETS, sheetsIntent.`package`)
             assertTrue((sheetsIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
-            @Suppress("DEPRECATION")
-            val streamUri = sheetsIntent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            val streamUri = sheetsIntent.data
             assertNotNull(streamUri)
             assertEquals("${context.packageName}.mmsfileprovider", streamUri!!.authority)
 
@@ -583,9 +582,10 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
             }
             waitForCondition { shadowApp.peekNextStartedActivity() != null }
             val docsIntent = shadowApp.nextStartedActivity
-            assertEquals(Intent.ACTION_SEND, docsIntent.action)
+            assertEquals(Intent.ACTION_VIEW, docsIntent.action)
             assertEquals("text/html", docsIntent.type)
             assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_DOCS, docsIntent.`package`)
+            assertNotNull(docsIntent.data)
             assertTrue((docsIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
 
             // StarredVaultScreen: Open in Docs
@@ -691,6 +691,8 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
 
         val docsCtx = CapturingContextWrapper(context) { false }
         assertTrue(AppIntegrationHelper.launchSendToDestination(docsCtx, SendToDestination.GOOGLE_DOCS, "BESCOM Bill", "Pay Rs. 1,890"))
+        assertEquals(Intent.ACTION_VIEW, docsCtx.startedIntents.last().action)
+        assertEquals("text/html", docsCtx.startedIntents.last().type)
         assertEquals(AppIntegrationHelper.PACKAGE_GOOGLE_DOCS, docsCtx.startedIntents.last().`package`)
 
         val missingFallbackCtx = CapturingContextWrapper(context) { pkg -> pkg == AppIntegrationHelper.PACKAGE_GOOGLE_KEEP }

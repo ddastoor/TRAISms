@@ -66,6 +66,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -146,7 +147,12 @@ fun ComposeSmsScreen(
     var messageBody by rememberSaveable(initialBody) { mutableStateOf(initialBody) }
     var mmsSubject by rememberSaveable { mutableStateOf("") }
     var showSubjectInput by rememberSaveable { mutableStateOf(false) }
-    val groupRecipients = remember { mutableStateListOf<String>() }
+    val groupRecipients = rememberSaveable(
+        saver = listSaver(
+            save = { it.toList() },
+            restore = { restored -> mutableStateListOf<String>().apply { addAll(restored) } }
+        )
+    ) { mutableStateListOf<String>() }
     val attachmentsInitKey = remember(initialAttachments) {
         initialAttachments.joinToString("|") { "${it.uri}|${it.fileName}|${it.localFilePath}" }
     }
@@ -556,42 +562,49 @@ fun ComposeSmsScreen(
             }
 
             if (isFromShareTarget && recentConversations.isNotEmpty()) {
-                Text(
-                    text = "Recent Conversations",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp)
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("compose_recent_conversations_row")
-                ) {
-                    items(
-                        items = recentConversations.take(12),
-                        key = { it.threadKey }
-                    ) { thread ->
-                        val displayTitle = thread.customNickname?.trim()?.takeIf { it.isNotEmpty() }
-                            ?: thread.contactName?.trim()?.takeIf { it.isNotEmpty() }
-                            ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
-                        FilterChip(
-                            selected = PhoneAndSenderNormalizer.normalizeThreadKey(recipient) == thread.threadKey,
-                            onClick = {
-                                recipient = thread.rawAddress
-                                runCatching { bodyFocusRequester.requestFocus() }
-                            },
-                            label = {
-                                Text(
-                                    text = displayTitle,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            modifier = Modifier.testTag("compose_recent_thread_${thread.threadKey}")
-                        )
+                val replyableRecentConversations = remember(recentConversations) {
+                    recentConversations.filterNot { thread ->
+                        PhoneAndSenderNormalizer.isRbmAgentAddress(thread.rawAddress)
+                    }
+                }
+                if (replyableRecentConversations.isNotEmpty()) {
+                    Text(
+                        text = "Recent Conversations",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp)
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("compose_recent_conversations_row")
+                    ) {
+                        items(
+                            items = replyableRecentConversations.take(12),
+                            key = { it.threadKey }
+                        ) { thread ->
+                            val displayTitle = thread.customNickname?.trim()?.takeIf { it.isNotEmpty() }
+                                ?: thread.contactName?.trim()?.takeIf { it.isNotEmpty() }
+                                ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
+                            FilterChip(
+                                selected = PhoneAndSenderNormalizer.normalizeThreadKey(recipient) == thread.threadKey,
+                                onClick = {
+                                    recipient = thread.rawAddress
+                                    runCatching { bodyFocusRequester.requestFocus() }
+                                },
+                                label = {
+                                    Text(
+                                        text = displayTitle,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier.testTag("compose_recent_thread_${thread.threadKey}")
+                            )
+                        }
                     }
                 }
             }

@@ -107,6 +107,7 @@ import com.example.data.sms.IncomingShareHandler
 import com.example.data.sms.SharedAttachmentDraft
 import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.TraiDndReporter
 import com.example.ui.AssignCategoryRequest
@@ -487,17 +488,18 @@ class MainActivity : ComponentActivity() {
         val isMessagingIntent = intent.action == Intent.ACTION_SENDTO ||
             ((intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) && isMessagingScheme)
         if (isMessagingIntent) {
-            val recipient = intent.data?.schemeSpecificPart
-                ?.substringBefore('?')
-                ?.trim()
-                .orEmpty()
+            val (uriRecipient, uriBody) = PhoneAndSenderNormalizer.parseMessagingUri(intent.data)
+            val recipient = uriRecipient
+                .ifEmpty { intent.getStringExtra(Intent.EXTRA_PHONE_NUMBER)?.trim().orEmpty() }
             val body = intent.getStringExtra("sms_body")
                 ?: intent.getStringExtra(Intent.EXTRA_TEXT)
+                ?: uriBody
                 ?: ""
             intent.action = null
             intent.data = null
             intent.removeExtra("sms_body")
             intent.removeExtra(Intent.EXTRA_TEXT)
+            intent.removeExtra(Intent.EXTRA_PHONE_NUMBER)
             return PendingExternalAction(
                 composeRecipient = recipient,
                 composeBody = body

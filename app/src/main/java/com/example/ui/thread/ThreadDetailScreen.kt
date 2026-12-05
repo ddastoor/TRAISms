@@ -92,6 +92,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -303,11 +304,14 @@ fun ThreadDetailScreen(
     var replyText by rememberSaveable { mutableStateOf("") }
     var mmsSubject by rememberSaveable { mutableStateOf("") }
     var showSubjectInput by rememberSaveable { mutableStateOf(false) }
-    var replyTarget by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    var replyTargetId by rememberSaveable(threadKey) { mutableStateOf<Long?>(null) }
+    val replyTarget = remember(messages, replyTargetId) {
+        replyTargetId?.let { targetId -> messages.firstOrNull { it.id == targetId } }
+    }
     var activeEmojiBarMessageId by remember { mutableStateOf<Long?>(null) }
 
     val activateReplyTarget: (SmsMessageEntity) -> Unit = { targetMsg ->
-        replyTarget = targetMsg
+        replyTargetId = targetMsg.id
         scope.launch {
             runCatching { replyInputFocusRequester.requestFocus() }
             keyboardController?.show()
@@ -315,7 +319,7 @@ fun ThreadDetailScreen(
     }
 
     val dismissReplyTarget: () -> Unit = {
-        replyTarget = null
+        replyTargetId = null
         if (replyText.isEmpty()) {
             keyboardController?.hide()
         }
@@ -330,14 +334,13 @@ fun ThreadDetailScreen(
     }
 
     LaunchedEffect(threadKey) {
-        replyTarget = null
         activeEmojiBarMessageId = null
     }
 
     LaunchedEffect(messages) {
-        val currentTargetId = replyTarget?.id
+        val currentTargetId = replyTargetId
         if (currentTargetId != null && messages.none { it.id == currentTargetId }) {
-            replyTarget = null
+            replyTargetId = null
         }
     }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
@@ -517,6 +520,32 @@ fun ThreadDetailScreen(
             PhoneAndSenderNormalizer.classifySenderType(rawAddress) != SenderAddressType.ALPHANUMERIC_HEADER
     }
 
+    val scamAssessmentsByMessageId = remember(messages) {
+        messages.associate { msg ->
+            msg.id to if (msg.isIncoming) {
+                ScamShieldDetector.assess(
+                    rawAddress = msg.rawAddress,
+                    body = msg.body,
+                    isSavedContact = msg.contactName != null,
+                    category = msg.category
+                )
+            } else {
+                ScamShieldDetector.assess(
+                    rawAddress = msg.rawAddress,
+                    body = "",
+                    isSavedContact = true,
+                    category = msg.category
+                )
+            }
+        }
+    }
+    val flaggedAssessments = remember(scamAssessmentsByMessageId) {
+        scamAssessmentsByMessageId.values.filter { it.isSuspicious }
+    }
+    val headerItemCount = (if (flaggedAssessments.isNotEmpty()) 1 else 0) +
+        pendingScheduledMessages.size +
+        (if (isRcsBusinessThread) 1 else 0)
+
     var hadNonEmptyMessages by remember(threadKey) { mutableStateOf(false) }
     var didInvokeBack by remember(threadKey) { mutableStateOf(false) }
 
@@ -526,10 +555,17 @@ fun ThreadDetailScreen(
         }
         if (messages.isNotEmpty()) {
             hadNonEmptyMessages = true
-            listState.animateScrollToItem(messages.lastIndex)
+        } else if (pendingScheduledMessages.isNotEmpty()) {
+            // Keep conversation open while pending scheduled messages exist
         } else if (hadNonEmptyMessages && !didInvokeBack) {
             didInvokeBack = true
             onBack()
+        }
+    }
+
+    LaunchedEffect(threadKey, messages.size, messages.lastOrNull()?.id) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(headerItemCount + messages.lastIndex)
         }
     }
 
@@ -956,7 +992,12 @@ fun ThreadDetailScreen(
                             ) {
                                 itemsIndexed(quickReplyTemplates) { index, template ->
                                     Surface(
-                                        onClick = { replyText = template },
+                                        onClick = {
+                                            replyText = template
+                                            scope.launch {
+                                                runCatching { replyInputFocusRequester.requestFocus() }
+                                            }
+                                        },
                                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                         shape = RoundedCornerShape(16.dp),
@@ -981,7 +1022,10 @@ fun ThreadDetailScreen(
                                                     if (outgoing.isNotEmpty()) {
                                                         val targetRecipients = if (groupRecipients.size > 1) groupRecipients else listOf(rawAddress)
                                                         val quoteId = replyTarget?.id
-                                                        replyTarget = null
+                                                        replyTargetId = null
+                                                        if (replyText.isEmpty()) {
+                                                            keyboardController?.hide()
+                                                        }
                                                         val onQuickSendComplete: (Result<String>) -> Unit = { res ->
                                                             if (res.isFailure) {
                                                                 scope.launch {
@@ -1107,8 +1151,9 @@ fun ThreadDetailScreen(
                                     replyText = ""
                                     mmsSubject = ""
                                     showSubjectInput = false
-                                    replyTarget = null
+                                    replyTargetId = null
                                     pendingAttachments.clear()
+                                    keyboardController?.hide()
 
                                     val onSendComplete: (Result<String>) -> Unit = { res ->
                                         if (res.isFailure) {
@@ -1187,28 +1232,6 @@ fun ThreadDetailScreen(
                 .background(MaterialTheme.colorScheme.background)
         ) {
             val bubbleMaxWidth = (maxWidth * 0.85f).coerceIn(240.dp, 420.dp)
-            val scamAssessmentsByMessageId = remember(messages) {
-                messages.associate { msg ->
-                    msg.id to if (msg.isIncoming) {
-                        ScamShieldDetector.assess(
-                            rawAddress = msg.rawAddress,
-                            body = msg.body,
-                            isSavedContact = msg.contactName != null,
-                            category = msg.category
-                        )
-                    } else {
-                        ScamShieldDetector.assess(
-                            rawAddress = msg.rawAddress,
-                            body = "",
-                            isSavedContact = true,
-                            category = msg.category
-                        )
-                    }
-                }
-            }
-            val flaggedAssessments = remember(scamAssessmentsByMessageId) {
-                scamAssessmentsByMessageId.values.filter { it.isSuspicious }
-            }
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
@@ -1332,6 +1355,14 @@ fun ThreadDetailScreen(
                 val reactions = remember(msg.reactionsJson) {
                     RcsInteropCodec.decodeReactions(msg.reactionsJson)
                 }
+                val actionableMsg = remember(msg, rbmPayload) {
+                    val rbmSummary = rbmPayload?.summaryText?.takeIf { it.isNotBlank() }
+                    if (msg.body.isBlank() && rbmSummary != null) {
+                        msg.copy(body = rbmSummary)
+                    } else {
+                        msg
+                    }
+                }
                 val bubbleShape = RoundedCornerShape(
                     topStart = 20.dp,
                     topEnd = 20.dp,
@@ -1374,7 +1405,7 @@ fun ThreadDetailScreen(
                                 onClick = {},
                                 onLongClick = {
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    actionMenuMessage = msg
+                                    actionMenuMessage = actionableMsg
                                 }
                             )
                             .testTag("thread_message_bubble_${msg.id}")
@@ -1399,7 +1430,7 @@ fun ThreadDetailScreen(
                                 onClick = {
                                     val targetIdx = messages.indexOfFirst { it.id == msg.replyToMessageId }
                                     if (targetIdx >= 0) {
-                                        scope.launch { listState.animateScrollToItem(targetIdx) }
+                                        scope.launch { listState.animateScrollToItem(headerItemCount + targetIdx) }
                                     }
                                 }
                             )
@@ -1551,7 +1582,7 @@ fun ThreadDetailScreen(
                                             },
                                             onLongClick = {
                                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                actionMenuMessage = msg
+                                                actionMenuMessage = actionableMsg
                                             }
                                         )
                                         .testTag("bubble_copy_otp_${msg.id}")
@@ -1696,6 +1727,7 @@ fun ThreadDetailScreen(
                         )
                     }
 
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 28.dp) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1708,14 +1740,17 @@ fun ThreadDetailScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                         if (!isIncoming && msg.deliveryStatus != "NONE") {
-                            DeliveryStatusIndicator(
-                                messageId = msg.id,
-                                deliveryStatus = msg.deliveryStatus,
-                                onRetry = { onRetryMessage(msg.id) }
-                            )
+                            Box(modifier = Modifier.align(Alignment.CenterVertically)) {
+                                DeliveryStatusIndicator(
+                                    messageId = msg.id,
+                                    deliveryStatus = msg.deliveryStatus,
+                                    onRetry = { onRetryMessage(msg.id) }
+                                )
+                            }
                         }
                         if (!msg.isRead && isIncoming) {
                             Surface(
@@ -1723,7 +1758,9 @@ fun ThreadDetailScreen(
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.testTag("mark_message_read_${msg.id}")
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("mark_message_read_${msg.id}")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1757,6 +1794,7 @@ fun ThreadDetailScreen(
                                     }
                                 },
                                 modifier = Modifier
+                                    .align(Alignment.CenterVertically)
                                     .size(28.dp)
                                     .testTag("reply_msg_button_${msg.id}")
                             ) {
@@ -1779,6 +1817,7 @@ fun ThreadDetailScreen(
                                         if (activeEmojiBarMessageId == msg.id) null else msg.id
                                 },
                                 modifier = Modifier
+                                    .align(Alignment.CenterVertically)
                                     .size(28.dp)
                                     .testTag("react_msg_button_${msg.id}")
                             ) {
@@ -1794,6 +1833,7 @@ fun ThreadDetailScreen(
                         IconButton(
                             onClick = { onToggleStarMessage(msg.id) },
                             modifier = Modifier
+                                .align(Alignment.CenterVertically)
                                 .size(28.dp)
                                 .testTag("star_message_button_${msg.id}")
                         ) {
@@ -1810,7 +1850,9 @@ fun ThreadDetailScreen(
                                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
                                 contentColor = MaterialTheme.colorScheme.error,
                                 shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.testTag("report_dnd_1909_${msg.id}")
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("report_dnd_1909_${msg.id}")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1863,7 +1905,9 @@ fun ThreadDetailScreen(
                                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.testTag("copy_ledger_row_${msg.id}")
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("copy_ledger_row_${msg.id}")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1886,13 +1930,15 @@ fun ThreadDetailScreen(
                                 }
                             }
                         }
-                        if (msg.body.isNotBlank() || !msg.mmsSubject.isNullOrBlank()) {
+                        if (actionableMsg.body.isNotBlank() || !actionableMsg.mmsSubject.isNullOrBlank()) {
                             Surface(
-                                onClick = { sendToCandidate = msg },
+                                onClick = { sendToCandidate = actionableMsg },
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.testTag("send_to_action_${msg.id}")
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("send_to_action_${msg.id}")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1918,6 +1964,7 @@ fun ThreadDetailScreen(
                         IconButton(
                             onClick = { deleteCandidate = msg },
                             modifier = Modifier
+                                .align(Alignment.CenterVertically)
                                 .size(28.dp)
                                 .testTag("delete_single_msg_${msg.id}")
                         ) {
@@ -1928,6 +1975,7 @@ fun ThreadDetailScreen(
                                 modifier = Modifier.size(15.dp)
                             )
                         }
+                    }
                     }
                 }
             }
@@ -2077,7 +2125,7 @@ fun ThreadDetailScreen(
                         val idToDelete = candidate.id
                         deleteCandidate = null
                         onDeleteSingleMessage(idToDelete)
-                        if (messages.size <= 1 && !didInvokeBack) {
+                        if (messages.size <= 1 && pendingScheduledMessages.isEmpty() && !didInvokeBack) {
                             didInvokeBack = true
                             onBack()
                         }
@@ -2211,7 +2259,8 @@ fun ThreadDetailScreen(
                         replyText = ""
                         mmsSubject = ""
                         showSubjectInput = false
-                        replyTarget = null
+                        replyTargetId = null
+                        keyboardController?.hide()
                         scope.launch { snackbarHostState.showSnackbar("Message scheduled offline") }
                     } else {
                         scope.launch {

@@ -95,7 +95,15 @@ class WorkScheduler(context: Context) {
         scheduleScheduledSms(appContext, triggerAtMillis)
     }
 
+    fun cancelScheduledSms() {
+        cancelScheduledSms(appContext)
+    }
+
     companion object {
+        fun cancelScheduledSms(context: Context) {
+            val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            workManager.cancelUniqueWork(ScheduledSmsWorker.UNIQUE_WORK_NAME)
+        }
         fun syncAutoDeleteWork(context: Context, settings: AppSettings) {
             val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
             val anyEnabled = SmsCategory.entries.any { settings.autoDeleteDaysFor(it) > 0 }

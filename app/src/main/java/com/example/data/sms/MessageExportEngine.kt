@@ -482,6 +482,7 @@ object MessageExportEngine {
             clipData = ClipData.newUri(context.contentResolver, title, shareUri)
         }
         val chooser = Intent.createChooser(sendIntent, "Share $title").apply {
+            clipData = sendIntent.clipData
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (context !is Activity) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -677,13 +678,18 @@ object MessageExportEngine {
         title: String,
         targetPackage: String? = AppIntegrationHelper.PACKAGE_GOOGLE_SHEETS
     ): Intent {
-        return AppIntegrationHelper.buildTargetedFileSendIntent(
-            context = context,
-            shareUri = shareUri,
-            mimeType = ExportFormat.CSV.mimeType,
-            title = title,
-            targetPackage = targetPackage
-        )
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(shareUri, ExportFormat.CSV.mimeType)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newUri(context.contentResolver, title, shareUri)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
     }
 
     fun launchOpenInGoogleSheets(
@@ -700,6 +706,7 @@ object MessageExportEngine {
         } catch (_: ActivityNotFoundException) {
             val fallback = buildOpenInGoogleSheetsIntent(context, uri, title, null)
             val chooser = Intent.createChooser(fallback, "Open in Google Sheets").apply {
+                clipData = fallback.clipData
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -788,19 +795,54 @@ object MessageExportEngine {
         return sb.toString()
     }
 
+    fun stageSingleNoteHtmlForDocs(
+        context: Context,
+        title: String,
+        bodyText: String
+    ): Result<Uri> = runCatching {
+        val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val staleCutoff = System.currentTimeMillis() - STALE_EXPORT_TTL_MILLIS
+        exportDir.listFiles()?.forEach { old ->
+            if (old.isFile && old.lastModified() < staleCutoff) {
+                runCatching { old.delete() }
+            }
+        }
+        val targetFile = File(exportDir, buildSuggestedFileName("traisms_note", ExportFormat.HTML))
+        val escapedTitle = escapeHtml(title)
+        val escapedBody = escapeHtml(bodyText).replace("\r\n", "\n").replace("\n", "<br/>")
+        val html = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\" />\n" +
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n" +
+            "<title>$escapedTitle</title>\n</head>\n<body>\n" +
+            "<h1>$escapedTitle</h1>\n<p>$escapedBody</p>\n</body>\n</html>\n"
+        FileOutputStream(targetFile).use { stream ->
+            stream.write(html.toByteArray(Charsets.UTF_8))
+            stream.flush()
+        }
+        FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.mmsfileprovider",
+            targetFile
+        )
+    }
+
     fun buildOpenInGoogleDocsIntent(
         context: Context,
         shareUri: Uri,
         title: String,
         targetPackage: String? = AppIntegrationHelper.PACKAGE_GOOGLE_DOCS
     ): Intent {
-        return AppIntegrationHelper.buildTargetedFileSendIntent(
-            context = context,
-            shareUri = shareUri,
-            mimeType = ExportFormat.HTML.mimeType,
-            title = title,
-            targetPackage = targetPackage
-        )
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(shareUri, ExportFormat.HTML.mimeType)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newUri(context.contentResolver, title, shareUri)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
     }
 
     fun launchOpenInGoogleDocs(
@@ -817,6 +859,7 @@ object MessageExportEngine {
         } catch (_: ActivityNotFoundException) {
             val fallback = buildOpenInGoogleDocsIntent(context, uri, title, null)
             val chooser = Intent.createChooser(fallback, "Open in Google Docs").apply {
+                clipData = fallback.clipData
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -938,6 +981,7 @@ object MessageExportEngine {
         } catch (_: ActivityNotFoundException) {
             val fallback = AppIntegrationHelper.buildOpenIcsCalendarIntent(context, uri, null)
             val chooser = Intent.createChooser(fallback, "Open in Google Calendar").apply {
+                clipData = fallback.clipData
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }

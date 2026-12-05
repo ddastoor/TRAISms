@@ -84,6 +84,7 @@ object AppIntegrationHelper {
             val launchTarget = if (useChooserOnFallback) {
                 Intent.createChooser(fallbackIntent, chooserTitle).apply {
                     if ((targetedIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
+                        clipData = fallbackIntent.clipData
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     applyNewTaskIfNeeded(context, this)
@@ -200,6 +201,27 @@ object AppIntegrationHelper {
         subjectTitle: String,
         bodyText: String
     ): Boolean {
+        if (destination == SendToDestination.GOOGLE_DOCS) {
+            val stagedHtmlUri = MessageExportEngine.stageSingleNoteHtmlForDocs(
+                context = context,
+                title = subjectTitle,
+                bodyText = bodyText
+            ).getOrNull()
+            if (stagedHtmlUri != null) {
+                val docsViewIntent = MessageExportEngine.buildOpenInGoogleDocsIntent(
+                    context = context,
+                    shareUri = stagedHtmlUri,
+                    title = subjectTitle,
+                    targetPackage = PACKAGE_GOOGLE_DOCS
+                )
+                return launchWithChooserFallback(
+                    context = context,
+                    targetedIntent = docsViewIntent,
+                    chooserTitle = "Send to ${destination.label}",
+                    useChooserOnFallback = true
+                )
+            }
+        }
         val pkg = destination.targetPackage
         if (!pkg.isNullOrBlank()) {
             val targeted = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, pkg)

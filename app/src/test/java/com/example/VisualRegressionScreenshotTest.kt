@@ -37,7 +37,9 @@ import com.example.data.sms.SystemSmsHelper
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.SendMessageToDialog
 import com.example.ui.messages.MessagesScreen
+import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.settings.SettingsScreen
+import com.example.ui.starred.StarredVaultScreen
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
@@ -653,6 +655,76 @@ class VisualRegressionScreenshotTest {
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertExists()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("12_thread_reply_banner_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `13 onboarding restricted amoled tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.AMOLED_BLACK) {
+                OnboardingScreen(
+                    systemSmsHelper = systemSmsHelper,
+                    isDefaultSmsApp = false,
+                    showEmulatorDemoSeed = true,
+                    onRoleOrPermissionsUpdated = {},
+                    onSeedDemoInbox = {},
+                    onSkipToInbox = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("onboarding_show_restricted_guide_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("restricted_settings_guidance_card").assertExists()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("13_onboarding_restricted_amoled_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `14 starred vault dark compact`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                StarredVaultScreen(
+                    starredMessages = listOf(
+                        SmsMessageEntity(
+                            id = 601L,
+                            threadKey = "VM_HDFCBK_T",
+                            rawAddress = "VM_HDFCBK_T",
+                            body = "Acct XX4812 debited INR 2,450.00 at BLINKIT. Ref UTR99887766",
+                            bodySha256 = "star_1",
+                            timestampMillis = fixedNowMillis - 120_000L,
+                            isIncoming = true,
+                            isRead = true,
+                            category = SmsCategory.TRANSACTIONAL
+                        ),
+                        SmsMessageEntity(
+                            id = 602L,
+                            threadKey = "JD_ZOMATO_P",
+                            rawAddress = "JD_ZOMATO_P",
+                            body = "482910 is your Zomato login OTP. Valid for 10 mins.",
+                            bodySha256 = "star_2",
+                            timestampMillis = fixedNowMillis - 60_000L,
+                            isIncoming = true,
+                            isRead = true,
+                            category = SmsCategory.OTP,
+                            extractedOtp = "482910"
+                        )
+                    ),
+                    nicknamesBySender = mapOf("VM_HDFCBK_T" to "HDFC Salary A/c"),
+                    onBack = {},
+                    onOpenThread = {},
+                    onUnstarMessage = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("14_starred_vault_dark_compact.png"),
             roborazziOptions = roborazziOptions
         )
     }

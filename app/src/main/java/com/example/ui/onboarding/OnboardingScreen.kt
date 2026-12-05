@@ -285,7 +285,7 @@ fun OnboardingScreen(
                         Text(
                             text = "TRAISms is active as Default SMS Handler",
                             style = MaterialTheme.typography.titleSmall,
-                            color = EmeraldTertiary
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
                         )
                     }
                 }
@@ -445,7 +445,7 @@ fun RestrictedSettingsGuidanceCard(
                     text = stringResource(R.string.restricted_settings_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = CategoryOtpFg
+                    color = otpFg
                 )
             }
 
@@ -460,9 +460,9 @@ fun RestrictedSettingsGuidanceCard(
                     Row(verticalAlignment = Alignment.Top) {
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
-                            contentColor = CategoryOtpFg,
+                            contentColor = otpFg,
                             shape = CircleShape,
-                            border = BorderStroke(1.dp, CategoryOtpFg.copy(alpha = 0.4f)),
+                            border = BorderStroke(1.dp, otpFg.copy(alpha = 0.4f)),
                             modifier = Modifier.size(22.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -536,7 +536,7 @@ fun RestrictedSettingsGuidanceCard(
                         fallbackIntent = systemSmsHelper.buildAppInfoSettingsIntent()
                     )
                 },
-                border = BorderStroke(1.dp, CategoryOtpFg.copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, otpFg.copy(alpha = 0.6f)),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ),

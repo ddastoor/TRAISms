@@ -112,13 +112,23 @@ class ContactLookupCache(private val context: Context) {
         }
         val matchKey = PhoneAndSenderNormalizer.contactMatchKey(rawAddress) ?: return null
 
-        val skipFallback = synchronized(lock) {
-            if (phoneToNameMap.isNotEmpty()) {
-                phoneToNameMap[matchKey]?.let { return it }
+        val wasLoaded = hasLoadedOnce
+        if (wasLoaded) {
+            val isStale = synchronized(lock) {
+                hasLoadedOnce && (System.currentTimeMillis() - cacheLoadedAtMillis) >= 60_000L
             }
-            hasLoadedOnce && phoneToNameMap.isEmpty() && (System.currentTimeMillis() - cacheLoadedAtMillis) < 60_000L
+            if (isStale) {
+                warmCache(forceRefresh = true)
+            }
+            val (cacheValid, cachedName) = synchronized(lock) {
+                if (hasLoadedOnce && (System.currentTimeMillis() - cacheLoadedAtMillis) < 60_000L) {
+                    true to phoneToNameMap[matchKey]
+                } else {
+                    false to null
+                }
+            }
+            if (cacheValid) return cachedName
         }
-        if (skipFallback) return null
 
         val unwrappedAddress = PhoneAndSenderNormalizer.unwrapTransportAddress(rawAddress)
             .takeIf { it.isNotBlank() } ?: return null
