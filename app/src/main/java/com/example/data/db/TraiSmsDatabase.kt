@@ -21,9 +21,10 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         StarredMessageEntity::class,
         ScheduledSmsEntity::class,
         SenderNicknameEntity::class,
-        MutedThreadEntity::class
+        MutedThreadEntity::class,
+        SmsReminderEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(SmsTypeConverters::class)
@@ -36,6 +37,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
     abstract fun scheduledSmsDao(): ScheduledSmsDao
     abstract fun senderNicknameDao(): SenderNicknameDao
     abstract fun mutedThreadDao(): MutedThreadDao
+    abstract fun smsReminderDao(): SmsReminderDao
 
     /**
      * Defers Keystore passphrase derivation and native `libsqlcipher.so` loading until Room
@@ -195,6 +197,36 @@ abstract class TraiSmsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sms_reminders` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `messageId` INTEGER NOT NULL,
+                        `threadKey` TEXT NOT NULL,
+                        `senderDisplay` TEXT NOT NULL,
+                        `messageSnippet` TEXT NOT NULL,
+                        `noteText` TEXT NOT NULL,
+                        `remindAtMillis` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `createdAtMillis` INTEGER NOT NULL,
+                        `updatedAtMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_sms_reminders_messageId` ON `sms_reminders` (`messageId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_sms_reminders_threadKey` ON `sms_reminders` (`threadKey`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_sms_reminders_status_remindAtMillis` ON `sms_reminders` (`status`, `remindAtMillis`)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: TraiSmsDatabase? = null
 
@@ -209,7 +241,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
                     DB_NAME
                 )
                     .openHelperFactory(LazySqlCipherOpenHelperFactory(tinkKeyManager))
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { instance = it }
             }

@@ -148,6 +148,7 @@ import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
+import com.example.data.db.SmsReminderEntity
 import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.ExportFormat
@@ -160,6 +161,7 @@ import com.example.data.sms.RbmSuggestionAction
 import com.example.data.sms.RcsInteropCodec
 import com.example.data.sms.SendToDestination
 import com.example.data.sms.SimSlotInfo
+import com.example.data.sms.SmsReminderScheduler
 import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.suggestedSaveFileName
 import com.example.domain.classifier.PhoneAndSenderNormalizer
@@ -181,6 +183,8 @@ import com.example.ui.common.SendMessageToDialog
 import com.example.ui.common.SenderNicknameDialog
 import com.example.ui.common.SimSelectorPill
 import com.example.ui.common.SmartActionChipPill
+import com.example.ui.common.SmsReminderDialog
+import com.example.ui.common.ThreadActiveRemindersBanner
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.executeSmartActionChip
@@ -275,7 +279,15 @@ fun ThreadDetailScreen(
     mmsStatusMessage: String? = null,
     onConsumeMmsStatusMessage: () -> Unit = {},
     onDeleteConversation: ((String) -> Unit)? = null,
-    onNotifyTransientMessage: ((String) -> Unit)? = null
+    onNotifyTransientMessage: ((String) -> Unit)? = null,
+    threadReminders: List<SmsReminderEntity> = emptyList(),
+    focusMessageId: Long? = null,
+    onSetSmsReminder: (message: SmsMessageEntity, senderDisplay: String, noteText: String, remindAtMillis: Long, onComplete: (Result<SmsReminderEntity>) -> Unit) -> Unit = { _, _, _, _, cb ->
+        cb(Result.failure(UnsupportedOperationException("Reminders unavailable")))
+    },
+    onSnoozeSmsReminder: (Long, Int) -> Unit = { _, _ -> },
+    onCompleteSmsReminder: (Long) -> Unit = {},
+    onDeleteSmsReminder: (Long) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -348,6 +360,10 @@ fun ThreadDetailScreen(
     }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var sendToCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    var remindCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    val remindersByMessageId = remember(threadReminders) {
+        threadReminders.associateBy { it.messageId }
+    }
     var showMoveSheet by remember { mutableStateOf(false) }
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showContactVCardDialog by remember { mutableStateOf(false) }
@@ -545,11 +561,13 @@ fun ThreadDetailScreen(
         scamAssessmentsByMessageId.values.filter { it.isSuspicious }
     }
     val headerItemCount = (if (flaggedAssessments.isNotEmpty()) 1 else 0) +
+        (if (threadReminders.isNotEmpty()) 1 else 0) +
         pendingScheduledMessages.size +
         (if (isRcsBusinessThread) 1 else 0)
 
     var hadNonEmptyMessages by remember(threadKey) { mutableStateOf(false) }
     var didInvokeBack by remember(threadKey) { mutableStateOf(false) }
+    var didScrollToFocus by remember(threadKey, focusMessageId) { mutableStateOf(false) }
 
     LaunchedEffect(threadKey, messages.size, isLifecycleResumed) {
         if (isLifecycleResumed && keyguardManager?.isKeyguardLocked != true) {
@@ -565,8 +583,17 @@ fun ThreadDetailScreen(
         }
     }
 
-    LaunchedEffect(threadKey, messages.size, messages.lastOrNull()?.id) {
-        if (messages.isNotEmpty()) {
+    LaunchedEffect(threadKey, messages.size, messages.lastOrNull()?.id, focusMessageId) {
+        if (messages.isEmpty()) return@LaunchedEffect
+        if (focusMessageId != null && !didScrollToFocus) {
+            val targetIdx = messages.indexOfFirst { it.id == focusMessageId }
+            if (targetIdx >= 0) {
+                didScrollToFocus = true
+                listState.animateScrollToItem(headerItemCount + targetIdx)
+                return@LaunchedEffect
+            }
+        }
+        if (focusMessageId == null || !didScrollToFocus) {
             listState.animateScrollToItem(headerItemCount + messages.lastIndex)
         }
     }
@@ -1272,6 +1299,35 @@ fun ThreadDetailScreen(
             if (flaggedAssessments.isNotEmpty()) {
                 item(key = "scam_shield_banner") {
                     ScamShieldBanner(assessments = flaggedAssessments)
+                }
+            }
+            if (threadReminders.isNotEmpty()) {
+                item(key = "thread_active_reminders_banner") {
+                    ThreadActiveRemindersBanner(
+                        reminders = threadReminders,
+                        onJumpToMessage = { targetMsgId ->
+                            val idx = messages.indexOfFirst { it.id == targetMsgId }
+                            if (idx >= 0) {
+                                scope.launch {
+                                    listState.animateScrollToItem(headerItemCount + idx)
+                                }
+                            }
+                        },
+                        onSnooze15m = { remId ->
+                            onSnoozeSmsReminder(remId, 15)
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar("Snoozed for 15 minutes")
+                            }
+                        },
+                        onMarkDone = { remId ->
+                            onCompleteSmsReminder(remId)
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar("Reminder marked done")
+                            }
+                        }
+                    )
                 }
             }
             if (pendingScheduledMessages.isNotEmpty()) {
@@ -1990,6 +2046,53 @@ fun ThreadDetailScreen(
                                 }
                             }
                         }
+                        val activeMsgReminder = remindersByMessageId[msg.id]
+                        val isMsgReminderOverdue = activeMsgReminder != null &&
+                            activeMsgReminder.remindAtMillis <= System.currentTimeMillis()
+                        val remindPillBg = when {
+                            isMsgReminderOverdue -> MaterialTheme.colorScheme.errorContainer
+                            activeMsgReminder != null -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                        }
+                        val remindPillFg = when {
+                            isMsgReminderOverdue -> MaterialTheme.colorScheme.onErrorContainer
+                            activeMsgReminder != null -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val remindPillLabel = if (activeMsgReminder != null) {
+                            "Remind • ${SmsReminderScheduler.formatCompactPillTime(activeMsgReminder.remindAtMillis)}"
+                        } else {
+                            stringResource(R.string.remind_pill_label)
+                        }
+                        Surface(
+                            onClick = { remindCandidate = actionableMsg },
+                            color = remindPillBg,
+                            contentColor = remindPillFg,
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .testTag("remind_action_${msg.id}")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.NotificationsActive,
+                                    contentDescription = "Remind",
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = remindPillLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = {
                                 val idToDelete = msg.id
@@ -2467,6 +2570,61 @@ fun ThreadDetailScreen(
                         exportThreadLauncher.launch(
                             MessageExportEngine.buildSuggestedFileName("traisms_events_$displayHeaderTitle", ExportFormat.ICS)
                         )
+                    }
+                }
+            }
+        )
+    }
+
+    remindCandidate?.let { targetMsg ->
+        val existingReminder = remindersByMessageId[targetMsg.id]
+        val previewText = targetMsg.body.ifBlank { targetMsg.mmsSubject.orEmpty() }
+        SmsReminderDialog(
+            senderDisplay = displayHeaderTitle,
+            messagePreview = previewText,
+            existingReminder = existingReminder,
+            onDismiss = { remindCandidate = null },
+            onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
+                remindCandidate = null
+                onSetSmsReminder(targetMsg, displayHeaderTitle, noteText, remindAtMillis) { result ->
+                    if (result.isSuccess && alsoSetClockAlarm) {
+                        val alarmLabel = SmsReminderScheduler.buildReminderSummaryLabel(
+                            senderDisplay = displayHeaderTitle,
+                            messageSnippet = SmsReminderScheduler.buildMessageSnippet(targetMsg.body, targetMsg.mmsSubject),
+                            noteText = noteText
+                        )
+                        val launched = SmsReminderScheduler.launchSystemClockAlarm(
+                            context = context,
+                            triggerAtMillis = remindAtMillis,
+                            label = alarmLabel
+                        )
+                        if (!launched) {
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar("Reminder set; no Clock app available")
+                            }
+                            return@onSetSmsReminder
+                        }
+                    }
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            if (result.isSuccess) {
+                                "Reminder set for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}"
+                            } else {
+                                result.exceptionOrNull()?.message ?: "Could not save reminder"
+                            }
+                        )
+                    }
+                }
+            },
+            onRemove = existingReminder?.let { existing ->
+                {
+                    remindCandidate = null
+                    onDeleteSmsReminder(existing.id)
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar("Reminder removed")
                     }
                 }
             }

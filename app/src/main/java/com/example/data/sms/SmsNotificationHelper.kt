@@ -64,6 +64,14 @@ class SmsNotificationHelper(private val context: Context) {
                 description = "Low-priority silent notifications for marketing and TRAI -P messages"
                 setSound(null, null)
                 enableVibration(false)
+            },
+            NotificationChannel(
+                CHANNEL_REMINDERS,
+                "SMS Reminders",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "High-priority alerts for scheduled SMS follow-up reminders"
+                enableVibration(true)
             }
         )
         manager.createNotificationChannels(channels)
@@ -363,11 +371,161 @@ class SmsNotificationHelper(private val context: Context) {
         Companion.cancelMessageNotification(appContext, messageId, threadId)
     }
 
+    fun postSmsReminderNotification(
+        reminderId: Long,
+        messageId: Long,
+        threadKey: String,
+        senderDisplay: String,
+        messageSnippet: String,
+        noteText: String,
+        remindAtMillis: Long,
+        redactPreviewForAppLock: Boolean
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+
+        runCatching {
+            val notificationId = reminderNotificationId(reminderId)
+            val pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+            val openIntent = Intent(appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_OPEN_THREAD_KEY, threadKey)
+                putExtra(EXTRA_FOCUS_MESSAGE_ID, messageId)
+                putExtra(EXTRA_COMPLETE_REMINDER_ID, reminderId)
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            }
+            val openPendingIntent = PendingIntent.getActivity(
+                appContext,
+                reminderRequestCodeForSlot(reminderId, 0),
+                openIntent,
+                pendingIntentFlags
+            )
+
+            val snoozeIntent = Intent(appContext, SmsReminderReceiver::class.java).apply {
+                action = ACTION_REMINDER_SNOOZE
+                setPackage(appContext.packageName)
+                putExtra(EXTRA_REMINDER_ID, reminderId)
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            }
+            val snoozePendingIntent = PendingIntent.getBroadcast(
+                appContext,
+                reminderRequestCodeForSlot(reminderId, 1),
+                snoozeIntent,
+                pendingIntentFlags
+            )
+
+            val doneIntent = Intent(appContext, SmsReminderReceiver::class.java).apply {
+                action = ACTION_REMINDER_DONE
+                setPackage(appContext.packageName)
+                putExtra(EXTRA_REMINDER_ID, reminderId)
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            }
+            val donePendingIntent = PendingIntent.getBroadcast(
+                appContext,
+                reminderRequestCodeForSlot(reminderId, 2),
+                doneIntent,
+                pendingIntentFlags
+            )
+
+            val title = if (redactPreviewForAppLock) {
+                "SMS Reminder"
+            } else {
+                "Reminder: ${senderDisplay.ifBlank { threadKey }}"
+            }
+
+            val combinedBody = if (redactPreviewForAppLock) {
+                "Unlock TRAISms to view your scheduled SMS reminder"
+            } else {
+                buildString {
+                    val trimmedNote = noteText.trim()
+                    val trimmedSnippet = messageSnippet.trim()
+                    if (trimmedNote.isNotEmpty()) {
+                        append(trimmedNote)
+                        if (trimmedSnippet.isNotEmpty()) {
+                            append("\nSMS: ")
+                            append(trimmedSnippet)
+                        }
+                    } else if (trimmedSnippet.isNotEmpty()) {
+                        append(trimmedSnippet)
+                    } else {
+                        append("Tap to open conversation")
+                    }
+                }
+            }
+
+            val publicNotification = NotificationCompat.Builder(appContext, CHANNEL_REMINDERS)
+                .setSmallIcon(R.drawable.ic_stat_traisms)
+                .setContentTitle(appContext.getString(R.string.app_name))
+                .setContentText("SMS Reminder")
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setWhen(remindAtMillis)
+                .setShowWhen(true)
+                .build()
+
+            val builder = NotificationCompat.Builder(appContext, CHANNEL_REMINDERS)
+                .setSmallIcon(R.drawable.ic_stat_traisms)
+                .setContentTitle(title)
+                .setContentText(combinedBody)
+                .setStyle(
+                    NotificationCompat.BigTextStyle()
+                        .setBigContentTitle(title)
+                        .bigText(combinedBody)
+                )
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicNotification)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setAutoCancel(true)
+                .setOngoing(false)
+                .setWhen(remindAtMillis)
+                .setShowWhen(true)
+                .setContentIntent(openPendingIntent)
+                .addExtras(
+                    Bundle().apply {
+                        putString(EXTRA_THREAD_KEY, threadKey)
+                        putLong(EXTRA_MESSAGE_ID, messageId)
+                        putLong(EXTRA_REMINDER_ID, reminderId)
+                    }
+                )
+                .addAction(
+                    0,
+                    appContext.getString(R.string.notif_action_open_thread),
+                    openPendingIntent
+                )
+                .addAction(
+                    0,
+                    appContext.getString(R.string.notif_action_snooze_15m),
+                    snoozePendingIntent
+                )
+                .addAction(
+                    0,
+                    appContext.getString(R.string.notif_action_done),
+                    donePendingIntent
+                )
+
+            NotificationManagerCompat.from(appContext)
+                .notify(notificationId, builder.build())
+        }
+    }
+
     companion object {
         const val CHANNEL_PRIORITY = "traisms_channel_priority"
         const val CHANNEL_STANDARD = "traisms_channel_standard"
         const val CHANNEL_PROMO = "traisms_channel_promo"
+        const val CHANNEL_REMINDERS = "traisms_sms_reminders_v1"
         const val EXTRA_OPEN_THREAD_KEY = "extra_open_thread_key"
+        const val EXTRA_FOCUS_MESSAGE_ID = "extra_focus_message_id"
+        const val EXTRA_COMPLETE_REMINDER_ID = "extra_complete_reminder_id"
 
         const val ACTION_COPY_OTP = "com.traisms.app.action.NOTIF_COPY_OTP"
         const val ACTION_ARCHIVE = "com.traisms.app.action.NOTIF_ARCHIVE"
@@ -375,6 +533,10 @@ class SmsNotificationHelper(private val context: Context) {
         const val ACTION_ASSIGN_CATEGORY = "com.traisms.app.action.NOTIF_ASSIGN_CATEGORY"
         const val ACTION_INLINE_REPLY = "com.example.action.NOTIFICATION_INLINE_REPLY"
         const val KEY_TEXT_REPLY = "key_text_reply"
+
+        const val ACTION_REMINDER_TRIGGER = "com.traisms.app.action.SMS_REMINDER_TRIGGER"
+        const val ACTION_REMINDER_SNOOZE = "com.traisms.app.action.SMS_REMINDER_SNOOZE"
+        const val ACTION_REMINDER_DONE = "com.traisms.app.action.SMS_REMINDER_DONE"
 
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
         const val EXTRA_MESSAGE_ID = "extra_message_id"
@@ -384,8 +546,14 @@ class SmsNotificationHelper(private val context: Context) {
         const val EXTRA_CURRENT_CATEGORY = "extra_current_category"
         const val EXTRA_OTP_CODE = "extra_otp_code"
         const val EXTRA_SUBSCRIPTION_ID = "extra_subscription_id"
+        const val EXTRA_REMINDER_ID = "extra_reminder_id"
+        const val EXTRA_REMINDER_SNIPPET = "extra_reminder_snippet"
+        const val EXTRA_REMINDER_NOTE = "extra_reminder_note"
+        const val EXTRA_REMINDER_AT_MILLIS = "extra_reminder_at_millis"
 
         private const val SLOT_INLINE_REPLY = 5
+        private const val REMINDER_NOTIF_BASE_ID = 500_000_000
+        private const val REMINDER_NOTIF_SPAN = 100_000_000L
 
         const val GROUP_KEY_PREFIX = "traisms_msg_"
         private const val MESSAGE_NOTIF_ID_SPAN = 268_435_455L
@@ -425,6 +593,19 @@ class SmsNotificationHelper(private val context: Context) {
         fun requestCodeForSlot(notificationId: Int, slot: Int): Int = notificationId * 8 + slot
 
         fun notificationIdForThread(threadKey: String): Int = threadKey.hashCode()
+
+        fun reminderNotificationId(reminderId: Long): Int =
+            REMINDER_NOTIF_BASE_ID + ((reminderId.coerceAtLeast(1L) - 1L) % REMINDER_NOTIF_SPAN).toInt()
+
+        fun reminderRequestCodeForSlot(reminderId: Long, slot: Int): Int {
+            val base = ((reminderId.coerceAtLeast(1L) - 1L) % 20_000_000L).toInt()
+            return 600_000_000 + base * 8 + slot
+        }
+
+        fun cancelSmsReminderNotification(context: Context, reminderId: Long) {
+            if (reminderId <= 0L) return
+            cancelNotification(context, reminderNotificationId(reminderId))
+        }
 
         fun cancelNotification(context: Context, notificationId: Int) {
             runCatching {

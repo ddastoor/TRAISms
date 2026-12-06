@@ -198,6 +198,8 @@ fun MessagesScreen(
     onToggleCategoryUnreadOnly: (SmsCategory, Boolean) -> Unit = { _, _ -> },
     onMarkAllReadInCurrentTab: (SmsCategory, (Int) -> Unit) -> Unit = { _, onDone -> onDone(0) },
     onOpenStarredVault: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
+    activeReminderCount: Int = 0,
     onOpenTrash: () -> Unit = {},
     onTogglePinThread: (String) -> Unit = {},
     onMarkThreadRead: (String) -> Unit = {},
@@ -470,6 +472,25 @@ fun MessagesScreen(
                                         onOpenStarredVault()
                                     },
                                     modifier = Modifier.testTag("menu_starred_vault")
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (activeReminderCount > 0) {
+                                                "${stringResource(R.string.reminders_title)} ($activeReminderCount)"
+                                            } else {
+                                                stringResource(R.string.reminders_title)
+                                            }
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        onOpenReminders()
+                                    },
+                                    modifier = Modifier.testTag("menu_reminders")
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.nav_trash)) },

@@ -205,3 +205,109 @@ interface MutedThreadDao {
     @Query("DELETE FROM muted_threads")
     suspend fun deleteAllMutedThreads()
 }
+
+object SmsReminderStatus {
+    const val PENDING = "PENDING"
+    const val COMPLETED = "COMPLETED"
+    const val DISMISSED = "DISMISSED"
+}
+
+@Entity(
+    tableName = "sms_reminders",
+    indices = [
+        Index(value = ["messageId"], unique = true),
+        Index(value = ["threadKey"]),
+        Index(value = ["status", "remindAtMillis"])
+    ]
+)
+data class SmsReminderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val messageId: Long,
+    val threadKey: String,
+    val senderDisplay: String,
+    val messageSnippet: String,
+    val noteText: String = "",
+    val remindAtMillis: Long,
+    val status: String = SmsReminderStatus.PENDING,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface SmsReminderDao {
+    @Query(
+        """
+        SELECT * FROM sms_reminders
+        WHERE status = 'PENDING'
+          AND messageId IN (SELECT id FROM sms_messages WHERE isTrashed = 0)
+        ORDER BY remindAtMillis ASC
+        """
+    )
+    fun observeActivePendingReminders(): Flow<List<SmsReminderEntity>>
+
+    @Query(
+        """
+        SELECT * FROM sms_reminders
+        WHERE threadKey = :threadKey
+          AND status = 'PENDING'
+          AND messageId IN (SELECT id FROM sms_messages WHERE isTrashed = 0)
+        ORDER BY remindAtMillis ASC
+        """
+    )
+    fun observeActivePendingRemindersForThread(threadKey: String): Flow<List<SmsReminderEntity>>
+
+    @Query(
+        """
+        SELECT * FROM sms_reminders
+        WHERE status = 'PENDING'
+          AND messageId IN (SELECT id FROM sms_messages WHERE isTrashed = 0)
+        ORDER BY remindAtMillis ASC
+        """
+    )
+    suspend fun getActivePendingReminders(): List<SmsReminderEntity>
+
+    @Query("SELECT * FROM sms_reminders WHERE status = 'PENDING' ORDER BY remindAtMillis ASC")
+    suspend fun getAllPendingIncludingTrashed(): List<SmsReminderEntity>
+
+    @Query("SELECT * FROM sms_reminders WHERE messageId IN (:messageIds) AND status = 'PENDING'")
+    suspend fun getPendingRemindersByMessageIds(messageIds: List<Long>): List<SmsReminderEntity>
+
+    @Query("SELECT * FROM sms_reminders WHERE messageId = :messageId LIMIT 1")
+    suspend fun getByMessageId(messageId: Long): SmsReminderEntity?
+
+    @Query("SELECT * FROM sms_reminders WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): SmsReminderEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: SmsReminderEntity): Long
+
+    @Query("UPDATE sms_reminders SET status = :status, updatedAtMillis = :updatedAtMillis WHERE id = :id")
+    suspend fun updateStatus(id: Long, status: String, updatedAtMillis: Long)
+
+    @Query(
+        """
+        UPDATE sms_reminders
+        SET remindAtMillis = :remindAtMillis, status = :status, updatedAtMillis = :updatedAtMillis
+        WHERE id = :id
+        """
+    )
+    suspend fun updateRemindAt(id: Long, remindAtMillis: Long, status: String, updatedAtMillis: Long)
+
+    @Query("DELETE FROM sms_reminders WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM sms_reminders WHERE messageId = :messageId")
+    suspend fun deleteByMessageId(messageId: Long)
+
+    @Query("DELETE FROM sms_reminders WHERE messageId IN (:messageIds)")
+    suspend fun deleteByMessageIds(messageIds: List<Long>)
+
+    @Query("DELETE FROM sms_reminders WHERE threadKey = :threadKey")
+    suspend fun deleteForThread(threadKey: String)
+
+    @Query("DELETE FROM sms_reminders WHERE threadKey IN (:threadKeys)")
+    suspend fun deleteForThreads(threadKeys: List<String>)
+
+    @Query("DELETE FROM sms_reminders")
+    suspend fun deleteAllReminders()
+}

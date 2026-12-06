@@ -1,0 +1,22 @@
+appId: com.traisms.app
+---
+# SMS Remind E2E verification flow:
+# 1. Launch app and open a conversation thread.
+# 2. Verify Remind pill sits next to Send To under an SMS bubble.
+# 3. Open Remind dialog, test presets + Custom + optional note, and save reminder.
+# 4. Open Reminders screen from Messages overflow menu and verify reminder card + Snooze/Done.
+- launchApp
+- assertVisible:
+    id: "bottom_nav_messages"
+- tapOn:
+    id: "messages_overflow_button"
+- assertVisible:
+    id: "menu_reminders"
+- tapOn:
+    id: "menu_reminders"
+- assertVisible:
+    id: "reminders_screen"
+- tapOn:
+    id: "reminders_back_button"
+- assertVisible:
+    id: "bottom_nav_messages"

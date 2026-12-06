@@ -85,6 +85,20 @@ data class MutedThreadBackupRecord(
 )
 
 @Serializable
+data class SmsReminderBackupRecord(
+    val threadKey: String,
+    val messageTimestampMillis: Long,
+    val messageBodyHash: String,
+    val senderDisplay: String,
+    val messageSnippet: String,
+    val noteText: String = "",
+    val remindAtMillis: Long,
+    val status: String,
+    val createdAtMillis: Long,
+    val updatedAtMillis: Long
+)
+
+@Serializable
 data class BackupSettingsSnapshot(
     val promoAutoDeleteDays: Int = 0,
     val otpAutoDeleteDays: Int = 0,
@@ -118,6 +132,7 @@ data class EncryptedBackupPayload(
     val scheduledMessages: List<ScheduledBackupRecord> = emptyList(),
     val senderNicknames: List<SenderNicknameBackupRecord> = emptyList(),
     val mutedThreads: List<MutedThreadBackupRecord> = emptyList(),
+    val reminders: List<SmsReminderBackupRecord> = emptyList(),
     val settingsSnapshot: BackupSettingsSnapshot? = null
 )
 

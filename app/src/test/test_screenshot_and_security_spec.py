@@ -190,6 +190,8 @@ class ScreenshotUnblockedAcrossAllSurfacesSpecTest(unittest.TestCase):
             "app/src/main/java/com/example/ui/messages/MessagesScreen.kt",
             "app/src/main/java/com/example/ui/archive/ArchiveScreen.kt",
             "app/src/main/java/com/example/ui/trash/TrashScreen.kt",
+            "app/src/main/java/com/example/ui/reminders/RemindersScreen.kt",
+            "app/src/main/java/com/example/ui/common/SmsReminderDialog.kt",
             "app/src/main/java/com/example/ui/backup/BackupScreen.kt",
             "app/src/main/java/com/example/ui/settings/SettingsScreen.kt",
             "app/src/main/java/com/example/ui/onboarding/OnboardingScreen.kt",
@@ -214,6 +216,10 @@ class ScreenshotUnblockedAcrossAllSurfacesSpecTest(unittest.TestCase):
             (
                 "app/src/main/java/com/example/ui/trash/TrashScreen.kt",
                 ["AlertDialog(", 'testTag("empty_trash_confirm_dialog")'],
+            ),
+            (
+                "app/src/main/java/com/example/ui/common/SmsReminderDialog.kt",
+                ["AlertDialog(", 'testTag("sms_reminder_dialog")'],
             ),
             (
                 "app/src/main/java/com/example/ui/thread/ThreadDetailScreen.kt",

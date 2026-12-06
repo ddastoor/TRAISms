@@ -13,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -29,6 +30,7 @@ import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
+import com.example.data.db.SmsReminderEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.db.TrashItem
 import com.example.data.sms.ContactLookupCache
@@ -39,8 +41,10 @@ import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.SendMessageToDialog
+import com.example.ui.common.SmsReminderDialog
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
+import com.example.ui.reminders.RemindersScreen
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.starred.StarredVaultScreen
 import com.example.ui.theme.TraiSmsTheme
@@ -924,6 +928,161 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("18_settings_trash_autodelete_a11y_light_mid.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `19 sms reminder dialog light tall`() {
+        val deterministicFutureMillis = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2030, java.util.Calendar.JUNE, 15, 20, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                SmsReminderDialog(
+                    senderDisplay = "Raju Car Washing Person (+919870600486)",
+                    messagePreview = "Car wash scheduled for tomorrow 7:30 AM. Please confirm gate code.",
+                    existingReminder = SmsReminderEntity(
+                        id = 1L,
+                        messageId = 501L,
+                        threadKey = "NUM_9870600486",
+                        senderDisplay = "Raju Car Washing Person (+919870600486)",
+                        messageSnippet = "Car wash scheduled for tomorrow 7:30 AM. Please confirm gate code.",
+                        noteText = "",
+                        remindAtMillis = deterministicFutureMillis
+                    ),
+                    onDismiss = {},
+                    onConfirm = { _, _, _ -> },
+                    onRemove = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).captureRoboImage(
+            filePath = screenshotPath("19_sms_reminder_dialog_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `20 reminders screen dark compact`() {
+        val deterministicPastMillis = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2026, java.util.Calendar.JANUARY, 15, 9, 30, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val deterministicFutureMillis = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2030, java.util.Calendar.JUNE, 15, 20, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                RemindersScreen(
+                    reminders = listOf(
+                        SmsReminderEntity(
+                            id = 11L,
+                            messageId = 801L,
+                            threadKey = "NUM_9870600486",
+                            senderDisplay = "Raju Car Wash",
+                            messageSnippet = "Car wash scheduled for tomorrow 7:30 AM. Please confirm gate code.",
+                            noteText = "Reply with gate code before 8 PM",
+                            remindAtMillis = deterministicPastMillis
+                        ),
+                        SmsReminderEntity(
+                            id = 12L,
+                            messageId = 802L,
+                            threadKey = "VM_HDFCBK_T",
+                            senderDisplay = "HDFC Salary A/c",
+                            messageSnippet = "Credit card bill of INR 14,820 due on 18 Jun.",
+                            noteText = "Pay statement in full",
+                            remindAtMillis = deterministicFutureMillis
+                        )
+                    ),
+                    onBack = {},
+                    onOpenThreadMessage = { _, _ -> },
+                    onSnooze15m = {},
+                    onMarkDone = {},
+                    onRescheduleReminder = { _, _, _ -> },
+                    onDeleteReminder = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("20_reminders_screen_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `21 thread remind pill and banner light tall`() {
+        val deterministicFutureMillis = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2030, java.util.Calendar.JUNE, 15, 20, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                ThreadDetailScreen(
+                    threadKey = "NUM_9870600486",
+                    messages = listOf(
+                        SmsMessageEntity(
+                            id = 901L,
+                            threadKey = "NUM_9870600486",
+                            rawAddress = "+919870600486",
+                            contactName = "Raju Car Wash",
+                            body = "Car wash scheduled for tomorrow 7:30 AM. Please confirm gate code.",
+                            bodySha256 = "remind_pill_1",
+                            timestampMillis = fixedNowMillis - 120_000L,
+                            isIncoming = true,
+                            isRead = true,
+                            category = SmsCategory.PERSONAL,
+                            classificationSource = "SAVED_CONTACT"
+                        ),
+                        SmsMessageEntity(
+                            id = 902L,
+                            threadKey = "NUM_9870600486",
+                            rawAddress = "+919870600486",
+                            contactName = "Raju Car Wash",
+                            body = "Thanks, I will message the gate code tonight.",
+                            bodySha256 = "remind_pill_2",
+                            timestampMillis = fixedNowMillis - 30_000L,
+                            isIncoming = false,
+                            isRead = true,
+                            category = SmsCategory.PERSONAL,
+                            deliveryStatus = "DELIVERED",
+                            classificationSource = "SENT"
+                        )
+                    ),
+                    threadReminders = listOf(
+                        SmsReminderEntity(
+                            id = 21L,
+                            messageId = 901L,
+                            threadKey = "NUM_9870600486",
+                            senderDisplay = "Raju Car Wash",
+                            messageSnippet = "Car wash scheduled for tomorrow 7:30 AM. Please confirm gate code.",
+                            noteText = "Send gate code before 8 PM",
+                            remindAtMillis = deterministicFutureMillis
+                        )
+                    ),
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("NUM_9870600486")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("21_thread_remind_pill_and_banner_light_tall.png"),
             roborazziOptions = roborazziOptions
         )
     }

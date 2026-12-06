@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.37",
-  "versionCode": 38,
-  "tag": "v1.0.37",
-  "headline": "TRAISms v1.0.37 — Expanded Trash Interactive & Visual UI Regression Suite",
-  "publishedAt": "2026-12-06T09:16:51Z",
-  "commit": "cde81497f41eefe4dc5128061cfb6229c99e9552",
+  "version": "1.0.38",
+  "versionCode": 39,
+  "tag": "v1.0.38",
+  "headline": "TRAISms v1.0.38 — Offline Per-SMS Reminders, Clock Alarm & Calendar Integration",
+  "publishedAt": "2026-12-06T10:06:22Z",
+  "commit": "3c073d81b1549e3443a3c035e16469775e4a9602",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,37 +17,73 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.37",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.38",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.37-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.37/TRAISms-v1.0.37-release.apk",
+      "name": "TRAISms-v1.0.38-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.38/TRAISms-v1.0.38-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.37-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.37/TRAISms-v1.0.37-debug.apk",
+      "name": "TRAISms-v1.0.38-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.38/TRAISms-v1.0.38-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.37/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.38/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Expanded Interactive Trash & Multi-Viewport UI Verification (`TrashSystemRobolectricTest`, `VisualRegressionScreenshotTest` 15–18)",
+      "heading": "Per-SMS Remind Pill Next to `Send To` (`ThreadDetailScreen`)",
       "bullets": [
-        "Added interactive Compose UI tests covering contextual long-press conversation deletion, overflow-menu Trash navigation, full conversation restore with verified incoming green / outgoing blue bubble chronological order, Archive swipe-delete and multi-select batch-delete → Trash → restore back to Archive, and 5-tab bottom navigation viewport bounds at compact `360dp`.",
-        "Added native Roborazzi visual regression goldens for the Trash empty state + 5-tab `BottomNavigationBar` on compact `360dp` (`17_trash_empty_and_nav_light_compact.png`) and the Settings Auto-Delete card with **Trash** selected at `1.3x` accessibility font scale (`18_settings_trash_autodelete_a11y_light_mid.png`)."
+        "Added a compact **Remind** pill directly next to **Send To** under every individual SMS message while keeping existing incoming green and outgoing blue bubbles untouched.",
+        "Supports one active reminder per SMS: once scheduled, the pill highlights the scheduled time (`Remind • 8:00 PM` or `Remind • Overdue`), and tapping reopens the dialog pre-filled to reschedule, edit the note, or remove the reminder.",
+        "Added an inline top thread banner (`ThreadActiveRemindersBanner`) displaying active reminders for the open conversation with tap-to-jump-to-SMS, quick `+15m` snooze, and `Done` actions."
+      ]
+    },
+    {
+      "heading": "Remind Dialog (`SmsReminderDialog`)",
+      "bullets": [
+        "Shows sender + 2-line SMS preview header, `15 min` / `1 hour` / `Tonight 8 PM` / `Custom` presets, dual `Custom` selectors (numeric `Minutes from now` and Material 3 `Pick Date & Time`), optional blank `Reminder note (optional)`, **`Also set audible Clock alarm`** toggle (`AlarmClock.ACTION_SET_ALARM`), and **`Add to Calendar`** button (`CalendarContract.Events.CONTENT_URI`) with graceful `ActivityNotFoundException` fallbacks."
+      ]
+    },
+    {
+      "heading": "Dedicated Reminders Screen & Foreground/Background Alerts",
+      "bullets": [
+        "Added a **Reminders** screen accessible from the Messages `⋮` overflow menu (with active reminder count badge) to review, open directly scrolled to the SMS, snooze `+15m`, edit, or complete reminders.",
+        "Added 100% offline `AlarmManager` scheduling (`SmsReminderScheduler`), reboot/time-change rescheduling (`SmsReminderBootReceiver`), high-priority `SMS Reminders` notifications with `Open Thread`, `Snooze 15m`, and `Done` actions (all `FLAG_IMMUTABLE`, zero notification trampolines), plus an in-app foreground due banner (`InAppDueReminderBanner`)."
+      ]
+    },
+    {
+      "heading": "Room v6 Migration, Trash Awareness & `.trai` Encrypted Backup",
+      "bullets": [
+        "Upgraded `TraiSmsDatabase` (`v5 → v6`, `MIGRATION_5_6`) with the `sms_reminders` table while preserving all existing SMS columns and data.",
+        "Moving an SMS or conversation to Trash pauses its active alarm and hides it from Reminders; restoring from Trash re-schedules future reminders; Empty Trash / permanent deletion cleans up associated reminders; `.trai` backups export and restore reminders matched by message fingerprint."
+      ]
+    },
+    {
+      "heading": "Verification",
+      "bullets": [
+        "Passed all **234** JVM/Robolectric/Roborazzi tests (including 10 new `SmsReminderRobolectricTest` tests and 3 new native Roborazzi goldens) and **154** Python specification tests."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.37",
+      "tag": "v1.0.37",
+      "title": "Expanded Interactive Trash & Multi-Viewport UI Verification (`TrashSystemRobolectricTest`, `VisualRegressionScreenshotTest` 15–18)",
+      "highlights": [
+        "Expanded Interactive Trash & Multi-Viewport UI Verification (`TrashSystemRobolectricTest`, `VisualRegressionScreenshotTest` 15–18)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.37"
+    },
     {
       "version": "1.0.36",
       "tag": "v1.0.36",
@@ -90,15 +126,6 @@
         "Checked-In 3-Layer Unattended Headless Testing Suite"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.33"
-    },
-    {
-      "version": "1.0.32",
-      "tag": "v1.0.32",
-      "title": "Extensible Per-Message `\"Send To\"` Action & Popup",
-      "highlights": [
-        "Extensible Per-Message `\"Send To\"` Action & Popup"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.32"
     }
   ]
 }

@@ -1,4 +1,4 @@
-# TRAISms v1.0.37 — Expanded Trash Interactive & Visual UI Regression Suite
+# TRAISms v1.0.38 — Offline Per-SMS Reminders, Clock Alarm & Calendar Integration
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.37-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.38-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.37-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.38-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,24 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.38 (versionCode 39)
+
+- **Per-SMS Remind Pill Next to `Send To` (`ThreadDetailScreen`):**
+  - Added a compact **Remind** pill directly next to **Send To** under every individual SMS message while keeping existing incoming green and outgoing blue bubbles untouched.
+  - Supports one active reminder per SMS: once scheduled, the pill highlights the scheduled time (`Remind • 8:00 PM` or `Remind • Overdue`), and tapping reopens the dialog pre-filled to reschedule, edit the note, or remove the reminder.
+  - Added an inline top thread banner (`ThreadActiveRemindersBanner`) displaying active reminders for the open conversation with tap-to-jump-to-SMS, quick `+15m` snooze, and `Done` actions.
+- **Remind Dialog (`SmsReminderDialog`):**
+  - Shows sender + 2-line SMS preview header, `15 min` / `1 hour` / `Tonight 8 PM` / `Custom` presets, dual `Custom` selectors (numeric `Minutes from now` and Material 3 `Pick Date & Time`), optional blank `Reminder note (optional)`, **`Also set audible Clock alarm`** toggle (`AlarmClock.ACTION_SET_ALARM`), and **`Add to Calendar`** button (`CalendarContract.Events.CONTENT_URI`) with graceful `ActivityNotFoundException` fallbacks.
+- **Dedicated Reminders Screen & Foreground/Background Alerts:**
+  - Added a **Reminders** screen accessible from the Messages `⋮` overflow menu (with active reminder count badge) to review, open directly scrolled to the SMS, snooze `+15m`, edit, or complete reminders.
+  - Added 100% offline `AlarmManager` scheduling (`SmsReminderScheduler`), reboot/time-change rescheduling (`SmsReminderBootReceiver`), high-priority `SMS Reminders` notifications with `Open Thread`, `Snooze 15m`, and `Done` actions (all `FLAG_IMMUTABLE`, zero notification trampolines), plus an in-app foreground due banner (`InAppDueReminderBanner`).
+- **Room v6 Migration, Trash Awareness & `.trai` Encrypted Backup:**
+  - Upgraded `TraiSmsDatabase` (`v5 → v6`, `MIGRATION_5_6`) with the `sms_reminders` table while preserving all existing SMS columns and data.
+  - Moving an SMS or conversation to Trash pauses its active alarm and hides it from Reminders; restoring from Trash re-schedules future reminders; Empty Trash / permanent deletion cleans up associated reminders; `.trai` backups export and restore reminders matched by message fingerprint.
+- **Verification:** Passed all **234** JVM/Robolectric/Roborazzi tests (including 10 new `SmsReminderRobolectricTest` tests and 3 new native Roborazzi goldens) and **154** Python specification tests.
 
 ---
 

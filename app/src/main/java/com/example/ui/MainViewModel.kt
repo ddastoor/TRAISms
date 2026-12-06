@@ -16,6 +16,7 @@ import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsMessageWithAttachments
+import com.example.data.db.SmsReminderEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.db.TrashItem
 import com.example.data.sms.ExportFormat
@@ -255,6 +256,13 @@ class MainViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = 0
+        )
+
+    val activeReminders: StateFlow<List<SmsReminderEntity>> = repository.observeActiveReminders()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
         )
 
     val pinnedThreadKeys: StateFlow<Set<String>> = repository.observePinnedThreadKeys()
@@ -1015,6 +1023,56 @@ class MainViewModel(
         viewModelScope.launch {
             val count = repository.rerunCategorizationOnAllMessages()
             onComplete(count)
+        }
+    }
+
+    fun observeThreadReminders(threadKey: String): Flow<List<SmsReminderEntity>> =
+        repository.observeActiveRemindersForThread(threadKey)
+
+    fun setSmsReminder(
+        message: SmsMessageEntity,
+        senderDisplay: String,
+        noteText: String,
+        remindAtMillis: Long,
+        onComplete: (Result<SmsReminderEntity>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = runCatching {
+                repository.upsertSmsReminder(
+                    message = message,
+                    senderDisplay = senderDisplay,
+                    noteText = noteText,
+                    remindAtMillis = remindAtMillis
+                )
+            }
+            onComplete(result)
+        }
+    }
+
+    fun snoozeSmsReminder(reminderId: Long, minutes: Int = 15, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { repository.snoozeSmsReminder(reminderId, minutes) }
+            onComplete()
+        }
+    }
+
+    fun completeSmsReminder(reminderId: Long, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { repository.completeSmsReminder(reminderId) }
+            onComplete()
+        }
+    }
+
+    fun deleteSmsReminder(reminderId: Long, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { repository.deleteSmsReminder(reminderId) }
+            onComplete()
+        }
+    }
+
+    fun syncPendingReminders() {
+        viewModelScope.launch {
+            runCatching { repository.syncPendingReminders() }
         }
     }
 

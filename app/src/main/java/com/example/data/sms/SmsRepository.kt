@@ -17,6 +17,7 @@ import com.example.data.crypto.EncryptedSettingsStore
 import com.example.data.crypto.MutedThreadBackupRecord
 import com.example.data.crypto.ScheduledBackupRecord
 import com.example.data.crypto.SenderNicknameBackupRecord
+import com.example.data.crypto.SmsReminderBackupRecord
 import com.example.data.crypto.StarredBackupFingerprint
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
@@ -31,6 +32,8 @@ import com.example.data.db.SmsCategory
 import com.example.data.db.SmsDao
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsMessageWithAttachments
+import com.example.data.db.SmsReminderEntity
+import com.example.data.db.SmsReminderStatus
 import com.example.data.db.StarredMessageEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.db.TraiSmsDatabase
@@ -569,6 +572,153 @@ class SmsRepository(
 
     fun observeTrashedMessageCount(): Flow<Int> =
         smsDao.observeTrashedMessageCount()
+
+    // --- Per-SMS Reminder Operations (Offline AlarmManager + Trash-Aware) ---
+
+    fun observeActiveReminders(): Flow<List<SmsReminderEntity>> =
+        database?.smsReminderDao()?.observeActivePendingReminders() ?: flowOf(emptyList())
+
+    fun observeActiveRemindersForThread(threadKey: String): Flow<List<SmsReminderEntity>> =
+        database?.smsReminderDao()?.observeActivePendingRemindersForThread(threadKey) ?: flowOf(emptyList())
+
+    suspend fun getReminderForMessage(messageId: Long): SmsReminderEntity? = withContext(Dispatchers.IO) {
+        if (messageId <= 0L) return@withContext null
+        database?.smsReminderDao()?.getByMessageId(messageId)
+    }
+
+    suspend fun upsertSmsReminder(
+        message: SmsMessageEntity,
+        senderDisplay: String,
+        noteText: String,
+        remindAtMillis: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ): SmsReminderEntity = withContext(Dispatchers.IO) {
+        val dao = database?.smsReminderDao()
+            ?: throw IllegalStateException("Reminders database unavailable")
+        val existing = dao.getByMessageId(message.id)
+        val cleanSnippet = SmsReminderScheduler.buildMessageSnippet(message.body, message.mmsSubject)
+        val cleanSender = senderDisplay.trim().ifBlank { message.contactName ?: message.rawAddress }
+        val cleanNote = noteText.trim().take(240)
+        val entity = SmsReminderEntity(
+            id = existing?.id ?: 0L,
+            messageId = message.id,
+            threadKey = message.threadKey,
+            senderDisplay = cleanSender,
+            messageSnippet = cleanSnippet,
+            noteText = cleanNote,
+            remindAtMillis = remindAtMillis,
+            status = SmsReminderStatus.PENDING,
+            createdAtMillis = existing?.createdAtMillis ?: nowMillis,
+            updatedAtMillis = nowMillis
+        )
+        val savedId = dao.upsert(entity)
+        val saved = entity.copy(id = if (existing != null && existing.id > 0L) existing.id else savedId)
+        SmsNotificationHelper.cancelSmsReminderNotification(appContext, saved.id)
+        SmsReminderScheduler.scheduleReminder(appContext, saved)
+        saved
+    }
+
+    suspend fun snoozeSmsReminder(
+        reminderId: Long,
+        minutes: Int = 15,
+        nowMillis: Long = System.currentTimeMillis()
+    ): SmsReminderEntity? = withContext(Dispatchers.IO) {
+        if (reminderId <= 0L) return@withContext null
+        val dao = database?.smsReminderDao() ?: return@withContext null
+        val existing = dao.getById(reminderId) ?: return@withContext null
+        val newRemindAt = nowMillis + minutes.coerceAtLeast(1).toLong() * 60L * 1000L
+        dao.updateRemindAt(
+            id = reminderId,
+            remindAtMillis = newRemindAt,
+            status = SmsReminderStatus.PENDING,
+            updatedAtMillis = nowMillis
+        )
+        val updated = existing.copy(
+            remindAtMillis = newRemindAt,
+            status = SmsReminderStatus.PENDING,
+            updatedAtMillis = nowMillis
+        )
+        SmsNotificationHelper.cancelSmsReminderNotification(appContext, reminderId)
+        SmsReminderScheduler.scheduleReminder(appContext, updated)
+        updated
+    }
+
+    suspend fun completeSmsReminder(
+        reminderId: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        if (reminderId <= 0L) return@withContext
+        database?.smsReminderDao()?.updateStatus(reminderId, SmsReminderStatus.COMPLETED, nowMillis)
+        SmsReminderScheduler.cancelReminder(appContext, reminderId)
+    }
+
+    suspend fun deleteSmsReminder(reminderId: Long) = withContext(Dispatchers.IO) {
+        if (reminderId <= 0L) return@withContext
+        database?.smsReminderDao()?.deleteById(reminderId)
+        SmsReminderScheduler.cancelReminder(appContext, reminderId)
+    }
+
+    suspend fun deleteSmsReminderForMessage(messageId: Long) = withContext(Dispatchers.IO) {
+        if (messageId <= 0L) return@withContext
+        val existing = database?.smsReminderDao()?.getByMessageId(messageId)
+        if (existing != null) {
+            SmsReminderScheduler.cancelReminder(appContext, existing.id)
+        }
+        database?.smsReminderDao()?.deleteByMessageId(messageId)
+    }
+
+    suspend fun syncPendingReminders(nowMillis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        val dao = database?.smsReminderDao() ?: return@withContext
+        val pending = dao.getActivePendingReminders()
+        if (pending.isEmpty()) return@withContext
+        val redactForLock = runCatching { settingsStore.getSettingsSnapshot().appLockEnabled }.getOrDefault(false)
+        SmsReminderScheduler.syncPendingReminders(
+            context = appContext,
+            pendingReminders = pending,
+            redactPreviewForAppLock = redactForLock,
+            nowMillis = nowMillis,
+            notificationHelper = notificationHelper
+        )
+    }
+
+    private suspend fun pauseRemindersForMessageIds(messageIds: Collection<Long>) {
+        val dao = database?.smsReminderDao() ?: return
+        val ids = messageIds.filter { it > 0L }.distinct()
+        if (ids.isEmpty()) return
+        for (chunk in ids.chunked(500)) {
+            dao.getPendingRemindersByMessageIds(chunk).forEach { rem ->
+                SmsReminderScheduler.cancelReminder(appContext, rem.id)
+            }
+        }
+    }
+
+    private suspend fun resumeRemindersForMessageIds(
+        messageIds: Collection<Long>,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val dao = database?.smsReminderDao() ?: return
+        val ids = messageIds.filter { it > 0L }.distinct()
+        if (ids.isEmpty()) return
+        for (chunk in ids.chunked(500)) {
+            dao.getPendingRemindersByMessageIds(chunk).forEach { rem ->
+                if (rem.remindAtMillis > nowMillis) {
+                    SmsReminderScheduler.scheduleReminder(appContext, rem)
+                }
+            }
+        }
+    }
+
+    private suspend fun cancelAndDeleteRemindersForMessageIds(messageIds: Collection<Long>) {
+        val dao = database?.smsReminderDao() ?: return
+        val ids = messageIds.filter { it > 0L }.distinct()
+        if (ids.isEmpty()) return
+        for (chunk in ids.chunked(500)) {
+            dao.getPendingRemindersByMessageIds(chunk).forEach { rem ->
+                SmsReminderScheduler.cancelReminder(appContext, rem.id)
+            }
+            dao.deleteByMessageIds(chunk)
+        }
+    }
 
     private fun buildTrashItems(
         trashedMessages: List<SmsMessageEntity>,
@@ -2732,6 +2882,10 @@ class SmsRepository(
         }
         smsDao.deleteMessageById(messageId)
         database?.starredMessageDao()?.unstarMessage(messageId)
+        database?.smsReminderDao()?.getByMessageId(messageId)?.let { rem ->
+            SmsReminderScheduler.cancelReminder(appContext, rem.id)
+        }
+        database?.smsReminderDao()?.deleteByMessageId(messageId)
         if (threadKey != null && smsDao.countVisibleMessagesInThread(threadKey) == 0) {
             smsDao.deleteHiddenReactionsForThread(threadKey)
             database?.pinnedThreadDao()?.unpinThread(threadKey)
@@ -2779,6 +2933,7 @@ class SmsRepository(
         if (smsDao.countVisibleMessagesInThread(msg.threadKey) == 0) {
             SmsNotificationHelper.cancelNotificationsForThread(appContext, msg.threadKey)
         }
+        pauseRemindersForMessageIds(listOf(messageId))
         true
     }
 
@@ -2797,6 +2952,7 @@ class SmsRepository(
         }
         if (moved > 0) {
             SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey, activeIds)
+            pauseRemindersForMessageIds(activeIds)
         }
         moved
     }
@@ -2832,6 +2988,7 @@ class SmsRepository(
         uniqueKeys.forEach { key ->
             SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
+        pauseRemindersForMessageIds(allActiveIds)
         movedTotal
     }
 
@@ -2880,6 +3037,7 @@ class SmsRepository(
                 SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
             }
         }
+        pauseRemindersForMessageIds(trashedCandidates)
         moved
     }
 
@@ -2896,6 +3054,9 @@ class SmsRepository(
             }
             rows
         }
+        if (restored > 0) {
+            resumeRemindersForMessageIds(listOf(messageId))
+        }
         restored > 0
     }
 
@@ -2906,9 +3067,9 @@ class SmsRepository(
 
         val threadKey = trashedRows.first().threadKey
         val activeRule = senderRuleDao.getRuleForSender(threadKey)
-        runInTransaction {
-            val restored = smsDao.restoreTrashedConversationByGroupId(trashGroupId)
-            if (restored > 0 && activeRule != null) {
+        val restored = runInTransaction {
+            val count = smsDao.restoreTrashedConversationByGroupId(trashGroupId)
+            if (count > 0 && activeRule != null) {
                 val idsToRecategorize = trashedRows
                     .filter { it.category != activeRule.category }
                     .map { it.id }
@@ -2916,8 +3077,12 @@ class SmsRepository(
                     smsDao.updateCategoryForMessages(chunk, activeRule.category, "USER_RULE")
                 }
             }
-            restored
+            count
         }
+        if (restored > 0) {
+            resumeRemindersForMessageIds(trashedRows.map { it.id })
+        }
+        restored
     }
 
     suspend fun emptyTrash(): Int = withContext(Dispatchers.IO) {
@@ -2962,10 +3127,12 @@ class SmsRepository(
             attachmentPaths.addAll(smsDao.getAttachmentPathsForMessageIds(chunk))
         }
 
+        pauseRemindersForMessageIds(distinctIds)
         val deletedCount = runInTransaction {
             var totalDeleted = 0
             for (chunk in distinctIds.chunked(500)) {
                 database?.starredMessageDao()?.unstarMessagesByIds(chunk)
+                database?.smsReminderDao()?.deleteByMessageIds(chunk)
                 smsDao.deleteAttachmentsForMessageIds(chunk)
                 totalDeleted += smsDao.deleteMessagesByIds(chunk)
             }
@@ -2975,6 +3142,7 @@ class SmsRepository(
                     database?.pinnedThreadDao()?.unpinThread(threadKey)
                     database?.mutedThreadDao()?.unmuteThread(threadKey)
                     database?.scheduledSmsDao()?.deleteForThread(threadKey)
+                    database?.smsReminderDao()?.deleteForThread(threadKey)
                 }
             }
             totalDeleted
@@ -3034,6 +3202,8 @@ class SmsRepository(
         database?.pinnedThreadDao()?.unpinThread(threadKey)
         database?.mutedThreadDao()?.unmuteThread(threadKey)
         database?.scheduledSmsDao()?.deleteForThread(threadKey)
+        pauseRemindersForMessageIds(messageIds)
+        database?.smsReminderDao()?.deleteForThread(threadKey)
         syncPendingScheduledSmsWork()
         smsDao.deleteThread(threadKey)
     }
@@ -3061,8 +3231,10 @@ class SmsRepository(
             database?.mutedThreadDao()?.unmuteThread(key)
             SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
+        pauseRemindersForMessageIds(allMessageIds)
         for (chunk in threadKeys.chunked(500)) {
             database?.scheduledSmsDao()?.deleteForThreads(chunk)
+            database?.smsReminderDao()?.deleteForThreads(chunk)
             val sysIds = smsDao.getSystemIdsForThreads(chunk)
             systemSmsHelper.deleteFromSystemProvider(sysIds)
             val mmsIds = smsDao.getSystemMmsIdsForThreads(chunk)
@@ -3096,6 +3268,7 @@ class SmsRepository(
             }
             deleteAttachmentFiles(smsDao.getAttachmentPathsForMessageIds(chunk))
             smsDao.deleteAttachmentsForMessageIds(chunk)
+            cancelAndDeleteRemindersForMessageIds(chunk)
             totalDeleted += smsDao.deleteMessagesByIds(chunk)
         }
         return totalDeleted
@@ -3228,6 +3401,10 @@ class SmsRepository(
         database?.scheduledSmsDao()?.deleteAllScheduledMessages()
         database?.senderNicknameDao()?.deleteAllNicknames()
         database?.mutedThreadDao()?.deleteAllMutedThreads()
+        database?.smsReminderDao()?.getAllPendingIncludingTrashed()?.forEach { rem ->
+            SmsReminderScheduler.cancelReminder(appContext, rem.id)
+        }
+        database?.smsReminderDao()?.deleteAllReminders()
         smsDao.deleteAllMessages()
     }
 
@@ -3452,6 +3629,22 @@ class SmsRepository(
                         mutedAtMillis = m.mutedAtMillis
                     )
                 }
+            val reminderRecords = database?.smsReminderDao()?.getAllPendingIncludingTrashed().orEmpty()
+                .mapNotNull { rem ->
+                    val msg = entityById[rem.messageId] ?: return@mapNotNull null
+                    SmsReminderBackupRecord(
+                        threadKey = msg.threadKey,
+                        messageTimestampMillis = msg.timestampMillis,
+                        messageBodyHash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) },
+                        senderDisplay = rem.senderDisplay,
+                        messageSnippet = rem.messageSnippet,
+                        noteText = rem.noteText,
+                        remindAtMillis = rem.remindAtMillis,
+                        status = rem.status,
+                        createdAtMillis = rem.createdAtMillis,
+                        updatedAtMillis = rem.updatedAtMillis
+                    )
+                }
             val currentSettings = runCatching { settingsStore.getSettingsSnapshot() }.getOrNull()
             val backupSettings = currentSettings?.let { s ->
                 BackupSettingsSnapshot(
@@ -3487,6 +3680,7 @@ class SmsRepository(
                 scheduledMessages = scheduledRecords,
                 senderNicknames = nicknameRecords,
                 mutedThreads = mutedRecords,
+                reminders = reminderRecords,
                 settingsSnapshot = backupSettings
             )
             val encryptedBytes = BackupCryptoEngine.encryptPayload(payload, passphrase)
@@ -3653,7 +3847,7 @@ class SmsRepository(
                     }
                 }
 
-                if (pendingReplyRemaps.isNotEmpty() || payload.starredMessageFingerprints.isNotEmpty()) {
+                if (pendingReplyRemaps.isNotEmpty() || payload.starredMessageFingerprints.isNotEmpty() || payload.reminders.isNotEmpty()) {
                     val allSnapshots = smsDao.getAllMessagesSnapshot()
                     val byFingerprint = HashMap<String, SmsMessageEntity>(allSnapshots.size)
                     for (msg in allSnapshots) {
@@ -3685,6 +3879,39 @@ class SmsRepository(
                                         starredAtMillis = starFp.starredAtMillis
                                     )
                                 )
+                            }
+                        }
+                    }
+                    if (payload.reminders.isNotEmpty()) {
+                        database?.smsReminderDao()?.let { reminderDao ->
+                            val nowRestore = System.currentTimeMillis()
+                            for (remRec in payload.reminders) {
+                                if (remRec.status != SmsReminderStatus.PENDING) continue
+                                val key = "${remRec.threadKey}|${remRec.messageTimestampMillis}|${remRec.messageBodyHash}"
+                                val matched = byFingerprint[key] ?: continue
+                                val existing = reminderDao.getByMessageId(matched.id)
+                                val entity = SmsReminderEntity(
+                                    id = existing?.id ?: 0L,
+                                    messageId = matched.id,
+                                    threadKey = matched.threadKey,
+                                    senderDisplay = remRec.senderDisplay.ifBlank { matched.contactName ?: matched.rawAddress },
+                                    messageSnippet = remRec.messageSnippet.ifBlank {
+                                        SmsReminderScheduler.buildMessageSnippet(matched.body, matched.mmsSubject)
+                                    },
+                                    noteText = remRec.noteText,
+                                    remindAtMillis = remRec.remindAtMillis,
+                                    status = SmsReminderStatus.PENDING,
+                                    createdAtMillis = remRec.createdAtMillis,
+                                    updatedAtMillis = remRec.updatedAtMillis
+                                )
+                                val savedId = reminderDao.upsert(entity)
+                                val resolvedId = if (existing != null && existing.id > 0L) existing.id else savedId
+                                if (!matched.isTrashed && remRec.remindAtMillis > nowRestore) {
+                                    SmsReminderScheduler.scheduleReminder(
+                                        appContext,
+                                        entity.copy(id = resolvedId)
+                                    )
+                                }
                             }
                         }
                     }

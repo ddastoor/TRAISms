@@ -69,6 +69,7 @@ class TraiSmsApp : Application() {
                 container.workScheduler.syncBackupSchedule(settings.backupSchedule, settings.customBackupDays)
                 container.smsRepository.purgeExpiredTrashedMessages(settings.effectiveTrashAutoDeleteDays())
                 container.smsRepository.syncPendingScheduledSmsWork()
+                container.smsRepository.syncPendingReminders()
                 container.smsRepository.recoverStaleSendingMessages()
             }
         }

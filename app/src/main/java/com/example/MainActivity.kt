@@ -107,9 +107,11 @@ import androidx.navigation.toRoute
 import com.example.data.crypto.AppThemeMode
 import com.example.data.db.SmsCategory
 import com.example.data.sms.CarrierMmsUnsupportedException
+import com.example.data.sms.DueSmsReminderEvent
 import com.example.data.sms.IncomingShareHandler
 import com.example.data.sms.SharedAttachmentDraft
 import com.example.data.sms.SmsNotificationHelper
+import com.example.data.sms.SmsReminderScheduler
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchMatcher
@@ -118,9 +120,11 @@ import com.example.ui.AssignCategoryRequest
 import com.example.ui.MainViewModel
 import com.example.ui.archive.ArchiveScreen
 import com.example.ui.backup.BackupScreen
+import com.example.ui.common.InAppDueReminderBanner
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
+import com.example.ui.reminders.RemindersScreen
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.starred.StarredVaultScreen
 import com.example.ui.theme.TraiSmsTheme
@@ -156,6 +160,9 @@ object OnboardingRoute
 object StarredVaultRoute
 
 @Serializable
+object RemindersRoute
+
+@Serializable
 data class ThreadDetailRoute(val threadKey: String)
 
 @Serializable
@@ -168,6 +175,7 @@ data class ComposeSmsRoute(
 
 data class PendingExternalAction(
     val openThreadKey: String? = null,
+    val focusMessageId: Long? = null,
     val composeRecipient: String? = null,
     val composeBody: String? = null,
     val isShareTarget: Boolean = false,
@@ -334,6 +342,7 @@ class MainActivity : ComponentActivity() {
 
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 mainViewModel.refreshPermissionsAndSyncIfAuthorized()
+                mainViewModel.syncPendingReminders()
             }
 
             DisposableEffect(this@MainActivity, mainViewModel) {
@@ -482,14 +491,25 @@ class MainActivity : ComponentActivity() {
 
         val threadKeyExtra = intent.getStringExtra(SmsNotificationHelper.EXTRA_OPEN_THREAD_KEY)?.trim()
         if (!threadKeyExtra.isNullOrEmpty()) {
-            if (!hadNotificationIdExtra) {
+            val focusMsgId = intent.getLongExtra(SmsNotificationHelper.EXTRA_FOCUS_MESSAGE_ID, -1L)
+                .takeIf { it > 0L }
+            val reminderIdToCancel = intent.getLongExtra(SmsNotificationHelper.EXTRA_COMPLETE_REMINDER_ID, -1L)
+                .takeIf { it > 0L }
+            if (reminderIdToCancel != null) {
+                SmsNotificationHelper.cancelSmsReminderNotification(this, reminderIdToCancel)
+            } else if (!hadNotificationIdExtra) {
                 SmsNotificationHelper.cancelNotification(
                     this,
                     SmsNotificationHelper.notificationIdForThread(threadKeyExtra)
                 )
             }
             intent.removeExtra(SmsNotificationHelper.EXTRA_OPEN_THREAD_KEY)
-            return PendingExternalAction(openThreadKey = threadKeyExtra)
+            intent.removeExtra(SmsNotificationHelper.EXTRA_FOCUS_MESSAGE_ID)
+            intent.removeExtra(SmsNotificationHelper.EXTRA_COMPLETE_REMINDER_ID)
+            return PendingExternalAction(
+                openThreadKey = threadKeyExtra,
+                focusMessageId = focusMsgId
+            )
         }
 
         val scheme = intent.data?.scheme?.lowercase(java.util.Locale.ROOT)
@@ -607,7 +627,16 @@ fun TraiSmsPrimaryApp(
     val trashItems by viewModel.trashItems.collectAsStateWithLifecycle()
     val trashItemCount by viewModel.trashItemCount.collectAsStateWithLifecycle()
     val trashedMessageCount by viewModel.trashedMessageCount.collectAsStateWithLifecycle()
+    val activeReminders by viewModel.activeReminders.collectAsStateWithLifecycle()
     val transientNotice by viewModel.transientNotice.collectAsStateWithLifecycle()
+    var foregroundDueReminder by remember { mutableStateOf<DueSmsReminderEvent?>(null) }
+    var pendingFocusMessage by remember { mutableStateOf<Pair<String, Long>?>(null) }
+
+    LaunchedEffect(Unit) {
+        SmsReminderScheduler.dueReminderEvents.collect { event ->
+            foregroundDueReminder = event
+        }
+    }
     val pinnedThreadKeys by viewModel.pinnedThreadKeys.collectAsStateWithLifecycle()
     val senderNicknames by viewModel.senderNicknames.collectAsStateWithLifecycle()
     val mutedThreadKeys by viewModel.mutedThreadKeys.collectAsStateWithLifecycle()
@@ -683,6 +712,7 @@ fun TraiSmsPrimaryApp(
         // BoxWithConstraints composes NavHost during layout; wait until the graph is attached.
         snapshotFlow { navBackStackEntry }.first { it != null }
         if (!action.openThreadKey.isNullOrBlank()) {
+            pendingFocusMessage = action.focusMessageId?.let { action.openThreadKey to it }
             navController.navigate(ThreadDetailRoute(action.openThreadKey)) {
                 launchSingleTop = true
             }
@@ -801,6 +831,12 @@ fun TraiSmsPrimaryApp(
                                 navController.navigate(StarredVaultRoute) { launchSingleTop = true }
                             }
                         },
+                        onOpenReminders = {
+                            if (currentDestination?.hasRoute<RemindersRoute>() != true) {
+                                navController.navigate(RemindersRoute) { launchSingleTop = true }
+                            }
+                        },
+                        activeReminderCount = activeReminders.size,
                         onOpenTrash = { navigateTopLevel(TrashRoute) },
                         onTogglePinThread = viewModel::togglePinThread,
                         onMarkThreadRead = viewModel::markThreadRead,
@@ -954,6 +990,44 @@ fun TraiSmsPrimaryApp(
                     )
                 }
 
+                composable<RemindersRoute> {
+                    RemindersScreen(
+                        reminders = activeReminders,
+                        onBack = safePopBackStack,
+                        onOpenThreadMessage = { key, msgId ->
+                            pendingFocusMessage = key to msgId
+                            navController.navigate(ThreadDetailRoute(key)) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onSnooze15m = { remId -> viewModel.snoozeSmsReminder(remId, 15) },
+                        onMarkDone = { remId -> viewModel.completeSmsReminder(remId) },
+                        onRescheduleReminder = { rem, newTime, newNote ->
+                            viewModel.setSmsReminder(
+                                message = com.example.data.db.SmsMessageEntity(
+                                    id = rem.messageId,
+                                    threadKey = rem.threadKey,
+                                    rawAddress = rem.threadKey,
+                                    contactName = rem.senderDisplay,
+                                    body = rem.messageSnippet,
+                                    bodySha256 = "",
+                                    timestampMillis = rem.createdAtMillis,
+                                    isIncoming = true,
+                                    isRead = true,
+                                    isArchived = false,
+                                    category = SmsCategory.PERSONAL,
+                                    confidenceScore = 1.0f,
+                                    classificationSource = "REMINDER"
+                                ),
+                                senderDisplay = rem.senderDisplay,
+                                noteText = newNote,
+                                remindAtMillis = newTime
+                            )
+                        },
+                        onDeleteReminder = { remId -> viewModel.deleteSmsReminder(remId) }
+                    )
+                }
+
                 composable<ThreadDetailRoute> { entry ->
                     val route = entry.toRoute<ThreadDetailRoute>()
                     val threadMessagesWithAttachments by viewModel
@@ -961,6 +1035,9 @@ fun TraiSmsPrimaryApp(
                         .collectAsStateWithLifecycle(initialValue = emptyList())
                     val pendingScheduledMessages by viewModel
                         .observePendingScheduledForThread(route.threadKey)
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    val threadReminders by viewModel
+                        .observeThreadReminders(route.threadKey)
                         .collectAsStateWithLifecycle(initialValue = emptyList())
                     val threadMessages = remember(threadMessagesWithAttachments) {
                         threadMessagesWithAttachments.map { it.message }
@@ -1025,7 +1102,13 @@ fun TraiSmsPrimaryApp(
                             viewModel.deleteThread(key)
                             viewModel.postTransientNotice("Moved to Trash")
                         },
-                        onNotifyTransientMessage = viewModel::postTransientNotice
+                        onNotifyTransientMessage = viewModel::postTransientNotice,
+                        threadReminders = threadReminders,
+                        focusMessageId = pendingFocusMessage?.takeIf { it.first == route.threadKey }?.second,
+                        onSetSmsReminder = viewModel::setSmsReminder,
+                        onSnoozeSmsReminder = { remId, mins -> viewModel.snoozeSmsReminder(remId, mins) },
+                        onCompleteSmsReminder = { remId -> viewModel.completeSmsReminder(remId) },
+                        onDeleteSmsReminder = { remId -> viewModel.deleteSmsReminder(remId) }
                     )
                 }
 
@@ -1161,6 +1244,35 @@ fun TraiSmsPrimaryApp(
                         .consumeWindowInsets(scaffoldPadding)
                 )
             }
+        }
+
+        foregroundDueReminder?.let { dueEvent ->
+            InAppDueReminderBanner(
+                event = dueEvent,
+                onOpenThread = {
+                    foregroundDueReminder = null
+                    SmsNotificationHelper.cancelSmsReminderNotification(activity, dueEvent.reminderId)
+                    pendingFocusMessage = dueEvent.threadKey to dueEvent.messageId
+                    navController.navigate(ThreadDetailRoute(dueEvent.threadKey)) {
+                        launchSingleTop = true
+                    }
+                },
+                onSnooze15m = {
+                    foregroundDueReminder = null
+                    viewModel.snoozeSmsReminder(dueEvent.reminderId, 15)
+                    viewModel.postTransientNotice("Snoozed for 15 minutes")
+                },
+                onDone = {
+                    foregroundDueReminder = null
+                    viewModel.completeSmsReminder(dueEvent.reminderId)
+                    viewModel.postTransientNotice("Reminder marked done")
+                },
+                onDismiss = { foregroundDueReminder = null },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .safeDrawingPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
         }
 
         transientNotice?.let { (token, message) ->

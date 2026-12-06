@@ -131,8 +131,8 @@ class ProductivityConvenienceSuiteSpecTest(unittest.TestCase):
 
     def test_room_v4_migration_3_to_4_executes_cleanly_on_populated_sqlite_v3(self) -> None:
         db_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt"))
-        self.assertRegex(db_code, r"version\s*=\s*5")
-        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)", db_code)
+        self.assertRegex(db_code, r"version\s*=\s*6")
+        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)", db_code)
         self.assertNotIn("fallbackToDestructiveMigration", db_code)
         self.assertIn("SenderNicknameEntity::class", db_code)
         self.assertIn("MutedThreadEntity::class", db_code)
