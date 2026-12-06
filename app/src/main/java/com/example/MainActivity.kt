@@ -952,7 +952,11 @@ fun TraiSmsPrimaryApp(
                         onToggleMuteThread = viewModel::toggleMuteThread,
                         onRequestExportCategory = viewModel::getExportableMessagesForCategory,
                         onWriteExportToUri = viewModel::writeExportToUri,
-                        onShareExport = viewModel::shareExport
+                        onShareExport = viewModel::shareExport,
+                        onBatchArchiveThreads = viewModel::setThreadsArchived,
+                        onBatchDeleteThreads = viewModel::deleteThreads,
+                        onBatchMarkThreadsRead = viewModel::markThreadsRead,
+                        onBatchAssignCategory = viewModel::assignSendersCategory
                     )
                 }
 
@@ -1391,7 +1395,9 @@ fun TraiSmsPrimaryApp(
                                     if (isNowVip) "Marked as VIP (bypasses Quiet Hours)" else "Removed VIP status"
                                 )
                             }
-                        }
+                        },
+                        onDeleteMultipleMessages = viewModel::deleteSingleMessages,
+                        onStarMultipleMessages = { ids -> viewModel.starMessages(ids, route.threadKey) }
                     )
                 }
 

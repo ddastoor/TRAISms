@@ -516,6 +516,23 @@ class SmsRepository(
         }
     }
 
+    suspend fun starMessages(messageIds: List<Long>, threadKey: String): Int = withContext(Dispatchers.IO) {
+        val starredDao = database?.starredMessageDao() ?: return@withContext 0
+        val now = System.currentTimeMillis()
+        var count = 0
+        for (id in messageIds.distinct()) {
+            starredDao.starMessage(
+                StarredMessageEntity(
+                    messageId = id,
+                    threadKey = threadKey,
+                    starredAtMillis = now
+                )
+            )
+            count++
+        }
+        count
+    }
+
     fun observePendingScheduledForThread(threadKey: String): Flow<List<ScheduledSmsEntity>> {
         val scheduledDao = database?.scheduledSmsDao() ?: return flowOf(emptyList())
         return scheduledDao.observePendingForThread(threadKey)

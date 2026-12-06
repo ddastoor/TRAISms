@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.48",
-  "versionCode": 49,
-  "tag": "v1.0.48",
-  "headline": "TRAISms v1.0.48 — Release 2: Subscriptions & RBI UPI AutoPay Radar, \"Needs Reply\" Follow-Up Radar, and Expense Pack & Bill Split Builder",
-  "publishedAt": "2026-12-06T17:42:42Z",
-  "commit": "0e6509f7e61907c5c742f8e20ddcfae8d5109107",
+  "version": "1.0.49",
+  "versionCode": 50,
+  "tag": "v1.0.49",
+  "headline": "TRAISms v1.0.49 — Release 3: In-Thread Search, Jump-to-Date & Info/Media Drawer, and Multi-Select Batch Actions",
+  "publishedAt": "2026-12-06T18:22:00Z",
+  "commit": "b666f77ebcc8b83e651d093b2a69c8cb1456a9a4",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,51 +17,56 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.48",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.49",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.48-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.48/TRAISms-v1.0.48-release.apk",
+      "name": "TRAISms-v1.0.49-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.49/TRAISms-v1.0.49-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.48-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.48/TRAISms-v1.0.48-debug.apk",
+      "name": "TRAISms-v1.0.49-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.49/TRAISms-v1.0.49-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.48/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.49/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "#4 Subscriptions, EMIs & RBI UPI AutoPay / e-Mandate Radar (`SubscriptionAndAutoPayEngine`, `MoneyAndBillsScreen` → `Subs` tab)",
+      "heading": "#7 In-Thread Search, Jump-to-Date & Thread Info / Media Drawer (`ThreadInsightsAndSearchEngine`, `ThreadSearchAndInfoComponents`)",
       "bullets": [
-        "Added a dedicated **Subs** tab in **Money & Bills** (`Overview | Bills | Subs`) that 100% offline detects recurring monthly/quarterly/annual subscriptions, EMIs & SIPs, and **RBI 24-hour UPI AutoPay / e-Mandate pre-debit alerts**.",
-        "Displays live **Estimated Monthly Burn** and **Annualized Burn**, highlights upcoming 24-hour AutoPay mandates at the top, flags **silent price hikes** (e.g., `Price hike detected: ₹119 → ₹139 (+17%)`), and provides 1-tap **Remind**, **Calendar**, and **SMS** actions on every card."
+        "**Search in conversation (`Thread ⋮ → Search in conversation`):** Live case-insensitive in-thread search across message text, MMS subjects, and OTP codes with match counter (`1/N`), Previous/Next jump arrows, active match highlight ring + `\"Search match\"` pill, and smooth auto-scroll.",
+        "**Jump to Date (`Thread ⋮ → Jump to date`):** Instant day-bucket index (`Today`, `Yesterday`, `dd MMM yyyy`) showing message counts per day with 1-tap scroll to the first message of any day.",
+        "**Thread Info & Media Drawer (`Thread ⋮ → Thread info & media`):** 100% offline 4-tab drawer (**Media**, **Links**, **Money**, **OTPs**) with conversation stats, 1-tap jump-to-message, and 1-tap copy for links & OTP codes."
       ]
     },
     {
-      "heading": "#5 \"Needs Reply\" Follow-Up Radar (`NeedsReplyRadarEngine`, `MessagesScreen` Personal Tab)",
+      "heading": "#8 Multi-Select Batch Actions in Inbox & Threads (`MessagesScreen`, `ThreadDetailScreen`, `ThreadRowItem`)",
       "bullets": [
-        "Added a dismissible **`Needs Reply (N)`** filter chip on the **Personal** tab surfacing active Personal threads (within 14 days) whose latest incoming message asks a question or requests a follow-up (automatically excluding URL query strings, OTPs, automated *\"do not reply\"* senders, threads you already answered, and nested reply quotes).",
-        "Tapping **Needs Reply** displays unanswered follow-ups even when **Show unread** is on, with 1-tap **Reply** and **Dismiss** persisted in Tink-encrypted DataStore and `.trai` backups."
-      ]
-    },
-    {
-      "heading": "#6 Expense / Trip Pack & Bill Split Builder (`ExpensePackAndSplitEngine`, `ExpensePackAndSplitDialog`)",
-      "bullets": [
-        "Added **Pack & Split** in the **Money & Bills** top bar and Overview quick actions to bundle selected transactions into a named trip/expense pack, adjust split ways (`1..50`), and see live total & per-person shares (`Total: ₹4,800 • Split 3 ways: ₹1,600 each`).",
-        "One-tap offline export and sharing to **Share via SMS** (pre-filled GSM-7-safe itemized split in **Compose SMS**), **Copy Split**, **Google Sheets**, **Gmail** (with CSV ledger attached), and **Google Drive**."
+        "**Inbox Multi-Select (preserving existing long-press menus):** Tap any conversation's circular avatar or **Inbox ⋮ → Select conversations** to enter contextual selection mode with Select All, **Mark Read**, **Archive**, **Move Category** (with optional *\"Always move future SMS\"* rule), and **Delete to Trash**.",
+        "**Thread Message Multi-Select (preserving existing Copy & Forward long-press sheet):** Enter via **Thread ⋮ → Select messages** to batch **Copy**, **Forward**, **Star**, **Expense Pack & Split** (when selected messages contain amounts), or **Delete to Trash**."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.48",
+      "tag": "v1.0.48",
+      "title": "#4 Subscriptions, EMIs & RBI UPI AutoPay / e-Mandate Radar (`SubscriptionAndAutoPayEngine`, `MoneyAndBillsScreen` → `Subs` tab)",
+      "highlights": [
+        "#4 Subscriptions, EMIs & RBI UPI AutoPay / e-Mandate Radar (`SubscriptionAndAutoPayEngine`, `MoneyAndBillsScreen` → `Subs` tab)",
+        "#5 \"Needs Reply\" Follow-Up Radar (`NeedsReplyRadarEngine`, `MessagesScreen` Personal Tab)",
+        "#6 Expense / Trip Pack & Bill Split Builder (`ExpensePackAndSplitEngine`, `ExpensePackAndSplitDialog`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.48"
+    },
     {
       "version": "1.0.46",
       "tag": "v1.0.46",
@@ -103,16 +108,6 @@
         "100% Offline Daily Evening Digest (`DailyDigestEngine`, `DailyDigestWorker`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.43"
-    },
-    {
-      "version": "1.0.42",
-      "tag": "v1.0.42",
-      "title": "100% Offline Home-Screen Widget (`TraiSmsHomeWidgetProvider`, `TraiSmsWidgetUpdater`)",
-      "highlights": [
-        "100% Offline Home-Screen Widget (`TraiSmsHomeWidgetProvider`, `TraiSmsWidgetUpdater`)",
-        "Google Suite & Default-App Power-Ups (`Send To`, MMS Attachments & Offline TTS)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.42"
     }
   ]
 }

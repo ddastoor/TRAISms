@@ -2043,4 +2043,174 @@ class VisualRegressionScreenshotTest {
             roborazziOptions = roborazziOptions
         )
     }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `38 thread info and media drawer light tall`() {
+        val dayMs = 24L * 60L * 60L * 1000L
+        val now = fixedNowMillis
+        val msgs = listOf(
+            SmsMessageEntity(
+                id = 941L,
+                threadKey = "NUM_9892046247",
+                rawAddress = "+919892046247",
+                contactName = "Khushnaz",
+                body = "Paid Rs. 6,400.00 for Goa flights! https://airline.example.com/pnr/AB12CD",
+                bodySha256 = "r3_941",
+                timestampMillis = now - 2L * dayMs,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.PERSONAL,
+                classificationSource = "CONTACT"
+            ),
+            SmsMessageEntity(
+                id = 942L,
+                threadKey = "NUM_9892046247",
+                rawAddress = "+919892046247",
+                contactName = "Khushnaz",
+                body = "482910 is your resort check-in PIN.",
+                bodySha256 = "r3_942",
+                timestampMillis = now - 3_600_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.PERSONAL,
+                extractedOtp = "482910",
+                classificationSource = "CONTACT"
+            ),
+            SmsMessageEntity(
+                id = 943L,
+                threadKey = "NUM_9892046247",
+                rawAddress = "+919892046247",
+                contactName = "Khushnaz",
+                body = "Paid Rs. 2,200.00 at Sunset Cafe.",
+                bodySha256 = "r3_943",
+                timestampMillis = now - 600_000L,
+                isIncoming = false,
+                isRead = true,
+                category = SmsCategory.PERSONAL,
+                classificationSource = "SENT"
+            )
+        )
+        val atts = mapOf(
+            941L to listOf(
+                com.example.data.db.MmsAttachmentEntity(
+                    id = 9401L,
+                    messageId = 941L,
+                    partIndex = 0,
+                    contentType = "image/jpeg",
+                    fileName = "goa_boarding_pass.jpg",
+                    localFilePath = null,
+                    sizeBytes = 84_210L
+                )
+            )
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                ThreadDetailScreen(
+                    threadKey = "NUM_9892046247",
+                    messages = msgs,
+                    attachmentsByMessageId = atts,
+                    initialShowInfoDrawer = true,
+                    initialInfoDrawerTab = 2,
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("NUM_9892046247")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).captureRoboImage(
+            filePath = screenshotPath("38_thread_info_drawer_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `39 inbox multi select dark compact`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                MessagesScreen(
+                    selectedCategory = SmsCategory.PERSONAL,
+                    threads = listOf(
+                        ThreadSummary(
+                            latestMessageId = 951L,
+                            threadKey = "NUM_9892046247",
+                            rawAddress = "+919892046247",
+                            contactName = "Khushnaz",
+                            latestBody = "Are we still on for dinner at 8 PM?",
+                            latestTimestampMillis = fixedNowMillis - 60_000L,
+                            category = SmsCategory.PERSONAL,
+                            extractedOtp = null,
+                            isArchived = false,
+                            unreadCount = 2,
+                            messageCount = 8,
+                            classificationSource = "CONTACT"
+                        ),
+                        ThreadSummary(
+                            latestMessageId = 952L,
+                            threadKey = "NUM_9811122233",
+                            rawAddress = "+919811122233",
+                            contactName = "Rohan",
+                            latestBody = "Sent the Goa split summary over SMS!",
+                            latestTimestampMillis = fixedNowMillis - 300_000L,
+                            category = SmsCategory.PERSONAL,
+                            extractedOtp = null,
+                            isArchived = false,
+                            unreadCount = 1,
+                            messageCount = 5,
+                            classificationSource = "CONTACT"
+                        ),
+                        ThreadSummary(
+                            latestMessageId = 953L,
+                            threadKey = "NUM_9822233344",
+                            rawAddress = "+919822233344",
+                            contactName = "Asha",
+                            latestBody = "Reached airport safely, boarding soon.",
+                            latestTimestampMillis = fixedNowMillis - 900_000L,
+                            category = SmsCategory.PERSONAL,
+                            extractedOtp = null,
+                            isArchived = false,
+                            unreadCount = 0,
+                            messageCount = 3,
+                            classificationSource = "CONTACT"
+                        )
+                    ),
+                    categoryCounts = sampleCounts(),
+                    totalMessageCount = 16,
+                    searchQuery = "",
+                    leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                    syncProgress = SyncProgressState(),
+                    isDefaultSmsApp = true,
+                    showSetupBanner = false,
+                    showEmulatorDemoBanner = false,
+                    systemSmsHelper = systemSmsHelper,
+                    onSelectCategory = {},
+                    onSearchQueryChange = {},
+                    onOpenThread = {},
+                    onOpenCompose = {},
+                    onOpenOnboardingGuide = {},
+                    onDismissSetupBanner = {},
+                    onArchiveThread = { _, _ -> },
+                    onDeleteThread = {},
+                    onAssignSenderCategory = { _, _, _, _ -> },
+                    onDeleteAllInCurrentTab = { _, cb -> cb(0) },
+                    onRequestCountInCurrentTab = { 3 },
+                    onDeleteAllInApp = {},
+                    onTriggerDeviceSync = {},
+                    onSeedDemoInbox = {},
+                    showUnreadOnly = false,
+                    initialSelectedThreadKeys = setOf("NUM_9892046247", "NUM_9811122233")
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("39_inbox_multi_select_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
 }

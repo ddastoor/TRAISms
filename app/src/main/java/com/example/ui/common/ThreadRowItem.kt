@@ -3,6 +3,7 @@ package com.example.ui.common
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,6 +132,7 @@ fun ThreadRowItem(
     isSelected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    onAvatarClick: (() -> Unit)? = null,
     onCopyOtp: (String) -> Unit,
     onSwipeLeftAction: (ThreadSummary) -> Unit,
     onSwipeRightAssignCategory: (ThreadSummary) -> Unit = {},
@@ -292,6 +294,14 @@ fun ThreadRowItem(
                                 if (isSelected) MaterialTheme.colorScheme.primary
                                 else style.containerColor
                             )
+                            .then(
+                                if (onAvatarClick != null) {
+                                    Modifier.clickable(onClick = onAvatarClick)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .testTag("thread_avatar_${thread.threadKey}")
                     ) {
                         if (isSelected) {
                             Icon(

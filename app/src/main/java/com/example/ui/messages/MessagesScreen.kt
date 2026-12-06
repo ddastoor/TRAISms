@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,7 +42,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Close
@@ -50,10 +53,12 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -62,6 +67,7 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Sync
@@ -70,6 +76,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -124,6 +131,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.crypto.LeftSwipeAction
@@ -240,7 +248,12 @@ fun MessagesScreen(
     },
     onShareExport: (ExportFormat, String, String, List<ExportableMessage>, (Result<Uri>) -> Unit) -> Unit = { _, _, _, _, cb ->
         cb(Result.failure(UnsupportedOperationException("Share unavailable")))
-    }
+    },
+    onBatchArchiveThreads: ((List<String>, Boolean) -> Unit)? = null,
+    onBatchDeleteThreads: ((List<String>) -> Unit)? = null,
+    onBatchMarkThreadsRead: ((List<String>) -> Unit)? = null,
+    onBatchAssignCategory: ((List<Pair<String, String>>, SmsCategory, Boolean) -> Unit)? = null,
+    initialSelectedThreadKeys: Set<String> = emptySet()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -286,7 +299,16 @@ fun MessagesScreen(
 
     var isSearchExpanded by rememberSaveable { mutableStateOf(searchQuery.isNotEmpty()) }
     var showNeedsReplyOnly by rememberSaveable { mutableStateOf(false) }
+    var isInboxMultiSelectMode by rememberSaveable { mutableStateOf(initialSelectedThreadKeys.isNotEmpty()) }
+    var selectedThreadKeys by remember { mutableStateOf(initialSelectedThreadKeys) }
+    var showBatchCategoryDialog by remember { mutableStateOf(false) }
+    var batchCategoryAlwaysRule by remember { mutableStateOf(true) }
     var internalSearchFilter by remember { mutableStateOf(searchFilter) }
+
+    BackHandler(enabled = isInboxMultiSelectMode) {
+        isInboxMultiSelectMode = false
+        selectedThreadKeys = emptySet()
+    }
     var overflowExpanded by remember { mutableStateOf(false) }
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
     var pinContextThreadKey by remember { mutableStateOf<String?>(null) }
@@ -422,6 +444,121 @@ fun MessagesScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
+                val visibleSelectableThreads = if (isPowerFilterActive) powerFilteredThreads else displayedThreads
+                if (isInboxMultiSelectMode) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        navigationIcon = {
+                            IconButton(
+                                onClick = {
+                                    isInboxMultiSelectMode = false
+                                    selectedThreadKeys = emptySet()
+                                },
+                                modifier = Modifier.testTag("inbox_multi_select_close")
+                            ) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Exit selection")
+                            }
+                        },
+                        title = {
+                            Text(
+                                text = "${selectedThreadKeys.size} selected",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                modifier = Modifier.testTag("inbox_multi_select_count")
+                            )
+                        },
+                        actions = {
+                            IconButton(
+                                onClick = {
+                                    val allVisibleKeys = visibleSelectableThreads.map { it.threadKey }.toSet()
+                                    selectedThreadKeys = if (selectedThreadKeys.containsAll(allVisibleKeys) && allVisibleKeys.isNotEmpty()) {
+                                        emptySet()
+                                    } else {
+                                        allVisibleKeys
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("inbox_multi_select_all")
+                            ) {
+                                Icon(Icons.Outlined.SelectAll, contentDescription = "Select all conversations", modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(
+                                enabled = selectedThreadKeys.isNotEmpty(),
+                                onClick = {
+                                    val keys = selectedThreadKeys.toList()
+                                    if (onBatchMarkThreadsRead != null) {
+                                        onBatchMarkThreadsRead(keys)
+                                    } else {
+                                        keys.forEach { onMarkThreadRead(it) }
+                                    }
+                                    isInboxMultiSelectMode = false
+                                    selectedThreadKeys = emptySet()
+                                    showReplacingSnackbar("Marked ${keys.size} conversation${if (keys.size == 1) "" else "s"} as read")
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("inbox_batch_mark_read")
+                            ) {
+                                Icon(Icons.Outlined.MarkEmailRead, contentDescription = "Mark selected read", modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(
+                                enabled = selectedThreadKeys.isNotEmpty(),
+                                onClick = {
+                                    val keys = selectedThreadKeys.toList()
+                                    if (onBatchArchiveThreads != null) {
+                                        onBatchArchiveThreads(keys, true)
+                                    } else {
+                                        keys.forEach { onArchiveThread(it, true) }
+                                    }
+                                    isInboxMultiSelectMode = false
+                                    selectedThreadKeys = emptySet()
+                                    showReplacingSnackbar("Archived ${keys.size} conversation${if (keys.size == 1) "" else "s"}")
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("inbox_batch_archive")
+                            ) {
+                                Icon(Icons.Outlined.Archive, contentDescription = "Archive selected", modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(
+                                enabled = selectedThreadKeys.isNotEmpty(),
+                                onClick = { showBatchCategoryDialog = true },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("inbox_batch_move_category")
+                            ) {
+                                Icon(Icons.Outlined.DriveFileMove, contentDescription = "Move selected to category", modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(
+                                enabled = selectedThreadKeys.isNotEmpty(),
+                                onClick = {
+                                    val keys = selectedThreadKeys.toList()
+                                    if (onBatchDeleteThreads != null) {
+                                        onBatchDeleteThreads(keys)
+                                    } else {
+                                        keys.forEach { onDeleteThread(it) }
+                                    }
+                                    isInboxMultiSelectMode = false
+                                    selectedThreadKeys = emptySet()
+                                    showReplacingSnackbar("Moved ${keys.size} conversation${if (keys.size == 1) "" else "s"} to Trash")
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("inbox_batch_delete")
+                            ) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete selected", modifier = Modifier.size(20.dp))
+                            }
+                        },
+                        modifier = Modifier.testTag("inbox_multi_select_bar")
+                    )
+                } else {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
@@ -491,6 +628,20 @@ fun MessagesScreen(
                                 onDismissRequest = { overflowExpanded = false },
                                 modifier = Modifier.semantics { testTagsAsResourceId = true }
                             ) {
+                                DropdownMenuItem(
+                                    text = { Text("Select conversations") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.CheckBox, contentDescription = null)
+                                    },
+                                    enabled = displayedThreads.isNotEmpty() || powerFilteredThreads.isNotEmpty(),
+                                    onClick = {
+                                        overflowExpanded = false
+                                        isInboxMultiSelectMode = true
+                                        selectedThreadKeys = emptySet()
+                                    },
+                                    modifier = Modifier.testTag("menu_inbox_multi_select")
+                                )
+                                HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text("Starred Vault") },
                                     leadingIcon = {
@@ -702,8 +853,9 @@ fun MessagesScreen(
                         }
                     }
                 )
+                }
 
-                AnimatedVisibility(visible = isSearchExpanded) {
+                AnimatedVisibility(visible = isSearchExpanded && !isInboxMultiSelectMode) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
                             value = searchQuery,
@@ -1462,10 +1614,20 @@ fun MessagesScreen(
                                 leftSwipeAction = leftSwipeAction,
                                 rightSwipeAction = rightSwipeAction,
                                 showCategoryPill = true,
+                                isSelected = isInboxMultiSelectMode && (thread.threadKey in selectedThreadKeys),
+                                isMultiSelectMode = isInboxMultiSelectMode,
                                 isContextMenuExpanded = pinContextThreadKey == thread.threadKey,
                                 markOtpReadOnCopy = markOtpReadOnCopy,
                                 autoClearOtpClipboard = autoClearOtpClipboard,
                                 onOpenThread = onOpenThread,
+                                onToggleSelect = { key ->
+                                    isInboxMultiSelectMode = true
+                                    selectedThreadKeys = if (key in selectedThreadKeys) {
+                                        selectedThreadKeys - key
+                                    } else {
+                                        selectedThreadKeys + key
+                                    }
+                                },
                                 onOpenContextMenu = { pinContextThreadKey = thread.threadKey },
                                 onDismissContextMenu = { pinContextThreadKey = null },
                                 onMarkThreadRead = onMarkThreadRead,
@@ -1595,10 +1757,20 @@ fun MessagesScreen(
                             leftSwipeAction = leftSwipeAction,
                             rightSwipeAction = rightSwipeAction,
                             showCategoryPill = searchQuery.isNotBlank(),
+                            isSelected = isInboxMultiSelectMode && (thread.threadKey in selectedThreadKeys),
+                            isMultiSelectMode = isInboxMultiSelectMode,
                             isContextMenuExpanded = pinContextThreadKey == thread.threadKey,
                             markOtpReadOnCopy = markOtpReadOnCopy,
                             autoClearOtpClipboard = autoClearOtpClipboard,
                             onOpenThread = onOpenThread,
+                            onToggleSelect = { key ->
+                                isInboxMultiSelectMode = true
+                                selectedThreadKeys = if (key in selectedThreadKeys) {
+                                    selectedThreadKeys - key
+                                } else {
+                                    selectedThreadKeys + key
+                                }
+                            },
                             onOpenContextMenu = { pinContextThreadKey = thread.threadKey },
                             onDismissContextMenu = { pinContextThreadKey = null },
                             onMarkThreadRead = onMarkThreadRead,
@@ -1803,6 +1975,90 @@ fun MessagesScreen(
             )
         }
     }
+
+    if (showBatchCategoryDialog && selectedThreadKeys.isNotEmpty()) {
+        val lookupPool = remember(threads, powerFilteredThreads) {
+            (threads + powerFilteredThreads).associateBy { it.threadKey }
+        }
+        AlertDialog(
+            onDismissRequest = { showBatchCategoryDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            title = { Text("Move ${selectedThreadKeys.size} conversation${if (selectedThreadKeys.size == 1) "" else "s"}") },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { batchCategoryAlwaysRule = !batchCategoryAlwaysRule }
+                    ) {
+                        Checkbox(
+                            checked = batchCategoryAlwaysRule,
+                            onCheckedChange = { batchCategoryAlwaysRule = it }
+                        )
+                        Text(
+                            text = "Always move future SMS from these senders",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    HorizontalDivider()
+                    SmsCategory.entries.forEach { cat ->
+                        Surface(
+                            onClick = {
+                                val targets = selectedThreadKeys.map { key ->
+                                    val title = lookupPool[key]?.let { formatConversationSenderTitle(it) } ?: key
+                                    key to title
+                                }
+                                if (onBatchAssignCategory != null) {
+                                    onBatchAssignCategory(targets, cat, batchCategoryAlwaysRule)
+                                } else {
+                                    targets.forEach { (key, title) ->
+                                        onAssignSenderCategory(key, title, cat, batchCategoryAlwaysRule)
+                                    }
+                                }
+                                showBatchCategoryDialog = false
+                                isInboxMultiSelectMode = false
+                                selectedThreadKeys = emptySet()
+                                showReplacingSnackbar("Moved ${targets.size} conversation${if (targets.size == 1) "" else "s"} to ${cat.title}")
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("batch_category_option_${cat.name}")
+                        ) {
+                            Text(
+                                text = cat.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showBatchCategoryDialog = false },
+                    modifier = Modifier.testTag("batch_category_cancel_button")
+                ) {
+                    Text("Cancel")
+                }
+            },
+            modifier = Modifier
+                .semantics { testTagsAsResourceId = true }
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .padding(horizontal = 20.dp)
+                .testTag("inbox_batch_category_dialog")
+        )
+    }
 }
 
 @Composable
@@ -1912,10 +2168,13 @@ private fun MessagesThreadItemRow(
     leftSwipeAction: LeftSwipeAction,
     rightSwipeAction: LeftSwipeAction,
     showCategoryPill: Boolean,
+    isSelected: Boolean = false,
+    isMultiSelectMode: Boolean = false,
     isContextMenuExpanded: Boolean,
     markOtpReadOnCopy: Boolean,
     autoClearOtpClipboard: Boolean,
     onOpenThread: (String) -> Unit,
+    onToggleSelect: (String) -> Unit = {},
     onOpenContextMenu: () -> Unit,
     onDismissContextMenu: () -> Unit,
     onMarkThreadRead: (String) -> Unit,
@@ -1935,8 +2194,22 @@ private fun MessagesThreadItemRow(
             leftSwipeAction = leftSwipeAction,
             rightSwipeAction = rightSwipeAction,
             showCategoryPill = showCategoryPill,
-            onClick = { onOpenThread(thread.threadKey) },
-            onLongClick = onOpenContextMenu,
+            isSelected = isSelected,
+            onClick = {
+                if (isMultiSelectMode) {
+                    onToggleSelect(thread.threadKey)
+                } else {
+                    onOpenThread(thread.threadKey)
+                }
+            },
+            onLongClick = {
+                if (isMultiSelectMode) {
+                    onToggleSelect(thread.threadKey)
+                } else {
+                    onOpenContextMenu()
+                }
+            },
+            onAvatarClick = { onToggleSelect(thread.threadKey) },
             onCopyOtp = { code ->
                 copyOtpToClipboard(context, code)
                 if (autoClearOtpClipboard) {

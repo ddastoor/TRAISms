@@ -1,4 +1,4 @@
-# TRAISms v1.0.48 — Release 2: Subscriptions & RBI UPI AutoPay Radar, "Needs Reply" Follow-Up Radar, and Expense Pack & Bill Split Builder
+# TRAISms v1.0.49 — Release 3: In-Thread Search, Jump-to-Date & Info/Media Drawer, and Multi-Select Batch Actions
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.48-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.49-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.48-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.49-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.49 (versionCode 50)
+
+- **#7 In-Thread Search, Jump-to-Date & Thread Info / Media Drawer (`ThreadInsightsAndSearchEngine`, `ThreadSearchAndInfoComponents`):**
+  - **Search in conversation (`Thread ⋮ → Search in conversation`):** Live case-insensitive in-thread search across message text, MMS subjects, and OTP codes with match counter (`1/N`), Previous/Next jump arrows, active match highlight ring + `"Search match"` pill, and smooth auto-scroll.
+  - **Jump to Date (`Thread ⋮ → Jump to date`):** Instant day-bucket index (`Today`, `Yesterday`, `dd MMM yyyy`) showing message counts per day with 1-tap scroll to the first message of any day.
+  - **Thread Info & Media Drawer (`Thread ⋮ → Thread info & media`):** 100% offline 4-tab drawer (**Media**, **Links**, **Money**, **OTPs**) with conversation stats, 1-tap jump-to-message, and 1-tap copy for links & OTP codes.
+- **#8 Multi-Select Batch Actions in Inbox & Threads (`MessagesScreen`, `ThreadDetailScreen`, `ThreadRowItem`):**
+  - **Inbox Multi-Select (preserving existing long-press menus):** Tap any conversation's circular avatar or **Inbox ⋮ → Select conversations** to enter contextual selection mode with Select All, **Mark Read**, **Archive**, **Move Category** (with optional *"Always move future SMS"* rule), and **Delete to Trash**.
+  - **Thread Message Multi-Select (preserving existing Copy & Forward long-press sheet):** Enter via **Thread ⋮ → Select messages** to batch **Copy**, **Forward**, **Star**, **Expense Pack & Split** (when selected messages contain amounts), or **Delete to Trash**.
 
 ---
 

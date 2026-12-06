@@ -679,6 +679,13 @@ class MainViewModel(
         }
     }
 
+    fun starMessages(messageIds: List<Long>, threadKey: String) {
+        if (messageIds.isEmpty()) return
+        viewModelScope.launch {
+            repository.starMessages(messageIds, threadKey)
+        }
+    }
+
     fun scheduleSms(
         recipients: List<String>,
         body: String,
@@ -722,6 +729,15 @@ class MainViewModel(
     fun markThreadRead(threadKey: String) {
         viewModelScope.launch {
             repository.markThreadAsRead(threadKey)
+        }
+    }
+
+    fun markThreadsRead(threadKeys: List<String>) {
+        if (threadKeys.isEmpty()) return
+        viewModelScope.launch {
+            for (key in threadKeys.distinct()) {
+                repository.markThreadAsRead(key)
+            }
         }
     }
 
@@ -775,6 +791,24 @@ class MainViewModel(
                 targetCategory = targetCategory,
                 savePermanentRule = savePermanentRule
             )
+        }
+    }
+
+    fun assignSendersCategory(
+        targets: List<Pair<String, String>>,
+        targetCategory: SmsCategory,
+        savePermanentRule: Boolean
+    ) {
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            for ((threadKey, senderTitle) in targets.distinctBy { it.first }) {
+                repository.assignSenderCategory(
+                    threadKey = threadKey,
+                    displaySender = senderTitle,
+                    targetCategory = targetCategory,
+                    savePermanentRule = savePermanentRule
+                )
+            }
         }
     }
 
@@ -881,6 +915,15 @@ class MainViewModel(
     fun deleteSingleMessage(messageId: Long) {
         viewModelScope.launch {
             repository.moveSingleMessageToTrash(messageId)
+        }
+    }
+
+    fun deleteSingleMessages(messageIds: List<Long>) {
+        if (messageIds.isEmpty()) return
+        viewModelScope.launch {
+            for (id in messageIds.distinct()) {
+                repository.moveSingleMessageToTrash(id)
+            }
         }
     }
 

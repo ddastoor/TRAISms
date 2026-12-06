@@ -55,6 +55,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
@@ -62,7 +63,9 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -71,6 +74,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MarkEmailRead
@@ -80,8 +84,11 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Subject
 import androidx.compose.material.icons.outlined.TableChart
@@ -121,6 +128,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -181,7 +189,9 @@ import com.example.domain.classifier.SenderAddressType
 import com.example.domain.classifier.SmartActionChip
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmartEntityKind
+import com.example.domain.classifier.ThreadInsightsAndSearchEngine
 import com.example.domain.classifier.TraiDndReporter
+import com.example.domain.finance.ExpensePackAndSplitEngine
 import com.example.domain.security.ScamShieldDetector
 import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.Dnd1909ConfirmDialog
@@ -307,11 +317,36 @@ fun ThreadDetailScreen(
     isBlockedSender: Boolean = false,
     onToggleBlockSender: () -> Unit = {},
     isVipSender: Boolean = false,
-    onToggleVipSender: () -> Unit = {}
+    onToggleVipSender: () -> Unit = {},
+    onDeleteMultipleMessages: ((List<Long>) -> Unit)? = null,
+    onStarMultipleMessages: ((List<Long>) -> Unit)? = null,
+    initialInThreadSearchQuery: String = "",
+    initialShowInfoDrawer: Boolean = false,
+    initialInfoDrawerTab: Int = 0,
+    initialSelectedMessageIds: Set<Long> = emptySet()
 ) {
-    BackHandler(onBack = onBack)
-
     val context = LocalContext.current
+    var isInThreadSearchOpen by rememberSaveable(threadKey) { mutableStateOf(initialInThreadSearchQuery.isNotEmpty()) }
+    var inThreadSearchQuery by rememberSaveable(threadKey) { mutableStateOf(initialInThreadSearchQuery) }
+    var activeSearchMatchCursor by rememberSaveable(threadKey) { mutableIntStateOf(0) }
+    var showJumpToDateDialog by remember { mutableStateOf(false) }
+    var showInfoDrawerDialog by remember { mutableStateOf(initialShowInfoDrawer) }
+    var isMessageMultiSelectMode by rememberSaveable(threadKey) { mutableStateOf(initialSelectedMessageIds.isNotEmpty()) }
+    var selectedMessageIds by remember(threadKey) { mutableStateOf(initialSelectedMessageIds) }
+
+    BackHandler {
+        when {
+            isMessageMultiSelectMode -> {
+                isMessageMultiSelectMode = false
+                selectedMessageIds = emptySet()
+            }
+            isInThreadSearchOpen -> {
+                isInThreadSearchOpen = false
+                inThreadSearchQuery = ""
+            }
+            else -> onBack()
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     val keyguardManager = remember(context) { context.getSystemService(KeyguardManager::class.java) }
     var isLifecycleResumed by remember(lifecycleOwner) {
@@ -628,6 +663,49 @@ fun ThreadDetailScreen(
         pendingScheduledMessages.size +
         (if (isRcsBusinessThread) 1 else 0)
 
+    val inThreadSearchMatchIndices = remember(messages, inThreadSearchQuery) {
+        ThreadInsightsAndSearchEngine.searchInThread(messages, inThreadSearchQuery)
+    }
+    val clampedSearchCursor = if (inThreadSearchMatchIndices.isEmpty()) {
+        0
+    } else {
+        activeSearchMatchCursor.coerceIn(0, inThreadSearchMatchIndices.lastIndex)
+    }
+    val activeSearchMatchedMessageId = inThreadSearchMatchIndices.getOrNull(clampedSearchCursor)
+        ?.let { idx -> messages.getOrNull(idx)?.id }
+
+    LaunchedEffect(inThreadSearchQuery, inThreadSearchMatchIndices) {
+        if (inThreadSearchMatchIndices.isNotEmpty()) {
+            val latestCursor = inThreadSearchMatchIndices.lastIndex
+            activeSearchMatchCursor = latestCursor
+            listState.animateScrollToItem(headerItemCount + inThreadSearchMatchIndices[latestCursor])
+        } else {
+            activeSearchMatchCursor = 0
+        }
+    }
+
+    val threadDateBuckets = remember(messages, showJumpToDateDialog) {
+        if (showJumpToDateDialog) ThreadInsightsAndSearchEngine.buildDateBuckets(messages) else emptyList()
+    }
+    val threadInfoSnapshot = remember(messages, attachmentsByMessageId, showInfoDrawerDialog) {
+        if (showInfoDrawerDialog) {
+            ThreadInsightsAndSearchEngine.extractThreadInsights(messages, attachmentsByMessageId)
+        } else {
+            null
+        }
+    }
+    val selectedMessagesList = remember(messages, selectedMessageIds) {
+        messages.filter { it.id in selectedMessageIds }
+    }
+    val selectedExpensePackSummary = remember(selectedMessagesList, displayHeaderTitle) {
+        if (selectedMessagesList.isEmpty()) null
+        else ExpensePackAndSplitEngine.fromMessages(
+            messages = selectedMessagesList,
+            title = displayHeaderTitle,
+            splitWays = 2
+        ).takeIf { it.items.isNotEmpty() }
+    }
+
     var hadNonEmptyMessages by remember(threadKey) { mutableStateOf(false) }
     var didInvokeBack by remember(threadKey) { mutableStateOf(false) }
     var didScrollToFocus by remember(threadKey, focusMessageId) { mutableStateOf(false) }
@@ -676,7 +754,155 @@ fun ThreadDetailScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
-                TopAppBar(
+                if (isMessageMultiSelectMode) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        navigationIcon = {
+                            IconButton(
+                                onClick = {
+                                    isMessageMultiSelectMode = false
+                                    selectedMessageIds = emptySet()
+                                },
+                                modifier = Modifier.testTag("thread_multi_select_close")
+                            ) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Exit selection")
+                            }
+                        },
+                        title = {
+                            Text(
+                                text = "${selectedMessageIds.size} selected",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                modifier = Modifier.testTag("thread_multi_select_count")
+                            )
+                        },
+                        actions = {
+                            IconButton(
+                                onClick = {
+                                    selectedMessageIds = if (selectedMessageIds.size == messages.size) {
+                                        emptySet()
+                                    } else {
+                                        messages.map { it.id }.toSet()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_multi_select_all")
+                            ) {
+                                Icon(Icons.Outlined.SelectAll, contentDescription = "Select all messages", modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(
+                                enabled = selectedMessagesList.isNotEmpty(),
+                                onClick = {
+                                    val formatted = ThreadInsightsAndSearchEngine.formatSelectedMessagesForShare(
+                                        selectedMessages = selectedMessagesList,
+                                        senderDisplay = displayHeaderTitle
+                                    )
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("SMS Messages", formatted))
+                                    val count = selectedMessagesList.size
+                                    isMessageMultiSelectMode = false
+                                    selectedMessageIds = emptySet()
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar("Copied $count message${if (count == 1) "" else "s"}")
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_batch_copy")
+                            ) {
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy selected", modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(
+                                enabled = selectedMessagesList.isNotEmpty(),
+                                onClick = {
+                                    val formatted = ThreadInsightsAndSearchEngine.formatSelectedMessagesForShare(
+                                        selectedMessages = selectedMessagesList,
+                                        senderDisplay = displayHeaderTitle
+                                    )
+                                    isMessageMultiSelectMode = false
+                                    selectedMessageIds = emptySet()
+                                    onForwardMessage(formatted)
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_batch_forward")
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Forward selected", modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(
+                                enabled = selectedMessagesList.isNotEmpty(),
+                                onClick = {
+                                    val ids = selectedMessagesList.map { it.id }
+                                    if (onStarMultipleMessages != null) {
+                                        onStarMultipleMessages(ids)
+                                    } else {
+                                        ids.forEach { id ->
+                                            if (id !in starredMessageIds) onToggleStarMessage(id)
+                                        }
+                                    }
+                                    isMessageMultiSelectMode = false
+                                    selectedMessageIds = emptySet()
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar("Starred ${ids.size} message${if (ids.size == 1) "" else "s"}")
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_batch_star")
+                            ) {
+                                Icon(Icons.Outlined.StarOutline, contentDescription = "Star selected", modifier = Modifier.size(20.dp))
+                            }
+                            if (selectedExpensePackSummary != null) {
+                                IconButton(
+                                    onClick = {
+                                        val splitText = ExpensePackAndSplitEngine.formatSplitSmsText(selectedExpensePackSummary)
+                                        isMessageMultiSelectMode = false
+                                        selectedMessageIds = emptySet()
+                                        onForwardMessage(splitText)
+                                    },
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .testTag("thread_batch_pack_split")
+                                ) {
+                                    Icon(Icons.Outlined.ReceiptLong, contentDescription = "Expense pack & split", modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            IconButton(
+                                enabled = selectedMessagesList.isNotEmpty(),
+                                onClick = {
+                                    val ids = selectedMessagesList.map { it.id }
+                                    if (onDeleteMultipleMessages != null) {
+                                        onDeleteMultipleMessages(ids)
+                                    } else {
+                                        ids.forEach { onDeleteSingleMessage(it) }
+                                    }
+                                    isMessageMultiSelectMode = false
+                                    selectedMessageIds = emptySet()
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar("Moved ${ids.size} message${if (ids.size == 1) "" else "s"} to Trash")
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_batch_delete")
+                            ) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete selected", modifier = Modifier.size(20.dp))
+                            }
+                        },
+                        modifier = Modifier.testTag("thread_multi_select_bar")
+                    )
+                } else {
+                    TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -882,6 +1108,53 @@ fun ThreadDetailScreen(
                                 modifier = Modifier.semantics { testTagsAsResourceId = true }
                             ) {
                                 DropdownMenuItem(
+                                    text = { Text("Search in conversation") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Search, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        isInThreadSearchOpen = true
+                                    },
+                                    modifier = Modifier.testTag("thread_search_action")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Jump to date") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.CalendarToday, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        showJumpToDateDialog = true
+                                    },
+                                    modifier = Modifier.testTag("thread_jump_date_action")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Thread info & media") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Info, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        showInfoDrawerDialog = true
+                                    },
+                                    modifier = Modifier.testTag("thread_info_drawer_action")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Select messages") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.CheckBox, contentDescription = null)
+                                    },
+                                    enabled = messages.isNotEmpty(),
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        isMessageMultiSelectMode = true
+                                        selectedMessageIds = emptySet()
+                                    },
+                                    modifier = Modifier.testTag("thread_multi_select_action")
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
                                     text = { Text(if (isPinned) "Unpin conversation" else "Pin conversation") },
                                     leadingIcon = {
                                         Icon(
@@ -1078,6 +1351,37 @@ fun ThreadDetailScreen(
                         }
                     }
                 )
+                }
+                if (isInThreadSearchOpen && !isMessageMultiSelectMode) {
+                    ThreadInSearchBar(
+                        query = inThreadSearchQuery,
+                        matchCount = inThreadSearchMatchIndices.size,
+                        activeMatchIndex = clampedSearchCursor,
+                        onQueryChange = { inThreadSearchQuery = it },
+                        onPreviousMatch = {
+                            if (inThreadSearchMatchIndices.isNotEmpty()) {
+                                val prev = if (clampedSearchCursor > 0) clampedSearchCursor - 1 else inThreadSearchMatchIndices.lastIndex
+                                activeSearchMatchCursor = prev
+                                scope.launch {
+                                    listState.animateScrollToItem(headerItemCount + inThreadSearchMatchIndices[prev])
+                                }
+                            }
+                        },
+                        onNextMatch = {
+                            if (inThreadSearchMatchIndices.isNotEmpty()) {
+                                val next = (clampedSearchCursor + 1) % inThreadSearchMatchIndices.size
+                                activeSearchMatchCursor = next
+                                scope.launch {
+                                    listState.animateScrollToItem(headerItemCount + inThreadSearchMatchIndices[next])
+                                }
+                            }
+                        },
+                        onClose = {
+                            isInThreadSearchOpen = false
+                            inThreadSearchQuery = ""
+                        }
+                    )
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         },
@@ -1738,22 +2042,44 @@ fun ThreadDetailScreen(
                     bottomStart = if (isIncoming) 6.dp else 20.dp,
                     bottomEnd = if (isIncoming) 20.dp else 6.dp
                 )
-                val bubbleBgColor = if (isIncoming) IphoneIncomingBubbleBg else IphoneOutgoingBubbleBg
-                val bubbleBorderColor = if (isIncoming) IphoneIncomingBubbleBorder else IphoneOutgoingBubbleBorder
+                val isSelectedInMultiSelect = isMessageMultiSelectMode && (msg.id in selectedMessageIds)
+                val isActiveSearchMatch = isInThreadSearchOpen && activeSearchMatchedMessageId == msg.id
+                val baseBubbleBgColor = if (isIncoming) IphoneIncomingBubbleBg else IphoneOutgoingBubbleBg
+                val baseBubbleBorderColor = if (isIncoming) IphoneIncomingBubbleBorder else IphoneOutgoingBubbleBorder
+                val bubbleBgColor = if (isSelectedInMultiSelect) MaterialTheme.colorScheme.primaryContainer else baseBubbleBgColor
+                val bubbleBorderColor = if (isSelectedInMultiSelect || isActiveSearchMatch) MaterialTheme.colorScheme.primary else baseBubbleBorderColor
+                val bubbleBorderWidth = if (isSelectedInMultiSelect || isActiveSearchMatch) 2.dp else 1.dp
                 Column(
                     horizontalAlignment = if (isIncoming) Alignment.Start else Alignment.End,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    if (isActiveSearchMatch && !isSelectedInMultiSelect) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .padding(bottom = 4.dp)
+                                .testTag("thread_search_active_match_${msg.id}")
+                        ) {
+                            Text(
+                                text = "Search match",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     Surface(
                         color = bubbleBgColor,
                         contentColor = IphoneBubbleTextBlack,
                         shape = bubbleShape,
-                        border = BorderStroke(1.dp, bubbleBorderColor),
+                        border = BorderStroke(bubbleBorderWidth, bubbleBorderColor),
                         modifier = Modifier
                             .widthIn(max = bubbleMaxWidth)
                             .clip(bubbleShape)
-                            .pointerInput(msg.id, canReply, density) {
-                                if (!canReply) return@pointerInput
+                            .pointerInput(msg.id, canReply, isMessageMultiSelectMode, density) {
+                                if (!canReply || isMessageMultiSelectMode) return@pointerInput
                                 val swipeThresholdPx = with(density) { 72.dp.toPx() }
                                 var totalDrag = 0f
                                 detectHorizontalDragGestures(
@@ -1771,10 +2097,22 @@ fun ThreadDetailScreen(
                                 )
                             }
                             .combinedClickable(
-                                onClick = {},
+                                onClick = {
+                                    if (isMessageMultiSelectMode) {
+                                        selectedMessageIds = if (msg.id in selectedMessageIds) {
+                                            selectedMessageIds - msg.id
+                                        } else {
+                                            selectedMessageIds + msg.id
+                                        }
+                                    }
+                                },
                                 onLongClick = {
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    actionMenuMessage = actionableMsg
+                                    if (isMessageMultiSelectMode) {
+                                        selectedMessageIds = selectedMessageIds + msg.id
+                                    } else {
+                                        actionMenuMessage = actionableMsg
+                                    }
                                 }
                             )
                             .testTag("thread_message_bubble_${msg.id}")
@@ -1788,6 +2126,28 @@ fun ThreadDetailScreen(
                             ) {
                                 CompositionLocalProvider(LocalContentColor provides IphoneBubbleTextBlack) {
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            if (isSelectedInMultiSelect) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier
+                                        .padding(bottom = 4.dp)
+                                        .testTag("msg_selected_indicator_${msg.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = "Selected message",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Selected",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
                             QuotedReplyPreviewCard(
                                 messageId = msg.id,
                                 sender = msg.replyToSender,
@@ -2549,6 +2909,44 @@ fun ThreadDetailScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showJumpToDateDialog) {
+        ThreadJumpToDateDialog(
+            buckets = threadDateBuckets,
+            onSelectBucket = { bucket ->
+                showJumpToDateDialog = false
+                scope.launch {
+                    listState.animateScrollToItem(headerItemCount + bucket.firstMessageIndex)
+                }
+            },
+            onDismiss = { showJumpToDateDialog = false }
+        )
+    }
+
+    if (showInfoDrawerDialog && threadInfoSnapshot != null) {
+        ThreadInfoAndMediaDialog(
+            senderTitle = displayHeaderTitle,
+            rawAddress = rawAddress,
+            snapshot = threadInfoSnapshot,
+            initialTabIndex = initialInfoDrawerTab,
+            onJumpToMessage = { targetMsgId ->
+                showInfoDrawerDialog = false
+                val idx = messages.indexOfFirst { it.id == targetMsgId }
+                if (idx >= 0) {
+                    scope.launch {
+                        listState.animateScrollToItem(headerItemCount + idx)
+                    }
+                }
+            },
+            onNotice = { note ->
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(note)
+                }
+            },
+            onDismiss = { showInfoDrawerDialog = false }
+        )
     }
 
     sendToCandidate?.let { candidate ->
