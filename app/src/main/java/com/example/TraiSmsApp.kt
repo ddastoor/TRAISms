@@ -63,9 +63,11 @@ class TraiSmsApp : Application() {
             runCatching {
                 val settings = container.settingsStore.getSettingsSnapshot()
                 container.workScheduler.syncAutoDeleteWork(settings)
+                container.workScheduler.syncTrashCleanupSchedule(settings.effectiveTrashAutoDeleteDays())
                 container.workScheduler.syncPromotionalCleanupSchedule(settings.promoAutoDeleteDays)
                 container.workScheduler.syncOtpCleanupSchedule(settings.otpAutoDeleteDays)
                 container.workScheduler.syncBackupSchedule(settings.backupSchedule, settings.customBackupDays)
+                container.smsRepository.purgeExpiredTrashedMessages(settings.effectiveTrashAutoDeleteDays())
                 container.smsRepository.syncPendingScheduledSmsWork()
                 container.smsRepository.recoverStaleSendingMessages()
             }

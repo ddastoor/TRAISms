@@ -143,6 +143,7 @@ fun SettingsScreen(
             else -> Unit
         }
     },
+    onUpdateTrashAutoDelete: (Int) -> Unit = {},
     onUpdateMarkOtpReadOnCopy: (Boolean) -> Unit = {},
     onUpdateAutoClearOtpClipboard: (Boolean) -> Unit = {},
     onUpdateAutoMarkMutedRead: (Boolean) -> Unit = {},
@@ -208,15 +209,16 @@ fun SettingsScreen(
         90 to "90 days"
     )
     var selectedAutoDeleteScope by rememberSaveable { mutableStateOf("ALL") }
+    val isTrashAutoDeleteSelected = selectedAutoDeleteScope == "TRASH"
     val selectedAutoDeleteCategory = remember(selectedAutoDeleteScope) {
-        if (selectedAutoDeleteScope == "ALL") null
+        if (selectedAutoDeleteScope == "ALL" || selectedAutoDeleteScope == "TRASH") null
         else runCatching { SmsCategory.valueOf(selectedAutoDeleteScope) }.getOrNull()
     }
-    val activeAutoDeleteDays = remember(settings, selectedAutoDeleteCategory) {
-        if (selectedAutoDeleteCategory == null) {
-            settings.uniformAllSectionsAutoDeleteDaysOrNull()
-        } else {
-            settings.autoDeleteDaysFor(selectedAutoDeleteCategory)
+    val activeAutoDeleteDays = remember(settings, selectedAutoDeleteScope, selectedAutoDeleteCategory) {
+        when {
+            selectedAutoDeleteScope == "TRASH" -> settings.effectiveTrashAutoDeleteDays()
+            selectedAutoDeleteCategory == null -> settings.uniformAllSectionsAutoDeleteDaysOrNull()
+            else -> settings.autoDeleteDaysFor(selectedAutoDeleteCategory)
         }
     }
     fun autoDeleteLabelFor(days: Int?): String = when (days) {
@@ -537,18 +539,61 @@ fun SettingsScreen(
                                 )
                             }
                         }
+
+                        val trashDays = settings.effectiveTrashAutoDeleteDays()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .selectable(
+                                    selected = isTrashAutoDeleteSelected,
+                                    onClick = { selectedAutoDeleteScope = "TRASH" },
+                                    role = Role.RadioButton
+                                )
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .testTag("auto_delete_section_radio_TRASH")
+                        ) {
+                            RadioButton(
+                                selected = isTrashAutoDeleteSelected,
+                                onClick = null
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.nav_trash),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = autoDeleteLabelFor(trashDays),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("auto_delete_trash_current_label")
+                            )
+                        }
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
-                        text = if (selectedAutoDeleteCategory == null) {
-                            "Retention Period (All Sections: ${autoDeleteLabelFor(activeAutoDeleteDays)})"
-                        } else {
-                            "Retention Period (${selectedAutoDeleteCategory.title}: ${autoDeleteLabelFor(activeAutoDeleteDays)})"
+                        text = when {
+                            isTrashAutoDeleteSelected ->
+                                "Retention Period (Trash: ${autoDeleteLabelFor(activeAutoDeleteDays)})"
+                            selectedAutoDeleteCategory == null ->
+                                "Retention Period (All Sections: ${autoDeleteLabelFor(activeAutoDeleteDays)})"
+                            else ->
+                                "Retention Period (${selectedAutoDeleteCategory.title}: ${autoDeleteLabelFor(activeAutoDeleteDays)})"
                         },
                         style = MaterialTheme.typography.labelLarge
                     )
+                    if (isTrashAutoDeleteSelected) {
+                        Text(
+                            text = "Items in Trash are permanently deleted based on the date moved to Trash, not the original SMS date.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -557,14 +602,25 @@ fun SettingsScreen(
                             FilterChip(
                                 selected = activeAutoDeleteDays == days,
                                 onClick = {
-                                    onUpdateSectionAutoDelete(selectedAutoDeleteCategory, days)
-                                    val targetLabel = selectedAutoDeleteCategory?.title ?: "All sections"
-                                    scope.launch {
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        snackbarHostState.showSnackbar(
-                                            if (days == 0) "$targetLabel auto-delete disabled"
-                                            else "$targetLabel messages older than $label will auto-delete"
-                                        )
+                                    if (isTrashAutoDeleteSelected) {
+                                        onUpdateTrashAutoDelete(days)
+                                        scope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(
+                                                if (days == 0) "Trash auto-cleanup disabled"
+                                                else "Trash items older than $label will be permanently deleted"
+                                            )
+                                        }
+                                    } else {
+                                        onUpdateSectionAutoDelete(selectedAutoDeleteCategory, days)
+                                        val targetLabel = selectedAutoDeleteCategory?.title ?: "All sections"
+                                        scope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(
+                                                if (days == 0) "$targetLabel auto-delete disabled"
+                                                else "$targetLabel messages older than $label will auto-delete"
+                                            )
+                                        }
                                     }
                                 },
                                 label = { Text(label) },

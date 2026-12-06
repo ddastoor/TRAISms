@@ -724,7 +724,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
 
         val v4Db = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
             .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-            .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4)
+            .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {

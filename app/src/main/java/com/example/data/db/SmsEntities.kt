@@ -14,7 +14,8 @@ import androidx.room.TypeConverter
         Index(value = ["threadKey", "isArchived", "timestampMillis"]),
         Index(value = ["category", "isArchived", "timestampMillis"]),
         Index(value = ["systemSmsId"]),
-        Index(value = ["threadKey", "timestampMillis", "bodySha256"])
+        Index(value = ["threadKey", "timestampMillis", "bodySha256"]),
+        Index(value = ["isTrashed", "trashedAtMillis"])
     ]
 )
 data class SmsMessageEntity(
@@ -46,7 +47,10 @@ data class SmsMessageEntity(
     val replyToSender: String? = null,
     val replyToSnippet: String? = null,
     val reactionsJson: String? = null,
-    val isHiddenReaction: Boolean = false
+    val isHiddenReaction: Boolean = false,
+    val isTrashed: Boolean = false,
+    val trashedAtMillis: Long? = null,
+    val trashGroupId: String? = null
 )
 
 @Entity(
@@ -156,6 +160,58 @@ data class CategoryUnreadCount(
     val unreadCount: Int,
     val totalCount: Int
 )
+
+/**
+ * Distinct item rendered in the Trash screen: either a single trashed SMS/MMS
+ * (`trashGroupId == null`) or an entire trashed conversation (`trashGroupId != null`).
+ */
+sealed class TrashItem {
+    abstract val stableKey: String
+    abstract val threadKey: String
+    abstract val rawAddress: String
+    abstract val contactName: String?
+    abstract val customNickname: String?
+    abstract val category: SmsCategory
+    abstract val trashedAtMillis: Long
+    abstract val originalTimestampMillis: Long
+    abstract val previewBody: String
+    abstract val messageCount: Int
+    abstract val wasArchived: Boolean
+
+    data class IndividualMessage(
+        val message: SmsMessageEntity,
+        override val customNickname: String? = null
+    ) : TrashItem() {
+        override val stableKey: String = "msg_${message.id}"
+        override val threadKey: String = message.threadKey
+        override val rawAddress: String = message.rawAddress
+        override val contactName: String? = message.contactName
+        override val category: SmsCategory = message.category
+        override val trashedAtMillis: Long = message.trashedAtMillis ?: message.timestampMillis
+        override val originalTimestampMillis: Long = message.timestampMillis
+        override val previewBody: String = message.body
+        override val messageCount: Int = 1
+        override val wasArchived: Boolean = message.isArchived
+    }
+
+    data class Conversation(
+        val trashGroupId: String,
+        override val threadKey: String,
+        override val rawAddress: String,
+        override val contactName: String?,
+        override val customNickname: String? = null,
+        override val category: SmsCategory,
+        override val trashedAtMillis: Long,
+        override val originalTimestampMillis: Long,
+        override val previewBody: String,
+        override val messageCount: Int,
+        val unreadCount: Int,
+        override val wasArchived: Boolean,
+        val messageIds: List<Long>
+    ) : TrashItem() {
+        override val stableKey: String = "conv_$trashGroupId"
+    }
+}
 
 class SmsTypeConverters {
     @TypeConverter

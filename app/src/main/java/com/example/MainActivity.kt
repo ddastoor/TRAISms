@@ -46,12 +46,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -122,6 +126,8 @@ import com.example.ui.starred.StarredVaultScreen
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
+import com.example.ui.trash.TrashScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -133,6 +139,9 @@ object MessagesRoute
 
 @Serializable
 object ArchiveRoute
+
+@Serializable
+object TrashRoute
 
 @Serializable
 object BackupRoute
@@ -543,6 +552,13 @@ private val PrimaryBottomDestinations = listOf(
         testTag = "bottom_nav_archive"
     ),
     BottomNavDestination(
+        labelRes = R.string.nav_trash,
+        route = TrashRoute,
+        selectedIcon = Icons.Filled.Delete,
+        unselectedIcon = Icons.Outlined.DeleteOutline,
+        testTag = "bottom_nav_trash"
+    ),
+    BottomNavDestination(
         labelRes = R.string.nav_backup,
         route = BackupRoute,
         selectedIcon = Icons.Filled.Backup,
@@ -588,6 +604,10 @@ fun TraiSmsPrimaryApp(
     val categoryCounts by viewModel.categoryCounts.collectAsStateWithLifecycle()
     val archivedCount by viewModel.archivedMessageCount.collectAsStateWithLifecycle()
     val totalMessageCount by viewModel.totalMessageCount.collectAsStateWithLifecycle()
+    val trashItems by viewModel.trashItems.collectAsStateWithLifecycle()
+    val trashItemCount by viewModel.trashItemCount.collectAsStateWithLifecycle()
+    val trashedMessageCount by viewModel.trashedMessageCount.collectAsStateWithLifecycle()
+    val transientNotice by viewModel.transientNotice.collectAsStateWithLifecycle()
     val pinnedThreadKeys by viewModel.pinnedThreadKeys.collectAsStateWithLifecycle()
     val senderNicknames by viewModel.senderNicknames.collectAsStateWithLifecycle()
     val mutedThreadKeys by viewModel.mutedThreadKeys.collectAsStateWithLifecycle()
@@ -695,6 +715,7 @@ fun TraiSmsPrimaryApp(
     val isTopLevelDestination = currentDestination?.let { dest ->
         dest.hasRoute<MessagesRoute>() ||
             dest.hasRoute<ArchiveRoute>() ||
+            dest.hasRoute<TrashRoute>() ||
             dest.hasRoute<BackupRoute>() ||
             dest.hasRoute<SettingsRoute>()
     } ?: true
@@ -780,6 +801,7 @@ fun TraiSmsPrimaryApp(
                                 navController.navigate(StarredVaultRoute) { launchSingleTop = true }
                             }
                         },
+                        onOpenTrash = { navigateTopLevel(TrashRoute) },
                         onTogglePinThread = viewModel::togglePinThread,
                         onMarkThreadRead = viewModel::markThreadRead,
                         markOtpReadOnCopy = settings.markOtpReadOnCopy,
@@ -813,6 +835,17 @@ fun TraiSmsPrimaryApp(
                         markOtpReadOnCopy = settings.markOtpReadOnCopy,
                         autoClearOtpClipboard = settings.autoClearOtpClipboard,
                         onMarkThreadRead = viewModel::markThreadRead
+                    )
+                }
+
+                composable<TrashRoute> {
+                    TrashScreen(
+                        trashItems = trashItems,
+                        trashedMessageCount = trashedMessageCount,
+                        trashRetentionDays = settings.effectiveTrashAutoDeleteDays(),
+                        onRestoreMessage = viewModel::restoreTrashedMessage,
+                        onRestoreConversation = viewModel::restoreTrashedConversation,
+                        onEmptyTrash = viewModel::emptyTrash
                     )
                 }
 
@@ -867,6 +900,7 @@ fun TraiSmsPrimaryApp(
                         themeMode = settings.themeMode,
                         onUpdateThemeMode = viewModel::updateThemeMode,
                         onUpdateSectionAutoDelete = viewModel::setSectionAutoDeleteDays,
+                        onUpdateTrashAutoDelete = viewModel::setTrashAutoDeleteDays,
                         onUpdateMarkOtpReadOnCopy = viewModel::updateMarkOtpReadOnCopy,
                         onUpdateAutoClearOtpClipboard = viewModel::updateAutoClearOtpClipboard,
                         onUpdateAutoMarkMutedRead = viewModel::updateAutoMarkMutedRead,
@@ -986,7 +1020,12 @@ fun TraiSmsPrimaryApp(
                         onWriteExportToUri = viewModel::writeExportToUri,
                         onShareExport = viewModel::shareExport,
                         mmsStatusMessage = mmsStatusMessage,
-                        onConsumeMmsStatusMessage = viewModel::clearMmsStatusMessage
+                        onConsumeMmsStatusMessage = viewModel::clearMmsStatusMessage,
+                        onDeleteConversation = { key ->
+                            viewModel.deleteThread(key)
+                            viewModel.postTransientNotice("Moved to Trash")
+                        },
+                        onNotifyTransientMessage = viewModel::postTransientNotice
                     )
                 }
 
@@ -1081,7 +1120,8 @@ fun TraiSmsPrimaryApp(
                                     item = item,
                                     selected = selected,
                                     totalUnreadCount = totalUnreadCount,
-                                    archivedCount = archivedCount
+                                    archivedCount = archivedCount,
+                                    trashItemCount = trashItemCount
                                 )
                             },
                             label = {
@@ -1109,6 +1149,7 @@ fun TraiSmsPrimaryApp(
                             currentDestination = currentDestination,
                             totalUnreadCount = totalUnreadCount,
                             archivedCount = archivedCount,
+                            trashItemCount = trashItemCount,
                             onNavigate = navigateTopLevel
                         )
                     }
@@ -1118,6 +1159,30 @@ fun TraiSmsPrimaryApp(
                     Modifier
                         .padding(scaffoldPadding)
                         .consumeWindowInsets(scaffoldPadding)
+                )
+            }
+        }
+
+        transientNotice?.let { (token, message) ->
+            LaunchedEffect(token) {
+                delay(2_200L)
+                viewModel.clearTransientNotice(token)
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = if (isTopLevelDestination && !useNavigationRail) 92.dp else 28.dp)
+                    .padding(horizontal = 24.dp)
+                    .testTag("transient_notice_pill")
+            ) {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
                 )
             }
         }
@@ -1147,6 +1212,7 @@ fun BottomNavigationBar(
     currentDestination: NavDestination?,
     totalUnreadCount: Int,
     archivedCount: Int,
+    trashItemCount: Int = 0,
     onNavigate: (Any) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1165,7 +1231,8 @@ fun BottomNavigationBar(
                         item = item,
                         selected = selected,
                         totalUnreadCount = totalUnreadCount,
-                        archivedCount = archivedCount
+                        archivedCount = archivedCount,
+                        trashItemCount = trashItemCount
                     )
                 },
                 label = {
@@ -1190,6 +1257,7 @@ private fun isRouteSelected(
     return when (route) {
         is MessagesRoute -> destination.hasRoute<MessagesRoute>()
         is ArchiveRoute -> destination.hasRoute<ArchiveRoute>()
+        is TrashRoute -> destination.hasRoute<TrashRoute>()
         is BackupRoute -> destination.hasRoute<BackupRoute>()
         is SettingsRoute -> destination.hasRoute<SettingsRoute>()
         else -> false
@@ -1201,9 +1269,14 @@ private fun NavItemBadgedIcon(
     item: BottomNavDestination,
     selected: Boolean,
     totalUnreadCount: Int,
-    archivedCount: Int
+    archivedCount: Int,
+    trashItemCount: Int = 0
 ) {
-    val badgeValue = if (item.route is MessagesRoute) totalUnreadCount else 0
+    val badgeValue = when (item.route) {
+        is MessagesRoute -> totalUnreadCount
+        is TrashRoute -> trashItemCount
+        else -> 0
+    }
     BadgedBox(
         badge = {
             if (badgeValue > 0) {

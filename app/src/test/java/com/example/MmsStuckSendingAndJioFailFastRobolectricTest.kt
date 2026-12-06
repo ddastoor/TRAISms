@@ -562,15 +562,13 @@ class MmsStuckSendingAndJioFailFastRobolectricTest {
                 composeTestRule.onNodeWithTag("message_status_${savedMsg.id}")
                     .assertTextContains("Failed", substring = true)
 
-                // Delete control deletes failed MMS message cleanly
+                // Delete control immediately moves failed MMS message to Trash without confirmation dialog
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("delete_single_msg_${savedMsg.id}", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
                 runBlocking {
-                    val dlg = awaitLatestShadowDialog()
-                    clickDialogNodeByText(host, dlg, "Delete")
-                    awaitDialogDismissed(dlg)
-                    waitForCondition { smsDao.getMessageById(savedMsg.id) == null }
+                    waitForCondition { smsDao.getMessageById(savedMsg.id)?.isTrashed == true }
+                    assertNull("Ordinary delete must not open confirmation dialog", ShadowDialog.getLatestDialog())
                 }
             }
         } finally {

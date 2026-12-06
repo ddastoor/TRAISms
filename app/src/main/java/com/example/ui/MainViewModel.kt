@@ -17,6 +17,7 @@ import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsMessageWithAttachments
 import com.example.data.db.ThreadSummary
+import com.example.data.db.TrashItem
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.MessageExportEngine
@@ -114,6 +115,20 @@ class MainViewModel(
 
     private val _mmsStatusMessage = MutableStateFlow<String?>(null)
     val mmsStatusMessage: StateFlow<String?> = _mmsStatusMessage.asStateFlow()
+
+    private val transientSeq = AtomicLong(0L)
+    private val _transientNotice = MutableStateFlow<Pair<Long, String>?>(null)
+    val transientNotice: StateFlow<Pair<Long, String>?> = _transientNotice.asStateFlow()
+
+    fun postTransientNotice(message: String) {
+        _transientNotice.value = transientSeq.incrementAndGet() to message
+    }
+
+    fun clearTransientNotice(token: Long) {
+        if (_transientNotice.value?.first == token) {
+            _transientNotice.value = null
+        }
+    }
 
     fun postMmsStatusMessage(message: String) {
         _mmsStatusMessage.value = message
@@ -221,6 +236,27 @@ class MainViewModel(
             initialValue = 0
         )
 
+    val trashItems: StateFlow<List<TrashItem>> = repository.observeTrashItems()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val trashItemCount: StateFlow<Int> = repository.observeTrashItemCount()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0
+        )
+
+    val trashedMessageCount: StateFlow<Int> = repository.observeTrashedMessageCount()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0
+        )
+
     val pinnedThreadKeys: StateFlow<Set<String>> = repository.observePinnedThreadKeys()
         .stateIn(
             scope = viewModelScope,
@@ -288,6 +324,8 @@ class MainViewModel(
         refreshActiveSimSlots()
         viewModelScope.launch {
             try {
+                val currentSettings = settingsStore.getSettingsSnapshot()
+                repository.purgeExpiredTrashedMessages(currentSettings.effectiveTrashAutoDeleteDays())
                 if (forceContactRefresh && systemSmsHelper.hasContactsPermission()) {
                     repository.refreshMissingContactNames()
                 }
@@ -602,19 +640,40 @@ class MainViewModel(
 
     fun deleteSingleMessage(messageId: Long) {
         viewModelScope.launch {
-            repository.deleteSingleMessage(messageId)
+            repository.moveSingleMessageToTrash(messageId)
         }
     }
 
     fun deleteThread(threadKey: String) {
         viewModelScope.launch {
-            repository.deleteThreadPermanently(threadKey)
+            repository.moveThreadToTrash(threadKey)
         }
     }
 
     fun deleteThreads(threadKeys: List<String>) {
         viewModelScope.launch {
-            repository.deleteThreadsPermanently(threadKeys)
+            repository.moveThreadsToTrash(threadKeys)
+        }
+    }
+
+    fun restoreTrashedMessage(messageId: Long, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val restored = repository.restoreTrashedMessage(messageId)
+            onDone(restored)
+        }
+    }
+
+    fun restoreTrashedConversation(trashGroupId: String, onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            val restoredCount = repository.restoreTrashedConversation(trashGroupId)
+            onDone(restoredCount)
+        }
+    }
+
+    fun emptyTrash(onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            val purged = repository.emptyTrash()
+            onDone(purged)
         }
     }
 
@@ -623,8 +682,8 @@ class MainViewModel(
 
     fun deleteAllInCategory(category: SmsCategory, onDone: (Int) -> Unit) {
         viewModelScope.launch {
-            val deleted = repository.deleteAllActiveInCategory(category)
-            onDone(deleted)
+            val moved = repository.moveAllActiveInCategoryToTrash(category)
+            onDone(moved)
         }
     }
 
@@ -661,6 +720,16 @@ class MainViewModel(
                 } else {
                     repository.purgeExpiredMessagesForCategory(category, updated.autoDeleteDaysFor(category))
                 }
+            }
+        }
+    }
+
+    fun setTrashAutoDeleteDays(days: Int) {
+        viewModelScope.launch {
+            val updated = settingsStore.setTrashAutoDeleteDays(days)
+            workScheduler.syncTrashCleanupSchedule(updated.effectiveTrashAutoDeleteDays())
+            if (updated.effectiveTrashAutoDeleteDays() > 0) {
+                repository.purgeExpiredTrashedMessages(updated.effectiveTrashAutoDeleteDays())
             }
         }
     }

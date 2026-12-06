@@ -87,12 +87,12 @@ class ProductivityConvenienceSuiteSpecTest(unittest.TestCase):
         self.assertIn('path="mms_share/"', file_paths_xml)
         self.assertIn('<cache-path name="exports_cache" path="exports/" />', file_paths_xml)
 
-        # SmsMessageEntity remains strictly 28 columns
+        # SmsMessageEntity remains strictly 31 columns
         entities_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/SmsEntities.kt"))
         entity_match = re.search(r"data\s+class\s+SmsMessageEntity\s*\(([\s\S]*?)\n\)", entities_code)
         self.assertIsNotNone(entity_match)
         columns = re.findall(r"\bval\s+[A-Za-z0-9_]+\s*:", entity_match.group(1))
-        self.assertEqual(len(columns), 28, f"SmsMessageEntity must stay 28 columns, got {len(columns)}")
+        self.assertEqual(len(columns), 31, f"SmsMessageEntity must stay 28 columns, got {len(columns)}")
 
         # SmsDao.kt preserves exact count 10 of ESCAPE '\'
         dao_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/SmsDao.kt"))
@@ -131,8 +131,8 @@ class ProductivityConvenienceSuiteSpecTest(unittest.TestCase):
 
     def test_room_v4_migration_3_to_4_executes_cleanly_on_populated_sqlite_v3(self) -> None:
         db_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt"))
-        self.assertRegex(db_code, r"version\s*=\s*4")
-        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)", db_code)
+        self.assertRegex(db_code, r"version\s*=\s*5")
+        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)", db_code)
         self.assertNotIn("fallbackToDestructiveMigration", db_code)
         self.assertIn("SenderNicknameEntity::class", db_code)
         self.assertIn("MutedThreadEntity::class", db_code)
@@ -350,7 +350,7 @@ class ProductivityConvenienceSuiteSpecTest(unittest.TestCase):
 
         # Preserve TopAppBar 4 x 36.dp action width <= 144.dp and strictly Copy & Forward in message_actions_prompt
         self.assertGreaterEqual(detail.count(".size(36.dp)"), 4)
-        prompt_match = re.search(r'testTag\("message_actions_prompt"\)([\s\S]*?)deleteCandidate\?\.let', detail)
+        prompt_match = re.search(r'testTag\("message_actions_prompt"\)([\s\S]*?)sendToCandidate\?\.let', detail)
         self.assertIsNotNone(prompt_match)
         self.assertIn('testTag("message_action_copy")', prompt_match.group(1))
         self.assertIn('testTag("message_action_forward")', prompt_match.group(1))

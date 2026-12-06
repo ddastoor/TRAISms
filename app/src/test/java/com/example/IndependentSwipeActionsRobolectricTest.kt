@@ -562,26 +562,13 @@ class IndependentSwipeActionsRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        // swipeRight() now opens swipe_delete_confirm_dialog instead of deleting immediately
+        // swipeRight() immediately moves to Trash without opening a confirmation dialog
         composeTestRule.onNodeWithTag("thread_row_$threadKey")
             .assertIsDisplayed()
             .performTouchInput { swipeRight() }
+        composeTestRule.waitForIdle()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodesWithTag("swipe_delete_confirm_dialog")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeTestRule.onNodeWithTag("swipe_delete_confirm_dialog").assertIsDisplayed()
-        assertTrue(recordedDeleteCalls.isEmpty())
-        assertTrue(recordedArchiveCalls.isEmpty())
-        composeTestRule.onAllNodesWithTag("move_category_bottom_sheet").assertCountEquals(0)
-
-        composeTestRule.onNodeWithTag("swipe_delete_confirm_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodesWithTag("swipe_delete_confirm_dialog")
-                .fetchSemanticsNodes().isEmpty()
-        }
-
+        composeTestRule.onAllNodesWithTag("swipe_delete_confirm_dialog").assertCountEquals(0)
         assertEquals(listOf(threadKey), recordedDeleteCalls)
         assertTrue(recordedArchiveCalls.isEmpty())
         composeTestRule.onAllNodesWithTag("move_category_bottom_sheet").assertCountEquals(0)
@@ -613,21 +600,9 @@ class IndependentSwipeActionsRobolectricTest {
         composeTestRule.onNodeWithTag("thread_row_$threadKey")
             .assertIsDisplayed()
             .performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodesWithTag("swipe_delete_confirm_dialog")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeTestRule.onNodeWithTag("swipe_delete_confirm_dialog").assertIsDisplayed()
-        assertTrue(recordedDeleteCalls.isEmpty())
-        assertTrue(recordedArchiveCalls.isEmpty())
-
-        composeTestRule.onNodeWithTag("swipe_delete_confirm_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.onAllNodesWithTag("swipe_delete_confirm_dialog")
-                .fetchSemanticsNodes().isEmpty()
-        }
-
+        composeTestRule.onAllNodesWithTag("swipe_delete_confirm_dialog").assertCountEquals(0)
         assertEquals(listOf(threadKey), recordedDeleteCalls)
         assertTrue(recordedArchiveCalls.isEmpty())
         composeTestRule.mainClock.advanceTimeBy(15_000)

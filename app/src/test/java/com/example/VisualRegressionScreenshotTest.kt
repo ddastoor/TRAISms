@@ -28,6 +28,7 @@ import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.ThreadSummary
+import com.example.data.db.TrashItem
 import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.PendingMmsAttachment
@@ -43,6 +44,7 @@ import com.example.ui.starred.StarredVaultScreen
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
+import com.example.ui.trash.TrashScreen
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
@@ -725,6 +727,115 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("14_starred_vault_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    fun `15 trash screen light tall`() {
+        val sampleTrash = listOf(
+            TrashItem.Conversation(
+                trashGroupId = "CONV_VM_HDFCBK_T_1",
+                threadKey = "VM_HDFCBK_T",
+                rawAddress = "VM_HDFCBK_T",
+                contactName = null,
+                customNickname = "HDFC Salary A/c",
+                category = SmsCategory.TRANSACTIONAL,
+                trashedAtMillis = fixedNowMillis - 600_000L,
+                originalTimestampMillis = fixedNowMillis - 7_200_000L,
+                previewBody = "Acct XX4812 debited INR 2,450.00 at BLINKIT. Ref UTR99887766",
+                messageCount = 4,
+                unreadCount = 1,
+                wasArchived = false,
+                messageIds = listOf(701L, 702L, 703L, 704L)
+            ),
+            TrashItem.IndividualMessage(
+                message = SmsMessageEntity(
+                    id = 710L,
+                    threadKey = "NUM_9811112222",
+                    rawAddress = "+919811112222",
+                    contactName = "Aarav Sharma",
+                    body = "Running 10 mins late, will meet you near Gate 2!",
+                    bodySha256 = "trash_msg_1",
+                    timestampMillis = fixedNowMillis - 3_600_000L,
+                    isIncoming = false,
+                    isRead = true,
+                    category = SmsCategory.PERSONAL,
+                    isTrashed = true,
+                    trashedAtMillis = fixedNowMillis - 120_000L
+                )
+            )
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                TrashScreen(
+                    trashItems = sampleTrash,
+                    trashedMessageCount = 5,
+                    trashRetentionDays = 30,
+                    onRestoreMessage = { _, _ -> },
+                    onRestoreConversation = { _, _ -> },
+                    onEmptyTrash = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("15_trash_screen_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `16 trash screen dark compact`() {
+        val sampleTrash = listOf(
+            TrashItem.Conversation(
+                trashGroupId = "CONV_AD_BESCOM_S_1",
+                threadKey = "AD_BESCOM_S",
+                rawAddress = "AD_BESCOM_S",
+                contactName = null,
+                customNickname = "Electricity Board",
+                category = SmsCategory.SERVICE,
+                trashedAtMillis = fixedNowMillis - 900_000L,
+                originalTimestampMillis = fixedNowMillis - 10_800_000L,
+                previewBody = "Your monthly power bill of Rs. 1,890 is due on 12 Dec.",
+                messageCount = 2,
+                unreadCount = 0,
+                wasArchived = true,
+                messageIds = listOf(801L, 802L)
+            ),
+            TrashItem.IndividualMessage(
+                message = SmsMessageEntity(
+                    id = 810L,
+                    threadKey = "JD_ZOMATO_P",
+                    rawAddress = "JD_ZOMATO_P",
+                    body = "482910 is your Zomato login OTP. Valid for 10 mins.",
+                    bodySha256 = "trash_msg_2",
+                    timestampMillis = fixedNowMillis - 1_800_000L,
+                    isIncoming = true,
+                    isRead = false,
+                    category = SmsCategory.OTP,
+                    extractedOtp = "482910",
+                    isTrashed = true,
+                    trashedAtMillis = fixedNowMillis - 60_000L
+                )
+            )
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                TrashScreen(
+                    trashItems = sampleTrash,
+                    trashedMessageCount = 3,
+                    trashRetentionDays = 30,
+                    onRestoreMessage = { _, _ -> },
+                    onRestoreConversation = { _, _ -> },
+                    onEmptyTrash = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("16_trash_screen_dark_compact.png"),
             roborazziOptions = roborazziOptions
         )
     }

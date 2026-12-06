@@ -37,7 +37,10 @@ data class BackupMessageRecord(
     val reactionsJson: String? = null,
     val groupRecipientsJson: String? = null,
     val isHiddenReaction: Boolean = false,
-    val replyToFingerprint: String? = null
+    val replyToFingerprint: String? = null,
+    val isTrashed: Boolean = false,
+    val trashedAtMillis: Long? = null,
+    val trashGroupId: String? = null
 )
 
 @Serializable
@@ -100,7 +103,8 @@ data class BackupSettingsSnapshot(
     val markOtpReadOnCopy: Boolean = true,
     val autoClearOtpClipboard: Boolean = false,
     val autoMarkMutedRead: Boolean = false,
-    val quickReplyTemplates: List<String> = AppSettings.DEFAULT_QUICK_REPLY_TEMPLATES
+    val quickReplyTemplates: List<String> = AppSettings.DEFAULT_QUICK_REPLY_TEMPLATES,
+    val trashAutoDeleteDays: Int = AppSettings.DEFAULT_TRASH_AUTO_DELETE_DAYS
 )
 
 @Serializable

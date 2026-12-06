@@ -91,7 +91,10 @@ def create_in_memory_room_v2_db() -> sqlite3.Connection:
             replyToSender TEXT,
             replyToSnippet TEXT,
             reactionsJson TEXT,
-            isHiddenReaction INTEGER NOT NULL DEFAULT 0
+            isHiddenReaction INTEGER NOT NULL DEFAULT 0,
+            isTrashed INTEGER NOT NULL DEFAULT 0,
+            trashedAtMillis INTEGER,
+            trashGroupId TEXT
         );
         CREATE TABLE mms_attachments (
             id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -700,7 +703,7 @@ class ConcurrencyWorkersAndUiBugFixContractsSpecTest(unittest.TestCase):
         self.assertIn("customDays.coerceIn(1, 365)", vm_code)
 
         msg_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/ui/messages/MessagesScreen.kt"))
-        self.assertIn("mutableStateOf<Pair<SmsCategory, Int>?>(null)", msg_code)
+        self.assertIn("onDeleteAllInCurrentTab(targetCat)", msg_code)
         self.assertIn("BackHandler(enabled = isSearchExpanded)", msg_code)
         self.assertIn("copyOtpToClipboard(context, code)", msg_code)
 

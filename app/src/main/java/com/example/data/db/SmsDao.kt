@@ -39,14 +39,15 @@ interface SmsDao {
                 SUM(CASE WHEN isRead = 0 AND isIncoming = 1 THEN 1 ELSE 0 END) AS unreadCount,
                 COUNT(*) AS messageCount
             FROM sms_messages
-            WHERE isArchived = 0 AND category = :category AND isHiddenReaction = 0
+            WHERE isArchived = 0 AND isTrashed = 0 AND category = :category AND isHiddenReaction = 0
             GROUP BY threadKey
         ) agg ON m.threadKey = agg.threadKey
-        WHERE m.isArchived = 0 AND m.category = :category AND m.isHiddenReaction = 0
+        WHERE m.isArchived = 0 AND m.isTrashed = 0 AND m.category = :category AND m.isHiddenReaction = 0
           AND m.id = (
               SELECT m2.id FROM sms_messages m2
               WHERE m2.threadKey = m.threadKey
                 AND m2.isArchived = 0
+                AND m2.isTrashed = 0
                 AND m2.category = :category
                 AND m2.isHiddenReaction = 0
               ORDER BY m2.timestampMillis DESC, m2.id DESC
@@ -83,16 +84,17 @@ interface SmsDao {
             SELECT 
                 threadKey,
                 COUNT(*) AS unreadCount,
-                (SELECT COUNT(*) FROM sms_messages all_m WHERE all_m.threadKey = sms_messages.threadKey AND all_m.isArchived = 0 AND all_m.category = :category AND all_m.isHiddenReaction = 0) AS messageCount
+                (SELECT COUNT(*) FROM sms_messages all_m WHERE all_m.threadKey = sms_messages.threadKey AND all_m.isArchived = 0 AND all_m.isTrashed = 0 AND all_m.category = :category AND all_m.isHiddenReaction = 0) AS messageCount
             FROM sms_messages
-            WHERE isArchived = 0 AND category = :category AND isRead = 0 AND isIncoming = 1 AND isHiddenReaction = 0
+            WHERE isArchived = 0 AND isTrashed = 0 AND category = :category AND isRead = 0 AND isIncoming = 1 AND isHiddenReaction = 0
             GROUP BY threadKey
         ) agg ON m.threadKey = agg.threadKey
-        WHERE m.isArchived = 0 AND m.category = :category AND m.isRead = 0 AND m.isIncoming = 1 AND m.isHiddenReaction = 0
+        WHERE m.isArchived = 0 AND m.isTrashed = 0 AND m.category = :category AND m.isRead = 0 AND m.isIncoming = 1 AND m.isHiddenReaction = 0
           AND m.id = (
               SELECT m2.id FROM sms_messages m2
               WHERE m2.threadKey = m.threadKey
                 AND m2.isArchived = 0
+                AND m2.isTrashed = 0
                 AND m2.category = :category
                 AND m2.isRead = 0
                 AND m2.isIncoming = 1
@@ -133,7 +135,7 @@ interface SmsDao {
                 SUM(CASE WHEN isRead = 0 AND isIncoming = 1 THEN 1 ELSE 0 END) AS unreadCount,
                 COUNT(*) AS messageCount
             FROM sms_messages
-            WHERE isArchived = 0 AND isHiddenReaction = 0 AND (
+            WHERE isArchived = 0 AND isTrashed = 0 AND isHiddenReaction = 0 AND (
                 rawAddress LIKE '%' || :query || '%' ESCAPE '\' OR
                 (:query != '' AND INSTR(LOWER(REPLACE(REPLACE(rawAddress, '_', ' '), '-', ' ')), LOWER(:query)) > 0) OR
                 IFNULL(contactName, '') LIKE '%' || :query || '%' ESCAPE '\' OR
@@ -143,11 +145,12 @@ interface SmsDao {
             )
             GROUP BY threadKey
         ) agg ON m.threadKey = agg.threadKey
-        WHERE m.isArchived = 0 AND m.isHiddenReaction = 0
+        WHERE m.isArchived = 0 AND m.isTrashed = 0 AND m.isHiddenReaction = 0
           AND m.id = (
               SELECT m2.id FROM sms_messages m2
               WHERE m2.threadKey = m.threadKey
                 AND m2.isArchived = 0
+                AND m2.isTrashed = 0
                 AND m2.isHiddenReaction = 0
                 AND (
                     m2.rawAddress LIKE '%' || :query || '%' ESCAPE '\' OR
@@ -193,14 +196,15 @@ interface SmsDao {
                 SUM(CASE WHEN isRead = 0 AND isIncoming = 1 THEN 1 ELSE 0 END) AS unreadCount,
                 COUNT(*) AS messageCount
             FROM sms_messages
-            WHERE isArchived = 1 AND isHiddenReaction = 0
+            WHERE isArchived = 1 AND isTrashed = 0 AND isHiddenReaction = 0
             GROUP BY threadKey
         ) agg ON m.threadKey = agg.threadKey
-        WHERE m.isArchived = 1 AND m.isHiddenReaction = 0
+        WHERE m.isArchived = 1 AND m.isTrashed = 0 AND m.isHiddenReaction = 0
           AND m.id = (
               SELECT m2.id FROM sms_messages m2
               WHERE m2.threadKey = m.threadKey
                 AND m2.isArchived = 1
+                AND m2.isTrashed = 0
                 AND m2.isHiddenReaction = 0
               ORDER BY m2.timestampMillis DESC, m2.id DESC
               LIMIT 1
@@ -217,26 +221,26 @@ interface SmsDao {
             SUM(CASE WHEN isRead = 0 AND isIncoming = 1 THEN 1 ELSE 0 END) AS unreadCount,
             COUNT(*) AS totalCount
         FROM sms_messages
-        WHERE isArchived = 0 AND isHiddenReaction = 0
+        WHERE isArchived = 0 AND isTrashed = 0 AND isHiddenReaction = 0
         GROUP BY category
         """
     )
     fun observeCategoryCounts(): Flow<List<CategoryUnreadCount>>
 
-    @Query("SELECT COUNT(*) FROM sms_messages WHERE isArchived = 1 AND isHiddenReaction = 0")
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE isArchived = 1 AND isTrashed = 0 AND isHiddenReaction = 0")
     fun observeArchivedMessageCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM sms_messages WHERE isHiddenReaction = 0")
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE isTrashed = 0 AND isHiddenReaction = 0")
     fun observeTotalMessageCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM sms_messages WHERE isHiddenReaction = 0")
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE isTrashed = 0 AND isHiddenReaction = 0")
     suspend fun getTotalMessageCount(): Int
 
-    @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isHiddenReaction = 0 ORDER BY timestampMillis ASC, id ASC")
+    @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis ASC, id ASC")
     fun observeThreadMessages(threadKey: String): Flow<List<SmsMessageEntity>>
 
     @Transaction
-    @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isHiddenReaction = 0 ORDER BY timestampMillis ASC, id ASC")
+    @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis ASC, id ASC")
     fun observeThreadMessagesWithAttachments(threadKey: String): Flow<List<SmsMessageWithAttachments>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -251,7 +255,7 @@ interface SmsDao {
     @Query("SELECT * FROM sms_messages WHERE mmsTransactionId = :transactionId LIMIT 1")
     suspend fun getMessageByTransactionId(transactionId: String): SmsMessageEntity?
 
-    @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isHiddenReaction = 0 ORDER BY timestampMillis DESC, id DESC")
+    @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis DESC, id DESC")
     suspend fun getMessagesInThreadSnapshot(threadKey: String): List<SmsMessageEntity>
 
     @Query("SELECT * FROM sms_messages ORDER BY timestampMillis ASC, id ASC")
@@ -316,7 +320,7 @@ interface SmsDao {
     )
     suspend fun getIncompleteSystemMmsRows(): List<SmsMessageEntity>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM sms_messages WHERE threadKey = :threadKey AND isArchived = 1)")
+    @Query("SELECT EXISTS(SELECT 1 FROM sms_messages WHERE threadKey = :threadKey AND isArchived = 1 AND isTrashed = 0)")
     suspend fun isThreadCurrentlyArchived(threadKey: String): Boolean
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -337,26 +341,26 @@ interface SmsDao {
     @Query("UPDATE sms_messages SET reactionsJson = :reactionsJson WHERE id = :id")
     suspend fun updateReactionsJson(id: Long, reactionsJson: String?)
 
-    @Query("UPDATE sms_messages SET isRead = 1 WHERE threadKey = :threadKey AND isRead = 0")
+    @Query("UPDATE sms_messages SET isRead = 1 WHERE threadKey = :threadKey AND isRead = 0 AND isTrashed = 0")
     suspend fun markThreadRead(threadKey: String)
 
     @Query("UPDATE sms_messages SET isRead = 1 WHERE id = :id")
     suspend fun markMessageReadById(id: Long)
 
-    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages)")
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages)")
     suspend fun getExpiredActiveUnstarredIdsByCategory(category: SmsCategory, cutoffMillis: Long): List<Long>
 
-    @Query("UPDATE sms_messages SET isArchived = :archived WHERE threadKey = :threadKey")
+    @Query("UPDATE sms_messages SET isArchived = :archived WHERE threadKey = :threadKey AND isTrashed = 0")
     suspend fun setThreadArchived(threadKey: String, archived: Boolean)
 
-    @Query("UPDATE sms_messages SET isArchived = :archived WHERE threadKey IN (:threadKeys)")
+    @Query("UPDATE sms_messages SET isArchived = :archived WHERE threadKey IN (:threadKeys) AND isTrashed = 0")
     suspend fun setThreadsArchived(threadKeys: List<String>, archived: Boolean)
 
     @Query(
         """
         UPDATE sms_messages 
         SET category = :category, classificationSource = :source, confidenceScore = 1.0 
-        WHERE threadKey = :threadKey
+        WHERE threadKey = :threadKey AND isTrashed = 0
         """
     )
     suspend fun updateCategoryForThread(threadKey: String, category: SmsCategory, source: String)
@@ -364,7 +368,7 @@ interface SmsDao {
     @Query("SELECT systemSmsId FROM sms_messages WHERE id = :id AND systemSmsId IS NOT NULL")
     suspend fun getSystemIdForMessage(id: Long): Long?
 
-    @Query("SELECT id FROM sms_messages WHERE threadKey = :threadKey ORDER BY timestampMillis DESC, id DESC LIMIT 1")
+    @Query("SELECT id FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis DESC, id DESC LIMIT 1")
     suspend fun getLatestMessageIdForThread(threadKey: String): Long?
 
     @Query("DELETE FROM mms_attachments WHERE messageId = :messageId")
@@ -397,13 +401,13 @@ interface SmsDao {
     @Query("DELETE FROM sms_messages WHERE threadKey IN (:threadKeys)")
     suspend fun deleteThreads(threadKeys: List<String>)
 
-    @Query("SELECT COUNT(*) FROM sms_messages WHERE category = :category AND isArchived = 0 AND isHiddenReaction = 0")
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND isHiddenReaction = 0")
     suspend fun countActiveMessagesInCategory(category: SmsCategory): Int
 
-    @Query("SELECT systemSmsId FROM sms_messages WHERE category = :category AND isArchived = 0 AND systemSmsId IS NOT NULL")
+    @Query("SELECT systemSmsId FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND systemSmsId IS NOT NULL")
     suspend fun getSystemIdsInActiveCategory(category: SmsCategory): List<Long>
 
-    @Query("DELETE FROM sms_messages WHERE category = :category AND isArchived = 0")
+    @Query("DELETE FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0")
     suspend fun deleteActiveMessagesInCategory(category: SmsCategory): Int
 
     @Query(
@@ -411,6 +415,7 @@ interface SmsDao {
         SELECT systemSmsId FROM sms_messages 
         WHERE category = :category 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND isRead = 0 
           AND isIncoming = 1 
           AND isHiddenReaction = 0 
@@ -424,6 +429,7 @@ interface SmsDao {
         SELECT systemMmsId FROM sms_messages 
         WHERE category = :category 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND isRead = 0 
           AND isIncoming = 1 
           AND isHiddenReaction = 0 
@@ -437,6 +443,7 @@ interface SmsDao {
         SELECT DISTINCT threadKey FROM sms_messages 
         WHERE category = :category 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND isRead = 0 
           AND isIncoming = 1 
           AND isHiddenReaction = 0
@@ -450,6 +457,7 @@ interface SmsDao {
         SET isRead = 1 
         WHERE category = :category 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND isRead = 0 
           AND isIncoming = 1 
           AND isHiddenReaction = 0
@@ -466,6 +474,7 @@ interface SmsDao {
         SELECT systemSmsId FROM sms_messages 
         WHERE category = 'PROMOTIONAL' 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND timestampMillis < :cutoffMillis 
           AND systemSmsId IS NOT NULL
         """
@@ -477,6 +486,7 @@ interface SmsDao {
         SELECT systemMmsId FROM sms_messages 
         WHERE category = 'PROMOTIONAL' 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND timestampMillis < :cutoffMillis 
           AND systemMmsId IS NOT NULL
         """
@@ -491,6 +501,7 @@ interface SmsDao {
               SELECT id FROM sms_messages 
               WHERE category = 'PROMOTIONAL' 
                 AND isArchived = 0 
+                AND isTrashed = 0
                 AND timestampMillis < :cutoffMillis
           )
         """
@@ -504,6 +515,7 @@ interface SmsDao {
             SELECT id FROM sms_messages 
             WHERE category = 'PROMOTIONAL' 
               AND isArchived = 0 
+              AND isTrashed = 0
               AND timestampMillis < :cutoffMillis
         )
         """
@@ -515,6 +527,7 @@ interface SmsDao {
         DELETE FROM sms_messages 
         WHERE category = 'PROMOTIONAL' 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND timestampMillis < :cutoffMillis
         """
     )
@@ -529,6 +542,7 @@ interface SmsDao {
         SELECT systemSmsId FROM sms_messages 
         WHERE category = 'OTP' 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND timestampMillis < :cutoffMillis 
           AND systemSmsId IS NOT NULL
         """
@@ -540,6 +554,7 @@ interface SmsDao {
         SELECT systemMmsId FROM sms_messages 
         WHERE category = 'OTP' 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND timestampMillis < :cutoffMillis 
           AND systemMmsId IS NOT NULL
         """
@@ -554,6 +569,7 @@ interface SmsDao {
               SELECT id FROM sms_messages 
               WHERE category = 'OTP' 
                 AND isArchived = 0 
+                AND isTrashed = 0
                 AND timestampMillis < :cutoffMillis
           )
         """
@@ -567,6 +583,7 @@ interface SmsDao {
             SELECT id FROM sms_messages 
             WHERE category = 'OTP' 
               AND isArchived = 0 
+              AND isTrashed = 0
               AND timestampMillis < :cutoffMillis
         )
         """
@@ -578,6 +595,7 @@ interface SmsDao {
         DELETE FROM sms_messages 
         WHERE category = 'OTP' 
           AND isArchived = 0 
+          AND isTrashed = 0
           AND timestampMillis < :cutoffMillis
         """
     )
@@ -646,34 +664,40 @@ interface SmsDao {
     @Query("SELECT threadKey FROM sms_messages WHERE id = :id LIMIT 1")
     suspend fun getThreadKeyForMessage(id: Long): String?
 
-    @Query("SELECT COUNT(*) FROM sms_messages WHERE threadKey = :threadKey AND isHiddenReaction = 0")
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0 AND isHiddenReaction = 0")
     suspend fun countVisibleMessagesInThread(threadKey: String): Int
+
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE threadKey = :threadKey AND isHiddenReaction = 0")
+    suspend fun countAllVisibleMessagesInThreadIncludingTrash(threadKey: String): Int
 
     @Query("DELETE FROM sms_messages WHERE threadKey = :threadKey AND isHiddenReaction = 1")
     suspend fun deleteHiddenReactionsForThread(threadKey: String)
 
-    @Query("SELECT DISTINCT threadKey FROM sms_messages WHERE category = :category AND isArchived = 0")
+    @Query("SELECT DISTINCT threadKey FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0")
     suspend fun getThreadKeysInActiveCategory(category: SmsCategory): List<String>
 
     @Query("SELECT id FROM sms_messages WHERE threadKey = :threadKey")
     suspend fun getMessageIdsForThread(threadKey: String): List<Long>
 
+    @Query("SELECT id FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0")
+    suspend fun getActiveMessageIdsForThread(threadKey: String): List<Long>
+
     @Query("SELECT id FROM sms_messages WHERE threadKey IN (:threadKeys)")
     suspend fun getMessageIdsForThreads(threadKeys: List<String>): List<Long>
 
-    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0")
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0")
     suspend fun getMessageIdsInActiveCategory(category: SmsCategory): List<Long>
 
-    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isRead = 0 AND isIncoming = 1 AND isHiddenReaction = 0")
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND isRead = 0 AND isIncoming = 1 AND isHiddenReaction = 0")
     suspend fun getUnreadMessageIdsInActiveCategory(category: SmsCategory): List<Long>
 
-    @Query("SELECT id FROM sms_messages WHERE category = 'PROMOTIONAL' AND isArchived = 0 AND timestampMillis < :cutoffMillis")
+    @Query("SELECT id FROM sms_messages WHERE category = 'PROMOTIONAL' AND isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis")
     suspend fun getExpiredPromotionalMessageIds(cutoffMillis: Long): List<Long>
 
-    @Query("SELECT id FROM sms_messages WHERE category = 'OTP' AND isArchived = 0 AND timestampMillis < :cutoffMillis")
+    @Query("SELECT id FROM sms_messages WHERE category = 'OTP' AND isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis")
     suspend fun getExpiredOtpMessageIds(cutoffMillis: Long): List<Long>
 
-    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0")
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0")
     suspend fun getActiveMessageIdsByCategory(category: SmsCategory): List<Long>
 
     @Query("SELECT systemSmsId FROM sms_messages WHERE id IN (:ids) AND systemSmsId IS NOT NULL")
@@ -697,7 +721,7 @@ interface SmsDao {
     @Query("DELETE FROM sms_messages")
     suspend fun deleteAllMessages()
 
-    @Query("SELECT * FROM sms_messages WHERE isArchived = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis DESC, id DESC")
+    @Query("SELECT * FROM sms_messages WHERE isArchived = 0 AND isTrashed = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis DESC, id DESC")
     fun observeAllActiveMessages(): Flow<List<SmsMessageEntity>>
 
     @Query("SELECT DISTINCT messageId FROM mms_attachments")
@@ -731,14 +755,15 @@ interface SmsDao {
                 SUM(CASE WHEN isRead = 0 AND isIncoming = 1 THEN 1 ELSE 0 END) AS unreadCount,
                 COUNT(*) AS messageCount
             FROM sms_messages
-            WHERE isArchived = 0 AND isHiddenReaction = 0 AND threadKey IN (:threadKeys)
+            WHERE isArchived = 0 AND isTrashed = 0 AND isHiddenReaction = 0 AND threadKey IN (:threadKeys)
             GROUP BY threadKey
         ) agg ON m.threadKey = agg.threadKey
-        WHERE m.isArchived = 0 AND m.isHiddenReaction = 0
+        WHERE m.isArchived = 0 AND m.isTrashed = 0 AND m.isHiddenReaction = 0
           AND m.id = (
               SELECT m2.id FROM sms_messages m2
               WHERE m2.threadKey = m.threadKey
                 AND m2.isArchived = 0
+                AND m2.isTrashed = 0
                 AND m2.isHiddenReaction = 0
               ORDER BY m2.timestampMillis DESC, m2.id DESC
               LIMIT 1
@@ -748,15 +773,89 @@ interface SmsDao {
     )
     suspend fun getActiveThreadsByKeys(threadKeys: List<String>): List<ThreadSummary>
 
-    @Query("SELECT * FROM sms_messages WHERE category = :category AND isArchived = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis ASC, id ASC")
+    @Query("SELECT * FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis ASC, id ASC")
     suspend fun getActiveMessagesByCategory(category: SmsCategory): List<SmsMessageEntity>
 
-    @Query("SELECT * FROM sms_messages WHERE isIncoming = 0 AND deliveryStatus = 'SENDING' AND timestampMillis < :cutoffMillis")
+    // --- Trash / Recycle Bin Queries ---
+
+    @Query("SELECT * FROM sms_messages WHERE isTrashed = 1 AND isHiddenReaction = 0 ORDER BY trashedAtMillis DESC, timestampMillis DESC, id DESC")
+    fun observeTrashedVisibleMessages(): Flow<List<SmsMessageEntity>>
+
+    @Query("SELECT * FROM sms_messages WHERE isTrashed = 1 AND isHiddenReaction = 0 ORDER BY trashedAtMillis DESC, timestampMillis DESC, id DESC")
+    suspend fun getTrashedVisibleMessagesSnapshot(): List<SmsMessageEntity>
+
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE isTrashed = 1 AND isHiddenReaction = 0")
+    fun observeTrashedMessageCount(): Flow<Int>
+
+    @Query(
+        """
+        UPDATE sms_messages
+        SET isTrashed = 1, trashedAtMillis = :trashedAtMillis, trashGroupId = NULL
+        WHERE id = :id AND isTrashed = 0
+        """
+    )
+    suspend fun moveMessageToTrash(id: Long, trashedAtMillis: Long): Int
+
+    @Query(
+        """
+        UPDATE sms_messages
+        SET isTrashed = 1, trashedAtMillis = :trashedAtMillis, trashGroupId = :trashGroupId
+        WHERE threadKey = :threadKey AND isTrashed = 0
+        """
+    )
+    suspend fun moveThreadToTrash(threadKey: String, trashedAtMillis: Long, trashGroupId: String): Int
+
+    @Query(
+        """
+        UPDATE sms_messages
+        SET isTrashed = 1, trashedAtMillis = :trashedAtMillis, trashGroupId = :trashGroupId
+        WHERE id IN (:ids) AND isTrashed = 0
+        """
+    )
+    suspend fun moveMessagesToTrashWithGroup(ids: List<Long>, trashedAtMillis: Long, trashGroupId: String): Int
+
+    @Query(
+        """
+        UPDATE sms_messages
+        SET isTrashed = 0, trashedAtMillis = NULL, trashGroupId = NULL
+        WHERE id = :id AND isTrashed = 1
+        """
+    )
+    suspend fun restoreTrashedMessageById(id: Long): Int
+
+    @Query(
+        """
+        UPDATE sms_messages
+        SET isTrashed = 0, trashedAtMillis = NULL, trashGroupId = NULL
+        WHERE trashGroupId = :trashGroupId AND isTrashed = 1
+        """
+    )
+    suspend fun restoreTrashedConversationByGroupId(trashGroupId: String): Int
+
+    @Query("SELECT * FROM sms_messages WHERE trashGroupId = :trashGroupId AND isTrashed = 1 ORDER BY timestampMillis ASC, id ASC")
+    suspend fun getTrashedMessagesByGroupId(trashGroupId: String): List<SmsMessageEntity>
+
+    @Query("SELECT id FROM sms_messages WHERE isTrashed = 1")
+    suspend fun getAllTrashedMessageIds(): List<Long>
+
+    @Query("SELECT DISTINCT threadKey FROM sms_messages WHERE isTrashed = 1")
+    suspend fun getAllTrashedThreadKeys(): List<String>
+
+    @Query("SELECT id FROM sms_messages WHERE isTrashed = 1 AND trashedAtMillis IS NOT NULL AND trashedAtMillis < :cutoffMillis")
+    suspend fun getExpiredTrashedMessageIds(cutoffMillis: Long): List<Long>
+
+    @Query("UPDATE sms_messages SET category = :category, classificationSource = :source, confidenceScore = 1.0 WHERE id = :id")
+    suspend fun updateCategoryForMessage(id: Long, category: SmsCategory, source: String)
+
+    @Query("UPDATE sms_messages SET category = :category, classificationSource = :source, confidenceScore = 1.0 WHERE id IN (:ids)")
+    suspend fun updateCategoryForMessages(ids: List<Long>, category: SmsCategory, source: String)
+
+    @Query("SELECT * FROM sms_messages WHERE isTrashed = 0 AND isIncoming = 0 AND deliveryStatus = 'SENDING' AND timestampMillis < :cutoffMillis")
     suspend fun getStaleSendingMessages(cutoffMillis: Long): List<SmsMessageEntity>
 
-    @Query("SELECT * FROM sms_messages WHERE isIncoming = 0 AND transportType = 'MMS' AND threadKey = :threadKey AND deliveryStatus IN ('SENDING', 'SENT') ORDER BY timestampMillis DESC, id DESC LIMIT 1")
+    @Query("SELECT * FROM sms_messages WHERE isTrashed = 0 AND isIncoming = 0 AND transportType = 'MMS' AND threadKey = :threadKey AND deliveryStatus IN ('SENDING', 'SENT') ORDER BY timestampMillis DESC, id DESC LIMIT 1")
     suspend fun findRecentOutgoingMmsForThread(threadKey: String): SmsMessageEntity?
 
-    @Query("SELECT * FROM sms_messages WHERE isIncoming = 0 AND transportType = 'MMS' AND deliveryStatus IN ('SENDING', 'SENT') ORDER BY timestampMillis DESC, id DESC LIMIT :limit")
+    @Query("SELECT * FROM sms_messages WHERE isTrashed = 0 AND isIncoming = 0 AND transportType = 'MMS' AND deliveryStatus IN ('SENDING', 'SENT') ORDER BY timestampMillis DESC, id DESC LIMIT :limit")
     suspend fun getRecentOutgoingMmsCandidates(limit: Int = 25): List<SmsMessageEntity>
 }

@@ -109,7 +109,10 @@ class GsmaRbmCarouselAndSenderPolishSpecTest(unittest.TestCase):
                 replyToSender TEXT,
                 replyToSnippet TEXT,
                 reactionsJson TEXT,
-                isHiddenReaction INTEGER NOT NULL DEFAULT 0
+                isHiddenReaction INTEGER NOT NULL DEFAULT 0,
+            isTrashed INTEGER NOT NULL DEFAULT 0,
+            trashedAtMillis INTEGER,
+            trashGroupId TEXT
             );
             CREATE TABLE mms_attachments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

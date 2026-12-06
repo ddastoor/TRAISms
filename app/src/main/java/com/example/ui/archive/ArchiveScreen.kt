@@ -137,7 +137,7 @@ fun ArchiveScreen(
                 selectedThreadKeys = selectedThreadKeys - swiped.threadKey
                 onDeleteThreads(listOf(swiped.threadKey))
                 showReplacingSnackbar(
-                    message = "Deleted conversation with $senderTitle",
+                    message = "Moved to Trash",
                     duration = SnackbarDuration.Short
                 )
             }
@@ -208,7 +208,7 @@ fun ArchiveScreen(
                                     val keys = selectedThreadKeys.toList()
                                     selectedThreadKeys = emptySet()
                                     onDeleteThreads(keys)
-                                    showReplacingSnackbar("Deleted ${keys.size} conversation(s)")
+                                    showReplacingSnackbar("Moved to Trash")
                                 },
                                 modifier = Modifier.testTag("archive_batch_delete_button")
                             ) {

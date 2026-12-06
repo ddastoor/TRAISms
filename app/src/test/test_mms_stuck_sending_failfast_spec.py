@@ -223,16 +223,16 @@ class MmsStuckSendingFailFastSpecTest(unittest.TestCase):
             "android.permission.BROADCAST_WAP_PUSH",
         )
 
-        # SmsMessageEntity strictly 28 columns & TraiSmsDatabase version 4
+        # SmsMessageEntity strictly 31 columns & TraiSmsDatabase version 4
         entities_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/SmsEntities.kt"))
         entity_match = re.search(r"data\s+class\s+SmsMessageEntity\s*\(([\s\S]*?)\n\)", entities_code)
         self.assertIsNotNone(entity_match)
         columns = re.findall(r"\bval\s+[A-Za-z0-9_]+\s*:", entity_match.group(1))
-        self.assertEqual(len(columns), 28, f"SmsMessageEntity must remain strictly 28 columns, got {len(columns)}")
+        self.assertEqual(len(columns), 31, f"SmsMessageEntity must remain strictly 31 columns, got {len(columns)}")
 
         db_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt"))
-        self.assertRegex(db_code, r"version\s*=\s*4")
-        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)", db_code)
+        self.assertRegex(db_code, r"version\s*=\s*5")
+        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)", db_code)
         self.assertNotIn("fallbackToDestructiveMigration", db_code)
 
         # SmsDao preserves exact 10 ESCAPE '\' clauses

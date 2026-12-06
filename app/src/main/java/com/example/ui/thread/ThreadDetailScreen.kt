@@ -98,6 +98,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -272,7 +273,9 @@ fun ThreadDetailScreen(
         cb(Result.failure(UnsupportedOperationException("Share unavailable")))
     },
     mmsStatusMessage: String? = null,
-    onConsumeMmsStatusMessage: () -> Unit = {}
+    onConsumeMmsStatusMessage: () -> Unit = {},
+    onDeleteConversation: ((String) -> Unit)? = null,
+    onNotifyTransientMessage: ((String) -> Unit)? = null
 ) {
     BackHandler(onBack = onBack)
 
@@ -344,7 +347,6 @@ fun ThreadDetailScreen(
         }
     }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
-    var deleteCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var sendToCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var showMoveSheet by remember { mutableStateOf(false) }
     var showAttachmentSheet by remember { mutableStateOf(false) }
@@ -841,6 +843,33 @@ fun ThreadDetailScreen(
                                             }
                                         },
                                         modifier = Modifier.testTag("thread_add_contact_action")
+                                    )
+                                }
+                                if (onDeleteConversation != null) {
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "Delete conversation",
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DeleteOutline,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            onDeleteConversation(threadKey)
+                                            if (!didInvokeBack) {
+                                                didInvokeBack = true
+                                                onBack()
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("thread_delete_conversation_action")
                                     )
                                 }
                             }
@@ -1962,7 +1991,28 @@ fun ThreadDetailScreen(
                             }
                         }
                         IconButton(
-                            onClick = { deleteCandidate = msg },
+                            onClick = {
+                                val idToDelete = msg.id
+                                if (replyTargetId == idToDelete) {
+                                    replyTargetId = null
+                                }
+                                onDeleteSingleMessage(idToDelete)
+                                if (onNotifyTransientMessage != null) {
+                                    onNotifyTransientMessage("Moved to Trash")
+                                } else {
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(
+                                            message = "Moved to Trash",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                    }
+                                }
+                                if (messages.size <= 1 && pendingScheduledMessages.isEmpty() && !didInvokeBack) {
+                                    didInvokeBack = true
+                                    onBack()
+                                }
+                            },
                             modifier = Modifier
                                 .align(Alignment.CenterVertically)
                                 .size(28.dp)
@@ -2111,39 +2161,6 @@ fun ThreadDetailScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
-    }
-
-    deleteCandidate?.let { candidate ->
-        AlertDialog(
-            onDismissRequest = { deleteCandidate = null },
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
-            title = { Text("Delete Message") },
-            text = { Text(stringResource(R.string.delete_message_confirm)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val idToDelete = candidate.id
-                        deleteCandidate = null
-                        onDeleteSingleMessage(idToDelete)
-                        if (messages.size <= 1 && pendingScheduledMessages.isEmpty() && !didInvokeBack) {
-                            didInvokeBack = true
-                            onBack()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteCandidate = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
     }
 
     sendToCandidate?.let { candidate ->

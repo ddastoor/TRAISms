@@ -189,6 +189,7 @@ class ScreenshotUnblockedAcrossAllSurfacesSpecTest(unittest.TestCase):
         screen_files = [
             "app/src/main/java/com/example/ui/messages/MessagesScreen.kt",
             "app/src/main/java/com/example/ui/archive/ArchiveScreen.kt",
+            "app/src/main/java/com/example/ui/trash/TrashScreen.kt",
             "app/src/main/java/com/example/ui/backup/BackupScreen.kt",
             "app/src/main/java/com/example/ui/settings/SettingsScreen.kt",
             "app/src/main/java/com/example/ui/onboarding/OnboardingScreen.kt",
@@ -208,11 +209,15 @@ class ScreenshotUnblockedAcrossAllSurfacesSpecTest(unittest.TestCase):
             ),
             (
                 "app/src/main/java/com/example/ui/messages/MessagesScreen.kt",
-                ["DropdownMenu(", "AlertDialog(", 'testTag("confirm_delete_tab_button")'],
+                ["DropdownMenu(", "GlobalDeleteAllMessagesDialog("],
+            ),
+            (
+                "app/src/main/java/com/example/ui/trash/TrashScreen.kt",
+                ["AlertDialog(", 'testTag("empty_trash_confirm_dialog")'],
             ),
             (
                 "app/src/main/java/com/example/ui/thread/ThreadDetailScreen.kt",
-                ["ModalBottomSheet(", "AlertDialog(", 'testTag("message_actions_prompt")', 'testTag("message_action_copy")', 'testTag("message_action_forward")'],
+                ["ModalBottomSheet(", "SendMessageToDialog(", 'testTag("message_actions_prompt")', 'testTag("message_action_copy")', 'testTag("message_action_forward")'],
             ),
             (
                 "app/src/main/java/com/example/ui/backup/BackupScreen.kt",
@@ -636,11 +641,11 @@ class SecurityHardeningNonRegressionSpecTest(unittest.TestCase):
         )
         self.assertRegex(
             dao_code,
-            r"DELETE\s+FROM\s+sms_messages\s+WHERE\s+category\s*=\s*'PROMOTIONAL'\s+AND\s+isArchived\s*=\s*0\s+AND\s+timestampMillis\s*<\s*:cutoffMillis",
+            r"DELETE\s+FROM\s+sms_messages\s+WHERE\s+category\s*=\s*'PROMOTIONAL'\s+AND\s+isArchived\s*=\s*0\s+AND\s+isTrashed\s*=\s*0\s+AND\s+timestampMillis\s*<\s*:cutoffMillis",
         )
         self.assertRegex(
             dao_code,
-            r"DELETE\s+FROM\s+sms_messages\s+WHERE\s+category\s*=\s*'OTP'\s+AND\s+isArchived\s*=\s*0\s+AND\s+timestampMillis\s*<\s*:cutoffMillis",
+            r"DELETE\s+FROM\s+sms_messages\s+WHERE\s+category\s*=\s*'OTP'\s+AND\s+isArchived\s*=\s*0\s+AND\s+isTrashed\s*=\s*0\s+AND\s+timestampMillis\s*<\s*:cutoffMillis",
         )
 
         otp_worker_code = strip_kotlin_comments(

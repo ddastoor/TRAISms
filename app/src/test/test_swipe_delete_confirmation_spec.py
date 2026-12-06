@@ -44,19 +44,11 @@ class SwipeDeleteConfirmationSpecTest(unittest.TestCase):
         row_item_code = strip_kotlin_comments(
             read_text("app/src/main/java/com/example/ui/common/ThreadRowItem.kt")
         )
-
-        # 1. Pending confirmation state & canonical sender title helper
-        self.assertRegex(
-            messages_code,
-            r"var\s+pendingSwipeDeleteThread\s+by\s+remember\s*\{\s*mutableStateOf<ThreadSummary\?>\s*\(\s*null\s*\)\s*\}",
-        )
-        self.assertRegex(
-            messages_code,
-            r"private\s+fun\s+formatConversationSenderTitle\s*\(\s*thread:\s*ThreadSummary\s*\)\s*:\s*String\s*=\s*"
-            r"thread\.contactName\s*\?:\s*PhoneAndSenderNormalizer\.formatDisplaySender\s*\(\s*thread\.rawAddress\s*\)",
+        trash_code = strip_kotlin_comments(
+            read_text("app/src/main/java/com/example/ui/trash/TrashScreen.kt")
         )
 
-        # 2. Both swipe directions route through executeInboxSwipeAction, gating DELETE behind confirmation
+        # 1. Both swipe directions route through executeInboxSwipeAction; DELETE moves immediately to Trash
         self.assertRegex(
             messages_code,
             r"onSwipeLeftAction\s*=\s*\{\s*swiped\s*->\s*executeInboxSwipeAction\s*\(\s*leftSwipeAction\s*,\s*swiped\s*\)\s*\}",
@@ -79,13 +71,9 @@ class SwipeDeleteConfirmationSpecTest(unittest.TestCase):
         )
         self.assertIsNotNone(delete_branch_match, "Could not locate LeftSwipeAction.DELETE branch")
         delete_branch = delete_branch_match.group(1)
-        self.assertIn("if (pendingSwipeDeleteThread == null)", delete_branch)
-        self.assertIn("pendingSwipeDeleteThread = swiped", delete_branch)
-        self.assertNotIn(
-            "onDeleteThread",
-            delete_branch,
-            "Swipe DELETE must NOT invoke onDeleteThread directly before confirmation",
-        )
+        self.assertIn("onDeleteThread(swiped.threadKey)", delete_branch)
+        self.assertIn('"Moved to Trash"', delete_branch)
+        self.assertNotIn("pendingSwipeDeleteThread", messages_code)
 
         archive_branch_match = re.search(
             r"LeftSwipeAction\.ARCHIVE\s*->\s*\{([\s\S]*?)\}\s*LeftSwipeAction\.DELETE\s*->",
@@ -95,9 +83,8 @@ class SwipeDeleteConfirmationSpecTest(unittest.TestCase):
         archive_branch = archive_branch_match.group(1)
         self.assertIn("onArchiveThread(swiped.threadKey, true)", archive_branch)
         self.assertIn('actionLabel = "Undo"', archive_branch)
-        self.assertNotIn("pendingSwipeDeleteThread", archive_branch)
 
-        # 3. ThreadRowItem.confirmValueChange snaps back cleanly (returns false) and never deletes directly
+        # 2. ThreadRowItem.confirmValueChange snaps back cleanly (returns false) and never deletes directly
         confirm_match = re.search(
             r"confirmValueChange\s*=\s*\{([\s\S]*?)\n\s{4}\)",
             row_item_code,
@@ -109,56 +96,23 @@ class SwipeDeleteConfirmationSpecTest(unittest.TestCase):
         self.assertNotIn("deleteThread", confirm_body)
         self.assertNotIn("onDeleteThread", confirm_body)
 
-        # 4. Confirmation dialog testTags, scrollable content, sender + count + warning, and wiring
-        for required_tag in (
-            'testTag("swipe_delete_confirm_dialog")',
-            'testTag("swipe_delete_confirm_button")',
-            'testTag("swipe_delete_cancel_button")',
-            'testTag("confirm_delete_tab_button")',
-        ):
-            self.assertIn(required_tag, messages_code)
-
-        dialog_match = re.search(
-            r"private\s+fun\s+SwipeDeleteConversationDialog\s*\(([\s\S]*?)\n\}",
-            messages_code,
-        )
-        self.assertIsNotNone(dialog_match, "Could not locate SwipeDeleteConversationDialog")
-        dialog_src = dialog_match.group(0)
+        # 3. Permanent deletion confirmation lives strictly on Empty Trash in TrashScreen
         for token in (
             "AlertDialog(",
-            "onDismissRequest = onDismiss",
-            'testTag("swipe_delete_confirm_dialog")',
-            'testTag("swipe_delete_confirm_button")',
-            'testTag("swipe_delete_cancel_button")',
-            "formatConversationSenderTitle(targetThread)",
-            "targetThread.messageCount",
-            "verticalScroll(rememberScrollState())",
-            "Delete conversation?",
-            "cannot be undone",
+            'testTag("empty_trash_confirm_dialog")',
+            'testTag("empty_trash_confirm_button")',
+            'testTag("empty_trash_cancel_button")',
             "MaterialTheme.colorScheme.error",
         ):
-            self.assertIn(token, dialog_src, f"Missing dialog token {token!r}")
-
-        self.assertRegex(
-            messages_code,
-            r"pendingSwipeDeleteThread\?\.let\s*\{\s*targetThread\s*->\s*"
-            r"SwipeDeleteConversationDialog\s*\([\s\S]*?"
-            r"onDismiss\s*=\s*\{\s*pendingSwipeDeleteThread\s*=\s*null\s*\}[\s\S]*?"
-            r"onConfirmDelete\s*=\s*\{\s*threadKey\s*,\s*senderTitle\s*->[\s\S]*?"
-            r"pendingSwipeDeleteThread\s*=\s*null[\s\S]*?"
-            r"onDeleteThread\s*\(\s*threadKey\s*\)[\s\S]*?"
-            r'"Deleted conversation with \$senderTitle"',
-        )
+            self.assertIn(token, trash_code, f"Missing Empty Trash dialog token {token!r}")
 
     def test_robolectric_swipe_delete_confirmation_suite_coverage(self) -> None:
         test_code = read_text("app/src/test/java/com/example/SwipeDeleteConfirmationRobolectricTest.kt")
+        trash_test_code = read_text("app/src/test/java/com/example/TrashSystemRobolectricTest.kt")
         for token in (
-            "swipe_delete_confirm_dialog",
-            "swipe_delete_confirm_button",
-            "swipe_delete_cancel_button",
+            "Moved to Trash",
             "swipeLeft()",
             "swipeRight()",
-            "onBackPressedDispatcher.onBackPressed()",
             "LeftSwipeAction.ARCHIVE",
             "tab_transactional",
             "tab_promotional",
@@ -166,6 +120,13 @@ class SwipeDeleteConfirmationSpecTest(unittest.TestCase):
             "smsProvider.rowsForAddress",
         ):
             self.assertIn(token, test_code, f"Expected Robolectric test coverage token {token!r}")
+        for token in (
+            "empty_trash_confirm_dialog",
+            "empty_trash_confirm_button",
+            "empty_trash_cancel_button",
+            "auto_delete_section_radio_TRASH",
+        ):
+            self.assertIn(token, trash_test_code, f"Expected Trash Robolectric test coverage token {token!r}")
 
     def test_security_privacy_and_regression_invariants(self) -> None:
         manifest_root = ET.parse(MAIN_DIR / "AndroidManifest.xml").getroot()

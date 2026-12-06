@@ -80,7 +80,8 @@ data class AppSettings(
     val markOtpReadOnCopy: Boolean = true,
     val autoClearOtpClipboard: Boolean = false,
     val autoMarkMutedRead: Boolean = false,
-    val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES
+    val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,
+    val trashAutoDeleteDays: Int = DEFAULT_TRASH_AUTO_DELETE_DAYS
 ) {
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =
         categoryShowUnreadOnly[category.name] ?: true
@@ -113,6 +114,11 @@ data class AppSettings(
             otpAutoDeleteDays = updatedMap[SmsCategory.OTP.name] ?: 0
         )
     }
+
+    fun effectiveTrashAutoDeleteDays(): Int = sanitizeAutoDeleteDays(trashAutoDeleteDays)
+
+    fun withTrashAutoDeleteDays(days: Int): AppSettings =
+        copy(trashAutoDeleteDays = sanitizeAutoDeleteDays(days))
 
     fun withAddedQuickReply(text: String): AppSettings {
         val clean = text.trim().take(160)
@@ -147,6 +153,7 @@ data class AppSettings(
     fun withResetQuickReplies(): AppSettings = copy(quickReplyTemplates = DEFAULT_QUICK_REPLY_TEMPLATES)
 
     companion object {
+        const val DEFAULT_TRASH_AUTO_DELETE_DAYS: Int = 30
         val VALID_AUTO_DELETE_DAYS: Set<Int> = setOf(0, 1, 3, 7, 15, 30, 90)
         val DEFAULT_QUICK_REPLY_TEMPLATES: List<String> = listOf(
             "Leave parcel at the door",
@@ -222,6 +229,15 @@ class EncryptedSettingsStore(
         var updated = getSettingsSnapshot()
         dataStore.updateData { current ->
             updated = current.withSectionAutoDeleteDays(category, days)
+            updated
+        }
+        return updated
+    }
+
+    suspend fun setTrashAutoDeleteDays(days: Int): AppSettings {
+        var updated = getSettingsSnapshot()
+        dataStore.updateData { current ->
+            updated = current.withTrashAutoDeleteDays(days)
             updated
         }
         return updated

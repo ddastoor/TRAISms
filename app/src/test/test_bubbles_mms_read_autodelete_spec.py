@@ -125,7 +125,7 @@ class BubblesMmsReadAutoDeleteSpecTest(unittest.TestCase):
         self.assertIn("cardContentColorOverride: Color? = null", mms_ui_code)
 
         # message_actions_prompt preserves strictly Copy & Forward
-        prompt_match = re.search(r'testTag\("message_actions_prompt"\)([\s\S]*?)deleteCandidate\?\.let', detail_code)
+        prompt_match = re.search(r'testTag\("message_actions_prompt"\)([\s\S]*?)sendToCandidate\?\.let', detail_code)
         self.assertIsNotNone(prompt_match)
         prompt_body = prompt_match.group(1)
         self.assertIn('testTag("message_action_copy")', prompt_body)
@@ -269,7 +269,7 @@ class BubblesMmsReadAutoDeleteSpecTest(unittest.TestCase):
             self.assertNotIn(legacy_tag, settings_code)
 
         self.assertIn("getExpiredActiveUnstarredIdsByCategory(", dao_code)
-        self.assertIn("isArchived = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages)", dao_code)
+        self.assertIn("isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages)", dao_code)
         self.assertIn("suspend fun purgeExpiredMessagesForCategory(", repo_code)
         self.assertIn("suspend fun purgeAllConfiguredExpiredMessages(", repo_code)
         self.assertIn("fun syncAutoDeleteWork(", scheduler_code)
@@ -287,7 +287,7 @@ class BubblesMmsReadAutoDeleteSpecTest(unittest.TestCase):
         entity_match = re.search(r"data\s+class\s+SmsMessageEntity\s*\(([\s\S]*?)\n\)", entities_code)
         self.assertIsNotNone(entity_match)
         columns = re.findall(r"\bval\s+[A-Za-z0-9_]+\s*:", entity_match.group(1))
-        self.assertEqual(len(columns), 28, f"SmsMessageEntity must stay strictly 28 columns, got {len(columns)}")
+        self.assertEqual(len(columns), 31, f"SmsMessageEntity must stay strictly 31 columns, got {len(columns)}")
 
         dao_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/SmsDao.kt"))
         search_match = re.search(r'@Query\s*\(\s*"""([\s\S]*?)"""\s*\)\s*fun\s+searchActiveThreads', dao_code)

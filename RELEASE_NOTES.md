@@ -1,4 +1,4 @@
-# TRAISms v1.0.35 — Automated GitHub Pages Latest Release Site & Offline APK Hub
+# TRAISms v1.0.36 — Reversible Trash / Recycle Bin, Instant Move-to-Trash & 30-Day Auto-Cleanup
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.35-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.36-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.35-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.36-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,21 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.36 (versionCode 37)
+
+- **Reversible Trash / Recycle Bin Section (`TrashScreen`, `TrashRoute`, `TraiSmsDatabase` v5 `MIGRATION_4_5`):**
+  - Added a dedicated **Trash** section accessible from the primary navigation bar/rail (`bottom_nav_trash` with live item badge) and the Messages overflow menu (`menu_open_trash`), supporting both individual trashed SMS messages (`Message • Received` / `Message • Sent`) and entire trashed conversations (`Conversation • N messages`) with clear visual type badges, original category pills, and original/trashed timestamps.
+  - Added lossless Room soft-delete columns (`isTrashed`, `trashedAtMillis`, `trashGroupId`) via `MIGRATION_4_5` so moving messages or conversations to Trash preserves exact original `id`, `systemSmsId`/`systemMmsId`, `timestampMillis`, `body`, `isIncoming`, `isRead`, `isArchived`, `category`, `extractedOtp`, attachments, stars, and conversation metadata without deleting or recreating records.
+- **Instant Move-to-Trash Across All Ordinary Delete Actions (`MessagesScreen`, `ThreadDetailScreen`, `ArchiveScreen`, `SmsNotificationActionReceiver`):**
+  - Replaced ordinary delete confirmation popups and immediate permanent deletion with instant, transactional move-to-Trash accompanied by a transient **"Moved to Trash"** notification across per-message delete (`delete_single_msg_<id>`), conversation swipe-delete, contextual/overflow `"Delete conversation"` actions, Archive batch delete, per-tab delete, and notification Delete.
+- **Exact One-Tap Restore & Confirmed Empty Trash (`SmsRepository`, `MainViewModel`, `TrashScreen`):**
+  - Restoring an individual SMS or entire conversation returns records in-place with original IDs, timestamps, chronological ordering, categories (respecting active permanent sender rules), and contact associations while handling mixed individual + conversation deletion/restoration edge cases without duplicates.
+  - Added **Empty Trash** (hidden when Trash is empty) with an explicit permanent-deletion confirmation dialog (`Cancel` / `Permanently Delete`) that permanently removes all trashed messages, attachments, media files, system `Telephony.Sms`/`Telephony.Mms` entries, and orphaned thread metadata without affecting non-trashed items.
+- **Independent 30-Day Automatic Trash Cleanup (`SettingsScreen`, `EncryptedSettingsStore`, `TrashCleanupWorker`, `WorkScheduler`):**
+  - Integrated **Trash** as an independent radio-button target inside the consolidated **Auto-Delete Old Messages** card with a **30-day default** retention period calculated strictly from `trashedAtMillis` (never the original SMS timestamp), running reliably via periodic offline `TrashCleanupWorker` and on app startup/resume without affecting OTP, Promotional, or any other category's retention settings.
 
 ---
 

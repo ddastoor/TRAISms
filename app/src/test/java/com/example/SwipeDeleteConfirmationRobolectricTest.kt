@@ -258,100 +258,34 @@ class SwipeDeleteConfirmationRobolectricTest {
                 }
                 val initialAliceBounds = composeTestRule.onNodeWithTag("thread_row_NUM_9811112222").getUnclippedBoundsInRoot()
 
-                // a) Swipe-Delete shows confirmation first & does NOT delete prematurely
+                // a) Swipe-Delete immediately moves Alice's conversation to Trash with NO confirmation dialog and shows "Moved to Trash"
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9811112222").performTouchInput { swipeLeft() }
-                val dlg1 = awaitLatestShadowDialog()
-
-                assertNotNull(findDialogNodeByTag(dlg1, "swipe_delete_confirm_dialog"))
-                assertNotNull(findDialogNodeByTag(dlg1, "swipe_delete_confirm_button"))
-                assertNotNull(findDialogNodeByTag(dlg1, "swipe_delete_cancel_button"))
-                assertEquals(0, host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)
-                assertEquals(0, (dlg1.window?.attributes?.flags ?: 0) and WindowManager.LayoutParams.FLAG_SECURE)
-
-                val dlg1Text = collectDialogTexts(dlg1).joinToString("\n")
-                assertTrue("Dialog should show sender name Alice, got: $dlg1Text", dlg1Text.contains("Alice"))
-                assertTrue("Dialog should show message count, got: $dlg1Text", dlg1Text.contains("3 message(s)"))
-                assertTrue("Dialog should warn permanent deletion, got: $dlg1Text", dlg1Text.contains("cannot be undone"))
-
-                // Assert zero premature deletion across Room, Telephony.Sms, and notifications
-                assertEquals(3, dao.getMessagesInThreadSnapshot("NUM_9811112222").size)
-                assertEquals(4, dao.getAllMessagesSnapshot().count { it.threadKey == "NUM_9811112222" })
-                assertEquals(4, smsProvider.rowsForAddress("+919811112222").size)
-                aliceNotifIds.forEach { assertNotNull(shadowNotif.getNotification(it)) }
-
-                // b1) Cancel via swipe_delete_cancel_button -> closes dialog, preserves data, row settled
-                clickDialogNodeByTag(host, dlg1, "swipe_delete_cancel_button")
-                awaitDialogDismissed(dlg1)
-                advanceFramesAndFlush()
-                composeTestRule.onAllNodesWithTag("swipe_delete_confirm_dialog").assertCountEquals(0)
-                assertEquals(4, dao.getAllMessagesSnapshot().count { it.threadKey == "NUM_9811112222" })
-                assertEquals(4, smsProvider.rowsForAddress("+919811112222").size)
-                aliceNotifIds.forEach { assertNotNull(shadowNotif.getNotification(it)) }
-                assertRowSettledNear("thread_row_NUM_9811112222", initialAliceBounds)
-
-                // b2) Re-swipe and dismiss via Back press / onDismissRequest -> closes dialog, preserves data, row settled
-                ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_NUM_9811112222").performTouchInput { swipeLeft() }
-                val dlg2 = awaitLatestShadowDialog()
-                assertNotNull(findDialogNodeByTag(dlg2, "swipe_delete_confirm_dialog"))
-                assertTrue("Compose AlertDialog must be a ComponentDialog", dlg2 is ComponentDialog)
-                host.runOnUiThread { (dlg2 as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
-                awaitDialogDismissed(dlg2)
-                advanceFramesAndFlush()
-                composeTestRule.onAllNodesWithTag("swipe_delete_confirm_dialog").assertCountEquals(0)
-                assertEquals(4, dao.getAllMessagesSnapshot().count { it.threadKey == "NUM_9811112222" })
-                assertEquals(4, smsProvider.rowsForAddress("+919811112222").size)
-                aliceNotifIds.forEach { assertNotNull(shadowNotif.getNotification(it)) }
-                assertRowSettledNear("thread_row_NUM_9811112222", initialAliceBounds)
-
-                // b3) Verify row remains clickable -> opens ThreadDetailScreen with all 3 messages -> back to category pane
-                composeTestRule.onNodeWithTag("thread_row_NUM_9811112222").performClick()
-                composeTestRule.waitUntil(5_000) {
-                    composeTestRule.onAllNodesWithTag("thread_messages_list").fetchSemanticsNodes().isNotEmpty()
-                }
-                aliceVisibleMsgs.forEach { msg ->
-                    composeTestRule.onNodeWithTag("thread_message_bubble_${msg.id}").assertIsDisplayed()
-                }
-                composeTestRule.onNodeWithTag("thread_back_button").performClick()
-                composeTestRule.waitUntil(5_000) {
-                    composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty() &&
-                        composeTestRule.onAllNodesWithTag("thread_row_NUM_9811112222").fetchSemanticsNodes().isNotEmpty()
-                }
-                assertRowSettledNear("thread_row_NUM_9811112222", initialAliceBounds)
-
-                // c1) Re-swipe Alice and confirm via swipe_delete_confirm_button -> deletes entire conversation
-                ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_NUM_9811112222").performTouchInput { swipeLeft() }
-                val dlg3 = awaitLatestShadowDialog()
-                clickDialogNodeByTag(host, dlg3, "swipe_delete_confirm_button")
-                awaitDialogDismissed(dlg3)
-
                 waitForCondition {
-                    dao.getAllMessagesSnapshot().none { it.threadKey == "NUM_9811112222" }
+                    dao.getMessagesInThreadSnapshot("NUM_9811112222").isEmpty() &&
+                        dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9811112222" }.all { it.isTrashed && it.trashGroupId != null }
                 }
-                assertTrue(smsProvider.rowsForAddress("+919811112222").isEmpty())
+                assertNull("Ordinary swipe-delete must NOT open a confirmation dialog", ShadowDialog.getLatestDialog())
+                assertEquals(0, host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)
+                assertEquals("System SMS rows must remain intact while in Trash", 4, smsProvider.rowsForAddress("+919811112222").size)
+                aliceNotifIds.forEach { assertNull("Alice notification $it must be cancelled on Trash", shadowNotif.getNotification(it)) }
                 composeTestRule.waitUntil(5_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9811112222").fetchSemanticsNodes().isEmpty()
                 }
                 composeTestRule.waitUntil(5_000) {
-                    composeTestRule.onAllNodesWithText("Deleted conversation with Alice", substring = true)
+                    composeTestRule.onAllNodesWithText("Moved to Trash", substring = true)
                         .fetchSemanticsNodes().isNotEmpty()
                 }
 
-                // c2) Swipe-delete unread Bob (has active notifications) -> confirm cancels notifications & leaves Charlie untouched
+                // b) Swipe-delete unread Bob (has active notifications) -> moves immediately to Trash, cancels notifications & leaves Charlie untouched
                 bobNotifIds.forEach { assertNotNull(shadowNotif.getNotification(it)) }
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9822223333").performTouchInput { swipeLeft() }
-                val bobDlg = awaitLatestShadowDialog()
-                assertTrue(collectDialogTexts(bobDlg).joinToString("\n").contains("Bob"))
-                clickDialogNodeByTag(host, bobDlg, "swipe_delete_confirm_button")
-                awaitDialogDismissed(bobDlg)
-
                 waitForCondition {
-                    dao.getMessagesInThreadSnapshot("NUM_9822223333").isEmpty()
+                    dao.getMessagesInThreadSnapshot("NUM_9822223333").isEmpty() &&
+                        dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9822223333" }.all { it.isTrashed }
                 }
-                assertTrue(smsProvider.rowsForAddress("+919822223333").isEmpty())
+                assertNull("Ordinary swipe-delete must NOT open a confirmation dialog", ShadowDialog.getLatestDialog())
                 bobNotifIds.forEach { assertNull("Bob notification $it must be cancelled", shadowNotif.getNotification(it)) }
 
                 // Verify Charlie (3rd conversation) was completely untouched
@@ -432,22 +366,11 @@ class SwipeDeleteConfirmationRobolectricTest {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9844445555").fetchSemanticsNodes().isNotEmpty()
                 }
 
-                // EndToStart (swipeLeft) -> opens confirmation dialog, Cancel preserves
-                ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_NUM_9844445555").performTouchInput { swipeLeft() }
-                val leftDelDlg = awaitLatestShadowDialog()
-                assertNotNull(findDialogNodeByTag(leftDelDlg, "swipe_delete_confirm_dialog"))
-                assertEquals(2, dao.getMessagesInThreadSnapshot("NUM_9844445555").size)
-                clickDialogNodeByTag(host, leftDelDlg, "swipe_delete_cancel_button")
-                awaitDialogDismissed(leftDelDlg)
-                advanceFramesAndFlush()
-                assertEquals(2, dao.getMessagesInThreadSnapshot("NUM_9844445555").size)
-
                 // StartToEnd (swipeRight = ARCHIVE) -> immediate archive with Undo snackbar, NO dialog
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9844445555").performTouchInput { swipeRight() }
                 flushMainLooperAndSnapshots()
-                assertNull("ARCHIVE swipe must NOT open swipe_delete_confirm_dialog", ShadowDialog.getLatestDialog())
+                assertNull("ARCHIVE swipe must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9844445555").all { it.isArchived }
                 }
@@ -479,20 +402,14 @@ class SwipeDeleteConfirmationRobolectricTest {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9844445555").fetchSemanticsNodes().isNotEmpty()
                 }
 
-                // StartToEnd (swipeRight = DELETE) -> prompts confirmation first, then deletes on Confirm
+                // StartToEnd (swipeRight = DELETE) -> moves immediately to Trash without confirmation dialog
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9844445555").performTouchInput { swipeRight() }
-                val rightDelDlg = awaitLatestShadowDialog()
-                assertNotNull(findDialogNodeByTag(rightDelDlg, "swipe_delete_confirm_dialog"))
-                assertEquals(2, dao.getMessagesInThreadSnapshot("NUM_9844445555").size)
-                assertEquals(2, smsProvider.rowsForAddress("+919844445555").size)
-
-                clickDialogNodeByTag(host, rightDelDlg, "swipe_delete_confirm_button")
-                awaitDialogDismissed(rightDelDlg)
                 waitForCondition {
-                    dao.getMessagesInThreadSnapshot("NUM_9844445555").isEmpty()
+                    dao.getMessagesInThreadSnapshot("NUM_9844445555").isEmpty() &&
+                        dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9844445555" }.all { it.isTrashed }
                 }
-                assertTrue(smsProvider.rowsForAddress("+919844445555").isEmpty())
+                assertNull("Ordinary swipe-delete must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
                 composeTestRule.waitUntil(5_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9844445555").fetchSemanticsNodes().isEmpty()
                 }
@@ -574,20 +491,11 @@ class SwipeDeleteConfirmationRobolectricTest {
 
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9866667777").performTouchInput { swipeLeft() }
-                val personalDlg = awaitLatestShadowDialog()
-                assertTrue(collectDialogTexts(personalDlg).joinToString("\n").contains("Diana"))
-                clickDialogNodeByTag(host, personalDlg, "swipe_delete_cancel_button")
-                awaitDialogDismissed(personalDlg)
-                advanceFramesAndFlush()
-                composeTestRule.onNodeWithTag("thread_row_NUM_9866667777").assertIsDisplayed()
-                assertEquals(2, dao.getMessagesInThreadSnapshot("NUM_9866667777").size)
-
-                ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_NUM_9866667777").performTouchInput { swipeLeft() }
-                val personalConfirmDlg = awaitLatestShadowDialog()
-                clickDialogNodeByTag(host, personalConfirmDlg, "swipe_delete_confirm_button")
-                awaitDialogDismissed(personalConfirmDlg)
-                waitForCondition { dao.getMessagesInThreadSnapshot("NUM_9866667777").isEmpty() }
+                waitForCondition {
+                    dao.getMessagesInThreadSnapshot("NUM_9866667777").isEmpty() &&
+                        dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9866667777" }.all { it.isTrashed }
+                }
+                assertNull(ShadowDialog.getLatestDialog())
 
                 // 2. Non-default Txn tab (Show unread ON) using swipeRight()
                 composeTestRule.onNodeWithTag("tab_transactional").performSemanticsAction(SemanticsActions.OnClick)
@@ -596,25 +504,11 @@ class SwipeDeleteConfirmationRobolectricTest {
                 }
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_VM-HDFCBK-T").performTouchInput { swipeRight() }
-                val txnDlg = awaitLatestShadowDialog()
-                val txnText = collectDialogTexts(txnDlg).joinToString("\n")
-                assertTrue("Expected VM-HDFCBK-T in dialog: $txnText", txnText.contains("VM-HDFCBK-T"))
-                assertTrue("Expected (2 message(s)) in dialog: $txnText", txnText.contains("2 message(s)"))
-                assertEquals(2, dao.getMessagesInThreadSnapshot("VM-HDFCBK-T").size)
-
-                clickDialogNodeByTag(host, txnDlg, "swipe_delete_cancel_button")
-                awaitDialogDismissed(txnDlg)
-                advanceFramesAndFlush()
-                assertEquals(2, dao.getMessagesInThreadSnapshot("VM-HDFCBK-T").size)
-                assertEquals(2, smsProvider.rowsForAddress("VM-HDFCBK-T").size)
-
-                ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_VM-HDFCBK-T").performTouchInput { swipeRight() }
-                val txnConfirmDlg = awaitLatestShadowDialog()
-                clickDialogNodeByTag(host, txnConfirmDlg, "swipe_delete_confirm_button")
-                awaitDialogDismissed(txnConfirmDlg)
-                waitForCondition { dao.getMessagesInThreadSnapshot("VM-HDFCBK-T").isEmpty() }
-                assertTrue(smsProvider.rowsForAddress("VM-HDFCBK-T").isEmpty())
+                waitForCondition {
+                    dao.getMessagesInThreadSnapshot("VM-HDFCBK-T").isEmpty() &&
+                        dao.getAllMessagesSnapshot().filter { it.threadKey == "VM-HDFCBK-T" }.all { it.isTrashed }
+                }
+                assertNull(ShadowDialog.getLatestDialog())
 
                 // 3. Non-default Promo tab (toggle Show unread OFF via empty_unread_show_all_button)
                 composeTestRule.onNodeWithTag("tab_promotional").performSemanticsAction(SemanticsActions.OnClick)
@@ -627,19 +521,11 @@ class SwipeDeleteConfirmationRobolectricTest {
                 }
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_AX-SWIGGY-P").performTouchInput { swipeLeft() }
-                val promoDlg = awaitLatestShadowDialog()
-                assertTrue(collectDialogTexts(promoDlg).joinToString("\n").contains("AX-SWIGGY-P"))
-                clickDialogNodeByTag(host, promoDlg, "swipe_delete_cancel_button")
-                awaitDialogDismissed(promoDlg)
-                advanceFramesAndFlush()
-                assertEquals(2, dao.getMessagesInThreadSnapshot("AX-SWIGGY-P").size)
-
-                ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_AX-SWIGGY-P").performTouchInput { swipeLeft() }
-                val promoConfirmDlg = awaitLatestShadowDialog()
-                clickDialogNodeByTag(host, promoConfirmDlg, "swipe_delete_confirm_button")
-                awaitDialogDismissed(promoConfirmDlg)
-                waitForCondition { dao.getMessagesInThreadSnapshot("AX-SWIGGY-P").isEmpty() }
+                waitForCondition {
+                    dao.getMessagesInThreadSnapshot("AX-SWIGGY-P").isEmpty() &&
+                        dao.getAllMessagesSnapshot().filter { it.threadKey == "AX-SWIGGY-P" }.all { it.isTrashed }
+                }
+                assertNull(ShadowDialog.getLatestDialog())
 
                 // 4. Active search mode with formatted RBM sender title ("Burger King India")
                 val rbmKey = PhoneAndSenderNormalizer.normalizeThreadKey("rbm:burger_king_india_ixyeuooe_agent@rbm.goog")
@@ -653,20 +539,11 @@ class SwipeDeleteConfirmationRobolectricTest {
                 }
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_$rbmKey").performTouchInput { swipeLeft() }
-                val rbmDlg = awaitLatestShadowDialog()
-                val rbmDlgText = collectDialogTexts(rbmDlg).joinToString("\n")
-                assertTrue("Expected formatted RBM title Burger King India, got: $rbmDlgText", rbmDlgText.contains("Burger King India"))
-                clickDialogNodeByTag(host, rbmDlg, "swipe_delete_cancel_button")
-                awaitDialogDismissed(rbmDlg)
-                advanceFramesAndFlush()
-                assertEquals(2, dao.getMessagesInThreadSnapshot(rbmKey).size)
-
-                ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_$rbmKey").performTouchInput { swipeLeft() }
-                val rbmConfirmDlg = awaitLatestShadowDialog()
-                clickDialogNodeByTag(host, rbmConfirmDlg, "swipe_delete_confirm_button")
-                awaitDialogDismissed(rbmConfirmDlg)
-                waitForCondition { dao.getMessagesInThreadSnapshot(rbmKey).isEmpty() }
+                waitForCondition {
+                    dao.getMessagesInThreadSnapshot(rbmKey).isEmpty() &&
+                        dao.getAllMessagesSnapshot().filter { it.threadKey == rbmKey }.all { it.isTrashed }
+                }
+                assertNull(ShadowDialog.getLatestDialog())
             } finally {
                 runCatching { ShadowDialog.getLatestDialog()?.dismiss() }
                 ShadowDialog.reset()
@@ -760,22 +637,16 @@ class SwipeDeleteConfirmationRobolectricTest {
                     composeTestRule.onAllNodesWithTag("thread_row_LONG_THREAD_A").fetchSemanticsNodes().isNotEmpty()
                 }
 
-                // 1. Swipe left -> compact large-font dialog mounts cleanly with 0 FLAG_SECURE & clickable confirm
+                // 1. Swipe left -> immediately moves to Trash without confirmation dialog & shows "Moved to Trash"
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_LONG_THREAD_A").performTouchInput { swipeLeft() }
-                val dlg = awaitLatestShadowDialog()
-                val dialogWindow = dlg.window
-                assertNotNull(dialogWindow)
-                assertTrue(dialogWindow!!.decorView.width > 0)
-                assertEquals(0, dialogWindow.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)
-                val dlgText = collectDialogTexts(dlg).joinToString("\n")
-                assertTrue(dlgText.contains("Dr. Bartholomew Alexander-Montgomery III"))
-                assertTrue(dlgText.contains("15 message(s)"))
-                assertTrue("onDeleteThread must not be called before confirmation", deletedKeys.isEmpty())
-
-                clickDialogNodeByTag(host, dlg, "swipe_delete_confirm_button")
-                awaitDialogDismissed(dlg)
+                advanceFramesAndFlush()
+                assertNull("Ordinary swipe-delete must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
                 assertEquals(listOf("LONG_THREAD_A"), deletedKeys.toList())
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithText("Moved to Trash", substring = true)
+                        .fetchSemanticsNodes().isNotEmpty()
+                }
 
                 // 2. ASSIGN_CATEGORY swipe opens move_category_bottom_sheet, NOT swipe_delete_confirm_dialog
                 ShadowDialog.reset()
@@ -870,22 +741,11 @@ class SwipeDeleteConfirmationRobolectricTest {
                 }
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9877778888").performTouchInput { swipeLeft() }
-                val ndDlg = awaitLatestShadowDialog()
-                clickDialogNodeByTag(host, ndDlg, "swipe_delete_cancel_button")
-                awaitDialogDismissed(ndDlg)
-                advanceFramesAndFlush()
-                assertEquals(2, dao.getMessagesInThreadSnapshot("NUM_9877778888").size)
-                assertNotNull(shadowNotif.getNotification(nId1))
-
-                ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_NUM_9877778888").performTouchInput { swipeLeft() }
-                val ndConfirmDlg = awaitLatestShadowDialog()
-                clickDialogNodeByTag(host, ndConfirmDlg, "swipe_delete_confirm_button")
-                awaitDialogDismissed(ndConfirmDlg)
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9877778888").isEmpty() &&
-                        dao.getMessageById(id2) == null
+                        dao.getMessageById(id2)?.isTrashed == true
                 }
+                assertNull("Ordinary swipe-delete must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
                 assertNull(shadowNotif.getNotification(nId1))
             } finally {
                 runCatching { ShadowDialog.getLatestDialog()?.dismiss() }

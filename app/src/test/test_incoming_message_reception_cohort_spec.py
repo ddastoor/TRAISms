@@ -85,7 +85,10 @@ def create_in_memory_sms_db() -> sqlite3.Connection:
             replyToSender TEXT,
             replyToSnippet TEXT,
             reactionsJson TEXT,
-            isHiddenReaction INTEGER NOT NULL DEFAULT 0
+            isHiddenReaction INTEGER NOT NULL DEFAULT 0,
+            isTrashed INTEGER NOT NULL DEFAULT 0,
+            trashedAtMillis INTEGER,
+            trashGroupId TEXT
         )
         """
     )

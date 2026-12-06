@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Download
@@ -197,6 +198,7 @@ fun MessagesScreen(
     onToggleCategoryUnreadOnly: (SmsCategory, Boolean) -> Unit = { _, _ -> },
     onMarkAllReadInCurrentTab: (SmsCategory, (Int) -> Unit) -> Unit = { _, onDone -> onDone(0) },
     onOpenStarredVault: () -> Unit = {},
+    onOpenTrash: () -> Unit = {},
     onTogglePinThread: (String) -> Unit = {},
     onMarkThreadRead: (String) -> Unit = {},
     appVersion: String = BuildConfig.VERSION_NAME,
@@ -264,8 +266,6 @@ fun MessagesScreen(
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
     var pinContextThreadKey by remember { mutableStateOf<String?>(null) }
     var nicknameTargetThread by remember { mutableStateOf<ThreadSummary?>(null) }
-    var pendingSwipeDeleteThread by remember { mutableStateOf<ThreadSummary?>(null) }
-    var tabDeleteCountDialog by remember { mutableStateOf<Pair<SmsCategory, Int>?>(null) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
     var categoryExportTarget by remember { mutableStateOf<Pair<SmsCategory, List<ExportableMessage>>?>(null) }
     var pendingExportFormat by remember { mutableStateOf<ExportFormat?>(null) }
@@ -374,9 +374,11 @@ fun MessagesScreen(
                 )
             }
             LeftSwipeAction.DELETE -> {
-                if (pendingSwipeDeleteThread == null) {
-                    pendingSwipeDeleteThread = swiped
-                }
+                onDeleteThread(swiped.threadKey)
+                showReplacingSnackbar(
+                    message = "Moved to Trash",
+                    duration = SnackbarDuration.Short
+                )
             }
             LeftSwipeAction.ASSIGN_CATEGORY -> {
                 moveSheetTarget = swiped
@@ -470,6 +472,17 @@ fun MessagesScreen(
                                     modifier = Modifier.testTag("menu_starred_vault")
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.nav_trash)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        onOpenTrash()
+                                    },
+                                    modifier = Modifier.testTag("menu_open_trash")
+                                )
+                                DropdownMenuItem(
                                     text = { Text("Sync Device SMS Inbox") },
                                     leadingIcon = {
                                         Icon(Icons.Outlined.Sync, contentDescription = null)
@@ -545,7 +558,16 @@ fun MessagesScreen(
                                         overflowExpanded = false
                                         scope.launch {
                                             val count = onRequestCountInCurrentTab(targetCat)
-                                            tabDeleteCountDialog = targetCat to count
+                                            if (count == 0) {
+                                                showReplacingSnackbar("No ${targetCat.title} messages to delete")
+                                            } else {
+                                                onDeleteAllInCurrentTab(targetCat) { moved ->
+                                                    showReplacingSnackbar(
+                                                        if (moved > 0) "Moved to Trash"
+                                                        else "No ${targetCat.title} messages to delete"
+                                                    )
+                                                }
+                                            }
                                         }
                                     },
                                     modifier = Modifier.testTag("menu_delete_all_in_tab")
@@ -1133,6 +1155,13 @@ fun MessagesScreen(
                                 onTogglePinThread = onTogglePinThread,
                                 onEditNickname = { nicknameTargetThread = it },
                                 onToggleMuteThread = onToggleMuteThread,
+                                onDeleteConversation = { target ->
+                                    onDeleteThread(target.threadKey)
+                                    showReplacingSnackbar(
+                                        message = "Moved to Trash",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                },
                                 onSwipeLeftAction = { swiped -> executeInboxSwipeAction(leftSwipeAction, swiped) },
                                 onSwipeRightAction = { swiped -> executeInboxSwipeAction(rightSwipeAction, swiped) },
                                 onFeedback = { msg -> showReplacingSnackbar(message = msg, duration = SnackbarDuration.Short) }
@@ -1177,6 +1206,13 @@ fun MessagesScreen(
                             onTogglePinThread = onTogglePinThread,
                             onEditNickname = { nicknameTargetThread = it },
                             onToggleMuteThread = onToggleMuteThread,
+                            onDeleteConversation = { target ->
+                                onDeleteThread(target.threadKey)
+                                showReplacingSnackbar(
+                                    message = "Moved to Trash",
+                                    duration = SnackbarDuration.Short
+                                )
+                            },
                             onSwipeLeftAction = { swiped -> executeInboxSwipeAction(leftSwipeAction, swiped) },
                             onSwipeRightAction = { swiped -> executeInboxSwipeAction(rightSwipeAction, swiped) },
                             onFeedback = { msg -> showReplacingSnackbar(message = msg, duration = SnackbarDuration.Short) }
@@ -1232,68 +1268,6 @@ fun MessagesScreen(
                     },
                     duration = SnackbarDuration.Short
                 )
-            }
-        )
-    }
-
-    pendingSwipeDeleteThread?.let { targetThread ->
-        SwipeDeleteConversationDialog(
-            targetThread = targetThread,
-            onDismiss = { pendingSwipeDeleteThread = null },
-            onConfirmDelete = { threadKey, senderTitle ->
-                pendingSwipeDeleteThread = null
-                onDeleteThread(threadKey)
-                showReplacingSnackbar(
-                    message = "Deleted conversation with $senderTitle",
-                    duration = SnackbarDuration.Short
-                )
-            }
-        )
-    }
-
-    // Per-Tab "Delete All in [Current Tab]" Confirmation Dialog
-    tabDeleteCountDialog?.let { (targetCat, count) ->
-        AlertDialog(
-            onDismissRequest = { tabDeleteCountDialog = null },
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
-            title = {
-                Text("Delete all in ${targetCat.title}?")
-            },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        if (count == 0) {
-                            "There are currently 0 messages in ${targetCat.title}."
-                        } else {
-                            "Permanently delete $count message(s) in ${targetCat.title} from both TRAISms and the Android system SMS database?"
-                        }
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        tabDeleteCountDialog = null
-                        if (count > 0) {
-                            onDeleteAllInCurrentTab(targetCat) { deleted ->
-                                showReplacingSnackbar("Deleted $deleted ${targetCat.title} message(s)")
-                            }
-                        }
-                    },
-                    enabled = count > 0,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    modifier = Modifier.testTag("confirm_delete_tab_button")
-                ) {
-                    Text("Delete ($count)")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { tabDeleteCountDialog = null }) {
-                    Text("Cancel")
-                }
             }
         )
     }
@@ -1549,6 +1523,7 @@ private fun MessagesThreadItemRow(
     onTogglePinThread: (String) -> Unit,
     onEditNickname: (ThreadSummary) -> Unit,
     onToggleMuteThread: (String) -> Unit,
+    onDeleteConversation: (ThreadSummary) -> Unit = {},
     onSwipeLeftAction: (ThreadSummary) -> Unit,
     onSwipeRightAction: (ThreadSummary) -> Unit,
     onFeedback: (String) -> Unit
@@ -1671,68 +1646,31 @@ private fun MessagesThreadItemRow(
                     modifier = Modifier.testTag("add_contact_thread_action")
                 )
             }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "Delete conversation",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                },
+                onClick = {
+                    onDismissContextMenu()
+                    onDeleteConversation(thread)
+                },
+                modifier = Modifier.testTag("delete_thread_context_action")
+            )
         }
     }
     HorizontalDivider(
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
         modifier = Modifier.padding(start = 73.dp, end = 16.dp)
-    )
-}
-
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun SwipeDeleteConversationDialog(
-    targetThread: ThreadSummary,
-    onDismiss: () -> Unit,
-    onConfirmDelete: (threadKey: String, senderTitle: String) -> Unit
-) {
-    val senderTitle = formatConversationSenderTitle(targetThread)
-    val countSuffix = if (targetThread.messageCount > 0) {
-        " (${targetThread.messageCount} message(s))"
-    } else {
-        ""
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier
-            .semantics { testTagsAsResourceId = true }
-            .testTag("swipe_delete_confirm_dialog"),
-        icon = {
-            Icon(
-                imageVector = Icons.Outlined.DeleteForever,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
-            )
-        },
-        title = {
-            Text("Delete conversation?")
-        },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    "Permanently delete the entire conversation with $senderTitle$countSuffix from both TRAISms and the Android system SMS database? This action cannot be undone."
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirmDelete(targetThread.threadKey, senderTitle) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
-                ),
-                modifier = Modifier.testTag("swipe_delete_confirm_button")
-            ) {
-                Text("Delete")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("swipe_delete_cancel_button")
-            ) {
-                Text("Cancel")
-            }
-        }
     )
 }

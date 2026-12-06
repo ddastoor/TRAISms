@@ -188,7 +188,7 @@ class ShowUnreadToggleFixSpecTest(unittest.TestCase):
             read_text("app/src/main/java/com/example/data/db/SmsDao.kt")
         )
         self.assertIn(
-            "WHERE isArchived = 0 AND category = :category AND isRead = 0 AND isIncoming = 1 AND isHiddenReaction = 0",
+            "WHERE isArchived = 0 AND isTrashed = 0 AND category = :category AND isRead = 0 AND isIncoming = 1 AND isHiddenReaction = 0",
             dao_code,
         )
         self.assertEqual(
@@ -241,7 +241,10 @@ class ShowUnreadToggleFixSpecTest(unittest.TestCase):
                     replyToSender TEXT,
                     replyToSnippet TEXT,
                     reactionsJson TEXT,
-                    isHiddenReaction INTEGER NOT NULL DEFAULT 0
+                    isHiddenReaction INTEGER NOT NULL DEFAULT 0,
+                    isTrashed INTEGER NOT NULL DEFAULT 0,
+                    trashedAtMillis INTEGER,
+                    trashGroupId TEXT
                 );
                 CREATE TABLE mms_attachments (
                     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

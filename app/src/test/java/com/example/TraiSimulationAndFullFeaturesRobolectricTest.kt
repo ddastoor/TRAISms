@@ -934,7 +934,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9811112222").fetchSemanticsNodes().isNotEmpty()
                 }
 
-                // 1. Open Bob's thread -> delete first message via Material 3 AlertDialog (using ViewRootForTest, no waitForIdle!)
+                // 1. Open Bob's thread -> delete first message immediately moves it to Trash without confirmation dialog
                 composeTestRule.onNodeWithTag("thread_row_NUM_9811112222").performClick()
                 composeTestRule.waitUntil(5_000) {
                     composeTestRule.onAllNodesWithTag("delete_single_msg_${bobMsgs[0].id}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -942,22 +942,19 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("delete_single_msg_${bobMsgs[0].id}", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
-                val delDlg1 = awaitLatestShadowDialog()
-                clickDialogNodeByText(host, delDlg1, "Delete")
-                awaitDialogDismissed(delDlg1)
                 waitForCondition { dao.countVisibleMessagesInThread("NUM_9811112222") == 1 }
-                assertNotNull(dao.getMessageById(bobMsgs[1].id))
+                assertNull("Ordinary message delete must not show confirmation dialog", ShadowDialog.getLatestDialog())
+                assertTrue(dao.getMessageById(bobMsgs[0].id)?.isTrashed == true)
+                assertEquals(false, dao.getMessageById(bobMsgs[1].id)?.isTrashed)
 
-                // Delete last remaining visible message via UI -> auto-backs to inbox & cleans orphan hidden reaction
+                // Delete last remaining visible message via UI -> moves to Trash & auto-backs to inbox
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("delete_single_msg_${bobMsgs[1].id}", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
-                val delDlg2 = awaitLatestShadowDialog()
-                clickDialogNodeByText(host, delDlg2, "Delete")
-                awaitDialogDismissed(delDlg2)
                 waitForCondition {
-                    dao.getAllMessagesSnapshot().none { it.threadKey == "NUM_9811112222" }
+                    dao.countVisibleMessagesInThread("NUM_9811112222") == 0
                 }
+                assertNull("Ordinary message delete must not show confirmation dialog", ShadowDialog.getLatestDialog())
                 composeTestRule.waitUntil(5_000) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -978,7 +975,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
 
-                // 3. Single-thread swipe delete on MMS thread -> prompts confirmation dialog first, then removes Room, FakeMmsContentProvider, mms_media file, & notification
+                // 3. Single-thread swipe delete on MMS thread -> moves immediately to Trash without confirmation, cancels notification, preserves attachment until Empty Trash
                 app.container.settingsStore.updateSettings { it.copy(leftSwipeAction = LeftSwipeAction.DELETE) }
                 waitForCondition {
                     viewModel.settings.value.leftSwipeAction == LeftSwipeAction.DELETE
@@ -990,23 +987,15 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 assertNotNull(shadowNotif.getNotification(mmsNotifId))
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9900112233").performTouchInput { swipeLeft() }
-                val swipeDelDlg = awaitLatestShadowDialog()
-                assertNotNull(findDialogNodeByTag(swipeDelDlg, "swipe_delete_confirm_dialog"))
-                assertNotNull(findDialogNodeByTag(swipeDelDlg, "swipe_delete_cancel_button"))
-                assertTrue(dao.getMessagesInThreadSnapshot("NUM_9900112233").isNotEmpty())
-                assertTrue(File(mmsAttPath).exists())
-                assertEquals(1, mmsProvider.rowCount())
-                assertNotNull(shadowNotif.getNotification(mmsNotifId))
-                clickDialogNodeByTag(host, swipeDelDlg, "swipe_delete_confirm_button")
-                awaitDialogDismissed(swipeDelDlg)
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9900112233").isEmpty()
                 }
-                assertFalse("MMS media file must be deleted on thread swipe delete", File(mmsAttPath).exists())
-                assertEquals(0, mmsProvider.rowCount())
+                assertNull("Ordinary swipe delete must not open confirmation dialog", ShadowDialog.getLatestDialog())
+                assertTrue("MMS media file must be preserved while in Trash", File(mmsAttPath).exists())
+                assertTrue("MMS message must be preserved in Trash", dao.getMessageById(mmsMsg.id)?.isTrashed == true)
                 assertNull(shadowNotif.getNotification(mmsNotifId))
 
-                // 4. Per-tab "Delete all in Transactional" leaves archived txn & SERVICE untouched
+                // 4. Per-tab "Delete all in Transactional" moves active Txn to Trash without dialog, leaving archived txn & SERVICE untouched
                 composeTestRule.onNodeWithTag("tab_transactional").performSemanticsAction(SemanticsActions.OnClick)
                 composeTestRule.waitUntil(5_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM_HDFCBK_T").fetchSemanticsNodes().isNotEmpty()
@@ -1020,13 +1009,11 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     composeTestRule.onAllNodesWithTag("menu_delete_all_in_tab").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("menu_delete_all_in_tab").performClick()
-                val tabDlg = awaitLatestShadowDialog()
-                clickDialogNodeByTag(host, tabDlg, "confirm_delete_tab_button")
-                awaitDialogDismissed(tabDlg)
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("VM_HDFCBK_T").isEmpty()
                 }
                 assertNull(shadowNotif.getNotification(txnNotifId))
+                assertTrue(dao.getMessageById(txnMsgId)?.isTrashed == true)
                 assertEquals(1, dao.getMessagesInThreadSnapshot("AX_ICICI_T").size)
                 assertEquals(1, dao.getMessagesInThreadSnapshot("AD_AIRTEL_S").size)
 

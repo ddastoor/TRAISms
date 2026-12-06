@@ -545,8 +545,8 @@ class StackedPersistentNotificationsRobolectricTest {
         assertNull("Delete on pane #1 must cancel pane #1", shadowNotif.getNotification(nid1))
         assertNotNull("Sibling pane #3 from same sender must remain active", shadowNotif.getNotification(nid3))
         assertNotNull("Other sender pane must remain active", shadowNotif.getNotification(nidOther))
-        waitForCondition { dao.getMessageById(sameMsgs[0].id) == null }
-        assertNotNull("Delete on pane #1 must keep pane #3 message in Room DB", dao.getMessageById(sameMsgs[2].id))
+        waitForCondition { dao.getMessageById(sameMsgs[0].id)?.isTrashed == true }
+        assertEquals("Delete on pane #1 must keep pane #3 message active in Room DB", false, dao.getMessageById(sameMsgs[2].id)?.isTrashed)
 
         // Part 3: Per-pane Copy OTP on two OTP panes from the SAME sender without opening MainActivity
         repo.handleIncomingSms("VM-HDFCBK-T", "112233 is your OTP for login", ts + 500L)

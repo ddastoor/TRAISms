@@ -1150,7 +1150,8 @@ class BugHuntEdgeCasesRobolectricTest {
             composeTestRule.onAllNodesWithTag("inbox_search_input").assertCountEquals(0)
             assertEquals("", searchQuery)
 
-            // MessagesScreen tabDeleteCountDialog captures PERSONAL even if tab flips while counting
+            // MessagesScreen delete-all-in-tab captures PERSONAL even if tab flips while counting and moves immediately to Trash without confirmation dialog
+            ShadowDialog.reset()
             composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("menu_delete_all_in_tab").performClick()
@@ -1159,17 +1160,12 @@ class BugHuntEdgeCasesRobolectricTest {
             composeTestRule.waitForIdle()
             assertEquals(listOf(SmsCategory.PERSONAL), requestedTabs)
 
-            ShadowDialog.reset()
             countDeferred.complete(3)
             for (attempt in 0 until 20) {
                 composeTestRule.mainClock.advanceTimeByFrame()
                 flushMainLooperAndSnapshots()
-                if (ShadowDialog.getLatestDialog() != null) break
             }
-            val deleteDialog = ShadowDialog.getLatestDialog()
-            assertNotNull("Expected tabDeleteCountDialog to open", deleteDialog)
-            assertTrue(deleteDialog!!.isShowing)
-            runCatching { deleteDialog.dismiss() }
+            assertNull("Ordinary tab delete must move to Trash without a confirmation dialog", ShadowDialog.getLatestDialog())
             ShadowDialog.reset()
 
             // ArchiveScreen clears stale selectedThreadKeys when item leaves archivedThreads

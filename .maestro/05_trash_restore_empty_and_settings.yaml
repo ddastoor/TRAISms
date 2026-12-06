@@ -1,0 +1,118 @@
+appId: com.traisms.app
+---
+- launchApp
+# 1. Compose & send two outgoing SMS messages to a dedicated test conversation
+- tapOn:
+    id: "compose_sms_fab"
+- tapOn:
+    id: "compose_recipient_input"
+- inputText: "+919877776655"
+- tapOn:
+    id: "compose_body_input"
+- inputText: "Trash E2E message one"
+- hideKeyboard
+- tapOn:
+    id: "compose_send_button"
+- assertVisible:
+    id: "thread_messages_list"
+- tapOn:
+    id: "thread_reply_input"
+- inputText: "Trash E2E message two"
+- hideKeyboard
+- tapOn:
+    id: "thread_send_button"
+- assertVisible: "Trash E2E message two"
+
+# 2. Delete the entire conversation from thread overflow menu (immediate move to Trash, no dialog)
+- tapOn:
+    id: "thread_more_options_button"
+- tapOn:
+    id: "thread_delete_conversation_action"
+- assertVisible:
+    id: "inbox_app_title"
+
+# 3. Open Trash tab via bottom navigation -> verify Conversation badge, Restore, re-trash, then Empty Trash
+- tapOn:
+    id: "bottom_nav_trash"
+- assertVisible:
+    id: "trash_screen"
+- assertVisible: "Conversation • 2 messages"
+- assertVisible:
+    id: "trash_empty_button"
+
+# Restore conversation -> Trash becomes empty
+- tapOn: "Restore"
+- assertVisible:
+    id: "trash_empty_state"
+
+# Re-open Messages -> Unknown tab -> open +919877776655 -> verify both messages restored -> delete conversation again
+- tapOn:
+    id: "bottom_nav_messages"
+- tapOn:
+    id: "tab_unknown"
+- runFlow:
+    when:
+      visible:
+        id: "empty_unread_show_all_button"
+    commands:
+      - tapOn:
+          id: "empty_unread_show_all_button"
+- tapOn:
+    id: "thread_row_NUM_9877776655"
+- assertVisible: "Trash E2E message one"
+- assertVisible: "Trash E2E message two"
+- tapOn:
+    id: "thread_more_options_button"
+- tapOn:
+    id: "thread_delete_conversation_action"
+- assertVisible:
+    id: "inbox_app_title"
+
+# Open Trash -> Empty Trash confirmation dialog (Cancel first, then Permanently Delete)
+- tapOn:
+    id: "bottom_nav_trash"
+- assertVisible: "Conversation • 2 messages"
+- tapOn:
+    id: "trash_empty_button"
+- assertVisible:
+    id: "empty_trash_confirm_dialog"
+- tapOn:
+    id: "empty_trash_cancel_button"
+- assertVisible: "Conversation • 2 messages"
+- tapOn:
+    id: "trash_empty_button"
+- assertVisible:
+    id: "empty_trash_confirm_button"
+- tapOn:
+    id: "empty_trash_confirm_button"
+- assertVisible:
+    id: "trash_empty_state"
+
+# 4. Verify Trash auto-delete option in Settings defaults to 30 days and configures independently
+- tapOn:
+    id: "bottom_nav_settings"
+- assertVisible:
+    id: "settings_screen"
+- scrollUntilVisible:
+    element:
+      id: "auto_delete_section_radio_TRASH"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "auto_delete_section_radio_TRASH"
+- scrollUntilVisible:
+    element:
+      id: "auto_delete_preset_15"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Retention Period (Trash: 30 days)"
+- tapOn:
+    id: "auto_delete_preset_15"
+- assertVisible: "Retention Period (Trash: 15 days)"
+- tapOn:
+    id: "auto_delete_preset_30"
+- assertVisible: "Retention Period (Trash: 30 days)"
+- tapOn:
+    id: "bottom_nav_messages"
+- assertVisible:
+    id: "inbox_app_title"

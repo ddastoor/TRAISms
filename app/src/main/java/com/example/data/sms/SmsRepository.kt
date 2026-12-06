@@ -34,6 +34,7 @@ import com.example.data.db.SmsMessageWithAttachments
 import com.example.data.db.StarredMessageEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.db.TraiSmsDatabase
+import com.example.data.db.TrashItem
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.classifier.PowerSearchMatcher
@@ -442,7 +443,9 @@ class SmsRepository(
                         val byId = HashMap<Long, SmsMessageEntity>(ids.size)
                         for (chunk in ids.chunked(500)) {
                             smsDao.getMessagesByIds(chunk).forEach { msg ->
-                                byId[msg.id] = msg
+                                if (!msg.isTrashed) {
+                                    byId[msg.id] = msg
+                                }
                             }
                         }
                         records.mapNotNull { rec -> byId[rec.messageId] }
@@ -550,6 +553,81 @@ class SmsRepository(
 
     fun observeTotalMessageCount(): Flow<Int> =
         smsDao.observeTotalMessageCount()
+
+    fun observeTrashItems(): Flow<List<TrashItem>> =
+        combine(
+            smsDao.observeTrashedVisibleMessages(),
+            observeSenderNicknames()
+        ) { trashedMessages, nicknames ->
+            buildTrashItems(trashedMessages, nicknames)
+        }
+
+    fun observeTrashItemCount(): Flow<Int> =
+        smsDao.observeTrashedVisibleMessages().map { trashedMessages ->
+            buildTrashItems(trashedMessages, emptyMap()).size
+        }
+
+    fun observeTrashedMessageCount(): Flow<Int> =
+        smsDao.observeTrashedMessageCount()
+
+    private fun buildTrashItems(
+        trashedMessages: List<SmsMessageEntity>,
+        nicknames: Map<String, String>
+    ): List<TrashItem> {
+        if (trashedMessages.isEmpty()) return emptyList()
+        val result = ArrayList<TrashItem>()
+        val groupedByConv = LinkedHashMap<String, MutableList<SmsMessageEntity>>()
+
+        for (msg in trashedMessages) {
+            val groupId = msg.trashGroupId?.takeIf { it.isNotBlank() }
+            if (groupId == null) {
+                val nick = nicknames[PowerSearchMatcher.canonicalKey(msg.threadKey)]
+                    ?: nicknames[PowerSearchMatcher.canonicalKey(msg.rawAddress)]
+                result.add(
+                    TrashItem.IndividualMessage(
+                        message = msg,
+                        customNickname = nick
+                    )
+                )
+            } else {
+                groupedByConv.getOrPut(groupId) { ArrayList() }.add(msg)
+            }
+        }
+
+        for ((groupId, msgs) in groupedByConv) {
+            val ordered = msgs.sortedWith(
+                compareBy<SmsMessageEntity> { it.timestampMillis }.thenBy { it.id }
+            )
+            val latest = ordered.last()
+            val trashedAt = msgs.mapNotNull { it.trashedAtMillis }.maxOrNull() ?: latest.timestampMillis
+            val unreadCount = ordered.count { !it.isRead && it.isIncoming }
+            val nick = nicknames[PowerSearchMatcher.canonicalKey(latest.threadKey)]
+                ?: nicknames[PowerSearchMatcher.canonicalKey(latest.rawAddress)]
+            result.add(
+                TrashItem.Conversation(
+                    trashGroupId = groupId,
+                    threadKey = latest.threadKey,
+                    rawAddress = latest.rawAddress,
+                    contactName = ordered.firstNotNullOfOrNull { it.contactName?.takeIf(String::isNotBlank) } ?: latest.contactName,
+                    customNickname = nick,
+                    category = latest.category,
+                    trashedAtMillis = trashedAt,
+                    originalTimestampMillis = latest.timestampMillis,
+                    previewBody = latest.body,
+                    messageCount = ordered.size,
+                    unreadCount = unreadCount,
+                    wasArchived = ordered.all { it.isArchived },
+                    messageIds = ordered.map { it.id }
+                )
+            )
+        }
+
+        return result.sortedWith(
+            compareByDescending<TrashItem> { it.trashedAtMillis }
+                .thenByDescending { it.originalTimestampMillis }
+                .thenBy { it.stableKey }
+        )
+    }
 
     fun observeThreadMessages(threadKey: String): Flow<List<SmsMessageEntity>> =
         smsDao.observeThreadMessages(threadKey)
@@ -2666,13 +2744,269 @@ class SmsRepository(
         fallbackThreadKey: String? = null
     ) = withContext(Dispatchers.IO) {
         if (messageId > 0L) {
-            deleteSingleMessage(messageId)
+            moveSingleMessageToTrash(messageId)
         } else if (!fallbackThreadKey.isNullOrBlank()) {
             val latestId = smsDao.getLatestMessageIdForThread(fallbackThreadKey)
             if (latestId != null) {
-                deleteSingleMessage(latestId)
+                moveSingleMessageToTrash(latestId)
             }
         }
+    }
+
+    // --- Reversible Trash / Recycle Bin Operations ---
+
+    suspend fun moveSingleMessageToTrash(
+        messageId: Long,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (messageId <= 0L) return@withContext false
+        cancelMmsSendWatchdog(messageId)
+        val msg = smsDao.getMessageById(messageId) ?: return@withContext false
+        if (msg.isTrashed) return@withContext false
+
+        val moved = runInTransaction {
+            smsDao.moveMessageToTrash(messageId, nowMillis)
+        }
+        if (moved <= 0) return@withContext false
+
+        val messageNotifIds = (
+            listOf(SmsNotificationHelper.notificationIdForMessage(messageId)) +
+                SmsNotificationHelper.findActiveNotificationIdsForMessage(appContext, messageId)
+            ).distinct()
+        messageNotifIds.forEach { notifId ->
+            SmsNotificationHelper.cancelNotification(appContext, notifId)
+        }
+        if (smsDao.countVisibleMessagesInThread(msg.threadKey) == 0) {
+            SmsNotificationHelper.cancelNotificationsForThread(appContext, msg.threadKey)
+        }
+        true
+    }
+
+    suspend fun moveThreadToTrash(
+        threadKey: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int = withContext(Dispatchers.IO) {
+        if (threadKey.isBlank()) return@withContext 0
+        val activeIds = smsDao.getActiveMessageIdsForThread(threadKey)
+        if (activeIds.isEmpty()) return@withContext 0
+
+        activeIds.forEach { msgId -> cancelMmsSendWatchdog(msgId) }
+        val groupId = "CONV_${threadKey}_${nowMillis}_${UUID.randomUUID().toString().take(8)}"
+        val moved = runInTransaction {
+            smsDao.moveThreadToTrash(threadKey, nowMillis, groupId)
+        }
+        if (moved > 0) {
+            SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey, activeIds)
+        }
+        moved
+    }
+
+    suspend fun moveThreadsToTrash(
+        threadKeys: List<String>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int = withContext(Dispatchers.IO) {
+        val uniqueKeys = threadKeys.filter { it.isNotBlank() }.distinct()
+        if (uniqueKeys.isEmpty()) return@withContext 0
+
+        val allActiveIds = ArrayList<Long>()
+        val movedTotal = runInTransaction {
+            var count = 0
+            for (key in uniqueKeys) {
+                val activeIds = smsDao.getActiveMessageIdsForThread(key)
+                if (activeIds.isEmpty()) continue
+                allActiveIds.addAll(activeIds)
+                val groupId = "CONV_${key}_${nowMillis}_${UUID.randomUUID().toString().take(8)}"
+                count += smsDao.moveThreadToTrash(key, nowMillis, groupId)
+            }
+            count
+        }
+        allActiveIds.forEach { msgId ->
+            cancelMmsSendWatchdog(msgId)
+            if (msgId > 0L) {
+                SmsNotificationHelper.cancelNotification(
+                    appContext,
+                    SmsNotificationHelper.notificationIdForMessage(msgId)
+                )
+            }
+        }
+        uniqueKeys.forEach { key ->
+            SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
+        }
+        movedTotal
+    }
+
+    suspend fun moveAllActiveInCategoryToTrash(
+        category: SmsCategory,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int = withContext(Dispatchers.IO) {
+        val allCategoryIds = smsDao.getActiveMessageIdsByCategory(category)
+        if (allCategoryIds.isEmpty()) return@withContext 0
+
+        val starredIds = database?.starredMessageDao()?.getAllStarredMessageIds()?.toHashSet().orEmpty()
+        val trashedCandidates = if (starredIds.isEmpty()) {
+            allCategoryIds
+        } else {
+            allCategoryIds.filterNot { it in starredIds }
+        }
+        if (trashedCandidates.isEmpty()) return@withContext 0
+
+        val messagesByThread = trashedCandidates.chunked(500)
+            .flatMap { smsDao.getMessagesByIds(it) }
+            .groupBy { it.threadKey }
+
+        val moved = runInTransaction {
+            var total = 0
+            for ((threadKey, msgs) in messagesByThread) {
+                val ids = msgs.map { it.id }
+                if (ids.isEmpty()) continue
+                val groupId = "CONV_${threadKey}_${nowMillis}_${UUID.randomUUID().toString().take(8)}"
+                for (chunk in ids.chunked(500)) {
+                    total += smsDao.moveMessagesToTrashWithGroup(chunk, nowMillis, groupId)
+                }
+            }
+            total
+        }
+        trashedCandidates.forEach { msgId ->
+            cancelMmsSendWatchdog(msgId)
+            if (msgId > 0L) {
+                SmsNotificationHelper.cancelNotification(
+                    appContext,
+                    SmsNotificationHelper.notificationIdForMessage(msgId)
+                )
+            }
+        }
+        messagesByThread.keys.forEach { key ->
+            if (smsDao.countVisibleMessagesInThread(key) == 0) {
+                SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
+            }
+        }
+        moved
+    }
+
+    suspend fun restoreTrashedMessage(messageId: Long): Boolean = withContext(Dispatchers.IO) {
+        if (messageId <= 0L) return@withContext false
+        val msg = smsDao.getMessageById(messageId) ?: return@withContext false
+        if (!msg.isTrashed) return@withContext false
+
+        val activeRule = senderRuleDao.getRuleForSender(msg.threadKey)
+        val restored = runInTransaction {
+            val rows = smsDao.restoreTrashedMessageById(messageId)
+            if (rows > 0 && activeRule != null && activeRule.category != msg.category) {
+                smsDao.updateCategoryForMessage(messageId, activeRule.category, "USER_RULE")
+            }
+            rows
+        }
+        restored > 0
+    }
+
+    suspend fun restoreTrashedConversation(trashGroupId: String): Int = withContext(Dispatchers.IO) {
+        if (trashGroupId.isBlank()) return@withContext 0
+        val trashedRows = smsDao.getTrashedMessagesByGroupId(trashGroupId)
+        if (trashedRows.isEmpty()) return@withContext 0
+
+        val threadKey = trashedRows.first().threadKey
+        val activeRule = senderRuleDao.getRuleForSender(threadKey)
+        runInTransaction {
+            val restored = smsDao.restoreTrashedConversationByGroupId(trashGroupId)
+            if (restored > 0 && activeRule != null) {
+                val idsToRecategorize = trashedRows
+                    .filter { it.category != activeRule.category }
+                    .map { it.id }
+                for (chunk in idsToRecategorize.chunked(500)) {
+                    smsDao.updateCategoryForMessages(chunk, activeRule.category, "USER_RULE")
+                }
+            }
+            restored
+        }
+    }
+
+    suspend fun emptyTrash(): Int = withContext(Dispatchers.IO) {
+        val trashedIds = smsDao.getAllTrashedMessageIds()
+        if (trashedIds.isEmpty()) return@withContext 0
+        val affectedThreads = smsDao.getAllTrashedThreadKeys()
+        permanentlyDeleteTrashedMessageIds(trashedIds, affectedThreads)
+    }
+
+    suspend fun purgeExpiredTrashedMessages(
+        daysOld: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int = withContext(Dispatchers.IO) {
+        if (daysOld <= 0) return@withContext 0
+        val cutoffMillis = nowMillis - (daysOld.toLong() * 24L * 60L * 60L * 1000L)
+        val expiredIds = smsDao.getExpiredTrashedMessageIds(cutoffMillis)
+        if (expiredIds.isEmpty()) return@withContext 0
+        val affectedThreads = expiredIds.chunked(500)
+            .flatMap { chunk -> smsDao.getMessagesByIds(chunk) }
+            .map { it.threadKey }
+            .distinct()
+        permanentlyDeleteTrashedMessageIds(expiredIds, affectedThreads)
+    }
+
+    private suspend fun permanentlyDeleteTrashedMessageIds(
+        targetIds: List<Long>,
+        affectedThreads: List<String>
+    ): Int {
+        if (targetIds.isEmpty()) return 0
+        val distinctIds = targetIds.distinct()
+        val sysSmsIds = ArrayList<Long>()
+        val sysMmsIds = ArrayList<Long>()
+        val attachmentPaths = ArrayList<String>()
+
+        for (chunk in distinctIds.chunked(500)) {
+            chunk.forEach { msgId ->
+                cancelMmsSendWatchdog(msgId)
+                systemSmsHelper.deleteSendPduFilesForMessage(msgId)
+            }
+            sysSmsIds.addAll(smsDao.getSystemSmsIdsForMessageIds(chunk))
+            sysMmsIds.addAll(smsDao.getSystemMmsIdsForMessageIds(chunk))
+            attachmentPaths.addAll(smsDao.getAttachmentPathsForMessageIds(chunk))
+        }
+
+        val deletedCount = runInTransaction {
+            var totalDeleted = 0
+            for (chunk in distinctIds.chunked(500)) {
+                database?.starredMessageDao()?.unstarMessagesByIds(chunk)
+                smsDao.deleteAttachmentsForMessageIds(chunk)
+                totalDeleted += smsDao.deleteMessagesByIds(chunk)
+            }
+            for (threadKey in affectedThreads.distinct()) {
+                if (smsDao.countAllVisibleMessagesInThreadIncludingTrash(threadKey) == 0) {
+                    smsDao.deleteHiddenReactionsForThread(threadKey)
+                    database?.pinnedThreadDao()?.unpinThread(threadKey)
+                    database?.mutedThreadDao()?.unmuteThread(threadKey)
+                    database?.scheduledSmsDao()?.deleteForThread(threadKey)
+                }
+            }
+            totalDeleted
+        }
+
+        if (sysSmsIds.isNotEmpty()) {
+            systemSmsHelper.deleteFromSystemProvider(sysSmsIds.distinct())
+        }
+        if (sysMmsIds.isNotEmpty()) {
+            systemSmsHelper.deleteMmsFromSystemProvider(sysMmsIds.distinct())
+        }
+        if (attachmentPaths.isNotEmpty()) {
+            deleteAttachmentFiles(attachmentPaths.distinct())
+        }
+        distinctIds.filter { it > 0L }
+            .map(SmsNotificationHelper::notificationIdForMessage)
+            .distinct()
+            .forEach { notifId ->
+                SmsNotificationHelper.cancelNotification(appContext, notifId)
+            }
+        affectedThreads.distinct().forEach { key ->
+            if (smsDao.countVisibleMessagesInThread(key) == 0) {
+                SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
+            }
+        }
+        syncPendingScheduledSmsWork()
+        return deletedCount
+    }
+
+    private suspend fun <T> runInTransaction(block: suspend () -> T): T {
+        val db = database
+        return if (db != null) db.withTransaction { block() } else block()
     }
 
     private fun deleteAttachmentFiles(paths: List<String>) {
@@ -3064,7 +3398,10 @@ class SmsRepository(
                     reactionsJson = msg.reactionsJson,
                     groupRecipientsJson = msg.groupRecipientsJson,
                     isHiddenReaction = msg.isHiddenReaction,
-                    replyToFingerprint = replyFp
+                    replyToFingerprint = replyFp,
+                    isTrashed = msg.isTrashed,
+                    trashedAtMillis = msg.trashedAtMillis,
+                    trashGroupId = msg.trashGroupId
                 )
             }
             val rules = senderRuleDao.getAllRules().map { r ->
@@ -3135,7 +3472,8 @@ class SmsRepository(
                     markOtpReadOnCopy = s.markOtpReadOnCopy,
                     autoClearOtpClipboard = s.autoClearOtpClipboard,
                     autoMarkMutedRead = s.autoMarkMutedRead,
-                    quickReplyTemplates = s.quickReplyTemplates
+                    quickReplyTemplates = s.quickReplyTemplates,
+                    trashAutoDeleteDays = s.effectiveTrashAutoDeleteDays()
                 )
             }
 
@@ -3275,7 +3613,10 @@ class SmsRepository(
                             replyToSnippet = record.replyToSnippet,
                             reactionsJson = record.reactionsJson,
                             groupRecipientsJson = record.groupRecipientsJson,
-                            isHiddenReaction = record.isHiddenReaction
+                            isHiddenReaction = record.isHiddenReaction,
+                            isTrashed = record.isTrashed,
+                            trashedAtMillis = record.trashedAtMillis,
+                            trashGroupId = record.trashGroupId
                         )
                     )
                     inserted++
@@ -3447,7 +3788,8 @@ class SmsRepository(
                             markOtpReadOnCopy = snap.markOtpReadOnCopy,
                             autoClearOtpClipboard = snap.autoClearOtpClipboard,
                             autoMarkMutedRead = snap.autoMarkMutedRead,
-                            quickReplyTemplates = snap.quickReplyTemplates
+                            quickReplyTemplates = snap.quickReplyTemplates,
+                            trashAutoDeleteDays = AppSettings.sanitizeAutoDeleteDays(snap.trashAutoDeleteDays)
                         )
                     }
                 }

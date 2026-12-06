@@ -64,6 +64,10 @@ class WorkScheduler(context: Context) {
         syncAutoDeleteWork(appContext, settings)
     }
 
+    fun syncTrashCleanupSchedule(trashAutoDeleteDays: Int) {
+        syncTrashCleanupSchedule(appContext, trashAutoDeleteDays)
+    }
+
     fun syncBackupSchedule(schedule: BackupSchedule, customDays: Int) {
         val workManager = runCatching { WorkManager.getInstance(appContext) }.getOrNull() ?: return
         val intervalDays = when (schedule) {
@@ -119,6 +123,25 @@ class WorkScheduler(context: Context) {
                 .build()
             workManager.enqueueUniquePeriodicWork(
                 AutoDeleteCleanupWorker.UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        }
+
+        fun syncTrashCleanupSchedule(context: Context, trashAutoDeleteDays: Int) {
+            val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            if (trashAutoDeleteDays <= 0) {
+                workManager.cancelUniqueWork(TrashCleanupWorker.UNIQUE_WORK_NAME)
+                return
+            }
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+                .build()
+            val request = PeriodicWorkRequestBuilder<TrashCleanupWorker>(12, TimeUnit.HOURS)
+                .setConstraints(constraints)
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                TrashCleanupWorker.UNIQUE_WORK_NAME,
                 ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
