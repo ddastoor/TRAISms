@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.41",
-  "versionCode": 42,
-  "tag": "v1.0.41",
-  "headline": "TRAISms v1.0.41 — Offline Trips, Parcels & Tickets Hub (Delivery OTPs, AWBs, Flights, IRCTC, Maps, Calendar & Docs)",
-  "publishedAt": "2026-12-06T11:56:15Z",
-  "commit": "84edd3c7a44c258754efe1cd7cfaf89db7e8bcb7",
+  "version": "1.0.42",
+  "versionCode": 43,
+  "tag": "v1.0.42",
+  "headline": "TRAISms v1.0.42 — Default-App & Google Suite Power-Ups + Offline Home-Screen Widget (Gmail, Translate, Photos, Drive & Offline Read Aloud)",
+  "publishedAt": "2026-12-06T12:28:38Z",
+  "commit": "059e7fa3a67a99b9f3b355775458c07b26a4a3bc",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,47 +17,57 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.41",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.42",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.41-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.41/TRAISms-v1.0.41-release.apk",
+      "name": "TRAISms-v1.0.42-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.42/TRAISms-v1.0.42-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.41-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.41/TRAISms-v1.0.41-debug.apk",
+      "name": "TRAISms-v1.0.42-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.42/TRAISms-v1.0.42-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.41/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.42/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Offline Trips, Parcels & Tickets Hub (`TripsAndParcelsScreen`, `TripsAndParcelsEngine`)",
+      "heading": "100% Offline Home-Screen Widget (`TraiSmsHomeWidgetProvider`, `TraiSmsWidgetUpdater`)",
       "bullets": [
-        "Added dual entry points: a compact inline **Trips & Parcels** summary strip at the top of the **Svc** tab (showing active parcels, out-for-delivery count, and upcoming trips) AND a **Trips & Parcels** menu item in the Messages `⋮` overflow menu.",
-        "**Parcels & Deliveries Tab:** Automatically detects courier/shipment SMS (BlueDart, Delhivery, Ekart, DTDC, FedEx, DHL, etc., excluding promotional messages and plain bank debits), consolidates multi-SMS updates sharing an AWB, highlights **Delivery OTP** and **AWB** copy chips, extracts delivery-agent phone numbers without colliding with AWB digits, and gates shortened or suspicious tracking links behind `ScamLinkConfirmDialog`.",
-        "**Hybrid Delivered Tracking (`Room v7 → v8`, `MIGRATION_7_8`):** Auto-detects follow-up `\"delivered\"` confirmations as **Likely Delivered** with 1-tap **Confirm Delivered** / **Keep Active** actions, persists manual **Delivered / Undo** overrides in `parcel_delivery_states`, preserves states across encrypted `.trai` backups/restores, and automatically cleans up states on Empty Trash / permanent deletion.",
-        "**Trips & Tickets Tab:** Unifies Flights (`6E`/`AI`/PNR/route), IRCTC Trains (10-digit PNR/coach/berth), Hotels, Movies/Events, and Appointments across non-trashed messages (including Archived SMS) with **Upcoming** vs. **All** filtering."
+        "Resizable `4×2` home-screen widget displaying your **latest active OTP** with a **1-tap `Copy` button** (honoring `autoClearOtpClipboard` & `markOtpReadOnCopy` without opening the app), **next due SMS Reminder** (1-tap jump straight to **Reminders**), and **unread Personal count** (1-tap jump to the **Personal** tab).",
+        "**Biometric App Lock Privacy Protection:** Automatically redacts OTP digits and reminder details on the home screen (and blocks 1-tap OTP copy) whenever Biometric/PIN App Lock is enabled.",
+        "Zero new dependencies, zero battery drain when unpinned, and strictly `FLAG_IMMUTABLE` on every widget `PendingIntent`."
       ]
     },
     {
-      "heading": "Google Suite & Default-App Integrations (100% offline, 0 network permissions, 0 `<queries>`)",
+      "heading": "Google Suite & Default-App Power-Ups (`Send To`, MMS Attachments & Offline TTS)",
       "bullets": [
-        "Per-parcel 1-tap **Copy Delivery OTP**, **Copy AWB**, **Call Agent**, **Track** (Scam-Shield protected), **Remind** (`SmsReminderDialog`), **Delivered / Undo**, and **Open SMS**.",
-        "Per-trip 1-tap **Copy PNR / Booking Ref**, **Navigate in Google Maps**, **Add to Google Calendar**, **Remind**, and **Open SMS**.",
-        "Batch exports: **Export Upcoming Trips to Google Calendar (`.ics`)**, **Open Trip & Parcel Dossier in Google Docs**, **Email Dossier via Gmail** (FileProvider HTML attachment + chooser fallback), and **Save PDF / HTML Dossier**."
+        "**Email via Gmail (`SendToDestination.GMAIL`):** Pre-fills structured subject & body in Gmail (`com.google.android.gm` with chooser fallback) and automatically attaches the message's local MMS photo/PDF/file via `FileProvider` when present.",
+        "**Translate via Google Translate (`SendToDestination.GOOGLE_TRANSLATE`):** Launches `ACTION_PROCESS_TEXT` directly into Google Translate (`com.google.android.apps.translate`, falling back to `ACTION_SEND` and system chooser) for regional-language SMS — works offline with downloaded language packs and zero `<queries>`.",
+        "**Offline Read Aloud (`OfflineSmsTtsSpeaker`):** Speaks any SMS on-device via Android `TextToSpeech` (stripping raw URLs for natural listening), displays a live **\"Reading SMS aloud (offline)… Stop\"** bar in `ThreadDetailScreen`, and shuts down cleanly on screen exit.",
+        "**MMS Attachment Quick Actions (`Photos` & `Drive`):** Added 1-tap **Photos** (`image/*` & `video/*` → Google Photos) and **Drive** (all attachments → Google Drive) buttons alongside **Save** under incoming MMS attachments using temporary `FileProvider` read grants."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.41",
+      "tag": "v1.0.41",
+      "title": "Offline Trips, Parcels & Tickets Hub (`TripsAndParcelsScreen`, `TripsAndParcelsEngine`)",
+      "highlights": [
+        "Offline Trips, Parcels & Tickets Hub (`TripsAndParcelsScreen`, `TripsAndParcelsEngine`)",
+        "Google Suite & Default-App Integrations (100% offline, 0 network permissions, 0 `<queries>`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.41"
+    },
     {
       "version": "1.0.40",
       "tag": "v1.0.40",
@@ -96,17 +106,6 @@
         "Expanded Interactive Trash & Multi-Viewport UI Verification (`TrashSystemRobolectricTest`, `VisualRegressionScreenshotTest` 15–18)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.37"
-    },
-    {
-      "version": "1.0.36",
-      "tag": "v1.0.36",
-      "title": "Reversible Trash / Recycle Bin Section (`TrashScreen`, `TrashRoute`, `TraiSmsDatabase` v5 `MIGRATION_4_5`)",
-      "highlights": [
-        "Reversible Trash / Recycle Bin Section (`TrashScreen`, `TrashRoute`, `TraiSmsDatabase` v5 `MIGRATION_4_5`)",
-        "Instant Move-to-Trash Across All Ordinary Delete Actions (`MessagesScreen`, `ThreadDetailScreen`, `ArchiveScreen`, `SmsNotificationActionReceiver`)",
-        "Exact One-Tap Restore & Confirmed Empty Trash (`SmsRepository`, `MainViewModel`, `TrashScreen`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.36"
     }
   ]
 }

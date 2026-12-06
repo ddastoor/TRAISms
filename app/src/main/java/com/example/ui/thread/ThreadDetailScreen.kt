@@ -51,6 +51,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
@@ -154,6 +155,7 @@ import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.MessageExportEngine
+import com.example.data.sms.OfflineSmsTtsSpeaker
 import com.example.data.sms.OtpClipboardHelper
 import com.example.data.sms.ParsedRbmPayload
 import com.example.data.sms.PendingMmsAttachment
@@ -360,6 +362,17 @@ fun ThreadDetailScreen(
     }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var sendToCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    var isReadingAloud by remember { mutableStateOf(false) }
+    val ttsSpeaker = remember(context) {
+        OfflineSmsTtsSpeaker(context) { speaking, _ ->
+            isReadingAloud = speaking
+        }
+    }
+    DisposableEffect(ttsSpeaker) {
+        onDispose {
+            ttsSpeaker.shutdown()
+        }
+    }
     var remindCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     val remindersByMessageId = remember(threadReminders) {
         threadReminders.associateBy { it.messageId }
@@ -1288,6 +1301,42 @@ fun ThreadDetailScreen(
                 .background(MaterialTheme.colorScheme.background)
         ) {
             val bubbleMaxWidth = (maxWidth * 0.85f).coerceIn(240.dp, 420.dp)
+            if (isReadingAloud) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = RoundedCornerShape(999.dp),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .testTag("tts_reading_banner")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Reading SMS aloud (offline)…",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        TextButton(
+                            onClick = { ttsSpeaker.stop() },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag("tts_stop_button")
+                        ) {
+                            Text(stringResource(R.string.stop_reading_action))
+                        }
+                    }
+                }
+            }
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
@@ -2267,8 +2316,9 @@ fun ThreadDetailScreen(
     }
 
     sendToCandidate?.let { candidate ->
+        val candidatePreview = resolveActionableMessageText(candidate)
         SendMessageToDialog(
-            messagePreview = resolveActionableMessageText(candidate),
+            messagePreview = candidatePreview,
             onDismiss = { sendToCandidate = null },
             onSelectDestination = { destination ->
                 sendToCandidate = null
@@ -2276,9 +2326,36 @@ fun ThreadDetailScreen(
                     msg = candidate,
                     senderDisplay = displayHeaderTitle
                 )
-                if (!AppIntegrationHelper.launchSendToDestination(context, destination, subjectTitle, bodyText)) {
+                val firstAttachment = attachmentsByMessageId[candidate.id]?.firstOrNull { att ->
+                    !att.localFilePath.isNullOrBlank() && java.io.File(att.localFilePath).exists()
+                }
+                val attachmentUri = if (destination == SendToDestination.GMAIL && firstAttachment != null && systemSmsHelper != null) {
+                    runCatching {
+                        systemSmsHelper.buildExternalShareUri(java.io.File(firstAttachment.localFilePath!!))
+                    }.getOrNull()
+                } else {
+                    null
+                }
+                if (!AppIntegrationHelper.launchSendToDestination(
+                        context = context,
+                        destination = destination,
+                        subjectTitle = subjectTitle,
+                        bodyText = bodyText,
+                        attachmentUri = attachmentUri,
+                        attachmentMimeType = firstAttachment?.contentType
+                    )
+                ) {
                     scope.launch {
                         snackbarHostState.showSnackbar("No compatible app available")
+                    }
+                }
+            },
+            onReadAloud = {
+                sendToCandidate = null
+                val started = ttsSpeaker.speak(candidate.id, candidatePreview)
+                if (!started) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Text-to-Speech unavailable on this device")
                     }
                 }
             }

@@ -20,6 +20,7 @@ import com.example.data.crypto.BackupCryptoEngine
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.sms.SmsNotificationHelper
+import com.example.widget.TraiSmsHomeWidgetProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -229,6 +230,20 @@ class NavigationAndDeepLinksRobolectricTest {
             waitForTag("trash_screen")
             composeRule.onNodeWithTag("bottom_nav_messages").performClick()
             waitForTag("inbox_overflow_menu_button")
+        }
+    }
+
+    @Test
+    fun `08 deep-link Home-Screen Widget Reminders intent opens RemindersScreen`() {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            putExtra(
+                TraiSmsHomeWidgetProvider.EXTRA_WIDGET_DESTINATION,
+                TraiSmsHomeWidgetProvider.WIDGET_DEST_REMINDERS
+            )
+        }
+        ActivityScenario.launch<MainActivity>(intent).use {
+            waitForTag("reminders_screen")
+            composeRule.onNodeWithTag("reminders_screen").assertIsDisplayed()
         }
     }
 }

@@ -1010,6 +1010,7 @@ class MainViewModel(
     fun updateAppLockEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(appLockEnabled = enabled) }
+            com.example.widget.TraiSmsWidgetUpdater.requestUpdate(container.appContext)
         }
     }
 

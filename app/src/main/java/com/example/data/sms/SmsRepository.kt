@@ -49,6 +49,7 @@ import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmsCategorizationPipeline
+import com.example.widget.TraiSmsWidgetUpdater
 import com.example.worker.WorkScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -684,6 +685,7 @@ class SmsRepository(
         val saved = entity.copy(id = if (existing != null && existing.id > 0L) existing.id else savedId)
         SmsNotificationHelper.cancelSmsReminderNotification(appContext, saved.id)
         SmsReminderScheduler.scheduleReminder(appContext, saved)
+        TraiSmsWidgetUpdater.requestUpdate(appContext)
         saved
     }
 
@@ -709,6 +711,7 @@ class SmsRepository(
         )
         SmsNotificationHelper.cancelSmsReminderNotification(appContext, reminderId)
         SmsReminderScheduler.scheduleReminder(appContext, updated)
+        TraiSmsWidgetUpdater.requestUpdate(appContext)
         updated
     }
 
@@ -719,12 +722,14 @@ class SmsRepository(
         if (reminderId <= 0L) return@withContext
         database?.smsReminderDao()?.updateStatus(reminderId, SmsReminderStatus.COMPLETED, nowMillis)
         SmsReminderScheduler.cancelReminder(appContext, reminderId)
+        TraiSmsWidgetUpdater.requestUpdate(appContext)
     }
 
     suspend fun deleteSmsReminder(reminderId: Long) = withContext(Dispatchers.IO) {
         if (reminderId <= 0L) return@withContext
         database?.smsReminderDao()?.deleteById(reminderId)
         SmsReminderScheduler.cancelReminder(appContext, reminderId)
+        TraiSmsWidgetUpdater.requestUpdate(appContext)
     }
 
     suspend fun deleteSmsReminderForMessage(messageId: Long) = withContext(Dispatchers.IO) {
@@ -1460,6 +1465,7 @@ class SmsRepository(
             } catch (_: Throwable) {
             }
         }
+        TraiSmsWidgetUpdater.requestUpdate(appContext)
     }
 
     /**

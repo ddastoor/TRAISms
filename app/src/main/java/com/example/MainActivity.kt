@@ -133,6 +133,7 @@ import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
 import com.example.ui.trash.TrashScreen
 import com.example.ui.travel.TripsAndParcelsScreen
+import com.example.widget.TraiSmsHomeWidgetProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
@@ -188,7 +189,8 @@ data class PendingExternalAction(
     val composeBody: String? = null,
     val isShareTarget: Boolean = false,
     val sharedAttachments: List<SharedAttachmentDraft> = emptyList(),
-    val assignCategoryRequest: AssignCategoryRequest? = null
+    val assignCategoryRequest: AssignCategoryRequest? = null,
+    val widgetDestination: String? = null
 )
 
 /**
@@ -520,6 +522,12 @@ class MainActivity : ComponentActivity() {
             )
         }
 
+        val widgetDestExtra = intent.getStringExtra(TraiSmsHomeWidgetProvider.EXTRA_WIDGET_DESTINATION)?.trim()
+        if (!widgetDestExtra.isNullOrEmpty()) {
+            intent.removeExtra(TraiSmsHomeWidgetProvider.EXTRA_WIDGET_DESTINATION)
+            return PendingExternalAction(widgetDestination = widgetDestExtra)
+        }
+
         val scheme = intent.data?.scheme?.lowercase(java.util.Locale.ROOT)
         val isMessagingScheme = scheme in setOf("sms", "smsto", "mms", "mmsto")
         val isMessagingIntent = intent.action == Intent.ACTION_SENDTO ||
@@ -727,6 +735,20 @@ fun TraiSmsPrimaryApp(
             pendingFocusMessage = action.focusMessageId?.let { action.openThreadKey to it }
             navController.navigate(ThreadDetailRoute(action.openThreadKey)) {
                 launchSingleTop = true
+            }
+            onConsumeExternalAction()
+        } else if (!action.widgetDestination.isNullOrBlank()) {
+            when (action.widgetDestination) {
+                TraiSmsHomeWidgetProvider.WIDGET_DEST_REMINDERS -> {
+                    navController.navigate(RemindersRoute) { launchSingleTop = true }
+                }
+                TraiSmsHomeWidgetProvider.WIDGET_DEST_PERSONAL -> {
+                    viewModel.selectCategory(SmsCategory.PERSONAL)
+                    navController.navigate(MessagesRoute) { launchSingleTop = true }
+                }
+                else -> {
+                    navController.navigate(MessagesRoute) { launchSingleTop = true }
+                }
             }
             onConsumeExternalAction()
         } else if (

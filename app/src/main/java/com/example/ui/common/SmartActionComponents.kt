@@ -25,12 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.OpenInNew
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -77,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ExportFormat
@@ -987,16 +991,20 @@ fun SendMessageToDialog(
     messagePreview: String,
     destinations: List<SendToDestination> = SendToDestination.entries,
     onDismiss: () -> Unit,
-    onSelectDestination: (SendToDestination) -> Unit
+    onSelectDestination: (SendToDestination) -> Unit,
+    onReadAloud: (() -> Unit)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         icon = { Icon(Icons.Outlined.Share, contentDescription = null) },
         title = { Text("Send To") },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState())
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
             ) {
                 if (messagePreview.isNotBlank()) {
                     Text(
@@ -1012,6 +1020,8 @@ fun SendMessageToDialog(
                         SendToDestination.GOOGLE_TASKS -> Icons.Outlined.TaskAlt
                         SendToDestination.GOOGLE_KEEP -> Icons.Outlined.Edit
                         SendToDestination.GOOGLE_DOCS -> Icons.Outlined.Description
+                        SendToDestination.GMAIL -> Icons.Outlined.Email
+                        SendToDestination.GOOGLE_TRANSLATE -> Icons.Outlined.Translate
                         SendToDestination.OTHER_APP -> Icons.Outlined.Share
                     }
                     OutlinedButton(
@@ -1023,6 +1033,22 @@ fun SendMessageToDialog(
                         Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(destination.label)
+                    }
+                }
+                if (onReadAloud != null && messagePreview.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = onReadAloud,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("send_to_read_aloud_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Read Aloud (Offline)")
                     }
                 }
             }
@@ -1037,6 +1063,8 @@ fun SendMessageToDialog(
             }
         },
         modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
             .semantics { testTagsAsResourceId = true }
             .testTag("send_to_dialog")
     )

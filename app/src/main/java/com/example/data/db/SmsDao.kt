@@ -861,4 +861,24 @@ interface SmsDao {
 
     @Query("SELECT * FROM sms_messages WHERE isTrashed = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis DESC")
     fun observeAllNonTrashedMessages(): Flow<List<SmsMessageEntity>>
+
+    @Query(
+        """
+        SELECT * FROM sms_messages
+        WHERE isTrashed = 0 AND isArchived = 0 AND isHiddenReaction = 0 AND isIncoming = 1
+          AND extractedOtp IS NOT NULL AND extractedOtp != ''
+        ORDER BY timestampMillis DESC, id DESC
+        LIMIT 1
+        """
+    )
+    suspend fun getLatestActiveOtpMessage(): SmsMessageEntity?
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM sms_messages
+        WHERE isTrashed = 0 AND isArchived = 0 AND isHiddenReaction = 0 AND isIncoming = 1
+          AND isRead = 0 AND category = :category
+        """
+    )
+    suspend fun countUnreadInCategory(category: SmsCategory): Int
 }

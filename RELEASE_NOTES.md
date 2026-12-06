@@ -1,4 +1,4 @@
-# TRAISms v1.0.41 — Offline Trips, Parcels & Tickets Hub (Delivery OTPs, AWBs, Flights, IRCTC, Maps, Calendar & Docs)
+# TRAISms v1.0.42 — Default-App & Google Suite Power-Ups + Offline Home-Screen Widget (Gmail, Translate, Photos, Drive & Offline Read Aloud)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.41-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.42-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.41-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.42-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,20 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.42 (versionCode 43)
+
+- **100% Offline Home-Screen Widget (`TraiSmsHomeWidgetProvider`, `TraiSmsWidgetUpdater`):**
+  - Resizable `4×2` home-screen widget displaying your **latest active OTP** with a **1-tap `Copy` button** (honoring `autoClearOtpClipboard` & `markOtpReadOnCopy` without opening the app), **next due SMS Reminder** (1-tap jump straight to **Reminders**), and **unread Personal count** (1-tap jump to the **Personal** tab).
+  - **Biometric App Lock Privacy Protection:** Automatically redacts OTP digits and reminder details on the home screen (and blocks 1-tap OTP copy) whenever Biometric/PIN App Lock is enabled.
+  - Zero new dependencies, zero battery drain when unpinned, and strictly `FLAG_IMMUTABLE` on every widget `PendingIntent`.
+- **Google Suite & Default-App Power-Ups (`Send To`, MMS Attachments & Offline TTS):**
+  - **Email via Gmail (`SendToDestination.GMAIL`):** Pre-fills structured subject & body in Gmail (`com.google.android.gm` with chooser fallback) and automatically attaches the message's local MMS photo/PDF/file via `FileProvider` when present.
+  - **Translate via Google Translate (`SendToDestination.GOOGLE_TRANSLATE`):** Launches `ACTION_PROCESS_TEXT` directly into Google Translate (`com.google.android.apps.translate`, falling back to `ACTION_SEND` and system chooser) for regional-language SMS — works offline with downloaded language packs and zero `<queries>`.
+  - **Offline Read Aloud (`OfflineSmsTtsSpeaker`):** Speaks any SMS on-device via Android `TextToSpeech` (stripping raw URLs for natural listening), displays a live **"Reading SMS aloud (offline)… Stop"** bar in `ThreadDetailScreen`, and shuts down cleanly on screen exit.
+  - **MMS Attachment Quick Actions (`Photos` & `Drive`):** Added 1-tap **Photos** (`image/*` & `video/*` → Google Photos) and **Drive** (all attachments → Google Drive) buttons alongside **Save** under incoming MMS attachments using temporary `FileProvider` read grants.
 
 ---
 

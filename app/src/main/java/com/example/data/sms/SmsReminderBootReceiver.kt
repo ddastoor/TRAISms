@@ -24,6 +24,7 @@ class SmsReminderBootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 app.container.smsRepository.syncPendingReminders()
+                com.example.widget.TraiSmsWidgetUpdater.requestUpdate(app.container.appContext)
             } catch (_: Throwable) {
                 // Keep boot receiver resilient.
             } finally {

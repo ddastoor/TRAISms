@@ -56,6 +56,7 @@ import com.example.ui.settings.SettingsScreen
 import com.example.ui.starred.StarredVaultScreen
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
+import com.example.ui.thread.MmsAttachmentBubbleContent
 import com.example.ui.thread.ThreadDetailScreen
 import com.example.ui.trash.TrashScreen
 import com.example.ui.travel.TripsAndParcelsScreen
@@ -408,7 +409,8 @@ class VisualRegressionScreenshotTest {
                         messagePreview = "Pay Rs. 1,890 BESCOM Bill to bescom@sbi - Due 12 Dec",
                         destinations = SendToDestination.entries,
                         onDismiss = {},
-                        onSelectDestination = {}
+                        onSelectDestination = {},
+                        onReadAloud = {}
                     )
                 }
             }
@@ -1576,5 +1578,68 @@ class VisualRegressionScreenshotTest {
             filePath = screenshotPath("28_trips_and_parcels_trips_dark_compact.png"),
             roborazziOptions = roborazziOptions
         )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `29 mms attachment photos and drive powerups dark compact`() {
+        val tempPdf = java.io.File(context.cacheDir, "golden_mms_receipt.pdf").apply {
+            writeText("%PDF-1.4\n%%EOF")
+        }
+        val tempImg = java.io.File(context.cacheDir, "golden_mms_photo.jpg").apply {
+            writeBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()))
+        }
+        try {
+            val attImg = MmsAttachmentEntity(
+                id = 991L,
+                messageId = 990L,
+                partIndex = 0,
+                contentType = "image/jpeg",
+                fileName = "invoice_photo.jpg",
+                localFilePath = tempImg.absolutePath,
+                sizeBytes = 142_000L
+            )
+            val attPdf = MmsAttachmentEntity(
+                id = 992L,
+                messageId = 990L,
+                partIndex = 1,
+                contentType = "application/pdf",
+                fileName = "bescom_bill_jun.pdf",
+                localFilePath = tempPdf.absolutePath,
+                sizeBytes = 68_400L
+            )
+            composeRule.setContent {
+                TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        Column {
+                            MmsAttachmentBubbleContent(
+                                attachment = attImg,
+                                isIncoming = true,
+                                messageId = 990L,
+                                attIndex = 0,
+                                systemSmsHelper = systemSmsHelper,
+                                onSaveAttachment = {}
+                            )
+                            MmsAttachmentBubbleContent(
+                                attachment = attPdf,
+                                isIncoming = true,
+                                messageId = 990L,
+                                attIndex = 1,
+                                systemSmsHelper = systemSmsHelper,
+                                onSaveAttachment = {}
+                            )
+                        }
+                    }
+                }
+            }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(
+                filePath = screenshotPath("29_mms_attachment_powerups_dark_compact.png"),
+                roborazziOptions = roborazziOptions
+            )
+        } finally {
+            tempPdf.delete()
+            tempImg.delete()
+        }
     }
 }

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ContactPage
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Done
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
@@ -420,6 +422,7 @@ fun PendingAttachmentsStrip(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MmsAttachmentBubbleContent(
     attachment: MmsAttachmentEntity,
@@ -622,11 +625,17 @@ fun MmsAttachmentBubbleContent(
                 }
             }
 
-            if ((isIncoming && onSaveAttachment != null) || parsedVcf != null) {
+            val localFile = remember(attachment.localFilePath) {
+                attachment.localFilePath?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() }
+            }
+            val isMediaForPhotos = attachment.contentType.startsWith("image/", ignoreCase = true) ||
+                attachment.contentType.startsWith("video/", ignoreCase = true)
+            val canOpenOrDrive = localFile != null && systemSmsHelper != null
+            if ((isIncoming && onSaveAttachment != null) || (isIncoming && canOpenOrDrive) || parsedVcf != null) {
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (isIncoming && onSaveAttachment != null) {
                         OutlinedButton(
@@ -650,6 +659,83 @@ fun MmsAttachmentBubbleContent(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Save",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (isIncoming && localFile != null && systemSmsHelper != null && isMediaForPhotos) {
+                        OutlinedButton(
+                            onClick = {
+                                val uri = runCatching { systemSmsHelper.buildExternalShareUri(localFile) }.getOrNull()
+                                    ?: return@OutlinedButton
+                                AppIntegrationHelper.launchOpenInGooglePhotos(
+                                    context = context,
+                                    contentUri = uri,
+                                    mimeType = attachment.contentType
+                                )
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, borderColor ?: MaterialTheme.colorScheme.outlineVariant),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = chipBgColor ?: MaterialTheme.colorScheme.surface,
+                                contentColor = chipContentColor ?: MaterialTheme.colorScheme.onSurface
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 32.dp)
+                                .testTag("open_mms_photos_${messageId}_$attIndex")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoLibrary,
+                                contentDescription = "Open in Google Photos",
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Photos",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (isIncoming && localFile != null && systemSmsHelper != null) {
+                        OutlinedButton(
+                            onClick = {
+                                val uri = runCatching { systemSmsHelper.buildExternalShareUri(localFile) }.getOrNull()
+                                    ?: return@OutlinedButton
+                                AppIntegrationHelper.launchSaveToGoogleDrive(
+                                    context = context,
+                                    contentUri = uri,
+                                    mimeType = attachment.contentType,
+                                    fileName = attachment.fileName
+                                )
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, borderColor ?: MaterialTheme.colorScheme.outlineVariant),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = chipBgColor ?: MaterialTheme.colorScheme.surface,
+                                contentColor = chipContentColor ?: MaterialTheme.colorScheme.onSurface
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 32.dp)
+                                .testTag("save_mms_drive_${messageId}_$attIndex")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CloudUpload,
+                                contentDescription = "Save to Google Drive",
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Drive",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,

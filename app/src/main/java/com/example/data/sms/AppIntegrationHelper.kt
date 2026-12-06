@@ -32,6 +32,16 @@ enum class SendToDestination(
         label = "Google Docs",
         targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_DOCS
     ),
+    GMAIL(
+        id = "gmail",
+        label = "Email via Gmail",
+        targetPackage = AppIntegrationHelper.PACKAGE_GMAIL
+    ),
+    GOOGLE_TRANSLATE(
+        id = "translate",
+        label = "Google Translate",
+        targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_TRANSLATE
+    ),
     OTHER_APP(
         id = "other",
         label = "Other App…",
@@ -53,6 +63,10 @@ object AppIntegrationHelper {
     const val PACKAGE_GPAY_INDIA = "com.google.android.apps.nbu.paisa.user"
     const val PACKAGE_GOOGLE_MAPS = "com.google.android.apps.maps"
     const val PACKAGE_GMAIL = "com.google.android.gm"
+    const val PACKAGE_GOOGLE_TRANSLATE = "com.google.android.apps.translate"
+    const val PACKAGE_GOOGLE_DRIVE = "com.google.android.apps.docs"
+    const val PACKAGE_GOOGLE_PHOTOS = "com.google.android.apps.photos"
+    private const val MIME_WILDCARD = "*" + "/" + "*"
 
     private val nonDigitOrPlusRegex = Regex("[^0-9+]")
     private val allowedMapsHosts = setOf(
@@ -200,8 +214,22 @@ object AppIntegrationHelper {
         context: Context,
         destination: SendToDestination,
         subjectTitle: String,
-        bodyText: String
+        bodyText: String,
+        attachmentUri: Uri? = null,
+        attachmentMimeType: String? = null
     ): Boolean {
+        if (destination == SendToDestination.GMAIL) {
+            return launchEmailStatementViaGmail(
+                context = context,
+                subject = subjectTitle,
+                bodyText = bodyText,
+                attachmentUri = attachmentUri,
+                attachmentMimeType = attachmentMimeType?.takeIf { it.isNotBlank() } ?: MIME_WILDCARD
+            )
+        }
+        if (destination == SendToDestination.GOOGLE_TRANSLATE) {
+            return launchGoogleTranslate(context, bodyText)
+        }
         if (destination == SendToDestination.GOOGLE_DOCS) {
             val stagedHtmlUri = MessageExportEngine.stageSingleNoteHtmlForDocs(
                 context = context,
@@ -501,5 +529,120 @@ object AppIntegrationHelper {
             context.startActivity(intent)
             true
         }.getOrDefault(false)
+    }
+
+    fun buildGoogleTranslateProcessTextIntent(
+        context: Context,
+        textToTranslate: String,
+        targetPackage: String? = PACKAGE_GOOGLE_TRANSLATE
+    ): Intent? {
+        val trimmed = textToTranslate.trim()
+        if (trimmed.isEmpty()) return null
+        return Intent(Intent.ACTION_PROCESS_TEXT).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_PROCESS_TEXT, trimmed)
+            putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchGoogleTranslate(context: Context, textToTranslate: String): Boolean {
+        val trimmed = textToTranslate.trim()
+        if (trimmed.isEmpty()) return false
+        val processTextIntent = buildGoogleTranslateProcessTextIntent(context, trimmed, PACKAGE_GOOGLE_TRANSLATE)
+        if (processTextIntent != null) {
+            try {
+                context.startActivity(processTextIntent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // Fall through to ACTION_SEND targeted at Google Translate, then chooser
+            } catch (_: Throwable) {
+                return false
+            }
+        }
+        val targetedSend = buildTasksOrKeepShareIntent(
+            context = context,
+            subjectTitle = "Translate SMS",
+            bodyText = trimmed,
+            targetPackage = PACKAGE_GOOGLE_TRANSLATE
+        )
+        return launchWithChooserFallback(
+            context = context,
+            targetedIntent = targetedSend,
+            chooserTitle = "Translate SMS",
+            useChooserOnFallback = true
+        )
+    }
+
+    fun buildOpenInGooglePhotosIntent(
+        context: Context,
+        contentUri: Uri,
+        mimeType: String,
+        targetPackage: String? = PACKAGE_GOOGLE_PHOTOS
+    ): Intent {
+        val safeMime = mimeType.trim().ifEmpty { "image/*" }
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(contentUri, safeMime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newUri(context.contentResolver, "MMS Media", contentUri)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchOpenInGooglePhotos(
+        context: Context,
+        contentUri: Uri,
+        mimeType: String
+    ): Boolean {
+        val targeted = buildOpenInGooglePhotosIntent(context, contentUri, mimeType, PACKAGE_GOOGLE_PHOTOS)
+        return launchWithChooserFallback(
+            context = context,
+            targetedIntent = targeted,
+            chooserTitle = "Open in Photos",
+            useChooserOnFallback = true
+        )
+    }
+
+    fun buildSaveToGoogleDriveIntent(
+        context: Context,
+        contentUri: Uri,
+        mimeType: String,
+        fileName: String? = null,
+        targetPackage: String? = PACKAGE_GOOGLE_DRIVE
+    ): Intent {
+        val safeMime = mimeType.trim().ifEmpty { MIME_WILDCARD }
+        val title = fileName?.trim()?.takeIf { it.isNotEmpty() } ?: "TRAISms Attachment"
+        return Intent(Intent.ACTION_SEND).apply {
+            type = safeMime
+            putExtra(Intent.EXTRA_STREAM, contentUri)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newUri(context.contentResolver, title, contentUri)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchSaveToGoogleDrive(
+        context: Context,
+        contentUri: Uri,
+        mimeType: String,
+        fileName: String? = null
+    ): Boolean {
+        val targeted = buildSaveToGoogleDriveIntent(context, contentUri, mimeType, fileName, PACKAGE_GOOGLE_DRIVE)
+        return launchWithChooserFallback(
+            context = context,
+            targetedIntent = targeted,
+            chooserTitle = "Save to Google Drive",
+            useChooserOnFallback = true
+        )
     }
 }
