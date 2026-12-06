@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import com.example.data.crypto.AppSettings
 import com.example.data.crypto.BackupSchedule
 import com.example.data.db.SmsCategory
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 /**
@@ -66,6 +67,10 @@ class WorkScheduler(context: Context) {
 
     fun syncTrashCleanupSchedule(trashAutoDeleteDays: Int) {
         syncTrashCleanupSchedule(appContext, trashAutoDeleteDays)
+    }
+
+    fun syncDailyDigestSchedule(enabled: Boolean, hourOfDay: Int, minute: Int) {
+        syncDailyDigestSchedule(appContext, enabled, hourOfDay, minute)
     }
 
     fun syncBackupSchedule(schedule: BackupSchedule, customDays: Int) {
@@ -160,6 +165,52 @@ class WorkScheduler(context: Context) {
             workManager.enqueueUniqueWork(
                 ScheduledSmsWorker.UNIQUE_WORK_NAME,
                 ExistingWorkPolicy.REPLACE,
+                request
+            )
+        }
+
+        fun computeDailyDigestInitialDelayMillis(
+            hourOfDay: Int,
+            minute: Int,
+            nowMillis: Long = System.currentTimeMillis()
+        ): Long {
+            val safeHour = hourOfDay.coerceIn(0, 23)
+            val safeMinute = minute.coerceIn(0, 59)
+            val target = Calendar.getInstance().apply {
+                timeInMillis = nowMillis
+                set(Calendar.HOUR_OF_DAY, safeHour)
+                set(Calendar.MINUTE, safeMinute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= nowMillis) {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
+            }
+            return (target.timeInMillis - nowMillis).coerceAtLeast(60_000L)
+        }
+
+        fun syncDailyDigestSchedule(
+            context: Context,
+            enabled: Boolean,
+            hourOfDay: Int,
+            minute: Int
+        ) {
+            val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            if (!enabled) {
+                workManager.cancelUniqueWork(DailyDigestWorker.UNIQUE_WORK_NAME)
+                return
+            }
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+                .build()
+            val initialDelayMs = computeDailyDigestInitialDelayMillis(hourOfDay, minute)
+            val request = PeriodicWorkRequestBuilder<DailyDigestWorker>(24, TimeUnit.HOURS)
+                .setInitialDelay(initialDelayMs, TimeUnit.MILLISECONDS)
+                .setConstraints(constraints)
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                DailyDigestWorker.UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request
             )
         }

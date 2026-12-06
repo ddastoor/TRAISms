@@ -119,6 +119,7 @@ import com.example.domain.classifier.TraiDndReporter
 import com.example.ui.AssignCategoryRequest
 import com.example.ui.MainViewModel
 import com.example.ui.archive.ArchiveScreen
+import com.example.ui.automation.AutomationAndDigestScreen
 import com.example.ui.backup.BackupScreen
 import com.example.ui.common.InAppDueReminderBanner
 import com.example.ui.common.MoveSenderCategoryBottomSheet
@@ -170,6 +171,9 @@ object MoneyAndBillsRoute
 
 @Serializable
 object TripsAndParcelsRoute
+
+@Serializable
+object AutomationAndDigestRoute
 
 @Serializable
 data class ThreadDetailRoute(val threadKey: String)
@@ -648,6 +652,8 @@ fun TraiSmsPrimaryApp(
     val txnMoneyStrip by viewModel.txnMoneyStrip.collectAsStateWithLifecycle()
     val tripsAndParcelsSnapshot by viewModel.tripsAndParcelsSnapshot.collectAsStateWithLifecycle()
     val svcHubStrip by viewModel.svcHubStrip.collectAsStateWithLifecycle()
+    val automationRules by viewModel.automationRules.collectAsStateWithLifecycle()
+    val dailyDigestSummary by viewModel.dailyDigestSummary.collectAsStateWithLifecycle()
     val transientNotice by viewModel.transientNotice.collectAsStateWithLifecycle()
     var foregroundDueReminder by remember { mutableStateOf<DueSmsReminderEvent?>(null) }
     var pendingFocusMessage by remember { mutableStateOf<Pair<String, Long>?>(null) }
@@ -883,6 +889,11 @@ fun TraiSmsPrimaryApp(
                             }
                         },
                         svcHubStrip = svcHubStrip,
+                        onOpenAutomationAndDigest = {
+                            if (currentDestination?.hasRoute<AutomationAndDigestRoute>() != true) {
+                                navController.navigate(AutomationAndDigestRoute) { launchSingleTop = true }
+                            }
+                        },
                         onOpenTrash = { navigateTopLevel(TrashRoute) },
                         onTogglePinThread = viewModel::togglePinThread,
                         onMarkThreadRead = viewModel::markThreadRead,
@@ -1111,6 +1122,32 @@ fun TraiSmsPrimaryApp(
                         onClearParcelOverride = viewModel::clearParcelDeliveryOverride,
                         onSetSmsReminder = viewModel::setSmsReminder,
                         onWriteExportToUri = viewModel::writeExportToUri
+                    )
+                }
+
+                composable<AutomationAndDigestRoute> {
+                    AutomationAndDigestScreen(
+                        rules = automationRules,
+                        digestSummary = dailyDigestSummary,
+                        dailyDigestEnabled = settings.dailyDigestEnabled,
+                        dailyDigestHour = settings.dailyDigestHour,
+                        dailyDigestMinute = settings.dailyDigestMinute,
+                        appLockEnabled = settings.appLockEnabled,
+                        onBack = safePopBackStack,
+                        onUpsertRule = viewModel::upsertAutomationRule,
+                        onToggleRule = viewModel::setAutomationRuleEnabled,
+                        onDeleteRule = viewModel::deleteAutomationRule,
+                        onUpdateDailyDigest = viewModel::updateDailyDigest,
+                        onSendDigestNow = viewModel::sendDailyDigestPreviewNow,
+                        onOpenMoneyAndBills = {
+                            navController.navigate(MoneyAndBillsRoute) { launchSingleTop = true }
+                        },
+                        onOpenTripsAndParcels = {
+                            navController.navigate(TripsAndParcelsRoute) { launchSingleTop = true }
+                        },
+                        onOpenReminders = {
+                            navController.navigate(RemindersRoute) { launchSingleTop = true }
+                        }
                     )
                 }
 

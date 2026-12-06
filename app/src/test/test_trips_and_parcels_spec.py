@@ -23,12 +23,12 @@ class TripsAndParcelsHubSpecTest(unittest.TestCase):
 
     def test_room_v8_migration_and_trai_backup_support_parcel_delivery_states(self) -> None:
         db_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt"))
-        self.assertRegex(db_code, r"version\s*=\s*8")
+        self.assertRegex(db_code, r"version\s*=\s*9")
         self.assertIn("ParcelDeliveryStateEntity::class", db_code)
         self.assertIn("MIGRATION_7_8", db_code)
         self.assertIn("CREATE TABLE IF NOT EXISTS `parcel_delivery_states`", db_code)
         self.assertIn(
-            ".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)",
+            ".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)",
             db_code,
         )
 

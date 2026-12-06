@@ -81,7 +81,10 @@ data class AppSettings(
     val autoClearOtpClipboard: Boolean = false,
     val autoMarkMutedRead: Boolean = false,
     val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,
-    val trashAutoDeleteDays: Int = DEFAULT_TRASH_AUTO_DELETE_DAYS
+    val trashAutoDeleteDays: Int = DEFAULT_TRASH_AUTO_DELETE_DAYS,
+    val dailyDigestEnabled: Boolean = false,
+    val dailyDigestHour: Int = 20,
+    val dailyDigestMinute: Int = 0
 ) {
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =
         categoryShowUnreadOnly[category.name] ?: true

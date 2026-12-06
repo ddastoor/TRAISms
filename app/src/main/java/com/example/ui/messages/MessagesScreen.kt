@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -210,6 +211,7 @@ fun MessagesScreen(
     txnMoneyStrip: MoneyStripSummary? = null,
     onOpenTripsAndParcels: () -> Unit = {},
     svcHubStrip: TripsParcelsStripSummary? = null,
+    onOpenAutomationAndDigest: () -> Unit = {},
     onOpenTrash: () -> Unit = {},
     onTogglePinThread: (String) -> Unit = {},
     onMarkThreadRead: (String) -> Unit = {},
@@ -523,6 +525,17 @@ fun MessagesScreen(
                                         onOpenTripsAndParcels()
                                     },
                                     modifier = Modifier.testTag("menu_trips_and_parcels")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.automation_and_digest_title)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        onOpenAutomationAndDigest()
+                                    },
+                                    modifier = Modifier.testTag("menu_automation_rules")
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.nav_trash)) },

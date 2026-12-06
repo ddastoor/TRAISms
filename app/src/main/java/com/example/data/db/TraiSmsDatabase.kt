@@ -24,9 +24,10 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         MutedThreadEntity::class,
         SmsReminderEntity::class,
         BillPaymentStateEntity::class,
-        ParcelDeliveryStateEntity::class
+        ParcelDeliveryStateEntity::class,
+        AutomationRuleEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 @TypeConverters(SmsTypeConverters::class)
@@ -42,6 +43,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
     abstract fun smsReminderDao(): SmsReminderDao
     abstract fun billPaymentStateDao(): BillPaymentStateDao
     abstract fun parcelDeliveryStateDao(): ParcelDeliveryStateDao
+    abstract fun automationRuleDao(): AutomationRuleDao
 
     /**
      * Defers Keystore passphrase derivation and native `libsqlcipher.so` loading until Room
@@ -277,6 +279,36 @@ abstract class TraiSmsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `automation_rules` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `enabled` INTEGER NOT NULL,
+                        `senderContains` TEXT NOT NULL,
+                        `bodyContains` TEXT NOT NULL,
+                        `categoryFilter` TEXT,
+                        `minAmountInr` REAL,
+                        `actionType` TEXT NOT NULL,
+                        `targetCategory` TEXT,
+                        `reminderDelayHours` INTEGER NOT NULL,
+                        `matchCount` INTEGER NOT NULL,
+                        `createdAtMillis` INTEGER NOT NULL,
+                        `updatedAtMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_automation_rules_enabled` ON `automation_rules` (`enabled`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_automation_rules_updatedAtMillis` ON `automation_rules` (`updatedAtMillis`)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: TraiSmsDatabase? = null
 
@@ -291,7 +323,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
                     DB_NAME
                 )
                     .openHelperFactory(LazySqlCipherOpenHelperFactory(tinkKeyManager))
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                     .build()
                     .also { instance = it }
             }

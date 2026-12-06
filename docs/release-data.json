@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.42",
-  "versionCode": 43,
-  "tag": "v1.0.42",
-  "headline": "TRAISms v1.0.42 — Default-App & Google Suite Power-Ups + Offline Home-Screen Widget (Gmail, Translate, Photos, Drive & Offline Read Aloud)",
-  "publishedAt": "2026-12-06T12:28:38Z",
-  "commit": "059e7fa3a67a99b9f3b355775458c07b26a4a3bc",
+  "version": "1.0.43",
+  "versionCode": 44,
+  "tag": "v1.0.43",
+  "headline": "TRAISms v1.0.43 — Offline Inbox Automation Rules & Daily Evening Digest (Local \"If SMS Matches → Do X\" Rules & Evening Summary)",
+  "publishedAt": "2026-12-06T12:58:01Z",
+  "commit": "5a634e8edc0fa192a91cfd0699622c72dea9844f",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,47 +17,55 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.42",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.43",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.42-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.42/TRAISms-v1.0.42-release.apk",
+      "name": "TRAISms-v1.0.43-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.43/TRAISms-v1.0.43-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.42-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.42/TRAISms-v1.0.42-debug.apk",
+      "name": "TRAISms-v1.0.43-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.43/TRAISms-v1.0.43-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.42/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.43/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "100% Offline Home-Screen Widget (`TraiSmsHomeWidgetProvider`, `TraiSmsWidgetUpdater`)",
+      "heading": "100% Offline Inbox Automation Rules (`InboxAutomationEngine`, `AutomationAndDigestScreen`, `Room v8 → v9`)",
       "bullets": [
-        "Resizable `4×2` home-screen widget displaying your **latest active OTP** with a **1-tap `Copy` button** (honoring `autoClearOtpClipboard` & `markOtpReadOnCopy` without opening the app), **next due SMS Reminder** (1-tap jump straight to **Reminders**), and **unread Personal count** (1-tap jump to the **Personal** tab).",
-        "**Biometric App Lock Privacy Protection:** Automatically redacts OTP digits and reminder details on the home screen (and blocks 1-tap OTP copy) whenever Biometric/PIN App Lock is enabled.",
-        "Zero new dependencies, zero battery drain when unpinned, and strictly `FLAG_IMMUTABLE` on every widget `PendingIntent`."
+        "Added **Automation & Digest** in the Messages `⋮` overflow menu with a full custom **\"If SMS matches → Do X\"** rule builder (`Sender contains`, `Message text keywords`, `Category filter`, and `Minimum Amount ₹` → `Star in Vault`, `Create Reminder`, `Move to Trash`, `Auto-Archive`, `Mark as Read`, or `Move to Category`).",
+        "Includes **4 one-tap Starter Templates** (`Remind on Credit Card Bills`, `Star Receipts ≥ ₹5,000`, `Trash Loan & Gaming Spam`, `Auto-Read Delivery OTPs`), per-rule Enable/Disable switches, live match counters (`Matched N×`), and built-in **OTP safety guardrails** preventing non-OTP Trash/Archive rules from touching 2FA codes.",
+        "Persists rules in `automation_rules` (`MIGRATION_8_9`) with full encrypted `.trai` backup/restore support (deduplicated on restore)."
       ]
     },
     {
-      "heading": "Google Suite & Default-App Power-Ups (`Send To`, MMS Attachments & Offline TTS)",
+      "heading": "100% Offline Daily Evening Digest (`DailyDigestEngine`, `DailyDigestWorker`)",
       "bullets": [
-        "**Email via Gmail (`SendToDestination.GMAIL`):** Pre-fills structured subject & body in Gmail (`com.google.android.gm` with chooser fallback) and automatically attaches the message's local MMS photo/PDF/file via `FileProvider` when present.",
-        "**Translate via Google Translate (`SendToDestination.GOOGLE_TRANSLATE`):** Launches `ACTION_PROCESS_TEXT` directly into Google Translate (`com.google.android.apps.translate`, falling back to `ACTION_SEND` and system chooser) for regional-language SMS — works offline with downloaded language packs and zero `<queries>`.",
-        "**Offline Read Aloud (`OfflineSmsTtsSpeaker`):** Speaks any SMS on-device via Android `TextToSpeech` (stripping raw URLs for natural listening), displays a live **\"Reading SMS aloud (offline)… Stop\"** bar in `ThreadDetailScreen`, and shuts down cleanly on screen exit.",
-        "**MMS Attachment Quick Actions (`Photos` & `Drive`):** Added 1-tap **Photos** (`image/*` & `video/*` → Google Photos) and **Drive** (all attachments → Google Drive) buttons alongside **Save** under incoming MMS attachments using temporary `FileProvider` read grants."
+        "Optional daily offline WorkManager notification (Off by default, configurable for `7:00 PM`, `8:00 PM`, `9:00 PM`, or `10:00 PM`, persisted in Tink-encrypted DataStore & `.trai` backups) summarizing **24h Spend**, **Bills Due/Overdue**, **Active Parcels**, **Pending Reminders**, and **Unread Personal SMS**.",
+        "Includes a live **Today's Digest Preview** card with 1-tap shortcuts into **Money & Bills**, **Trips & Parcels**, and **Reminders**, a **\"Send Digest Notification Now\"** button, and automatic **Biometric App Lock redaction** so financial/personal details never leak on a locked device."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.42",
+      "tag": "v1.0.42",
+      "title": "100% Offline Home-Screen Widget (`TraiSmsHomeWidgetProvider`, `TraiSmsWidgetUpdater`)",
+      "highlights": [
+        "100% Offline Home-Screen Widget (`TraiSmsHomeWidgetProvider`, `TraiSmsWidgetUpdater`)",
+        "Google Suite & Default-App Power-Ups (`Send To`, MMS Attachments & Offline TTS)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.42"
+    },
     {
       "version": "1.0.41",
       "tag": "v1.0.41",
@@ -97,15 +105,6 @@
         "Dedicated Reminders Screen & Foreground/Background Alerts"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.38"
-    },
-    {
-      "version": "1.0.37",
-      "tag": "v1.0.37",
-      "title": "Expanded Interactive Trash & Multi-Viewport UI Verification (`TrashSystemRobolectricTest`, `VisualRegressionScreenshotTest` 15–18)",
-      "highlights": [
-        "Expanded Interactive Trash & Multi-Viewport UI Verification (`TrashSystemRobolectricTest`, `VisualRegressionScreenshotTest` 15–18)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.37"
     }
   ]
 }

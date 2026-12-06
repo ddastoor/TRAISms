@@ -8,6 +8,7 @@ import android.provider.Telephony
 import android.telephony.SmsManager
 import androidx.room.withTransaction
 import com.example.data.crypto.AppSettings
+import com.example.data.crypto.AutomationRuleBackupRecord
 import com.example.data.crypto.BackupCryptoEngine
 import com.example.data.crypto.BackupMessageRecord
 import com.example.data.crypto.BackupSenderRuleRecord
@@ -21,6 +22,8 @@ import com.example.data.crypto.ScheduledBackupRecord
 import com.example.data.crypto.SenderNicknameBackupRecord
 import com.example.data.crypto.SmsReminderBackupRecord
 import com.example.data.crypto.StarredBackupFingerprint
+import com.example.data.db.AutomationRuleAction
+import com.example.data.db.AutomationRuleEntity
 import com.example.data.db.BillPaymentStateEntity
 import com.example.data.db.BillPaymentStatus
 import com.example.data.db.CategoryUnreadCount
@@ -44,6 +47,7 @@ import com.example.data.db.StarredMessageEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.db.TraiSmsDatabase
 import com.example.data.db.TrashItem
+import com.example.domain.automation.InboxAutomationEngine
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.classifier.PowerSearchMatcher
@@ -649,6 +653,35 @@ class SmsRepository(
     suspend fun clearParcelDeliveryState(messageId: Long) = withContext(Dispatchers.IO) {
         if (messageId <= 0L) return@withContext
         database?.parcelDeliveryStateDao()?.deleteByMessageId(messageId)
+    }
+
+    // --- Offline Inbox Automation Rules Operations ---
+
+    fun observeAutomationRules(): Flow<List<AutomationRuleEntity>> =
+        database?.automationRuleDao()?.observeAllRules() ?: flowOf(emptyList())
+
+    suspend fun upsertAutomationRule(rule: AutomationRuleEntity): Long = withContext(Dispatchers.IO) {
+        val dao = database?.automationRuleDao() ?: return@withContext -1L
+        val now = System.currentTimeMillis()
+        val sanitized = rule.copy(
+            name = rule.name.trim().ifEmpty { "Automation Rule" }.take(80),
+            senderContains = rule.senderContains.trim().take(120),
+            bodyContains = rule.bodyContains.trim().take(240),
+            reminderDelayHours = rule.reminderDelayHours.coerceIn(1, 168),
+            createdAtMillis = if (rule.id == 0L) now else rule.createdAtMillis,
+            updatedAtMillis = now
+        )
+        dao.upsert(sanitized)
+    }
+
+    suspend fun setAutomationRuleEnabled(ruleId: Long, enabled: Boolean) = withContext(Dispatchers.IO) {
+        if (ruleId <= 0L) return@withContext
+        database?.automationRuleDao()?.setEnabled(ruleId, enabled, System.currentTimeMillis())
+    }
+
+    suspend fun deleteAutomationRule(ruleId: Long) = withContext(Dispatchers.IO) {
+        if (ruleId <= 0L) return@withContext
+        database?.automationRuleDao()?.deleteById(ruleId)
     }
 
     suspend fun getReminderForMessage(messageId: Long): SmsReminderEntity? = withContext(Dispatchers.IO) {
@@ -1440,6 +1473,70 @@ class SmsRepository(
             }
             shouldNotify = !isThreadMuted && !keepArchived && !folded &&
                 markNotificationDispatchedIfNew("msg:$insertedMessageId")
+        }
+
+        // Execute 100% offline Inbox Automation Rules on newly inserted incoming SMS
+        if (insertedMessageId > 0L && !folded) {
+            val ruleDao = database?.automationRuleDao()
+            val enabledRules = runCatching { ruleDao?.getEnabledRules().orEmpty() }.getOrDefault(emptyList())
+            if (enabledRules.isNotEmpty()) {
+                val insertedMsg = smsDao.getMessageById(insertedMessageId)
+                if (insertedMsg != null) {
+                    val matchedRules = InboxAutomationEngine.evaluate(insertedMsg, enabledRules)
+                    var movedToTrashByRule = false
+                    var archivedByRule = false
+                    val nowRule = System.currentTimeMillis()
+                    for (rule in matchedRules) {
+                        when (rule.actionType) {
+                            AutomationRuleAction.MOVE_CATEGORY -> {
+                                val targetCat = rule.targetCategory
+                                    ?.let { runCatching { SmsCategory.valueOf(it) }.getOrNull() }
+                                if (targetCat != null) {
+                                    smsDao.updateCategoryForMessage(insertedMessageId, targetCat, "AUTOMATION_RULE")
+                                }
+                            }
+                            AutomationRuleAction.STAR -> {
+                                database?.starredMessageDao()?.starMessage(
+                                    StarredMessageEntity(
+                                        messageId = insertedMessageId,
+                                        threadKey = threadKey,
+                                        starredAtMillis = nowRule
+                                    )
+                                )
+                            }
+                            AutomationRuleAction.MARK_READ -> {
+                                markMessageAsRead(insertedMessageId)
+                            }
+                            AutomationRuleAction.ARCHIVE -> {
+                                smsDao.setThreadArchived(threadKey, true)
+                                archivedByRule = true
+                            }
+                            AutomationRuleAction.MOVE_TO_TRASH -> {
+                                moveSingleMessageToTrash(insertedMessageId)
+                                movedToTrashByRule = true
+                            }
+                            AutomationRuleAction.CREATE_REMINDER -> {
+                                if (!movedToTrashByRule) {
+                                    val delayMs = rule.reminderDelayHours.coerceIn(1, 168).toLong() * 3_600_000L
+                                    val senderTitle = contactName?.takeIf { it.isNotBlank() }
+                                        ?: PhoneAndSenderNormalizer.formatDisplaySender(cleanAddress)
+                                    upsertSmsReminder(
+                                        message = insertedMsg,
+                                        senderDisplay = senderTitle,
+                                        noteText = "Auto-rule: ${rule.name}",
+                                        remindAtMillis = nowRule + delayMs,
+                                        nowMillis = nowRule
+                                    )
+                                }
+                            }
+                        }
+                        ruleDao?.incrementMatchCount(rule.id, nowRule)
+                    }
+                    if (movedToTrashByRule || archivedByRule) {
+                        shouldNotify = false
+                    }
+                }
+            }
         }
 
         if (shouldNotify) {
@@ -3759,6 +3856,23 @@ class SmsRepository(
                         updatedAtMillis = state.updatedAtMillis
                     )
                 }
+            val automationRuleRecords = database?.automationRuleDao()?.getAllRules().orEmpty()
+                .map { r ->
+                    AutomationRuleBackupRecord(
+                        name = r.name,
+                        enabled = r.enabled,
+                        senderContains = r.senderContains,
+                        bodyContains = r.bodyContains,
+                        categoryFilter = r.categoryFilter,
+                        minAmountInr = r.minAmountInr,
+                        actionType = r.actionType,
+                        targetCategory = r.targetCategory,
+                        reminderDelayHours = r.reminderDelayHours,
+                        matchCount = r.matchCount,
+                        createdAtMillis = r.createdAtMillis,
+                        updatedAtMillis = r.updatedAtMillis
+                    )
+                }
             val currentSettings = runCatching { settingsStore.getSettingsSnapshot() }.getOrNull()
             val backupSettings = currentSettings?.let { s ->
                 BackupSettingsSnapshot(
@@ -3780,7 +3894,10 @@ class SmsRepository(
                     autoClearOtpClipboard = s.autoClearOtpClipboard,
                     autoMarkMutedRead = s.autoMarkMutedRead,
                     quickReplyTemplates = s.quickReplyTemplates,
-                    trashAutoDeleteDays = s.effectiveTrashAutoDeleteDays()
+                    trashAutoDeleteDays = s.effectiveTrashAutoDeleteDays(),
+                    dailyDigestEnabled = s.dailyDigestEnabled,
+                    dailyDigestHour = s.dailyDigestHour,
+                    dailyDigestMinute = s.dailyDigestMinute
                 )
             }
 
@@ -3797,6 +3914,7 @@ class SmsRepository(
                 reminders = reminderRecords,
                 billPaymentStates = billPaymentRecords,
                 parcelDeliveryStates = parcelDeliveryRecords,
+                automationRules = automationRuleRecords,
                 settingsSnapshot = backupSettings
             )
             val encryptedBytes = BackupCryptoEngine.encryptPayload(payload, passphrase)
@@ -4132,6 +4250,34 @@ class SmsRepository(
                     }
                 }
 
+                if (payload.automationRules.isNotEmpty()) {
+                    database?.automationRuleDao()?.let { ruleDao ->
+                        val existingKeys = ruleDao.getAllRules()
+                            .mapTo(HashSet()) { "${it.name}|${it.actionType}|${it.senderContains}|${it.bodyContains}" }
+                        val toRestore = payload.automationRules.mapNotNull { rec ->
+                            val key = "${rec.name}|${rec.actionType}|${rec.senderContains}|${rec.bodyContains}"
+                            if (!existingKeys.add(key)) return@mapNotNull null
+                            AutomationRuleEntity(
+                                name = rec.name,
+                                enabled = rec.enabled,
+                                senderContains = rec.senderContains,
+                                bodyContains = rec.bodyContains,
+                                categoryFilter = rec.categoryFilter,
+                                minAmountInr = rec.minAmountInr,
+                                actionType = rec.actionType,
+                                targetCategory = rec.targetCategory,
+                                reminderDelayHours = rec.reminderDelayHours.coerceIn(1, 168),
+                                matchCount = rec.matchCount,
+                                createdAtMillis = rec.createdAtMillis,
+                                updatedAtMillis = rec.updatedAtMillis
+                            )
+                        }
+                        if (toRestore.isNotEmpty()) {
+                            ruleDao.upsertAll(toRestore)
+                        }
+                    }
+                }
+
                 RestoreSummary(
                     insertedCount = inserted,
                     skippedDuplicates = duplicates,
@@ -4166,7 +4312,10 @@ class SmsRepository(
                             autoClearOtpClipboard = snap.autoClearOtpClipboard,
                             autoMarkMutedRead = snap.autoMarkMutedRead,
                             quickReplyTemplates = snap.quickReplyTemplates,
-                            trashAutoDeleteDays = AppSettings.sanitizeAutoDeleteDays(snap.trashAutoDeleteDays)
+                            trashAutoDeleteDays = AppSettings.sanitizeAutoDeleteDays(snap.trashAutoDeleteDays),
+                            dailyDigestEnabled = snap.dailyDigestEnabled,
+                            dailyDigestHour = snap.dailyDigestHour.coerceIn(0, 23),
+                            dailyDigestMinute = snap.dailyDigestMinute.coerceIn(0, 59)
                         )
                     }
                 }

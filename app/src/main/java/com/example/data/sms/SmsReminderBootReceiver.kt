@@ -24,6 +24,14 @@ class SmsReminderBootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 app.container.smsRepository.syncPendingReminders()
+                val settings = runCatching { app.container.settingsStore.getSettingsSnapshot() }.getOrNull()
+                if (settings != null) {
+                    app.container.workScheduler.syncDailyDigestSchedule(
+                        enabled = settings.dailyDigestEnabled,
+                        hourOfDay = settings.dailyDigestHour,
+                        minute = settings.dailyDigestMinute
+                    )
+                }
                 com.example.widget.TraiSmsWidgetUpdater.requestUpdate(app.container.appContext)
             } catch (_: Throwable) {
                 // Keep boot receiver resilient.

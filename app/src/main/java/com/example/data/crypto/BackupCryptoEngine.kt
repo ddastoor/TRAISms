@@ -119,6 +119,22 @@ data class ParcelDeliveryBackupRecord(
 )
 
 @Serializable
+data class AutomationRuleBackupRecord(
+    val name: String,
+    val enabled: Boolean = true,
+    val senderContains: String = "",
+    val bodyContains: String = "",
+    val categoryFilter: String? = null,
+    val minAmountInr: Double? = null,
+    val actionType: String,
+    val targetCategory: String? = null,
+    val reminderDelayHours: Int = 4,
+    val matchCount: Int = 0,
+    val createdAtMillis: Long = 0L,
+    val updatedAtMillis: Long = 0L
+)
+
+@Serializable
 data class BackupSettingsSnapshot(
     val promoAutoDeleteDays: Int = 0,
     val otpAutoDeleteDays: Int = 0,
@@ -138,7 +154,10 @@ data class BackupSettingsSnapshot(
     val autoClearOtpClipboard: Boolean = false,
     val autoMarkMutedRead: Boolean = false,
     val quickReplyTemplates: List<String> = AppSettings.DEFAULT_QUICK_REPLY_TEMPLATES,
-    val trashAutoDeleteDays: Int = AppSettings.DEFAULT_TRASH_AUTO_DELETE_DAYS
+    val trashAutoDeleteDays: Int = AppSettings.DEFAULT_TRASH_AUTO_DELETE_DAYS,
+    val dailyDigestEnabled: Boolean = false,
+    val dailyDigestHour: Int = 20,
+    val dailyDigestMinute: Int = 0
 )
 
 @Serializable
@@ -155,6 +174,7 @@ data class EncryptedBackupPayload(
     val reminders: List<SmsReminderBackupRecord> = emptyList(),
     val billPaymentStates: List<BillPaymentBackupRecord> = emptyList(),
     val parcelDeliveryStates: List<ParcelDeliveryBackupRecord> = emptyList(),
+    val automationRules: List<AutomationRuleBackupRecord> = emptyList(),
     val settingsSnapshot: BackupSettingsSnapshot? = null
 )
 

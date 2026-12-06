@@ -10,6 +10,7 @@ import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.SmsFontSize
+import com.example.data.db.AutomationRuleEntity
 import com.example.data.db.BillPaymentStatus
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
@@ -29,6 +30,8 @@ import com.example.data.sms.RestoreSummary
 import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimSubscriptionHelper
 import com.example.data.sms.SyncProgressState
+import com.example.domain.automation.DailyDigestEngine
+import com.example.domain.automation.DailyDigestSummary
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyPeriod
@@ -351,6 +354,43 @@ class MainViewModel(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null
         )
+
+    val automationRules: StateFlow<List<AutomationRuleEntity>> = repository.observeAutomationRules()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val dailyDigestSummary: StateFlow<DailyDigestSummary> = combine(
+        repository.observeNonTrashedMessagesForMoneyRadar(),
+        repository.observeBillPaymentStates(),
+        repository.observeParcelDeliveryStates(),
+        activeReminders
+    ) { messages, billStates, parcelStates, reminders ->
+        withContext(Dispatchers.Default) {
+            DailyDigestEngine.buildDigest(
+                messages = messages,
+                billStates = billStates,
+                parcelStates = parcelStates,
+                pendingReminders = reminders
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = DailyDigestSummary(
+            todayDebitInr = 0.0,
+            todayDebitCount = 0,
+            billsAttentionCount = 0,
+            overdueBillCount = 0,
+            activeParcelCount = 0,
+            outForDeliveryCount = 0,
+            upcomingTripCount = 0,
+            pendingReminderCount = 0,
+            unreadPersonalCount = 0
+        )
+    )
 
     val pinnedThreadKeys: StateFlow<Set<String>> = repository.observePinnedThreadKeys()
         .stateIn(
@@ -1011,6 +1051,50 @@ class MainViewModel(
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(appLockEnabled = enabled) }
             com.example.widget.TraiSmsWidgetUpdater.requestUpdate(container.appContext)
+        }
+    }
+
+    fun upsertAutomationRule(rule: AutomationRuleEntity) {
+        viewModelScope.launch {
+            repository.upsertAutomationRule(rule)
+        }
+    }
+
+    fun setAutomationRuleEnabled(ruleId: Long, enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setAutomationRuleEnabled(ruleId, enabled)
+        }
+    }
+
+    fun deleteAutomationRule(ruleId: Long) {
+        viewModelScope.launch {
+            repository.deleteAutomationRule(ruleId)
+        }
+    }
+
+    fun updateDailyDigest(enabled: Boolean, hourOfDay: Int, minute: Int = 0) {
+        viewModelScope.launch {
+            val safeHour = hourOfDay.coerceIn(0, 23)
+            val safeMinute = minute.coerceIn(0, 59)
+            settingsStore.updateSettings {
+                it.copy(
+                    dailyDigestEnabled = enabled,
+                    dailyDigestHour = safeHour,
+                    dailyDigestMinute = safeMinute
+                )
+            }
+            workScheduler.syncDailyDigestSchedule(enabled, safeHour, safeMinute)
+        }
+    }
+
+    fun sendDailyDigestPreviewNow() {
+        viewModelScope.launch {
+            val currentSettings = settings.value
+            val (title, body) = DailyDigestEngine.formatNotificationContent(
+                digest = dailyDigestSummary.value,
+                redactForAppLock = currentSettings.appLockEnabled
+            )
+            container.notificationHelper.postDailyDigestNotification(title, body)
         }
     }
 

@@ -72,6 +72,13 @@ class SmsNotificationHelper(private val context: Context) {
             ).apply {
                 description = "High-priority alerts for scheduled SMS follow-up reminders"
                 enableVibration(true)
+            },
+            NotificationChannel(
+                CHANNEL_DIGEST,
+                "Daily Evening Digest",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Optional offline evening summary of spend, bills, parcels, and reminders"
             }
         )
         manager.createNotificationChannels(channels)
@@ -518,11 +525,51 @@ class SmsNotificationHelper(private val context: Context) {
         }
     }
 
+    fun postDailyDigestNotification(
+        title: String,
+        body: String
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        runCatching {
+            val openIntent = Intent(appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val openPendingIntent = PendingIntent.getActivity(
+                appContext,
+                NOTIFICATION_ID_DAILY_DIGEST,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val previewLine = body.lineSequence().firstOrNull().orEmpty()
+            val notification = NotificationCompat.Builder(appContext, CHANNEL_DIGEST)
+                .setSmallIcon(R.drawable.ic_stat_traisms)
+                .setContentTitle(title)
+                .setContentText(previewLine)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(openPendingIntent)
+                .build()
+            NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID_DAILY_DIGEST, notification)
+        }
+    }
+
     companion object {
         const val CHANNEL_PRIORITY = "traisms_channel_priority"
         const val CHANNEL_STANDARD = "traisms_channel_standard"
         const val CHANNEL_PROMO = "traisms_channel_promo"
         const val CHANNEL_REMINDERS = "traisms_sms_reminders_v1"
+        const val CHANNEL_DIGEST = "traisms_daily_digest_v1"
+        const val NOTIFICATION_ID_DAILY_DIGEST = 780_001
         const val EXTRA_OPEN_THREAD_KEY = "extra_open_thread_key"
         const val EXTRA_FOCUS_MESSAGE_ID = "extra_focus_message_id"
         const val EXTRA_COMPLETE_REMINDER_ID = "extra_complete_reminder_id"

@@ -44,6 +44,7 @@
     <string name="reminders_title">Reminders</string>
     <string name="money_and_bills_title">Money &amp; Bills</string>
     <string name="trips_and_parcels_title">Trips &amp; Parcels</string>
+    <string name="automation_and_digest_title">Automation &amp; Digest</string>
     <string name="widget_name">TRAISms Quick Hub</string>
     <string name="widget_description">100% offline OTP 1-tap copy, next due SMS reminder, and unread Personal count (App Lock aware).</string>
     <string name="read_aloud_action">Read Aloud (Offline)</string>

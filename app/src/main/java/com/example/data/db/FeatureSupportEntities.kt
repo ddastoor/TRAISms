@@ -411,3 +411,65 @@ interface ParcelDeliveryStateDao {
     @Query("DELETE FROM parcel_delivery_states")
     suspend fun deleteAllStates()
 }
+
+object AutomationRuleAction {
+    const val STAR = "STAR"
+    const val CREATE_REMINDER = "CREATE_REMINDER"
+    const val MOVE_TO_TRASH = "MOVE_TO_TRASH"
+    const val ARCHIVE = "ARCHIVE"
+    const val MARK_READ = "MARK_READ"
+    const val MOVE_CATEGORY = "MOVE_CATEGORY"
+}
+
+@Entity(
+    tableName = "automation_rules",
+    indices = [
+        Index(value = ["enabled"]),
+        Index(value = ["updatedAtMillis"])
+    ]
+)
+data class AutomationRuleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val name: String,
+    val enabled: Boolean = true,
+    val senderContains: String = "",
+    val bodyContains: String = "",
+    val categoryFilter: String? = null,
+    val minAmountInr: Double? = null,
+    val actionType: String = AutomationRuleAction.STAR,
+    val targetCategory: String? = null,
+    val reminderDelayHours: Int = 4,
+    val matchCount: Int = 0,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface AutomationRuleDao {
+    @Query("SELECT * FROM automation_rules ORDER BY enabled DESC, updatedAtMillis DESC, id DESC")
+    fun observeAllRules(): Flow<List<AutomationRuleEntity>>
+
+    @Query("SELECT * FROM automation_rules ORDER BY id ASC")
+    suspend fun getAllRules(): List<AutomationRuleEntity>
+
+    @Query("SELECT * FROM automation_rules WHERE enabled = 1 ORDER BY id ASC")
+    suspend fun getEnabledRules(): List<AutomationRuleEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: AutomationRuleEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<AutomationRuleEntity>)
+
+    @Query("UPDATE automation_rules SET enabled = :enabled, updatedAtMillis = :updatedAtMillis WHERE id = :id")
+    suspend fun setEnabled(id: Long, enabled: Boolean, updatedAtMillis: Long)
+
+    @Query("UPDATE automation_rules SET matchCount = matchCount + 1, updatedAtMillis = :updatedAtMillis WHERE id = :id")
+    suspend fun incrementMatchCount(id: Long, updatedAtMillis: Long)
+
+    @Query("DELETE FROM automation_rules WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM automation_rules")
+    suspend fun deleteAllRules()
+}

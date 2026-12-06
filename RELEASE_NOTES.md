@@ -1,4 +1,4 @@
-# TRAISms v1.0.42 — Default-App & Google Suite Power-Ups + Offline Home-Screen Widget (Gmail, Translate, Photos, Drive & Offline Read Aloud)
+# TRAISms v1.0.43 — Offline Inbox Automation Rules & Daily Evening Digest (Local "If SMS Matches → Do X" Rules & Evening Summary)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.42-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.43-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.42-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.43-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.43 (versionCode 44)
+
+- **100% Offline Inbox Automation Rules (`InboxAutomationEngine`, `AutomationAndDigestScreen`, `Room v8 → v9`):**
+  - Added **Automation & Digest** in the Messages `⋮` overflow menu with a full custom **"If SMS matches → Do X"** rule builder (`Sender contains`, `Message text keywords`, `Category filter`, and `Minimum Amount ₹` → `Star in Vault`, `Create Reminder`, `Move to Trash`, `Auto-Archive`, `Mark as Read`, or `Move to Category`).
+  - Includes **4 one-tap Starter Templates** (`Remind on Credit Card Bills`, `Star Receipts ≥ ₹5,000`, `Trash Loan & Gaming Spam`, `Auto-Read Delivery OTPs`), per-rule Enable/Disable switches, live match counters (`Matched N×`), and built-in **OTP safety guardrails** preventing non-OTP Trash/Archive rules from touching 2FA codes.
+  - Persists rules in `automation_rules` (`MIGRATION_8_9`) with full encrypted `.trai` backup/restore support (deduplicated on restore).
+- **100% Offline Daily Evening Digest (`DailyDigestEngine`, `DailyDigestWorker`):**
+  - Optional daily offline WorkManager notification (Off by default, configurable for `7:00 PM`, `8:00 PM`, `9:00 PM`, or `10:00 PM`, persisted in Tink-encrypted DataStore & `.trai` backups) summarizing **24h Spend**, **Bills Due/Overdue**, **Active Parcels**, **Pending Reminders**, and **Unread Personal SMS**.
+  - Includes a live **Today's Digest Preview** card with 1-tap shortcuts into **Money & Bills**, **Trips & Parcels**, and **Reminders**, a **"Send Digest Notification Now"** button, and automatic **Biometric App Lock redaction** so financial/personal details never leak on a locked device.
 
 ---
 

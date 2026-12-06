@@ -67,6 +67,11 @@ class TraiSmsApp : Application() {
                 container.workScheduler.syncPromotionalCleanupSchedule(settings.promoAutoDeleteDays)
                 container.workScheduler.syncOtpCleanupSchedule(settings.otpAutoDeleteDays)
                 container.workScheduler.syncBackupSchedule(settings.backupSchedule, settings.customBackupDays)
+                container.workScheduler.syncDailyDigestSchedule(
+                    enabled = settings.dailyDigestEnabled,
+                    hourOfDay = settings.dailyDigestHour,
+                    minute = settings.dailyDigestMinute
+                )
                 container.smsRepository.purgeExpiredTrashedMessages(settings.effectiveTrashAutoDeleteDays())
                 container.smsRepository.syncPendingScheduledSmsWork()
                 container.smsRepository.syncPendingReminders()

@@ -438,7 +438,8 @@ class TripsAndParcelsRobolectricTest {
                     TraiSmsDatabase.MIGRATION_4_5,
                     TraiSmsDatabase.MIGRATION_5_6,
                     TraiSmsDatabase.MIGRATION_6_7,
-                    TraiSmsDatabase.MIGRATION_7_8
+                    TraiSmsDatabase.MIGRATION_7_8,
+                    TraiSmsDatabase.MIGRATION_8_9
                 )
                 .allowMainThreadQueries()
                 .build()

@@ -193,6 +193,7 @@ class ScreenshotUnblockedAcrossAllSurfacesSpecTest(unittest.TestCase):
             "app/src/main/java/com/example/ui/reminders/RemindersScreen.kt",
             "app/src/main/java/com/example/ui/finance/MoneyAndBillsScreen.kt",
             "app/src/main/java/com/example/ui/travel/TripsAndParcelsScreen.kt",
+            "app/src/main/java/com/example/ui/automation/AutomationAndDigestScreen.kt",
             "app/src/main/java/com/example/ui/common/SmsReminderDialog.kt",
             "app/src/main/java/com/example/ui/backup/BackupScreen.kt",
             "app/src/main/java/com/example/ui/settings/SettingsScreen.kt",

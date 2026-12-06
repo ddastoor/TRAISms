@@ -29,6 +29,8 @@ import com.example.data.crypto.AppSettings
 import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.SmsFontSize
+import com.example.data.db.AutomationRuleAction
+import com.example.data.db.AutomationRuleEntity
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsCategory
@@ -44,6 +46,7 @@ import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.SendMessageToDialog
+import com.example.domain.automation.DailyDigestSummary
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyPeriod
 import com.example.domain.travel.TripsAndParcelsEngine
@@ -60,6 +63,7 @@ import com.example.ui.thread.MmsAttachmentBubbleContent
 import com.example.ui.thread.ThreadDetailScreen
 import com.example.ui.trash.TrashScreen
 import com.example.ui.travel.TripsAndParcelsScreen
+import com.example.ui.automation.AutomationAndDigestScreen
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
@@ -1641,5 +1645,94 @@ class VisualRegressionScreenshotTest {
             tempPdf.delete()
             tempImg.delete()
         }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `30 automation rules tab light tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                AutomationAndDigestScreen(
+                    rules = listOf(
+                        AutomationRuleEntity(
+                            id = 1L,
+                            name = "Remind on Credit Card Bills",
+                            bodyContains = "credit card, bill due, minimum due",
+                            actionType = AutomationRuleAction.CREATE_REMINDER,
+                            reminderDelayHours = 4,
+                            matchCount = 5
+                        ),
+                        AutomationRuleEntity(
+                            id = 2L,
+                            name = "Star Receipts ≥ ₹5,000",
+                            categoryFilter = SmsCategory.TRANSACTIONAL.name,
+                            minAmountInr = 5000.0,
+                            actionType = AutomationRuleAction.STAR,
+                            matchCount = 12
+                        )
+                    ),
+                    digestSummary = DailyDigestSummary(
+                        todayDebitInr = 3450.0,
+                        todayDebitCount = 2,
+                        billsAttentionCount = 2,
+                        overdueBillCount = 1,
+                        activeParcelCount = 1,
+                        outForDeliveryCount = 1,
+                        upcomingTripCount = 2,
+                        pendingReminderCount = 1,
+                        unreadPersonalCount = 3
+                    ),
+                    dailyDigestEnabled = true,
+                    dailyDigestHour = 20,
+                    initialTabIndex = 0,
+                    onBack = {},
+                    onUpsertRule = {},
+                    onToggleRule = { _, _ -> },
+                    onDeleteRule = {},
+                    onUpdateDailyDigest = { _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("30_automation_rules_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `31 daily digest tab dark compact`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                AutomationAndDigestScreen(
+                    rules = emptyList(),
+                    digestSummary = DailyDigestSummary(
+                        todayDebitInr = 4890.0,
+                        todayDebitCount = 3,
+                        billsAttentionCount = 2,
+                        overdueBillCount = 1,
+                        activeParcelCount = 2,
+                        outForDeliveryCount = 1,
+                        upcomingTripCount = 1,
+                        pendingReminderCount = 2,
+                        unreadPersonalCount = 4
+                    ),
+                    dailyDigestEnabled = true,
+                    dailyDigestHour = 20,
+                    initialTabIndex = 1,
+                    onBack = {},
+                    onUpsertRule = {},
+                    onToggleRule = { _, _ -> },
+                    onDeleteRule = {},
+                    onUpdateDailyDigest = { _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("31_daily_digest_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
     }
 }
