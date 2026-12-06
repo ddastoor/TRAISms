@@ -183,7 +183,7 @@ object MoneyAndBillAnalyticsEngine {
         """(?i)\b(?:at|to|towards|for|via|on|from)\s+([A-Za-z0-9@._&'\- ]{2,42})"""
     )
     private val merchantStopRegex = Regex(
-        """(?i)\b(?:on|ref|utr|rrn|avl|bal|available|not\s+you|if\s+not|call|sms|upi|via|using|dated|for\s+more|info|a/c|acct|card|ending|xx\d+)\b.*$"""
+        """(?i)\b(?:on|ref|utr|rrn|avl|bal|available|not\s+you|if\s+not|call|sms|upi|via|using|dated|for\s+more|info|a/c|acct|card|ending|xx\d+|has\s+been|was\s+debited|is\s+debited|will\s+be|debited|credited|successfully)\b.*$"""
     )
     private val maskedMerchantRegex = Regex("""(?i)^(?:a/c|acct|account|card|xx\d+|\*+\d+|\d+)$""")
     private val vpaRegex = Regex("""\b[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}\b""")
@@ -741,6 +741,38 @@ object MoneyAndBillAnalyticsEngine {
         return result.sortedByDescending { it.typicalAmount }
     }
 
+    internal fun extractPrimaryAmount(body: String): ParsedMoneyAmount? = parsePrimaryAmount(body)
+
+    internal fun classifyDirection(body: String): MoneyDirection {
+        val hasDebit = debitSignalRegex.containsMatchIn(body)
+        val hasCredit = creditSignalRegex.containsMatchIn(body)
+        val isPaymentConfirm = paymentConfirmationRegex.containsMatchIn(body)
+        return when {
+            hasDebit && !hasCredit -> MoneyDirection.DEBIT
+            hasCredit && !hasDebit -> MoneyDirection.CREDIT
+            hasDebit && hasCredit -> {
+                val dIdx = debitSignalRegex.find(body)?.range?.first ?: Int.MAX_VALUE
+                val cIdx = creditSignalRegex.find(body)?.range?.first ?: Int.MAX_VALUE
+                if (dIdx <= cIdx) MoneyDirection.DEBIT else MoneyDirection.CREDIT
+            }
+            isPaymentConfirm -> MoneyDirection.DEBIT
+            else -> MoneyDirection.INFO
+        }
+    }
+
+    internal fun extractReferenceId(body: String): String =
+        refIdRegex.find(body)?.groupValues?.get(1).orEmpty()
+
+    internal fun extractDueDateMillis(body: String, referenceTimestampMillis: Long): Long? {
+        val chips = SmartEntityExtractor.extract(
+            rawAddress = "",
+            body = body,
+            category = SmsCategory.TRANSACTIONAL,
+            messageTimestampMillis = referenceTimestampMillis
+        )
+        return chips.firstOrNull { it.eventStartMillis != null }?.eventStartMillis
+    }
+
     private fun resolveDisplaySender(
         msg: SmsMessageEntity,
         nicknamesBySender: Map<String, String>
@@ -752,12 +784,12 @@ object MoneyAndBillAnalyticsEngine {
             ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
     }
 
-    private fun extractAccountLast4(body: String): String {
+    internal fun extractAccountLast4(body: String): String {
         val m = accountLast4Regex.find(body) ?: return ""
         return m.groupValues[1].ifEmpty { m.groupValues[2] }
     }
 
-    private fun extractMerchant(body: String): String {
+    internal fun extractMerchant(body: String): String {
         var start = 0
         while (start < body.length) {
             val match = merchantPrepRegex.find(body, start) ?: break

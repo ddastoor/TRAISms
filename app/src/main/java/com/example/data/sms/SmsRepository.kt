@@ -4199,7 +4199,8 @@ class SmsRepository(
                     quietHoursEndHour = s.quietHoursEndHour,
                     quietHoursEndMinute = s.quietHoursEndMinute,
                     manualQuietModeEnabled = s.manualQuietModeEnabled,
-                    quietHoursAllowOtp = s.quietHoursAllowOtp
+                    quietHoursAllowOtp = s.quietHoursAllowOtp,
+                    needsReplyDismissedMessageIds = s.needsReplyDismissedMessageIds
                 )
             }
 
@@ -4669,7 +4670,8 @@ class SmsRepository(
                             quietHoursEndHour = snap.quietHoursEndHour.coerceIn(0, 23),
                             quietHoursEndMinute = snap.quietHoursEndMinute.coerceIn(0, 59),
                             manualQuietModeEnabled = snap.manualQuietModeEnabled,
-                            quietHoursAllowOtp = snap.quietHoursAllowOtp
+                            quietHoursAllowOtp = snap.quietHoursAllowOtp,
+                            needsReplyDismissedMessageIds = snap.needsReplyDismissedMessageIds.distinct().takeLast(200)
                         )
                     }
                 }

@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -136,6 +137,7 @@ import com.example.data.sms.MessageExportEngine
 import com.example.data.sms.OtpClipboardHelper
 import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.classifier.NeedsReplyCandidate
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.classifier.PowerSearchMatcher
@@ -218,6 +220,8 @@ fun MessagesScreen(
     onOpenBlockedAndSpam: () -> Unit = {},
     isManualQuietModeActive: Boolean = false,
     onDisableManualQuietMode: () -> Unit = {},
+    needsReplyCandidates: List<NeedsReplyCandidate> = emptyList(),
+    onDismissNeedsReply: (Long) -> Unit = {},
     onOpenTrash: () -> Unit = {},
     onTogglePinThread: (String) -> Unit = {},
     onMarkThreadRead: (String) -> Unit = {},
@@ -281,6 +285,7 @@ fun MessagesScreen(
     }
 
     var isSearchExpanded by rememberSaveable { mutableStateOf(searchQuery.isNotEmpty()) }
+    var showNeedsReplyOnly by rememberSaveable { mutableStateOf(false) }
     var internalSearchFilter by remember { mutableStateOf(searchFilter) }
     var overflowExpanded by remember { mutableStateOf(false) }
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
@@ -292,6 +297,12 @@ fun MessagesScreen(
 
     LaunchedEffect(searchFilter) {
         internalSearchFilter = searchFilter
+    }
+
+    LaunchedEffect(selectedCategory, needsReplyCandidates.isEmpty()) {
+        if (selectedCategory != SmsCategory.PERSONAL || needsReplyCandidates.isEmpty()) {
+            showNeedsReplyOnly = false
+        }
     }
 
     fun updateFilter(next: PowerSearchFilter) {
@@ -1083,6 +1094,46 @@ fun MessagesScreen(
                 }
             }
 
+            if (searchQuery.isBlank() && !isPowerFilterActive && selectedCategory == SmsCategory.PERSONAL && needsReplyCandidates.isNotEmpty()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testTag("personal_needs_reply_strip")
+                ) {
+                    FilterChip(
+                        selected = showNeedsReplyOnly,
+                        onClick = { showNeedsReplyOnly = !showNeedsReplyOnly },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Reply,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "Needs Reply (${needsReplyCandidates.size})",
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        modifier = Modifier.testTag("personal_needs_reply_filter_chip")
+                    )
+                    if (showNeedsReplyOnly) {
+                        Text(
+                            text = "Unanswered personal follow-ups",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
             if (searchQuery.isBlank() && !isPowerFilterActive && selectedCategory == SmsCategory.TRANSACTIONAL && txnMoneyStrip != null) {
                 Surface(
                     onClick = onOpenMoneyAndBills,
@@ -1432,6 +1483,88 @@ fun MessagesScreen(
                                 onSwipeRightAction = { swiped -> executeInboxSwipeAction(rightSwipeAction, swiped) },
                                 onFeedback = { msg -> showReplacingSnackbar(message = msg, duration = SnackbarDuration.Short) }
                             )
+                        }
+                    }
+                }
+            } else if (showNeedsReplyOnly && selectedCategory == SmsCategory.PERSONAL && searchQuery.isBlank() && !isPowerFilterActive && needsReplyCandidates.isNotEmpty()) {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("personal_needs_reply_list")
+                ) {
+                    items(
+                        items = needsReplyCandidates,
+                        key = { "needs_reply_${it.messageId}" }
+                    ) { candidate ->
+                        Card(
+                            onClick = { onOpenThread(candidate.threadKey) },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("needs_reply_card_${candidate.messageId}")
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(14.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = candidate.senderDisplay,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        shape = RoundedCornerShape(999.dp)
+                                    ) {
+                                        Text(
+                                            text = candidate.reasonLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = candidate.snippet,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.End,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    TextButton(
+                                        onClick = { onDismissNeedsReply(candidate.messageId) },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                        modifier = Modifier.testTag("needs_reply_dismiss_${candidate.messageId}")
+                                    ) {
+                                        Text("Dismiss")
+                                    }
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    TextButton(
+                                        onClick = { onOpenThread(candidate.threadKey) },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                        modifier = Modifier.testTag("needs_reply_reply_${candidate.messageId}")
+                                    ) {
+                                        Text("Reply")
+                                    }
+                                }
+                            }
                         }
                     }
                 }

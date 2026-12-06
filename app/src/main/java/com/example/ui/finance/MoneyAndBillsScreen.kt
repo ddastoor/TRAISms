@@ -1,5 +1,8 @@
 package com.example.ui.finance
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +23,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -29,9 +34,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Email
@@ -39,12 +47,15 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -53,6 +64,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -97,6 +109,8 @@ import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.finance.BillRadarItem
 import com.example.domain.finance.BillRadarStatus
 import com.example.domain.finance.CurrencyTotalSummary
+import com.example.domain.finance.DetectedSubscriptionItem
+import com.example.domain.finance.ExpensePackAndSplitEngine
 import com.example.domain.finance.MerchantSpendSummary
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyDirection
@@ -104,6 +118,9 @@ import com.example.domain.finance.MoneyPeriod
 import com.example.domain.finance.MoneyRadarSnapshot
 import com.example.domain.finance.MoneyTransactionItem
 import com.example.domain.finance.RecurringSubscriptionSummary
+import com.example.domain.finance.SubscriptionAndAutoPayEngine
+import com.example.domain.finance.SubscriptionKind
+import com.example.domain.finance.SubscriptionRadarSnapshot
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.launch
@@ -119,8 +136,10 @@ import java.util.Locale
 @Composable
 fun MoneyAndBillsScreen(
     snapshot: MoneyRadarSnapshot,
+    subscriptionSnapshot: SubscriptionRadarSnapshot = SubscriptionAndAutoPayEngine.analyze(emptyList()),
     nicknamesBySender: Map<String, String> = emptyMap(),
     initialTabIndex: Int = 0,
+    initialShowPackDialog: Boolean = false,
     onBack: () -> Unit,
     onSelectPeriod: (MoneyPeriod) -> Unit,
     onSelectAccount: (String?) -> Unit,
@@ -128,6 +147,7 @@ fun MoneyAndBillsScreen(
     onMarkBillPaid: (messageId: Long, threadKey: String) -> Unit,
     onMarkBillUnpaid: (messageId: Long, threadKey: String) -> Unit,
     onClearBillOverride: (messageId: Long) -> Unit,
+    onShareSplitSms: (String) -> Unit = {},
     onSetSmsReminder: (
         message: SmsMessageEntity,
         senderDisplay: String,
@@ -145,10 +165,12 @@ fun MoneyAndBillsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 1)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 2)) }
     var showExportDialog by remember { mutableStateOf(false) }
+    var showPackSplitDialog by remember { mutableStateOf(initialShowPackDialog) }
     var pendingSaveFormat by remember { mutableStateOf<ExportFormat?>(null) }
     var remindBillTarget by remember { mutableStateOf<BillRadarItem?>(null) }
+    var remindSubscriptionTarget by remember { mutableStateOf<DetectedSubscriptionItem?>(null) }
 
     fun showNotice(message: String) {
         scope.launch {
@@ -283,6 +305,15 @@ fun MoneyAndBillsScreen(
                     },
                     actions = {
                         IconButton(
+                            onClick = { showPackSplitDialog = true },
+                            modifier = Modifier.testTag("money_pack_split_action")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ReceiptLong,
+                                contentDescription = "Expense Pack & Bill Split"
+                            )
+                        }
+                        IconButton(
                             onClick = { showExportDialog = true },
                             modifier = Modifier.testTag("money_export_action")
                         ) {
@@ -318,6 +349,22 @@ fun MoneyAndBillsScreen(
                         },
                         modifier = Modifier.testTag("money_tab_bills")
                     )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        text = {
+                            Text(
+                                text = if (subscriptionSnapshot.totalTrackedCount > 0) {
+                                    "Subs (${subscriptionSnapshot.totalTrackedCount})"
+                                } else {
+                                    "Subs"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.testTag("money_tab_subscriptions")
+                    )
                 }
             }
         },
@@ -325,12 +372,13 @@ fun MoneyAndBillsScreen(
             .fillMaxSize()
             .testTag("money_and_bills_screen")
     ) { innerPadding ->
-        if (selectedTab == 0) {
-            MoneyOverviewTab(
+        when (selectedTab) {
+            0 -> MoneyOverviewTab(
                 snapshot = snapshot,
                 onSelectPeriod = onSelectPeriod,
                 onSelectAccount = onSelectAccount,
                 onOpenThreadMessage = onOpenThreadMessage,
+                onOpenPackSplit = { showPackSplitDialog = true },
                 onOpenGoogleSheets = {
                     val res = MessageExportEngine.launchOpenInGoogleSheets(
                         context = context,
@@ -354,8 +402,7 @@ fun MoneyAndBillsScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             )
-        } else {
-            BillsAndSubscriptionsTab(
+            1 -> BillsAndSubscriptionsTab(
                 bills = snapshot.bills,
                 recurring = snapshot.recurringSubscriptions,
                 onBatchExportCalendar = {
@@ -410,6 +457,28 @@ fun MoneyAndBillsScreen(
                 onClearOverride = { bill ->
                     onClearBillOverride(bill.messageId)
                     showNotice("Restored ${bill.billerTitle} to unpaid")
+                },
+                onOpenSms = onOpenThreadMessage,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+            else -> MoneySubscriptionsTab(
+                snapshot = subscriptionSnapshot,
+                onRemindSub = { sub -> remindSubscriptionTarget = sub },
+                onAddSubToCalendar = { sub ->
+                    val startMillis = sub.nextExpectedMillis ?: (System.currentTimeMillis() + 24L * 60L * 60L * 1000L)
+                    val amtStr = MoneyAndBillAnalyticsEngine.formatMoney(sub.latestAmount, sub.currencyCode, sub.symbol)
+                    val title = "${sub.kind.label}: ${sub.billerTitle} ($amtStr)"
+                    val launched = SmsReminderScheduler.launchAddReminderToCalendar(
+                        context = context,
+                        title = title,
+                        description = sub.snippet,
+                        startMillis = startMillis
+                    )
+                    if (!launched) {
+                        showNotice("No calendar app available")
+                    }
                 },
                 onOpenSms = onOpenThreadMessage,
                 modifier = Modifier
@@ -564,6 +633,42 @@ fun MoneyAndBillsScreen(
         )
     }
 
+    if (showPackSplitDialog) {
+        ExpensePackAndSplitDialog(
+            transactions = snapshot.transactions,
+            onDismiss = { showPackSplitDialog = false },
+            onShareSplitSms = { formattedText ->
+                showPackSplitDialog = false
+                onShareSplitSms(formattedText)
+            },
+            onNotice = { msg -> showNotice(msg) }
+        )
+    }
+
+    remindSubscriptionTarget?.let { sub ->
+        SmsReminderDialog(
+            senderDisplay = sub.billerTitle,
+            messagePreview = sub.snippet,
+            existingReminder = null,
+            onDismiss = { remindSubscriptionTarget = null },
+            onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
+                remindSubscriptionTarget = null
+                val amtStr = MoneyAndBillAnalyticsEngine.formatMoney(sub.latestAmount, sub.currencyCode, sub.symbol)
+                val finalNote = noteText.ifBlank { "Review ${sub.billerTitle} (${sub.kind.label} • $amtStr)" }
+                onSetSmsReminder(sub.sourceMessage, sub.billerTitle, finalNote, remindAtMillis) { result ->
+                    if (result.isSuccess && alsoSetClockAlarm) {
+                        val label = SmsReminderScheduler.buildReminderSummaryLabel(sub.billerTitle, sub.snippet, finalNote)
+                        SmsReminderScheduler.launchSystemClockAlarm(context, remindAtMillis, label)
+                    }
+                    showNotice(
+                        if (result.isSuccess) "Reminder set for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}"
+                        else result.exceptionOrNull()?.message ?: "Could not save reminder"
+                    )
+                }
+            }
+        )
+    }
+
     remindBillTarget?.let { bill ->
         SmsReminderDialog(
             senderDisplay = bill.billerTitle,
@@ -600,6 +705,7 @@ private fun MoneyOverviewTab(
     onSelectPeriod: (MoneyPeriod) -> Unit,
     onSelectAccount: (String?) -> Unit,
     onOpenThreadMessage: (threadKey: String, messageId: Long) -> Unit,
+    onOpenPackSplit: () -> Unit,
     onOpenGoogleSheets: () -> Unit,
     onEmailGmail: () -> Unit,
     modifier: Modifier = Modifier
@@ -688,6 +794,15 @@ private fun MoneyOverviewTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                OutlinedButton(
+                    onClick = onOpenPackSplit,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("money_quick_pack_split_button")
+                ) {
+                    Icon(Icons.Outlined.ReceiptLong, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Pack & Split", style = MaterialTheme.typography.labelMedium)
+                }
                 OutlinedButton(
                     onClick = onOpenGoogleSheets,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -1416,4 +1531,722 @@ private fun RecurringSubscriptionCard(
             )
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoneySubscriptionsTab(
+    snapshot: SubscriptionRadarSnapshot,
+    onRemindSub: (DetectedSubscriptionItem) -> Unit,
+    onAddSubToCalendar: (DetectedSubscriptionItem) -> Unit,
+    onOpenSms: (threadKey: String, messageId: Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 84.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("money_subscriptions_list")
+    ) {
+        item(key = "subs_summary_card") {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("money_subs_summary_card")
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.Autorenew,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Subscriptions, EMIs & AutoPay",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (snapshot.priceHikeCount > 0) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.testTag("money_subs_hike_count_badge")
+                            ) {
+                                Text(
+                                    text = "${snapshot.priceHikeCount} hike${if (snapshot.priceHikeCount == 1) "" else "s"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Est. Monthly Burn",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = MoneyAndBillAnalyticsEngine.formatMoney(
+                                    snapshot.estimatedMonthlyBurn,
+                                    snapshot.primaryCurrencyCode,
+                                    snapshot.primaryCurrencySymbol
+                                ),
+                                style = MaterialTheme.typography.titleLarge.copy(fontFamily = JetBrainsMonoFamily),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Annualized",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = MoneyAndBillAnalyticsEngine.formatMoney(
+                                    snapshot.estimatedAnnualBurn,
+                                    snapshot.primaryCurrencyCode,
+                                    snapshot.primaryCurrencySymbol
+                                ),
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFamily),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "${snapshot.totalTrackedCount} recurring detected • ${snapshot.upcomingMandates.size} upcoming RBI AutoPay alert${if (snapshot.upcomingMandates.size == 1) "" else "s"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        if (snapshot.upcomingMandates.isNotEmpty()) {
+            item(key = "upcoming_mandates_header") {
+                Text(
+                    text = "Upcoming RBI UPI AutoPay / e-Mandates (${snapshot.upcomingMandates.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("money_upcoming_mandates_header")
+                )
+            }
+            items(
+                items = snapshot.upcomingMandates,
+                key = { "mandate_${it.billerKey}_${it.latestMessageId}" }
+            ) { item ->
+                DetectedSubscriptionCard(
+                    item = item,
+                    highlightMandate = true,
+                    onRemind = { onRemindSub(item) },
+                    onCalendar = { onAddSubToCalendar(item) },
+                    onOpenSms = { onOpenSms(item.latestThreadKey, item.latestMessageId) }
+                )
+            }
+        }
+
+        val regularItems = snapshot.subscriptions.filterNot { it.isUpcoming24hMandate }
+        if (regularItems.isNotEmpty()) {
+            item(key = "tracked_subs_header") {
+                Text(
+                    text = "Tracked Subscriptions & EMIs (${regularItems.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            items(
+                items = regularItems,
+                key = { "sub_${it.billerKey}_${it.latestMessageId}" }
+            ) { item ->
+                DetectedSubscriptionCard(
+                    item = item,
+                    highlightMandate = false,
+                    onRemind = { onRemindSub(item) },
+                    onCalendar = { onAddSubToCalendar(item) },
+                    onOpenSms = { onOpenSms(item.latestThreadKey, item.latestMessageId) }
+                )
+            }
+        }
+
+        if (snapshot.subscriptions.isEmpty()) {
+            item(key = "subs_empty_state") {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 36.dp, horizontal = 16.dp)
+                        .testTag("money_subs_empty_state")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Autorenew,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "No subscriptions or AutoPay mandates yet",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Recurring OTT/SaaS charges, EMIs/SIPs, RBI 24-hour UPI AutoPay alerts, and silent price hikes appear here automatically.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DetectedSubscriptionCard(
+    item: DetectedSubscriptionItem,
+    highlightMandate: Boolean,
+    onRemind: () -> Unit,
+    onCalendar: () -> Unit,
+    onOpenSms: () -> Unit
+) {
+    val nextStr = remember(item.nextExpectedMillis) {
+        item.nextExpectedMillis?.let {
+            SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(it))
+        } ?: "Scheduled"
+    }
+    val borderColor = when {
+        highlightMandate -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+        item.hasPriceHike -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("sub_card_${item.billerKey}")
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = item.billerTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    color = when {
+                        highlightMandate -> MaterialTheme.colorScheme.errorContainer
+                        item.kind == SubscriptionKind.EMI_OR_SIP -> MaterialTheme.colorScheme.secondaryContainer
+                        else -> MaterialTheme.colorScheme.primaryContainer
+                    },
+                    contentColor = when {
+                        highlightMandate -> MaterialTheme.colorScheme.onErrorContainer
+                        item.kind == SubscriptionKind.EMI_OR_SIP -> MaterialTheme.colorScheme.onSecondaryContainer
+                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    shape = RoundedCornerShape(999.dp)
+                ) {
+                    Text(
+                        text = if (highlightMandate) "24h AutoPay" else "${item.kind.label} • ${item.cadence.label}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = MoneyAndBillAnalyticsEngine.formatMoney(item.latestAmount, item.currencyCode, item.symbol),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFamily),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${item.occurrenceCount}× • Next $nextStr",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (item.hasPriceHike && item.previousAmount != null) {
+                val prevFmt = MoneyAndBillAnalyticsEngine.formatMoney(item.previousAmount, item.currencyCode, item.symbol)
+                val currFmt = MoneyAndBillAnalyticsEngine.formatMoney(item.latestAmount, item.currencyCode, item.symbol)
+                val pctSuffix = item.priceHikePercent?.let { " (+$it%)" }.orEmpty()
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sub_price_hike_${item.billerKey}")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.TrendingUp,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Price hike detected: $prevFmt → $currFmt$pctSuffix",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = item.snippet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val compact = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                TextButton(
+                    onClick = onRemind,
+                    contentPadding = compact,
+                    modifier = Modifier.testTag("sub_remind_${item.billerKey}")
+                ) {
+                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Remind")
+                }
+                TextButton(
+                    onClick = onCalendar,
+                    contentPadding = compact,
+                    modifier = Modifier.testTag("sub_calendar_${item.billerKey}")
+                ) {
+                    Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Calendar")
+                }
+                TextButton(
+                    onClick = onOpenSms,
+                    contentPadding = compact,
+                    modifier = Modifier.testTag("sub_open_sms_${item.billerKey}")
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("SMS")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun ExpensePackAndSplitDialog(
+    transactions: List<MoneyTransactionItem>,
+    onDismiss: () -> Unit,
+    onShareSplitSms: (String) -> Unit,
+    onNotice: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val selectableTransactions = remember(transactions) {
+        val debits = transactions.filter { it.direction == MoneyDirection.DEBIT }
+        if (debits.isNotEmpty()) debits else transactions
+    }
+    var selectedIds by remember(selectableTransactions) {
+        mutableStateOf(selectableTransactions.take(5).map { it.messageId }.toSet())
+    }
+    var packTitle by rememberSaveable { mutableStateOf("Trip / Expense Pack") }
+    var splitWays by rememberSaveable { mutableIntStateOf(2) }
+
+    val selectedTransactions = remember(selectableTransactions, selectedIds) {
+        selectableTransactions.filter { it.messageId in selectedIds }
+    }
+    val packSummary = remember(selectedTransactions, packTitle, splitWays) {
+        ExpensePackAndSplitEngine.fromTransactions(
+            transactions = selectedTransactions,
+            title = packTitle,
+            splitWays = splitWays
+        )
+    }
+    val exportablePackMessages = remember(packSummary) {
+        ExpensePackAndSplitEngine.toExportableMessages(packSummary)
+    }
+    val formattedSplitText = remember(packSummary) {
+        ExpensePackAndSplitEngine.formatSplitSmsText(packSummary)
+    }
+    val hasSelection = selectedTransactions.isNotEmpty()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.ReceiptLong,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Expense Pack & Bill Split", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                OutlinedTextField(
+                    value = packTitle,
+                    onValueChange = { packTitle = it.take(60) },
+                    label = { Text("Pack title") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pack_title_input")
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Split ways",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { if (splitWays > 1) splitWays -= 1 },
+                            enabled = splitWays > 1,
+                            modifier = Modifier.testTag("pack_split_minus")
+                        ) {
+                            Icon(Icons.Outlined.Remove, contentDescription = "Decrease split ways")
+                        }
+                        Text(
+                            text = "$splitWays",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFamily),
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp)
+                                .testTag("pack_split_count")
+                        )
+                        IconButton(
+                            onClick = { if (splitWays < 50) splitWays += 1 },
+                            enabled = splitWays < 50,
+                            modifier = Modifier.testTag("pack_split_plus")
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Increase split ways")
+                        }
+                    }
+                }
+
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pack_split_summary")
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(12.dp)
+                    ) {
+                        val totalFmt = MoneyAndBillAnalyticsEngine.formatMoney(
+                            packSummary.totalPrimaryAmount,
+                            packSummary.primaryCurrencyCode,
+                            packSummary.primaryCurrencySymbol
+                        )
+                        val shareFmt = MoneyAndBillAnalyticsEngine.formatMoney(
+                            packSummary.perPersonShare,
+                            packSummary.primaryCurrencyCode,
+                            packSummary.primaryCurrencySymbol
+                        )
+                        Text(
+                            text = "Total: $totalFmt (${packSummary.items.size} item${if (packSummary.items.size == 1) "" else "s"})",
+                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (packSummary.splitWays > 1) {
+                                "Split ${packSummary.splitWays} ways: $shareFmt each"
+                            } else {
+                                "Single payer (no split)"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                if (selectableTransactions.isEmpty()) {
+                    Text(
+                        text = "No transactions in this period yet. Switch period on Overview to bundle older expenses.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Select transactions (${selectedIds.size}/${selectableTransactions.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row {
+                            TextButton(
+                                onClick = { selectedIds = selectableTransactions.map { it.messageId }.toSet() },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.testTag("pack_select_all_button")
+                            ) {
+                                Text("All", style = MaterialTheme.typography.labelSmall)
+                            }
+                            TextButton(
+                                onClick = { selectedIds = emptySet() },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.testTag("pack_clear_selection_button")
+                            ) {
+                                Text("Clear", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 128.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        selectableTransactions.forEach { tx ->
+                            val isChecked = tx.messageId in selectedIds
+                            Surface(
+                                onClick = {
+                                    selectedIds = if (isChecked) selectedIds - tx.messageId else selectedIds + tx.messageId
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isChecked) {
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = isChecked,
+                                        onCheckedChange = { checked ->
+                                            selectedIds = if (checked) selectedIds + tx.messageId else selectedIds - tx.messageId
+                                        },
+                                        modifier = Modifier.testTag("pack_tx_checkbox_${tx.messageId}")
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = tx.merchant,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(tx.timestampMillis)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = MoneyAndBillAnalyticsEngine.formatMoney(tx.amount, tx.currencyCode, tx.currencySymbol),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Button(
+                        enabled = hasSelection,
+                        onClick = { onShareSplitSms(formattedSplitText) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("pack_share_sms_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Share via SMS")
+                    }
+                    OutlinedButton(
+                        enabled = hasSelection,
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText(packSummary.title, formattedSplitText))
+                            onNotice("Copied expense split (${packSummary.items.size} items)")
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("pack_copy_split_button")
+                    ) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Copy Split")
+                    }
+                    OutlinedButton(
+                        enabled = hasSelection,
+                        onClick = {
+                            val prefix = packSummary.title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "expense_pack" }
+                            val res = MessageExportEngine.launchOpenInGoogleSheets(
+                                context = context,
+                                fileNamePrefix = "traisms_$prefix",
+                                title = packSummary.title,
+                                messages = exportablePackMessages
+                            )
+                            res.onFailure { err -> onNotice(err.message ?: "Could not open in Sheets") }
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("pack_open_sheets_button")
+                    ) {
+                        Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Sheets")
+                    }
+                    OutlinedButton(
+                        enabled = hasSelection,
+                        onClick = {
+                            val prefix = packSummary.title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "expense_pack" }
+                            val res = MessageExportEngine.launchEmailMoneyStatementViaGmail(
+                                context = context,
+                                fileNamePrefix = "traisms_$prefix",
+                                subject = "${packSummary.title} — Expense Split",
+                                summaryBody = formattedSplitText,
+                                messages = exportablePackMessages
+                            )
+                            res.onFailure { err -> onNotice(err.message ?: "No email app available") }
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("pack_email_gmail_button")
+                    ) {
+                        Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Gmail")
+                    }
+                    OutlinedButton(
+                        enabled = hasSelection,
+                        onClick = {
+                            val prefix = packSummary.title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "expense_pack" }
+                            val staged = MessageExportEngine.stageLedgerCsvForShare(
+                                context = context,
+                                fileNamePrefix = "traisms_$prefix",
+                                messages = exportablePackMessages
+                            )
+                            staged.fold(
+                                onSuccess = { uri ->
+                                    val launched = AppIntegrationHelper.launchSaveToGoogleDrive(
+                                        context = context,
+                                        contentUri = uri,
+                                        mimeType = ExportFormat.CSV.mimeType,
+                                        fileName = "${packSummary.title}.csv"
+                                    )
+                                    if (!launched) onNotice("No Google Drive app available")
+                                },
+                                onFailure = { err -> onNotice(err.message ?: "Could not stage pack CSV") }
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("pack_save_drive_button")
+                    ) {
+                        Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Drive")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("pack_dialog_close_button")
+            ) {
+                Text("Close")
+            }
+        },
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .fillMaxWidth()
+            .widthIn(max = 520.dp)
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .testTag("expense_pack_split_dialog")
+    )
 }

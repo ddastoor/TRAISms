@@ -99,7 +99,8 @@ data class AppSettings(
     val quietHoursEndHour: Int = 7,
     val quietHoursEndMinute: Int = 0,
     val manualQuietModeEnabled: Boolean = false,
-    val quietHoursAllowOtp: Boolean = true
+    val quietHoursAllowOtp: Boolean = true,
+    val needsReplyDismissedMessageIds: List<Long> = emptyList()
 ) {
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =
         categoryShowUnreadOnly[category.name] ?: true

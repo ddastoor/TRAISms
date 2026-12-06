@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.46",
-  "versionCode": 47,
-  "tag": "v1.0.46",
-  "headline": "TRAISms v1.0.46 — Release 1: Locked Vault, Sender Blocklist & Batch 1909 Queue, VIP Bypass & Quiet Hours (Room v10)",
-  "publishedAt": "2026-12-06T16:34:21Z",
-  "commit": "8efd3cab1c3063d2ab7890325adb3811c511e978",
+  "version": "1.0.47",
+  "versionCode": 48,
+  "tag": "v1.0.47",
+  "headline": "TRAISms v1.0.47 — Release 2: Subscriptions & RBI UPI AutoPay Radar, \"Needs Reply\" Follow-Up Radar, and Expense Pack & Bill Split Builder",
+  "publishedAt": "2026-12-06T17:19:44Z",
+  "commit": "dc6efcaa54f8ee79cc9c4890477f2f8e47bfaee7",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,51 +17,62 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.46",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.47",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.46-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.46/TRAISms-v1.0.46-release.apk",
+      "name": "TRAISms-v1.0.47-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.47/TRAISms-v1.0.47-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.46-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.46/TRAISms-v1.0.46-debug.apk",
+      "name": "TRAISms-v1.0.47-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.47/TRAISms-v1.0.47-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.46/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.47/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "#1 Locked \"Ghost Vault\" Folder (`LockedVaultScreen`, `locked_threads`, `MIGRATION_9_10`)",
+      "heading": "#4 Subscriptions, EMIs & RBI UPI AutoPay / e-Mandate Radar (`SubscriptionAndAutoPayEngine`, `MoneyAndBillsScreen` → `Subs` tab)",
       "bullets": [
-        "Lock any conversation behind Android `BiometricPrompt` + Device PIN/Pattern fallback (independent of global App Lock; prompts to enable a device screen lock if none is set) via **Thread ⋮ → Lock in Vault**, and access hidden conversations from **Messages ⋮ → Locked Vault** or **Settings**.",
-        "Locked threads are completely hidden from Inbox, Unread badges, Power Search, Home Widget, and Daily Digest; incoming alerts redact sender and preview to a neutral *\"New message\"* notification with zero quick-action leaks."
+        "Added a dedicated **Subs** tab in **Money & Bills** (`Overview | Bills | Subs`) that 100% offline detects recurring monthly/quarterly/annual subscriptions, EMIs & SIPs, and **RBI 24-hour UPI AutoPay / e-Mandate pre-debit alerts**.",
+        "Displays live **Estimated Monthly Burn** and **Annualized Burn**, highlights upcoming 24-hour AutoPay mandates at the top, flags **silent price hikes** (e.g., `Price hike detected: ₹119 → ₹139 (+17%)`), and provides 1-tap **Remind**, **Calendar**, and **SMS** actions on every card."
       ]
     },
     {
-      "heading": "#2 Dedicated Sender Blocklist & Batch TRAI `1909` Queue (`BlockedAndSpamScreen`, `blocked_senders`)",
+      "heading": "#5 \"Needs Reply\" Follow-Up Radar (`NeedsReplyRadarEngine`, `MessagesScreen` Personal Tab)",
       "bullets": [
-        "Block numbers or alphanumeric spam headers from **Thread ⋮ → Block sender** to silently quarantine all future SMS with zero sound, zero notification, and zero Inbox clutter, with 1-tap Unblock, View, or Delete in **Blocked & Spam (1909)**.",
-        "Added a **Batch `1909`** tab showing automatic **TRAI 72-hour eligibility badges** (*\"Eligible • Nh left\"* vs *\"Expired (>72h)\"*) with multi-select checkboxes and 1-tap compliant TRAI `1909` complaint sending."
+        "Added a dismissible **`Needs Reply (N)`** filter chip on the **Personal** tab surfacing active Personal threads (within 14 days) whose latest incoming message asks a question or requests a follow-up (automatically excluding URL query strings, OTPs, automated *\"do not reply\"* senders, threads you already answered, and nested reply quotes).",
+        "Tapping **Needs Reply** displays unanswered follow-ups even when **Show unread** is on, with 1-tap **Reply** and **Dismiss** persisted in Tink-encrypted DataStore and `.trai` backups."
       ]
     },
     {
-      "heading": "#3 VIP Bypass, Per-VIP Custom Tones & Scheduled Quiet Hours (`PrivacyAndFocusPolicy`, `vip_senders`)",
+      "heading": "#6 Expense / Trip Pack & Bill Split Builder (`ExpensePackAndSplitEngine`, `ExpensePackAndSplitDialog`)",
       "bullets": [
-        "Configure **Quiet Mode Now** (with an Inbox resume banner) or **Scheduled Quiet Hours** (`10 PM – 7 AM`, `11 PM – 7 AM`, `9 PM – 8 AM`, `Work 9 AM – 6 PM`) in **Settings → Quiet Hours, VIP & Privacy Vault** to silence non-VIP alerts while letting VIP senders, Government alerts, and optional OTPs break through.",
-        "Mark any thread as **VIP** (`Thread ⋮ → Mark as VIP`) to create a dedicated Android `NotificationChannel` (*\"VIP • Sender\"*) with 1-tap **Customize VIP tone** in Android Notification Settings, plus full encrypted `.trai` backup/restore of locked threads, blocked senders, VIPs, and Quiet Hours settings."
+        "Added **Pack & Split** in the **Money & Bills** top bar and Overview quick actions to bundle selected transactions into a named trip/expense pack, adjust split ways (`1..50`), and see live total & per-person shares (`Total: ₹4,800 • Split 3 ways: ₹1,600 each`).",
+        "One-tap offline export and sharing to **Share via SMS** (pre-filled GSM-7-safe itemized split in **Compose SMS**), **Copy Split**, **Google Sheets**, **Gmail** (with CSV ledger attached), and **Google Drive**."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.46",
+      "tag": "v1.0.46",
+      "title": "#1 Locked \"Ghost Vault\" Folder (`LockedVaultScreen`, `locked_threads`, `MIGRATION_9_10`)",
+      "highlights": [
+        "#1 Locked \"Ghost Vault\" Folder (`LockedVaultScreen`, `locked_threads`, `MIGRATION_9_10`)",
+        "#2 Dedicated Sender Blocklist & Batch TRAI `1909` Queue (`BlockedAndSpamScreen`, `blocked_senders`)",
+        "#3 VIP Bypass, Per-VIP Custom Tones & Scheduled Quiet Hours (`PrivacyAndFocusPolicy`, `vip_senders`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.46"
+    },
     {
       "version": "1.0.45",
       "tag": "v1.0.45",
@@ -102,16 +113,6 @@
         "Google Suite & Default-App Power-Ups (`Send To`, MMS Attachments & Offline TTS)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.42"
-    },
-    {
-      "version": "1.0.41",
-      "tag": "v1.0.41",
-      "title": "Offline Trips, Parcels & Tickets Hub (`TripsAndParcelsScreen`, `TripsAndParcelsEngine`)",
-      "highlights": [
-        "Offline Trips, Parcels & Tickets Hub (`TripsAndParcelsScreen`, `TripsAndParcelsEngine`)",
-        "Google Suite & Default-App Integrations (100% offline, 0 network permissions, 0 `<queries>`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.41"
     }
   ]
 }

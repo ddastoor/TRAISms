@@ -663,6 +663,8 @@ fun TraiSmsPrimaryApp(
     val trashedMessageCount by viewModel.trashedMessageCount.collectAsStateWithLifecycle()
     val activeReminders by viewModel.activeReminders.collectAsStateWithLifecycle()
     val moneyRadarSnapshot by viewModel.moneyRadarSnapshot.collectAsStateWithLifecycle()
+    val subscriptionRadarSnapshot by viewModel.subscriptionRadarSnapshot.collectAsStateWithLifecycle()
+    val needsReplyCandidates by viewModel.needsReplyCandidates.collectAsStateWithLifecycle()
     val txnMoneyStrip by viewModel.txnMoneyStrip.collectAsStateWithLifecycle()
     val tripsAndParcelsSnapshot by viewModel.tripsAndParcelsSnapshot.collectAsStateWithLifecycle()
     val svcHubStrip by viewModel.svcHubStrip.collectAsStateWithLifecycle()
@@ -936,6 +938,8 @@ fun TraiSmsPrimaryApp(
                         },
                         isManualQuietModeActive = settings.manualQuietModeEnabled,
                         onDisableManualQuietMode = { viewModel.setManualQuietMode(false) },
+                        needsReplyCandidates = needsReplyCandidates,
+                        onDismissNeedsReply = viewModel::dismissNeedsReplyMessage,
                         onTogglePinThread = viewModel::togglePinThread,
                         onMarkThreadRead = viewModel::markThreadRead,
                         markOtpReadOnCopy = settings.markOtpReadOnCopy,
@@ -1141,6 +1145,7 @@ fun TraiSmsPrimaryApp(
                 composable<MoneyAndBillsRoute> {
                     MoneyAndBillsScreen(
                         snapshot = moneyRadarSnapshot,
+                        subscriptionSnapshot = subscriptionRadarSnapshot,
                         nicknamesBySender = senderNicknames,
                         onBack = safePopBackStack,
                         onSelectPeriod = viewModel::selectMoneyPeriod,
@@ -1154,6 +1159,13 @@ fun TraiSmsPrimaryApp(
                         onMarkBillPaid = viewModel::markBillPaid,
                         onMarkBillUnpaid = viewModel::markBillUnpaid,
                         onClearBillOverride = viewModel::clearBillPaymentOverride,
+                        onShareSplitSms = { splitBody ->
+                            if (currentDestination?.hasRoute<ComposeSmsRoute>() != true) {
+                                navController.navigate(ComposeSmsRoute(initialBody = splitBody)) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        },
                         onSetSmsReminder = viewModel::setSmsReminder,
                         onWriteExportToUri = viewModel::writeExportToUri
                     )

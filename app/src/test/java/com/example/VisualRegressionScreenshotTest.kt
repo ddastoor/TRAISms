@@ -51,6 +51,7 @@ import com.example.ui.common.SendMessageToDialog
 import com.example.domain.automation.DailyDigestSummary
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyPeriod
+import com.example.domain.finance.SubscriptionAndAutoPayEngine
 import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.finance.MoneyAndBillsScreen
@@ -1904,6 +1905,141 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("35_blocked_and_spam_1909_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `36 money subscriptions and autopay radar light tall`() {
+        val dayMs = 24L * 60L * 60L * 1000L
+        val now = fixedNowMillis
+        val msgs = listOf(
+            SmsMessageEntity(
+                id = 921L,
+                threadKey = "VM_ICICIB_T",
+                rawAddress = "VM-ICICIB-T",
+                body = "UPI AutoPay Pre-Debit alert: Rs. 649.00 for Netflix will be debited automatically in 24 hours.",
+                bodySha256 = "sub_921",
+                timestampMillis = now - 3L * 3_600_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL,
+                classificationSource = "TRAI_HEADER"
+            ),
+            SmsMessageEntity(
+                id = 922L,
+                threadKey = "VM_HDFCBK_T",
+                rawAddress = "VM-HDFCBK-T",
+                body = "Rs. 119.00 debited from A/c XX4321 for Spotify recurring payment.",
+                bodySha256 = "sub_922",
+                timestampMillis = now - 31L * dayMs,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL,
+                classificationSource = "TRAI_HEADER"
+            ),
+            SmsMessageEntity(
+                id = 923L,
+                threadKey = "VM_HDFCBK_T",
+                rawAddress = "VM-HDFCBK-T",
+                body = "Rs. 139.00 debited from A/c XX4321 for Spotify recurring payment.",
+                bodySha256 = "sub_923",
+                timestampMillis = now - 1L * dayMs,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL,
+                classificationSource = "TRAI_HEADER"
+            ),
+            SmsMessageEntity(
+                id = 924L,
+                threadKey = "VM_SBIINB_T",
+                rawAddress = "VM-SBIINB-T",
+                body = "Your monthly EMI of Rs. 12,500.00 towards HDFC Home Loan has been debited from A/c XX9901.",
+                bodySha256 = "sub_924",
+                timestampMillis = now - 5L * dayMs,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL,
+                classificationSource = "TRAI_HEADER"
+            )
+        )
+        val moneySnap = MoneyAndBillAnalyticsEngine.analyze(msgs, emptyMap(), period = MoneyPeriod.ALL, nowMillis = now)
+        val subSnap = SubscriptionAndAutoPayEngine.analyze(msgs, nowMillis = now)
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                MoneyAndBillsScreen(
+                    snapshot = moneySnap,
+                    subscriptionSnapshot = subSnap,
+                    initialTabIndex = 2,
+                    onBack = {},
+                    onSelectPeriod = {},
+                    onSelectAccount = {},
+                    onOpenThreadMessage = { _, _ -> },
+                    onMarkBillPaid = { _, _ -> },
+                    onMarkBillUnpaid = { _, _ -> },
+                    onClearBillOverride = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("36_money_subscriptions_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `37 expense pack and bill split dialog dark compact`() {
+        val dayMs = 24L * 60L * 60L * 1000L
+        val now = fixedNowMillis
+        val msgs = listOf(
+            SmsMessageEntity(
+                id = 931L,
+                threadKey = "VM_HDFCBK_T",
+                rawAddress = "VM-HDFCBK-T",
+                body = "Rs. 3,000.00 debited from A/c XX4321 at Goa Beach Resort.",
+                bodySha256 = "pack_931",
+                timestampMillis = now - 2L * dayMs,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL,
+                classificationSource = "TRAI_HEADER"
+            ),
+            SmsMessageEntity(
+                id = 932L,
+                threadKey = "VM_HDFCBK_T",
+                rawAddress = "VM-HDFCBK-T",
+                body = "Rs. 1,800.00 debited from A/c XX4321 at Sunset Shack Dinner.",
+                bodySha256 = "pack_932",
+                timestampMillis = now - 1L * dayMs,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL,
+                classificationSource = "TRAI_HEADER"
+            )
+        )
+        val moneySnap = MoneyAndBillAnalyticsEngine.analyze(msgs, emptyMap(), period = MoneyPeriod.ALL, nowMillis = now)
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                MoneyAndBillsScreen(
+                    snapshot = moneySnap,
+                    initialTabIndex = 0,
+                    initialShowPackDialog = true,
+                    onBack = {},
+                    onSelectPeriod = {},
+                    onSelectAccount = {},
+                    onOpenThreadMessage = { _, _ -> },
+                    onMarkBillPaid = { _, _ -> },
+                    onMarkBillUnpaid = { _, _ -> },
+                    onClearBillOverride = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).captureRoboImage(
+            filePath = screenshotPath("37_expense_pack_split_dark_compact.png"),
             roborazziOptions = roborazziOptions
         )
     }

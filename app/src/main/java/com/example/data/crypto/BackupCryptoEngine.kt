@@ -165,7 +165,8 @@ data class BackupSettingsSnapshot(
     val quietHoursEndHour: Int = 7,
     val quietHoursEndMinute: Int = 0,
     val manualQuietModeEnabled: Boolean = false,
-    val quietHoursAllowOtp: Boolean = true
+    val quietHoursAllowOtp: Boolean = true,
+    val needsReplyDismissedMessageIds: List<Long> = emptyList()
 )
 
 @Serializable

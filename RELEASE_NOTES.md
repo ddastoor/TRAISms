@@ -1,4 +1,4 @@
-# TRAISms v1.0.46 — Release 1: Locked Vault, Sender Blocklist & Batch 1909 Queue, VIP Bypass & Quiet Hours (Room v10)
+# TRAISms v1.0.47 — Release 2: Subscriptions & RBI UPI AutoPay Radar, "Needs Reply" Follow-Up Radar, and Expense Pack & Bill Split Builder
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.46-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.47-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.46-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.47-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,20 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.47 (versionCode 48)
+
+- **#4 Subscriptions, EMIs & RBI UPI AutoPay / e-Mandate Radar (`SubscriptionAndAutoPayEngine`, `MoneyAndBillsScreen` → `Subs` tab):**
+  - Added a dedicated **Subs** tab in **Money & Bills** (`Overview | Bills | Subs`) that 100% offline detects recurring monthly/quarterly/annual subscriptions, EMIs & SIPs, and **RBI 24-hour UPI AutoPay / e-Mandate pre-debit alerts**.
+  - Displays live **Estimated Monthly Burn** and **Annualized Burn**, highlights upcoming 24-hour AutoPay mandates at the top, flags **silent price hikes** (e.g., `Price hike detected: ₹119 → ₹139 (+17%)`), and provides 1-tap **Remind**, **Calendar**, and **SMS** actions on every card.
+- **#5 "Needs Reply" Follow-Up Radar (`NeedsReplyRadarEngine`, `MessagesScreen` Personal Tab):**
+  - Added a dismissible **`Needs Reply (N)`** filter chip on the **Personal** tab surfacing active Personal threads (within 14 days) whose latest incoming message asks a question or requests a follow-up (automatically excluding URL query strings, OTPs, automated *"do not reply"* senders, threads you already answered, and nested reply quotes).
+  - Tapping **Needs Reply** displays unanswered follow-ups even when **Show unread** is on, with 1-tap **Reply** and **Dismiss** persisted in Tink-encrypted DataStore and `.trai` backups.
+- **#6 Expense / Trip Pack & Bill Split Builder (`ExpensePackAndSplitEngine`, `ExpensePackAndSplitDialog`):**
+  - Added **Pack & Split** in the **Money & Bills** top bar and Overview quick actions to bundle selected transactions into a named trip/expense pack, adjust split ways (`1..50`), and see live total & per-person shares (`Total: ₹4,800 • Split 3 ways: ₹1,600 each`).
+  - One-tap offline export and sharing to **Share via SMS** (pre-filled GSM-7-safe itemized split in **Compose SMS**), **Copy Split**, **Google Sheets**, **Gmail** (with CSV ledger attached), and **Google Drive**.
 
 ---
 

@@ -35,11 +35,15 @@ import com.example.data.sms.SimSubscriptionHelper
 import com.example.data.sms.SyncProgressState
 import com.example.domain.automation.DailyDigestEngine
 import com.example.domain.automation.DailyDigestSummary
+import com.example.domain.classifier.NeedsReplyCandidate
+import com.example.domain.classifier.NeedsReplyRadarEngine
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyPeriod
 import com.example.domain.finance.MoneyRadarSnapshot
 import com.example.domain.finance.MoneyStripSummary
+import com.example.domain.finance.SubscriptionAndAutoPayEngine
+import com.example.domain.finance.SubscriptionRadarSnapshot
 import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.domain.travel.TripsAndParcelsSnapshot
 import com.example.domain.travel.TripsParcelsStripSummary
@@ -365,6 +369,40 @@ class MainViewModel(
             messages = emptyList(),
             paymentStates = emptyMap()
         )
+    )
+
+    val subscriptionRadarSnapshot: StateFlow<SubscriptionRadarSnapshot> = combine(
+        repository.observeNonTrashedMessagesForMoneyRadar(),
+        senderNicknames
+    ) { messages, nicknames ->
+        withContext(Dispatchers.Default) {
+            SubscriptionAndAutoPayEngine.analyze(
+                messages = messages,
+                nicknamesBySender = nicknames
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SubscriptionAndAutoPayEngine.analyze(emptyList())
+    )
+
+    val needsReplyCandidates: StateFlow<List<NeedsReplyCandidate>> = combine(
+        repository.observeNonTrashedMessagesForMoneyRadar(),
+        settings.map { it.needsReplyDismissedMessageIds }.distinctUntilChanged(),
+        senderNicknames
+    ) { messages, dismissedIds, nicknames ->
+        withContext(Dispatchers.Default) {
+            NeedsReplyRadarEngine.detectNeedsReply(
+                messages = messages,
+                dismissedMessageIds = dismissedIds.toSet(),
+                nicknamesBySender = nicknames
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
     )
 
     val txnMoneyStrip: StateFlow<MoneyStripSummary?> = moneyRadarSnapshot
@@ -1427,6 +1465,17 @@ class MainViewModel(
         viewModelScope.launch {
             settingsStore.updateSettings { current ->
                 current.copy(quietHoursAllowOtp = allowOtp)
+            }
+        }
+    }
+
+    fun dismissNeedsReplyMessage(messageId: Long) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { current ->
+                val updated = (current.needsReplyDismissedMessageIds + messageId)
+                    .distinct()
+                    .takeLast(200)
+                current.copy(needsReplyDismissedMessageIds = updated)
             }
         }
     }
