@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.crypto.AppSettings
@@ -836,6 +838,92 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("16_trash_screen_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `17 trash empty state and five tab bottom nav light compact`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                        TrashScreen(
+                            trashItems = emptyList(),
+                            trashedMessageCount = 0,
+                            trashRetentionDays = 30,
+                            onRestoreMessage = { _, _ -> },
+                            onRestoreConversation = { _, _ -> },
+                            onEmptyTrash = {}
+                        )
+                    }
+                    BottomNavigationBar(
+                        currentDestination = null,
+                        totalUnreadCount = 4,
+                        archivedCount = 2,
+                        trashItemCount = 3,
+                        onNavigate = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("17_trash_empty_and_nav_light_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h854dp-xxhdpi")
+    fun `18 settings trash auto delete a11y light mid`() {
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density, fontScale = 1.3f)
+            ) {
+                TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                    SettingsScreen(
+                        settings = AppSettings(
+                            promoAutoDeleteDays = 7,
+                            otpAutoDeleteDays = 0,
+                            trashAutoDeleteDays = 30
+                        ),
+                        isDefaultSmsApp = true,
+                        detectedRegionLabel = "India (TRAI)",
+                        totalMessageCount = 42,
+                        systemSmsHelper = systemSmsHelper,
+                        onRefreshRoleStatus = {},
+                        onUpdatePromoAutoDelete = {},
+                        onUpdateLeftSwipeAction = {},
+                        onUpdateRightSwipeAction = {},
+                        onUpdateUnarchiveOnNewSms = {},
+                        onUpdateRegionOverride = {},
+                        onUpdateBackupSchedule = { _, _ -> },
+                        onNavigateToBackupTab = {},
+                        onToggleAppLock = {},
+                        onRerunCategorization = {},
+                        onDeleteAllMessagesInApp = {},
+                        onUpdateSmsFontSize = {},
+                        onUpdateSmsFontBold = {},
+                        onUpdateOtpAutoDelete = {},
+                        onUpdateRcsChatsEnabled = {},
+                        onUpdateAutoDownloadMms = {},
+                        onUpdateSendReadReceipts = {},
+                        themeMode = AppThemeMode.LIGHT,
+                        onUpdateThemeMode = {},
+                        onUpdateSectionAutoDelete = { _, _ -> },
+                        onUpdateTrashAutoDelete = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("auto_delete_section_radio_TRASH").performScrollTo().performClick()
+        composeRule.onNodeWithTag("auto_delete_preset_30").performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("18_settings_trash_autodelete_a11y_light_mid.png"),
             roborazziOptions = roborazziOptions
         )
     }

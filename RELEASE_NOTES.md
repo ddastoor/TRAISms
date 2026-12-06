@@ -1,4 +1,4 @@
-# TRAISms v1.0.36 — Reversible Trash / Recycle Bin, Instant Move-to-Trash & 30-Day Auto-Cleanup
+# TRAISms v1.0.37 — Expanded Trash Interactive & Visual UI Regression Suite
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.36-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.37-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.36-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.37-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,14 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.37 (versionCode 38)
+
+- **Expanded Interactive Trash & Multi-Viewport UI Verification (`TrashSystemRobolectricTest`, `VisualRegressionScreenshotTest` 15–18):**
+  - Added interactive Compose UI tests covering contextual long-press conversation deletion, overflow-menu Trash navigation, full conversation restore with verified incoming green / outgoing blue bubble chronological order, Archive swipe-delete and multi-select batch-delete → Trash → restore back to Archive, and 5-tab bottom navigation viewport bounds at compact `360dp`.
+  - Added native Roborazzi visual regression goldens for the Trash empty state + 5-tab `BottomNavigationBar` on compact `360dp` (`17_trash_empty_and_nav_light_compact.png`) and the Settings Auto-Delete card with **Trash** selected at `1.3x` accessibility font scale (`18_settings_trash_autodelete_a11y_light_mid.png`).
 
 ---
 

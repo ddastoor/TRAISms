@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.36",
-  "versionCode": 37,
-  "tag": "v1.0.36",
-  "headline": "TRAISms v1.0.36 — Reversible Trash / Recycle Bin, Instant Move-to-Trash & 30-Day Auto-Cleanup",
-  "publishedAt": "2026-12-06T08:58:45Z",
-  "commit": "a5187e620580052a9aae8d7cae6a3ac022a1d028",
+  "version": "1.0.37",
+  "versionCode": 38,
+  "tag": "v1.0.37",
+  "headline": "TRAISms v1.0.37 — Expanded Trash Interactive & Visual UI Regression Suite",
+  "publishedAt": "2026-12-06T09:16:51Z",
+  "commit": "cde81497f41eefe4dc5128061cfb6229c99e9552",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,56 +17,48 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.36",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.37",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.36-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.36/TRAISms-v1.0.36-release.apk",
+      "name": "TRAISms-v1.0.37-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.37/TRAISms-v1.0.37-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.36-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.36/TRAISms-v1.0.36-debug.apk",
+      "name": "TRAISms-v1.0.37-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.37/TRAISms-v1.0.37-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.36/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.37/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Reversible Trash / Recycle Bin Section (`TrashScreen`, `TrashRoute`, `TraiSmsDatabase` v5 `MIGRATION_4_5`)",
+      "heading": "Expanded Interactive Trash & Multi-Viewport UI Verification (`TrashSystemRobolectricTest`, `VisualRegressionScreenshotTest` 15–18)",
       "bullets": [
-        "Added a dedicated **Trash** section accessible from the primary navigation bar/rail (`bottom_nav_trash` with live item badge) and the Messages overflow menu (`menu_open_trash`), supporting both individual trashed SMS messages (`Message • Received` / `Message • Sent`) and entire trashed conversations (`Conversation • N messages`) with clear visual type badges, original category pills, and original/trashed timestamps.",
-        "Added lossless Room soft-delete columns (`isTrashed`, `trashedAtMillis`, `trashGroupId`) via `MIGRATION_4_5` so moving messages or conversations to Trash preserves exact original `id`, `systemSmsId`/`systemMmsId`, `timestampMillis`, `body`, `isIncoming`, `isRead`, `isArchived`, `category`, `extractedOtp`, attachments, stars, and conversation metadata without deleting or recreating records."
-      ]
-    },
-    {
-      "heading": "Instant Move-to-Trash Across All Ordinary Delete Actions (`MessagesScreen`, `ThreadDetailScreen`, `ArchiveScreen`, `SmsNotificationActionReceiver`)",
-      "bullets": [
-        "Replaced ordinary delete confirmation popups and immediate permanent deletion with instant, transactional move-to-Trash accompanied by a transient **\"Moved to Trash\"** notification across per-message delete (`delete_single_msg_<id>`), conversation swipe-delete, contextual/overflow `\"Delete conversation\"` actions, Archive batch delete, per-tab delete, and notification Delete."
-      ]
-    },
-    {
-      "heading": "Exact One-Tap Restore & Confirmed Empty Trash (`SmsRepository`, `MainViewModel`, `TrashScreen`)",
-      "bullets": [
-        "Restoring an individual SMS or entire conversation returns records in-place with original IDs, timestamps, chronological ordering, categories (respecting active permanent sender rules), and contact associations while handling mixed individual + conversation deletion/restoration edge cases without duplicates.",
-        "Added **Empty Trash** (hidden when Trash is empty) with an explicit permanent-deletion confirmation dialog (`Cancel` / `Permanently Delete`) that permanently removes all trashed messages, attachments, media files, system `Telephony.Sms`/`Telephony.Mms` entries, and orphaned thread metadata without affecting non-trashed items."
-      ]
-    },
-    {
-      "heading": "Independent 30-Day Automatic Trash Cleanup (`SettingsScreen`, `EncryptedSettingsStore`, `TrashCleanupWorker`, `WorkScheduler`)",
-      "bullets": [
-        "Integrated **Trash** as an independent radio-button target inside the consolidated **Auto-Delete Old Messages** card with a **30-day default** retention period calculated strictly from `trashedAtMillis` (never the original SMS timestamp), running reliably via periodic offline `TrashCleanupWorker` and on app startup/resume without affecting OTP, Promotional, or any other category's retention settings."
+        "Added interactive Compose UI tests covering contextual long-press conversation deletion, overflow-menu Trash navigation, full conversation restore with verified incoming green / outgoing blue bubble chronological order, Archive swipe-delete and multi-select batch-delete → Trash → restore back to Archive, and 5-tab bottom navigation viewport bounds at compact `360dp`.",
+        "Added native Roborazzi visual regression goldens for the Trash empty state + 5-tab `BottomNavigationBar` on compact `360dp` (`17_trash_empty_and_nav_light_compact.png`) and the Settings Auto-Delete card with **Trash** selected at `1.3x` accessibility font scale (`18_settings_trash_autodelete_a11y_light_mid.png`)."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.36",
+      "tag": "v1.0.36",
+      "title": "Reversible Trash / Recycle Bin Section (`TrashScreen`, `TrashRoute`, `TraiSmsDatabase` v5 `MIGRATION_4_5`)",
+      "highlights": [
+        "Reversible Trash / Recycle Bin Section (`TrashScreen`, `TrashRoute`, `TraiSmsDatabase` v5 `MIGRATION_4_5`)",
+        "Instant Move-to-Trash Across All Ordinary Delete Actions (`MessagesScreen`, `ThreadDetailScreen`, `ArchiveScreen`, `SmsNotificationActionReceiver`)",
+        "Exact One-Tap Restore & Confirmed Empty Trash (`SmsRepository`, `MainViewModel`, `TrashScreen`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.36"
+    },
     {
       "version": "1.0.35",
       "tag": "v1.0.35",
@@ -107,15 +99,6 @@
         "Extensible Per-Message `\"Send To\"` Action & Popup"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.32"
-    },
-    {
-      "version": "1.0.31",
-      "tag": "v1.0.31",
-      "title": "10 Offline Google Workspace & Default Phone App Integrations",
-      "highlights": [
-        "10 Offline Google Workspace & Default Phone App Integrations"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.31"
     }
   ]
 }

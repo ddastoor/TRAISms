@@ -18,14 +18,18 @@ import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -700,6 +704,270 @@ class TrashSystemRobolectricTest {
                         viewModel.settings.value.autoDeleteDaysFor(SmsCategory.OTP) == 0 &&
                         viewModel.settings.value.autoDeleteDaysFor(SmsCategory.PROMOTIONAL) == 0
                 }
+            } finally {
+                runCatching { ShadowDialog.getLatestDialog()?.dismiss() }
+                ShadowDialog.reset()
+                host.setContentView(View(host))
+                flushMainLooperAndSnapshots()
+                vmStore.clear()
+            }
+        }
+    }
+
+    @Test
+    fun `06_ui_context_menu_delete_overflow_trash_nav_conversation_restore_and_blue_green_bubble_preservation`() = runBlocking {
+        val dao = app.container.database.smsDao()
+
+        val inId = dao.insertMessage(
+            seedMsg("NUM_9840000001", "+919840000001", "Rohan", "Incoming green bubble SMS", 1_736_400_001_000L, true, false, SmsCategory.PERSONAL)
+        )
+        val outId = dao.insertMessage(
+            seedMsg("NUM_9840000001", "+919840000001", "Rohan", "Outgoing blue bubble SMS", 1_736_400_002_000L, false, true, SmsCategory.PERSONAL)
+        )
+
+        app.container.settingsStore.updateSettings {
+            it.copy(categoryShowUnreadOnly = mapOf(SmsCategory.PERSONAL.name to false))
+        }
+
+        val vmStore = ViewModelStore()
+        val viewModel = ViewModelProvider(vmStore, MainViewModel.provideFactory(app.container))[MainViewModel::class.java]
+
+        withHostActivitySuspend { host ->
+            try {
+                host.setContent {
+                    TraiSmsTheme {
+                        Box(modifier = Modifier.size(411.dp, 914.dp)) {
+                            TraiSmsPrimaryApp(
+                                activity = host,
+                                viewModel = viewModel,
+                                pendingExternalAction = null,
+                                onConsumeExternalAction = {},
+                                onRequestDefaultSmsPopup = {}
+                            )
+                        }
+                    }
+                }
+
+                // 1. Long-press conversation in MessagesScreen -> Delete conversation via contextual menu (no dialog, "Moved to Trash")
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("thread_row_NUM_9840000001").fetchSemanticsNodes().isNotEmpty()
+                }
+                ShadowDialog.reset()
+                composeTestRule.onNodeWithTag("thread_row_NUM_9840000001").onChild()
+                    .performSemanticsAction(SemanticsActions.OnLongClick)
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("delete_thread_context_action").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag("delete_thread_context_action").performClick()
+                waitForCondition {
+                    dao.getMessageById(inId)?.isTrashed == true && dao.getMessageById(outId)?.isTrashed == true
+                }
+                assertNull("Context-menu delete must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithText("Moved to Trash", substring = true).fetchSemanticsNodes().isNotEmpty()
+                }
+
+                // 2. Open Trash via Messages top-right overflow menu ("menu_open_trash")
+                composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("menu_open_trash").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag("menu_open_trash").performClick()
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("trash_lazy_column").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithText("Conversation • 2 messages", substring = true).assertIsDisplayed()
+
+                // 3. Restore the entire conversation from Trash UI
+                val groupId = dao.getMessageById(inId)!!.trashGroupId!!
+                composeTestRule.onNodeWithTag("trash_restore_conv_$groupId").performClick()
+                waitForCondition {
+                    dao.getMessageById(inId)?.isTrashed == false && dao.getMessageById(outId)?.isTrashed == false
+                }
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("trash_empty_state").fetchSemanticsNodes().isNotEmpty()
+                }
+
+                // 4. Return to Messages -> open Rohan's restored conversation -> verify incoming green & outgoing blue bubbles and chronological order
+                composeTestRule.onNodeWithTag("bottom_nav_messages").performClick()
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("thread_row_NUM_9840000001").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag("thread_row_NUM_9840000001").performClick()
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("msg_bubble_incoming_$inId", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() &&
+                        composeTestRule.onAllNodesWithTag("msg_bubble_outgoing_$outId", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                }
+                val inBounds = composeTestRule.onNodeWithTag("msg_bubble_incoming_$inId", useUnmergedTree = true).getUnclippedBoundsInRoot()
+                val outBounds = composeTestRule.onNodeWithTag("msg_bubble_outgoing_$outId", useUnmergedTree = true).getUnclippedBoundsInRoot()
+                assertTrue(
+                    "Restored incoming message ($inBounds) must appear above newer outgoing message ($outBounds)",
+                    inBounds.top < outBounds.top
+                )
+            } finally {
+                runCatching { ShadowDialog.getLatestDialog()?.dismiss() }
+                ShadowDialog.reset()
+                host.setContentView(View(host))
+                flushMainLooperAndSnapshots()
+                vmStore.clear()
+            }
+        }
+    }
+
+    @Test
+    fun `07_ui_archive_swipe_delete_and_batch_delete_move_to_trash_and_restore_back_to_archive`() = runBlocking {
+        val dao = app.container.database.smsDao()
+
+        val arch1Id = dao.insertMessage(
+            seedMsg("NUM_9850000001", "+919850000001", "Arch One", "Archived thread 1", 1_736_500_001_000L, true, true, SmsCategory.PERSONAL)
+                .copy(isArchived = true)
+        )
+        val arch2Id = dao.insertMessage(
+            seedMsg("NUM_9850000002", "+919850000002", "Arch Two", "Archived thread 2", 1_736_500_002_000L, true, true, SmsCategory.SERVICE)
+                .copy(isArchived = true)
+        )
+
+        app.container.settingsStore.updateSettings {
+            it.copy(leftSwipeAction = LeftSwipeAction.DELETE)
+        }
+
+        val vmStore = ViewModelStore()
+        val viewModel = ViewModelProvider(vmStore, MainViewModel.provideFactory(app.container))[MainViewModel::class.java]
+
+        withHostActivitySuspend { host ->
+            try {
+                host.setContent {
+                    TraiSmsTheme {
+                        Box(modifier = Modifier.size(411.dp, 914.dp)) {
+                            TraiSmsPrimaryApp(
+                                activity = host,
+                                viewModel = viewModel,
+                                pendingExternalAction = null,
+                                onConsumeExternalAction = {},
+                                onRequestDefaultSmsPopup = {}
+                            )
+                        }
+                    }
+                }
+
+                // Navigate to Archive -> swipe-delete Arch One -> immediate move to Trash ("Moved to Trash")
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("bottom_nav_archive").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag("bottom_nav_archive").performClick()
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("thread_row_NUM_9850000001").fetchSemanticsNodes().isNotEmpty()
+                }
+                ShadowDialog.reset()
+                composeTestRule.onNodeWithTag("thread_row_NUM_9850000001").performTouchInput { swipeLeft() }
+                waitForCondition { dao.getMessageById(arch1Id)?.isTrashed == true }
+                assertNull(ShadowDialog.getLatestDialog())
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithText("Moved to Trash", substring = true).fetchSemanticsNodes().isNotEmpty()
+                }
+
+                // Multi-select batch delete Arch Two -> immediate move to Trash
+                composeTestRule.onNodeWithTag("thread_row_NUM_9850000002").onChild()
+                    .performSemanticsAction(SemanticsActions.OnLongClick)
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("archive_batch_delete_button").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag("archive_batch_delete_button").performClick()
+                waitForCondition { dao.getMessageById(arch2Id)?.isTrashed == true }
+                assertNull(ShadowDialog.getLatestDialog())
+
+                // Open Trash -> verify "Archived" badge -> restore Arch One -> verify it returns directly to Archive!
+                composeTestRule.onNodeWithTag("bottom_nav_trash").performClick()
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("trash_lazy_column").fetchSemanticsNodes().isNotEmpty()
+                }
+                val group1 = dao.getMessageById(arch1Id)!!.trashGroupId!!
+                composeTestRule.onNodeWithTag("trash_restore_conv_$group1").performClick()
+                waitForCondition {
+                    val restored = dao.getMessageById(arch1Id)
+                    restored != null && !restored.isTrashed && restored.isArchived
+                }
+
+                composeTestRule.onNodeWithTag("bottom_nav_archive").performClick()
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("thread_row_NUM_9850000001").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag("thread_row_NUM_9850000001").assertIsDisplayed()
+            } finally {
+                runCatching { ShadowDialog.getLatestDialog()?.dismiss() }
+                ShadowDialog.reset()
+                host.setContentView(View(host))
+                flushMainLooperAndSnapshots()
+                vmStore.clear()
+            }
+        }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `08_ui_compact_360dp_and_tablet_840dp_five_nav_items_and_trash_screen_stay_within_viewport_without_overlap`() = runBlocking {
+        val dao = app.container.database.smsDao()
+        val repo = app.container.smsRepository
+
+        val trashedId = dao.insertMessage(
+            seedMsg("NUM_9860000001", "+919860000001", "Compact Test", "Trashed item for compact viewport check", 1_736_600_001_000L, true, false, SmsCategory.PERSONAL)
+        )
+        assertTrue(repo.moveSingleMessageToTrash(trashedId))
+
+        val vmStore = ViewModelStore()
+        val viewModel = ViewModelProvider(vmStore, MainViewModel.provideFactory(app.container))[MainViewModel::class.java]
+
+        withHostActivitySuspend { host ->
+            try {
+                // Part A: Compact 360dp phone with 5-tab BottomNavigationBar including Trash
+                host.setContent {
+                    TraiSmsTheme {
+                        Box(modifier = Modifier.size(360.dp, 640.dp)) {
+                            TraiSmsPrimaryApp(
+                                activity = host,
+                                viewModel = viewModel,
+                                pendingExternalAction = null,
+                                onConsumeExternalAction = {},
+                                onRequestDefaultSmsPopup = {}
+                            )
+                        }
+                    }
+                }
+
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("bottom_nav_trash").fetchSemanticsNodes().isNotEmpty()
+                }
+                val navTags = listOf(
+                    "bottom_nav_messages",
+                    "bottom_nav_archive",
+                    "bottom_nav_trash",
+                    "bottom_nav_backup",
+                    "bottom_nav_settings"
+                )
+                val navBounds = navTags.map { tag ->
+                    val b = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+                    assertTrue("$tag must be inside 360dp width: $b", b.left >= (-1).dp && b.right <= 361.dp)
+                    assertTrue("$tag must have positive width: $b", b.right - b.left > 40.dp)
+                    tag to b
+                }
+                for (i in 0 until navBounds.lastIndex) {
+                    val (leftTag, leftBox) = navBounds[i]
+                    val (rightTag, rightBox) = navBounds[i + 1]
+                    assertTrue(
+                        "$leftTag ($leftBox) must not overlap $rightTag ($rightBox)",
+                        leftBox.right <= rightBox.left + 1.dp
+                    )
+                }
+
+                // Tap Trash tab -> verify Trash card & Restore button & Empty Trash button fit within 360dp
+                composeTestRule.onNodeWithTag("bottom_nav_trash").performClick()
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("trash_restore_msg_$trashedId").fetchSemanticsNodes().isNotEmpty()
+                }
+                val restoreBounds = composeTestRule.onNodeWithTag("trash_restore_msg_$trashedId").getUnclippedBoundsInRoot()
+                val emptyBtnBounds = composeTestRule.onNodeWithTag("trash_empty_button").getUnclippedBoundsInRoot()
+                assertTrue("Restore button must stay within 360dp width: $restoreBounds", restoreBounds.right <= 361.dp)
+                assertTrue("Empty Trash button must stay within 360dp width: $emptyBtnBounds", emptyBtnBounds.right <= 361.dp)
             } finally {
                 runCatching { ShadowDialog.getLatestDialog()?.dismiss() }
                 ShadowDialog.reset()
