@@ -32,6 +32,7 @@ import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.AutomationRuleAction
 import com.example.data.db.AutomationRuleEntity
+import com.example.data.db.BlockedSenderEntity
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsCategory
@@ -55,6 +56,8 @@ import com.example.ui.common.SmsReminderDialog
 import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
+import com.example.ui.privacy.BlockedAndSpamScreen
+import com.example.ui.privacy.LockedVaultScreen
 import com.example.ui.reminders.RemindersScreen
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.starred.StarredVaultScreen
@@ -1784,6 +1787,123 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onNode(isDialog()).captureRoboImage(
             filePath = screenshotPath("33_reply_quote_mode_dialog_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `34 locked vault light tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                LockedVaultScreen(
+                    lockedThreads = listOf(
+                        ThreadSummary(
+                            latestMessageId = 901L,
+                            threadKey = "NUM_9892046247",
+                            rawAddress = "+919892046247",
+                            contactName = "Khushnaz",
+                            latestBody = "Flight confirmation & locker PIN inside",
+                            latestTimestampMillis = 1_740_000_000_000L,
+                            category = SmsCategory.PERSONAL,
+                            extractedOtp = null,
+                            isArchived = false,
+                            unreadCount = 2,
+                            messageCount = 12,
+                            classificationSource = "CONTACT"
+                        ),
+                        ThreadSummary(
+                            latestMessageId = 902L,
+                            threadKey = "VM_HDFCBK_T",
+                            rawAddress = "VM-HDFCBK-T",
+                            contactName = null,
+                            latestBody = "Portfolio statement password updated",
+                            latestTimestampMillis = 1_739_990_000_000L,
+                            category = SmsCategory.TRANSACTIONAL,
+                            extractedOtp = null,
+                            isArchived = false,
+                            unreadCount = 0,
+                            messageCount = 4,
+                            classificationSource = "TRAI_HEADER"
+                        )
+                    ),
+                    isUnlocked = true,
+                    isDeviceSecure = true,
+                    onRequestUnlock = {},
+                    onOpenThread = {},
+                    onUnlockThread = {},
+                    onBack = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("34_locked_vault_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `35 blocked and spam 1909 dark compact`() {
+        val now = 1_750_000_000_000L
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                BlockedAndSpamScreen(
+                    blockedSenders = listOf(
+                        BlockedSenderEntity(
+                            threadKey = "JD_LOANSPAM_P",
+                            rawAddress = "JD-LOANSPAM-P",
+                            displayName = "JD-LOANSPAM-P",
+                            blockedAtMillis = now - 3_600_000L
+                        )
+                    ),
+                    blockedMessages = emptyList(),
+                    spam1909Candidates = listOf(
+                        SmsMessageEntity(
+                            id = 910L,
+                            threadKey = "JD_LOANSPAM_P",
+                            rawAddress = "JD-LOANSPAM-P",
+                            contactName = null,
+                            body = "Pre-approved instant loan Rs. 5,00,000 today! Click now.",
+                            bodySha256 = "sha_910",
+                            timestampMillis = now - (8L * 3_600_000L),
+                            isIncoming = true,
+                            isRead = true,
+                            isArchived = false,
+                            category = SmsCategory.PROMOTIONAL,
+                            confidenceScore = 1.0f,
+                            classificationSource = "TRAI_HEADER"
+                        ),
+                        SmsMessageEntity(
+                            id = 911L,
+                            threadKey = "JD_OLDRUMMY_P",
+                            rawAddress = "JD-OLDRUMMY-P",
+                            contactName = null,
+                            body = "Win Rs 10,000 bonus cash playing rummy tonight!",
+                            bodySha256 = "sha_911",
+                            timestampMillis = now - (96L * 3_600_000L),
+                            isIncoming = true,
+                            isRead = true,
+                            isArchived = false,
+                            category = SmsCategory.PROMOTIONAL,
+                            confidenceScore = 1.0f,
+                            classificationSource = "TRAI_HEADER"
+                        )
+                    ),
+                    initialTabIndex = 1,
+                    nowMillis = now,
+                    onUnblockSender = {},
+                    onOpenThread = {},
+                    onDeleteBlockedThread = {},
+                    onReportBatchTo1909 = { _, _ -> },
+                    onBack = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("35_blocked_and_spam_1909_dark_compact.png"),
             roborazziOptions = roborazziOptions
         )
     }

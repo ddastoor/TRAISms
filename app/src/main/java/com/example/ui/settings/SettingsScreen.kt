@@ -37,9 +37,11 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Palette
@@ -97,6 +99,7 @@ import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.SmsCategory
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.onboarding.RestrictedSettingsGuidanceCard
 import com.example.ui.theme.EmeraldTertiary
@@ -151,7 +154,15 @@ fun SettingsScreen(
     onUpdateQuickReplyTemplate: (Int, String) -> Unit = { _, _ -> },
     onMoveQuickReplyTemplateUp: (Int) -> Unit = {},
     onDeleteQuickReplyTemplate: (Int) -> Unit = {},
-    onResetQuickReplyTemplates: () -> Unit = {}
+    onResetQuickReplyTemplates: () -> Unit = {},
+    lockedThreadCount: Int = 0,
+    blockedSenderCount: Int = 0,
+    vipSenderCount: Int = 0,
+    onOpenLockedVault: () -> Unit = {},
+    onOpenBlockedAndSpam: () -> Unit = {},
+    onToggleManualQuietMode: (Boolean) -> Unit = {},
+    onUpdateQuietHours: (enabled: Boolean, startHour: Int, startMinute: Int, endHour: Int, endMinute: Int) -> Unit = { _, _, _, _, _ -> },
+    onUpdateQuietHoursAllowOtp: (Boolean) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -1025,6 +1036,101 @@ fun SettingsScreen(
                         onCheckedChange = onUpdateAutoMarkMutedRead,
                         testTag = "toggle_auto_mark_muted_read"
                     )
+                }
+
+                // PRIVACY VAULT, BLOCKLIST & VIP QUIET HOURS CARD (RELEASE 1)
+                SettingsGroupCard(
+                    icon = Icons.Outlined.Security,
+                    title = "Quiet Hours, VIP & Privacy Vault",
+                    subtitle = "Silence non-VIP alerts during Focus/Sleep hours, manage Locked Vault, and quarantine blocked spam headers.",
+                    modifier = Modifier.testTag("settings_quiet_hours_card")
+                ) {
+                    SettingsToggleRow(
+                        title = "Quiet Mode Now",
+                        subtitle = "Instantly silence non-VIP notifications (VIP senders, Government alerts & OTPs still break through).",
+                        checked = settings.manualQuietModeEnabled,
+                        onCheckedChange = onToggleManualQuietMode,
+                        testTag = "settings_manual_quiet_toggle"
+                    )
+                    SettingsToggleRow(
+                        title = "Scheduled Quiet Hours",
+                        subtitle = "Active window: ${
+                            PrivacyAndFocusPolicy.formatQuietWindowLabel(
+                                settings.quietHoursStartHour,
+                                settings.quietHoursStartMinute,
+                                settings.quietHoursEndHour,
+                                settings.quietHoursEndMinute
+                            )
+                        } • $vipSenderCount VIP sender(s)",
+                        checked = settings.quietHoursEnabled,
+                        onCheckedChange = { enabled ->
+                            onUpdateQuietHours(
+                                enabled,
+                                settings.quietHoursStartHour,
+                                settings.quietHoursStartMinute,
+                                settings.quietHoursEndHour,
+                                settings.quietHoursEndMinute
+                            )
+                        },
+                        testTag = "settings_quiet_hours_toggle"
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PrivacyAndFocusPolicy.QUIET_WINDOW_PRESETS.forEach { preset ->
+                            val selected = settings.quietHoursStartHour == preset.startHour &&
+                                settings.quietHoursStartMinute == preset.startMinute &&
+                                settings.quietHoursEndHour == preset.endHour &&
+                                settings.quietHoursEndMinute == preset.endMinute
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    onUpdateQuietHours(
+                                        true,
+                                        preset.startHour,
+                                        preset.startMinute,
+                                        preset.endHour,
+                                        preset.endMinute
+                                    )
+                                },
+                                label = { Text(preset.label) },
+                                modifier = Modifier.testTag("quiet_preset_${preset.id}")
+                            )
+                        }
+                    }
+                    SettingsToggleRow(
+                        title = "Allow OTPs during Quiet Hours",
+                        subtitle = "Let time-sensitive 2FA verification codes chime even while Quiet Hours are active.",
+                        checked = settings.quietHoursAllowOtp,
+                        onCheckedChange = onUpdateQuietHoursAllowOtp,
+                        testTag = "settings_quiet_allow_otp_toggle"
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedButton(
+                            onClick = onOpenLockedVault,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_open_locked_vault_button")
+                        ) {
+                            Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Vault ($lockedThreadCount)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenBlockedAndSpam,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_open_blocked_spam_button")
+                        ) {
+                            Icon(Icons.Outlined.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Blocked ($blockedSenderCount)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
 
                 // 7. DANGER ZONE CARD

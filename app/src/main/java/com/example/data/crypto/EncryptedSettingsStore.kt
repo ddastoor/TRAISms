@@ -92,7 +92,14 @@ data class AppSettings(
     val dailyDigestEnabled: Boolean = false,
     val dailyDigestHour: Int = 20,
     val dailyDigestMinute: Int = 0,
-    val replyQuoteMode: ReplyQuoteMode = ReplyQuoteMode.PARTIAL
+    val replyQuoteMode: ReplyQuoteMode = ReplyQuoteMode.PARTIAL,
+    val quietHoursEnabled: Boolean = false,
+    val quietHoursStartHour: Int = 22,
+    val quietHoursStartMinute: Int = 0,
+    val quietHoursEndHour: Int = 7,
+    val quietHoursEndMinute: Int = 0,
+    val manualQuietModeEnabled: Boolean = false,
+    val quietHoursAllowOtp: Boolean = true
 ) {
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =
         categoryShowUnreadOnly[category.name] ?: true

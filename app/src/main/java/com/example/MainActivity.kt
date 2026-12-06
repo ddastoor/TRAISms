@@ -126,6 +126,8 @@ import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
+import com.example.ui.privacy.BlockedAndSpamScreen
+import com.example.ui.privacy.LockedVaultScreen
 import com.example.ui.reminders.RemindersScreen
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.starred.StarredVaultScreen
@@ -176,6 +178,12 @@ object TripsAndParcelsRoute
 object AutomationAndDigestRoute
 
 @Serializable
+object LockedVaultRoute
+
+@Serializable
+object BlockedAndSpamRoute
+
+@Serializable
 data class ThreadDetailRoute(val threadKey: String)
 
 @Serializable
@@ -189,6 +197,7 @@ data class ComposeSmsRoute(
 data class PendingExternalAction(
     val openThreadKey: String? = null,
     val focusMessageId: Long? = null,
+    val openLockedVault: Boolean = false,
     val composeRecipient: String? = null,
     val composeBody: String? = null,
     val isShareTarget: Boolean = false,
@@ -503,6 +512,11 @@ class MainActivity : ComponentActivity() {
             return null
         }
 
+        if (intent.getBooleanExtra(SmsNotificationHelper.EXTRA_OPEN_LOCKED_VAULT, false)) {
+            intent.removeExtra(SmsNotificationHelper.EXTRA_OPEN_LOCKED_VAULT)
+            return PendingExternalAction(openLockedVault = true)
+        }
+
         val threadKeyExtra = intent.getStringExtra(SmsNotificationHelper.EXTRA_OPEN_THREAD_KEY)?.trim()
         if (!threadKeyExtra.isNullOrEmpty()) {
             val focusMsgId = intent.getLongExtra(SmsNotificationHelper.EXTRA_FOCUS_MESSAGE_ID, -1L)
@@ -666,6 +680,14 @@ fun TraiSmsPrimaryApp(
     val pinnedThreadKeys by viewModel.pinnedThreadKeys.collectAsStateWithLifecycle()
     val senderNicknames by viewModel.senderNicknames.collectAsStateWithLifecycle()
     val mutedThreadKeys by viewModel.mutedThreadKeys.collectAsStateWithLifecycle()
+    val lockedThreadKeys by viewModel.lockedThreadKeys.collectAsStateWithLifecycle()
+    val lockedThreads by viewModel.lockedThreads.collectAsStateWithLifecycle()
+    val blockedSenders by viewModel.blockedSenders.collectAsStateWithLifecycle()
+    val blockedThreadKeys by viewModel.blockedThreadKeys.collectAsStateWithLifecycle()
+    val blockedMessages by viewModel.blockedMessages.collectAsStateWithLifecycle()
+    val spam1909Candidates by viewModel.spam1909Candidates.collectAsStateWithLifecycle()
+    val vipSenders by viewModel.vipSenders.collectAsStateWithLifecycle()
+    val vipThreadKeys by viewModel.vipThreadKeys.collectAsStateWithLifecycle()
     val starredMessageIds by viewModel.starredMessageIds.collectAsStateWithLifecycle()
     val starredMessages by viewModel.starredMessages.collectAsStateWithLifecycle()
     val activeSimSlots by viewModel.activeSimSlots.collectAsStateWithLifecycle()
@@ -677,6 +699,12 @@ fun TraiSmsPrimaryApp(
     val mmsStatusMessage by viewModel.mmsStatusMessage.collectAsStateWithLifecycle()
 
     var isSessionUnlocked by rememberSaveable { mutableStateOf(false) }
+    var isVaultUnlocked by remember { mutableStateOf(false) }
+    LaunchedEffect(foregroundEpoch) {
+        if (foregroundEpoch > 0) {
+            isVaultUnlocked = false
+        }
+    }
 
     LaunchedEffect(pendingExternalAction) {
         val assignReq = pendingExternalAction?.assignCategoryRequest ?: return@LaunchedEffect
@@ -737,7 +765,12 @@ fun TraiSmsPrimaryApp(
         val action = pendingExternalAction ?: return@LaunchedEffect
         // BoxWithConstraints composes NavHost during layout; wait until the graph is attached.
         snapshotFlow { navBackStackEntry }.first { it != null }
-        if (!action.openThreadKey.isNullOrBlank()) {
+        if (action.openLockedVault) {
+            navController.navigate(LockedVaultRoute) {
+                launchSingleTop = true
+            }
+            onConsumeExternalAction()
+        } else if (!action.openThreadKey.isNullOrBlank()) {
             pendingFocusMessage = action.focusMessageId?.let { action.openThreadKey to it }
             navController.navigate(ThreadDetailRoute(action.openThreadKey)) {
                 launchSingleTop = true
@@ -895,6 +928,14 @@ fun TraiSmsPrimaryApp(
                             }
                         },
                         onOpenTrash = { navigateTopLevel(TrashRoute) },
+                        onOpenLockedVault = {
+                            navController.navigate(LockedVaultRoute) { launchSingleTop = true }
+                        },
+                        onOpenBlockedAndSpam = {
+                            navController.navigate(BlockedAndSpamRoute) { launchSingleTop = true }
+                        },
+                        isManualQuietModeActive = settings.manualQuietModeEnabled,
+                        onDisableManualQuietMode = { viewModel.setManualQuietMode(false) },
                         onTogglePinThread = viewModel::togglePinThread,
                         onMarkThreadRead = viewModel::markThreadRead,
                         markOtpReadOnCopy = settings.markOtpReadOnCopy,
@@ -1001,7 +1042,19 @@ fun TraiSmsPrimaryApp(
                         onUpdateQuickReplyTemplate = viewModel::updateQuickReplyTemplate,
                         onMoveQuickReplyTemplateUp = viewModel::moveQuickReplyTemplateUp,
                         onDeleteQuickReplyTemplate = viewModel::deleteQuickReplyTemplate,
-                        onResetQuickReplyTemplates = viewModel::resetQuickReplyTemplates
+                        onResetQuickReplyTemplates = viewModel::resetQuickReplyTemplates,
+                        lockedThreadCount = lockedThreadKeys.size,
+                        blockedSenderCount = blockedSenders.size,
+                        vipSenderCount = vipSenders.size,
+                        onOpenLockedVault = {
+                            navController.navigate(LockedVaultRoute) { launchSingleTop = true }
+                        },
+                        onOpenBlockedAndSpam = {
+                            navController.navigate(BlockedAndSpamRoute) { launchSingleTop = true }
+                        },
+                        onToggleManualQuietMode = viewModel::setManualQuietMode,
+                        onUpdateQuietHours = viewModel::updateQuietHoursSettings,
+                        onUpdateQuietHoursAllowOtp = viewModel::setQuietHoursAllowOtp
                     )
                 }
 
@@ -1151,6 +1204,54 @@ fun TraiSmsPrimaryApp(
                     )
                 }
 
+                composable<LockedVaultRoute> {
+                    val deviceSecure = remember(foregroundEpoch) {
+                        val km = activity.getSystemService(KeyguardManager::class.java)
+                        km?.isDeviceSecure == true
+                    }
+                    LockedVaultScreen(
+                        lockedThreads = lockedThreads,
+                        isUnlocked = isVaultUnlocked,
+                        isDeviceSecure = deviceSecure,
+                        onRequestUnlock = {
+                            if (deviceSecure) {
+                                launchLockedVaultBiometricUnlock(activity) { unlocked ->
+                                    isVaultUnlocked = unlocked
+                                }
+                            }
+                        },
+                        onOpenThread = { key ->
+                            if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
+                            }
+                        },
+                        onUnlockThread = { key ->
+                            viewModel.setThreadLocked(key, false)
+                        },
+                        onBack = {
+                            isVaultUnlocked = false
+                            safePopBackStack()
+                        }
+                    )
+                }
+
+                composable<BlockedAndSpamRoute> {
+                    BlockedAndSpamScreen(
+                        blockedSenders = blockedSenders,
+                        blockedMessages = blockedMessages,
+                        spam1909Candidates = spam1909Candidates,
+                        onUnblockSender = { key -> viewModel.unblockSender(key) },
+                        onOpenThread = { key ->
+                            if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
+                            }
+                        },
+                        onDeleteBlockedThread = { key -> viewModel.deleteThread(key) },
+                        onReportBatchTo1909 = viewModel::reportBatchTo1909,
+                        onBack = safePopBackStack
+                    )
+                }
+
                 composable<ThreadDetailRoute> { entry ->
                     val route = entry.toRoute<ThreadDetailRoute>()
                     val threadMessagesWithAttachments by viewModel
@@ -1233,7 +1334,52 @@ fun TraiSmsPrimaryApp(
                         onCompleteSmsReminder = { remId -> viewModel.completeSmsReminder(remId) },
                         onDeleteSmsReminder = { remId -> viewModel.deleteSmsReminder(remId) },
                         defaultReplyQuoteMode = settings.replyQuoteMode,
-                        onUpdateReplyQuoteMode = viewModel::updateReplyQuoteMode
+                        onUpdateReplyQuoteMode = viewModel::updateReplyQuoteMode,
+                        isLockedInVault = route.threadKey in lockedThreadKeys,
+                        onToggleLockInVault = {
+                            val currentlyLocked = route.threadKey in lockedThreadKeys
+                            if (!currentlyLocked) {
+                                val km = activity.getSystemService(KeyguardManager::class.java)
+                                if (km?.isDeviceSecure != true) {
+                                    viewModel.postTransientNotice("Set a device PIN/Biometric lock first to use Locked Vault")
+                                } else {
+                                    viewModel.setThreadLocked(route.threadKey, true)
+                                    viewModel.postTransientNotice("Moved to Locked Vault")
+                                    safePopBackStack()
+                                }
+                            } else {
+                                viewModel.setThreadLocked(route.threadKey, false)
+                                viewModel.postTransientNotice("Unlocked from Vault")
+                            }
+                        },
+                        isBlockedSender = route.threadKey in blockedThreadKeys,
+                        onToggleBlockSender = {
+                            val currentlyBlocked = route.threadKey in blockedThreadKeys
+                            if (!currentlyBlocked) {
+                                val latest = threadMessages.lastOrNull()
+                                val addr = latest?.rawAddress ?: route.threadKey
+                                val display = senderNicknames[PowerSearchMatcher.canonicalKey(route.threadKey)]
+                                    ?: latest?.contactName
+                                viewModel.blockSender(route.threadKey, addr, display)
+                                viewModel.postTransientNotice("Sender blocked & quarantined")
+                                safePopBackStack()
+                            } else {
+                                viewModel.unblockSender(route.threadKey)
+                                viewModel.postTransientNotice("Sender unblocked")
+                            }
+                        },
+                        isVipSender = route.threadKey in vipThreadKeys,
+                        onToggleVipSender = {
+                            val latest = threadMessages.lastOrNull()
+                            val display = senderNicknames[PowerSearchMatcher.canonicalKey(route.threadKey)]
+                                ?: latest?.contactName
+                                ?: latest?.rawAddress
+                            viewModel.toggleVipSender(route.threadKey, display) { isNowVip ->
+                                viewModel.postTransientNotice(
+                                    if (isNowVip) "Marked as VIP (bypasses Quiet Hours)" else "Removed VIP status"
+                                )
+                            }
+                        }
                     )
                 }
 
@@ -1640,6 +1786,71 @@ private fun launchNativeBiometricUnlock(
         val prompt = BiometricPrompt.Builder(activity)
             .setTitle("Unlock TRAISms")
             .setSubtitle("Verify identity to access encrypted SMS vault")
+            .setDeviceCredentialAllowed(true)
+            .build()
+
+        prompt.authenticate(
+            CancellationSignal(),
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                    onResult(true)
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                    onResult(false)
+                }
+            }
+        )
+    } else {
+        onResult(true)
+    }
+}
+
+private fun launchLockedVaultBiometricUnlock(
+    activity: ComponentActivity,
+    onResult: (Boolean) -> Unit
+) {
+    val km = activity.getSystemService(KeyguardManager::class.java)
+    if (km?.isDeviceSecure != true) {
+        onResult(false)
+        return
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val biometricManager = activity.getSystemService(BiometricManager::class.java)
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+
+        if (biometricManager?.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            onResult(false)
+            return
+        }
+
+        val prompt = BiometricPrompt.Builder(activity)
+            .setTitle("Unlock Locked Vault")
+            .setSubtitle("Verify identity to view hidden SMS conversations")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+
+        prompt.authenticate(
+            CancellationSignal(),
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                    onResult(true)
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                    onResult(false)
+                }
+            }
+        )
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        @Suppress("DEPRECATION")
+        val prompt = BiometricPrompt.Builder(activity)
+            .setTitle("Unlock Locked Vault")
+            .setSubtitle("Verify identity to view hidden SMS conversations")
             .setDeviceCredentialAllowed(true)
             .build()
 

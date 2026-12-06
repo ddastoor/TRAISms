@@ -2,11 +2,14 @@ package com.example.ui.thread
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -58,6 +61,7 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -67,6 +71,8 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -80,6 +86,7 @@ import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Subject
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
@@ -165,6 +172,7 @@ import com.example.data.sms.RcsInteropCodec
 import com.example.data.sms.ReplyQuoteFormatter
 import com.example.data.sms.SendToDestination
 import com.example.data.sms.SimSlotInfo
+import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SmsReminderScheduler
 import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.suggestedSaveFileName
@@ -293,7 +301,13 @@ fun ThreadDetailScreen(
     onCompleteSmsReminder: (Long) -> Unit = {},
     onDeleteSmsReminder: (Long) -> Unit = {},
     defaultReplyQuoteMode: ReplyQuoteMode = ReplyQuoteMode.PARTIAL,
-    onUpdateReplyQuoteMode: (ReplyQuoteMode) -> Unit = {}
+    onUpdateReplyQuoteMode: (ReplyQuoteMode) -> Unit = {},
+    isLockedInVault: Boolean = false,
+    onToggleLockInVault: () -> Unit = {},
+    isBlockedSender: Boolean = false,
+    onToggleBlockSender: () -> Unit = {},
+    isVipSender: Boolean = false,
+    onToggleVipSender: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -732,6 +746,54 @@ fun ThreadDetailScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                if (isVipSender) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.testTag("thread_detail_vip_badge")
+                                    ) {
+                                        Text(
+                                            text = "VIP",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                if (isLockedInVault) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.testTag("thread_detail_locked_badge")
+                                    ) {
+                                        Text(
+                                            text = "Vault",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                if (isBlockedSender) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.testTag("thread_detail_blocked_badge")
+                                    ) {
+                                        Text(
+                                            text = "Blocked",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 if (isMuted) {
                                     Surface(
                                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -857,6 +919,70 @@ fun ThreadDetailScreen(
                                         onToggleMute()
                                     },
                                     modifier = Modifier.testTag("thread_mute_toggle_action")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (isVipSender) "Remove VIP status" else "Mark as VIP (bypasses Quiet Hours)") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isVipSender) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onToggleVipSender()
+                                    },
+                                    modifier = Modifier.testTag("thread_vip_toggle_action")
+                                )
+                                if (isVipSender && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    DropdownMenuItem(
+                                        text = { Text("Customize VIP tone") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.Tune, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            val channelId = SmsNotificationHelper.vipChannelIdFor(threadKey)
+                                            val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                                putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            try {
+                                                context.startActivity(intent)
+                                            } catch (_: ActivityNotFoundException) {
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar("Open Android App Notifications to customize this VIP tone.")
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("thread_vip_tone_action")
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(if (isLockedInVault) "Unlock from Vault" else "Lock in Vault") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isLockedInVault) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onToggleLockInVault()
+                                    },
+                                    modifier = Modifier.testTag("thread_lock_vault_action")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (isBlockedSender) "Unblock sender" else "Block sender") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Block, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onToggleBlockSender()
+                                    },
+                                    modifier = Modifier.testTag("thread_block_sender_action")
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Export Conversation") },

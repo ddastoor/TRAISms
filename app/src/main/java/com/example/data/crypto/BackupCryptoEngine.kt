@@ -157,7 +157,37 @@ data class BackupSettingsSnapshot(
     val trashAutoDeleteDays: Int = AppSettings.DEFAULT_TRASH_AUTO_DELETE_DAYS,
     val dailyDigestEnabled: Boolean = false,
     val dailyDigestHour: Int = 20,
-    val dailyDigestMinute: Int = 0
+    val dailyDigestMinute: Int = 0,
+    val replyQuoteMode: ReplyQuoteMode = ReplyQuoteMode.PARTIAL,
+    val quietHoursEnabled: Boolean = false,
+    val quietHoursStartHour: Int = 22,
+    val quietHoursStartMinute: Int = 0,
+    val quietHoursEndHour: Int = 7,
+    val quietHoursEndMinute: Int = 0,
+    val manualQuietModeEnabled: Boolean = false,
+    val quietHoursAllowOtp: Boolean = true
+)
+
+@Serializable
+data class LockedThreadBackupRecord(
+    val threadKey: String,
+    val lockedAtMillis: Long
+)
+
+@Serializable
+data class BlockedSenderBackupRecord(
+    val threadKey: String,
+    val rawAddress: String,
+    val displayName: String? = null,
+    val reason: String? = null,
+    val blockedAtMillis: Long
+)
+
+@Serializable
+data class VipSenderBackupRecord(
+    val threadKey: String,
+    val displayName: String? = null,
+    val addedAtMillis: Long
 )
 
 @Serializable
@@ -175,6 +205,9 @@ data class EncryptedBackupPayload(
     val billPaymentStates: List<BillPaymentBackupRecord> = emptyList(),
     val parcelDeliveryStates: List<ParcelDeliveryBackupRecord> = emptyList(),
     val automationRules: List<AutomationRuleBackupRecord> = emptyList(),
+    val lockedThreads: List<LockedThreadBackupRecord> = emptyList(),
+    val blockedSenders: List<BlockedSenderBackupRecord> = emptyList(),
+    val vipSenders: List<VipSenderBackupRecord> = emptyList(),
     val settingsSnapshot: BackupSettingsSnapshot? = null
 )
 

@@ -172,12 +172,24 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             database: TraiSmsDatabase,
             settings: AppSettings
         ): WidgetDashboardSnapshot {
+            val hiddenKeys = runCatching {
+                val locked = database.lockedThreadDao().getAllLockedThreads().map { it.threadKey }
+                val blocked = database.blockedSenderDao().getAllBlockedSenders().map { it.threadKey }
+                (locked + blocked).toHashSet()
+            }.getOrDefault(emptySet())
+
             val unreadPersonal = runCatching {
-                database.smsDao().countUnreadInCategory(SmsCategory.PERSONAL)
+                if (hiddenKeys.isEmpty()) {
+                    database.smsDao().countUnreadInCategory(SmsCategory.PERSONAL)
+                } else {
+                    database.smsDao().getActiveMessagesByCategory(SmsCategory.PERSONAL)
+                        .count { !it.isRead && !it.isHiddenReaction && it.threadKey !in hiddenKeys }
+                }
             }.getOrDefault(0)
 
             val pendingReminders = runCatching {
                 database.smsReminderDao().getActivePendingReminders()
+                    .filterNot { it.threadKey in hiddenKeys }
             }.getOrDefault(emptyList())
 
             if (settings.appLockEnabled) {
@@ -190,6 +202,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
 
             val latestOtpMsg = runCatching {
                 database.smsDao().getLatestActiveOtpMessage()
+                    ?.takeUnless { it.threadKey in hiddenKeys }
             }.getOrNull()
 
             val nextRem = pendingReminders.firstOrNull()

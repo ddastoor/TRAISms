@@ -25,9 +25,12 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         SmsReminderEntity::class,
         BillPaymentStateEntity::class,
         ParcelDeliveryStateEntity::class,
-        AutomationRuleEntity::class
+        AutomationRuleEntity::class,
+        LockedThreadEntity::class,
+        BlockedSenderEntity::class,
+        VipSenderEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 @TypeConverters(SmsTypeConverters::class)
@@ -44,6 +47,9 @@ abstract class TraiSmsDatabase : RoomDatabase() {
     abstract fun billPaymentStateDao(): BillPaymentStateDao
     abstract fun parcelDeliveryStateDao(): ParcelDeliveryStateDao
     abstract fun automationRuleDao(): AutomationRuleDao
+    abstract fun lockedThreadDao(): LockedThreadDao
+    abstract fun blockedSenderDao(): BlockedSenderDao
+    abstract fun vipSenderDao(): VipSenderDao
 
     /**
      * Defers Keystore passphrase derivation and native `libsqlcipher.so` loading until Room
@@ -309,6 +315,51 @@ abstract class TraiSmsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `locked_threads` (
+                        `threadKey` TEXT NOT NULL,
+                        `lockedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`threadKey`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_locked_threads_lockedAtMillis` ON `locked_threads` (`lockedAtMillis`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `blocked_senders` (
+                        `threadKey` TEXT NOT NULL,
+                        `rawAddress` TEXT NOT NULL,
+                        `displayName` TEXT,
+                        `reason` TEXT,
+                        `blockedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`threadKey`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_blocked_senders_blockedAtMillis` ON `blocked_senders` (`blockedAtMillis`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `vip_senders` (
+                        `threadKey` TEXT NOT NULL,
+                        `displayName` TEXT,
+                        `addedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`threadKey`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_vip_senders_addedAtMillis` ON `vip_senders` (`addedAtMillis`)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: TraiSmsDatabase? = null
 
@@ -323,7 +374,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
                     DB_NAME
                 )
                     .openHelperFactory(LazySqlCipherOpenHelperFactory(tinkKeyManager))
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     .build()
                     .also { instance = it }
             }

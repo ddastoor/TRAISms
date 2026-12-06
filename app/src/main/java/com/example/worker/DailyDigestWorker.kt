@@ -23,10 +23,16 @@ class DailyDigestWorker(
                 return Result.success()
             }
             val db = app.container.database
+            val hiddenKeys = (
+                db.lockedThreadDao().getAllLockedThreads().map { it.threadKey } +
+                    db.blockedSenderDao().getAllBlockedSenders().map { it.threadKey }
+                ).toHashSet()
             val messages = db.smsDao().getAllMessagesSnapshot()
+                .filterNot { it.threadKey in hiddenKeys }
             val billStates = db.billPaymentStateDao().getAllStates().associateBy { it.messageId }
             val parcelStates = db.parcelDeliveryStateDao().getAllStates().associateBy { it.messageId }
             val pendingReminders = db.smsReminderDao().getActivePendingReminders()
+                .filterNot { it.threadKey in hiddenKeys }
 
             val digest = DailyDigestEngine.buildDigest(
                 messages = messages,

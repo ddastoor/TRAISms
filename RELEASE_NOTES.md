@@ -1,4 +1,4 @@
-# TRAISms v1.0.45 — Quoted SMS Reply Options Modal (Don't Quote / Quote Full / Quote Partial Over Standard SMS)
+# TRAISms v1.0.46 — Release 1: Locked Vault, Sender Blocklist & Batch 1909 Queue, VIP Bypass & Quiet Hours (Room v10)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.45-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.46-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.45-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.46-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,20 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.46 (versionCode 47)
+
+- **#1 Locked "Ghost Vault" Folder (`LockedVaultScreen`, `locked_threads`, `MIGRATION_9_10`):**
+  - Lock any conversation behind Android `BiometricPrompt` + Device PIN/Pattern fallback (independent of global App Lock; prompts to enable a device screen lock if none is set) via **Thread ⋮ → Lock in Vault**, and access hidden conversations from **Messages ⋮ → Locked Vault** or **Settings**.
+  - Locked threads are completely hidden from Inbox, Unread badges, Power Search, Home Widget, and Daily Digest; incoming alerts redact sender and preview to a neutral *"New message"* notification with zero quick-action leaks.
+- **#2 Dedicated Sender Blocklist & Batch TRAI `1909` Queue (`BlockedAndSpamScreen`, `blocked_senders`):**
+  - Block numbers or alphanumeric spam headers from **Thread ⋮ → Block sender** to silently quarantine all future SMS with zero sound, zero notification, and zero Inbox clutter, with 1-tap Unblock, View, or Delete in **Blocked & Spam (1909)**.
+  - Added a **Batch `1909`** tab showing automatic **TRAI 72-hour eligibility badges** (*"Eligible • Nh left"* vs *"Expired (>72h)"*) with multi-select checkboxes and 1-tap compliant TRAI `1909` complaint sending.
+- **#3 VIP Bypass, Per-VIP Custom Tones & Scheduled Quiet Hours (`PrivacyAndFocusPolicy`, `vip_senders`):**
+  - Configure **Quiet Mode Now** (with an Inbox resume banner) or **Scheduled Quiet Hours** (`10 PM – 7 AM`, `11 PM – 7 AM`, `9 PM – 8 AM`, `Work 9 AM – 6 PM`) in **Settings → Quiet Hours, VIP & Privacy Vault** to silence non-VIP alerts while letting VIP senders, Government alerts, and optional OTPs break through.
+  - Mark any thread as **VIP** (`Thread ⋮ → Mark as VIP`) to create a dedicated Android `NotificationChannel` (*"VIP • Sender"*) with 1-tap **Customize VIP tone** in Android Notification Settings, plus full encrypted `.trai` backup/restore of locked threads, blocked senders, VIPs, and Quiet Hours settings.
 
 ---
 

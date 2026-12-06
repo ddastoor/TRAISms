@@ -177,7 +177,8 @@ class RoomDatabaseInstrumentedTest {
                     TraiSmsDatabase.MIGRATION_5_6,
                     TraiSmsDatabase.MIGRATION_6_7,
                     TraiSmsDatabase.MIGRATION_7_8,
-                    TraiSmsDatabase.MIGRATION_8_9
+                    TraiSmsDatabase.MIGRATION_8_9,
+                    TraiSmsDatabase.MIGRATION_9_10
                 )
                 .allowMainThreadQueries()
                 .build()
@@ -198,6 +199,13 @@ class RoomDatabaseInstrumentedTest {
                     )
                 )
                 assertTrue(remId > 0L)
+
+                migrated.lockedThreadDao().lockThread(com.example.data.db.LockedThreadEntity("NUM_9811112222", 1_900_000_000_000L))
+                assertTrue(migrated.lockedThreadDao().isThreadLocked("NUM_9811112222"))
+                migrated.blockedSenderDao().blockSender(com.example.data.db.BlockedSenderEntity("JD_SPAM_P", "JD-SPAM-P", "Spam", null, 1_900_000_000_000L))
+                assertTrue(migrated.blockedSenderDao().isSenderBlocked("JD_SPAM_P"))
+                migrated.vipSenderDao().upsertVip(com.example.data.db.VipSenderEntity("NUM_9811112222", "Asha", 1_900_000_000_000L))
+                assertTrue(migrated.vipSenderDao().isVipSender("NUM_9811112222"))
             } finally {
                 migrated.close()
             }

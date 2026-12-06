@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalShipping
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -212,6 +214,10 @@ fun MessagesScreen(
     onOpenTripsAndParcels: () -> Unit = {},
     svcHubStrip: TripsParcelsStripSummary? = null,
     onOpenAutomationAndDigest: () -> Unit = {},
+    onOpenLockedVault: () -> Unit = {},
+    onOpenBlockedAndSpam: () -> Unit = {},
+    isManualQuietModeActive: Boolean = false,
+    onDisableManualQuietMode: () -> Unit = {},
     onOpenTrash: () -> Unit = {},
     onTogglePinThread: (String) -> Unit = {},
     onMarkThreadRead: (String) -> Unit = {},
@@ -536,6 +542,28 @@ fun MessagesScreen(
                                         onOpenAutomationAndDigest()
                                     },
                                     modifier = Modifier.testTag("menu_automation_rules")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Locked Vault") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Lock, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        onOpenLockedVault()
+                                    },
+                                    modifier = Modifier.testTag("menu_locked_vault")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Blocked & Spam (1909)") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Block, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        onOpenBlockedAndSpam()
+                                    },
+                                    modifier = Modifier.testTag("menu_blocked_spam")
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.nav_trash)) },
@@ -899,6 +927,51 @@ fun MessagesScreen(
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
+            if (isManualQuietModeActive) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .testTag("inbox_quiet_mode_banner")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.NotificationsOff,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Quiet Mode ON • Non-VIP alerts paused",
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(
+                            onClick = onDisableManualQuietMode,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.testTag("inbox_quiet_mode_turn_off_button")
+                        ) {
+                            Text("Resume", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+
             if (!isDefaultSmsApp && showSetupBanner && searchQuery.isBlank() && !isPowerFilterActive) {
                 Card(
                     colors = CardDefaults.cardColors(

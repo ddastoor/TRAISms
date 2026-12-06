@@ -84,6 +84,33 @@ class SmsNotificationHelper(private val context: Context) {
         manager.createNotificationChannels(channels)
     }
 
+    fun ensureVipNotificationChannel(threadKey: String, senderLabel: String): String {
+        val channelId = vipChannelIdFor(threadKey)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return channelId
+        runCatching {
+            val manager = appContext.getSystemService(NotificationManager::class.java) ?: return channelId
+            val cleanName = senderLabel.trim().ifBlank { threadKey }.take(40)
+            val channel = NotificationChannel(
+                channelId,
+                "VIP • $cleanName",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Custom high-priority VIP alert channel for $cleanName (bypasses Quiet Hours)"
+                enableVibration(true)
+            }
+            manager.createNotificationChannel(channel)
+        }
+        return channelId
+    }
+
+    fun deleteVipNotificationChannel(threadKey: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching {
+            val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
+            manager.deleteNotificationChannel(vipChannelIdFor(threadKey))
+        }
+    }
+
     fun postIncomingSmsNotification(
         messageId: Long = -1L,
         threadKey: String,
@@ -94,7 +121,9 @@ class SmsNotificationHelper(private val context: Context) {
         extractedOtp: String?,
         redactPreviewForAppLock: Boolean,
         timestampMillis: Long = System.currentTimeMillis(),
-        subscriptionId: Int = -1
+        subscriptionId: Int = -1,
+        isVip: Boolean = false,
+        redactForLockedVault: Boolean = false
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -105,15 +134,15 @@ class SmsNotificationHelper(private val context: Context) {
         }
 
         runCatching {
-            val channelId = when (category) {
-                SmsCategory.PERSONAL,
-                SmsCategory.OTP,
-                SmsCategory.TRANSACTIONAL,
-                SmsCategory.GOVERNMENT -> CHANNEL_PRIORITY
-                SmsCategory.PROMOTIONAL -> CHANNEL_PROMO
-                SmsCategory.SERVICE,
-                SmsCategory.UNKNOWN,
-                SmsCategory.OTHER -> CHANNEL_STANDARD
+            val channelId = when {
+                isVip && !redactForLockedVault -> ensureVipNotificationChannel(threadKey, senderTitle)
+                redactForLockedVault -> CHANNEL_STANDARD
+                category == SmsCategory.PERSONAL ||
+                    category == SmsCategory.OTP ||
+                    category == SmsCategory.TRANSACTIONAL ||
+                    category == SmsCategory.GOVERNMENT -> CHANNEL_PRIORITY
+                category == SmsCategory.PROMOTIONAL -> CHANNEL_PROMO
+                else -> CHANNEL_STANDARD
             }
 
             val notificationId = if (messageId > 0L) {
@@ -123,16 +152,21 @@ class SmsNotificationHelper(private val context: Context) {
             }
             val groupKey = groupKeyForNotification(notificationId)
             val pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            val actionableOtp = extractedOtp?.trim()?.takeIf { it.isNotEmpty() && !redactPreviewForAppLock }
+            val effectiveRedacted = redactPreviewForAppLock || redactForLockedVault
+            val actionableOtp = extractedOtp?.trim()?.takeIf { it.isNotEmpty() && !redactPreviewForAppLock && !redactForLockedVault }
 
-            // Slot 0: Content tap -> Open conversation thread in MainActivity
+            // Slot 0: Content tap -> Open Locked Vault (if locked) or conversation thread in MainActivity
             val openIntent = Intent(appContext, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(EXTRA_OPEN_THREAD_KEY, threadKey)
+                if (redactForLockedVault) {
+                    putExtra(EXTRA_OPEN_LOCKED_VAULT, true)
+                } else {
+                    putExtra(EXTRA_OPEN_THREAD_KEY, threadKey)
+                    putExtra(EXTRA_MESSAGE_ID, messageId)
+                }
                 putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-                putExtra(EXTRA_MESSAGE_ID, messageId)
             }
             val openPendingIntent = PendingIntent.getActivity(
                 appContext,
@@ -211,7 +245,7 @@ class SmsNotificationHelper(private val context: Context) {
                 rawAddress = rawAddress,
                 category = category,
                 actionableOtp = actionableOtp,
-                redactPreviewForAppLock = redactPreviewForAppLock,
+                redactPreviewForAppLock = effectiveRedacted,
                 threadKey = threadKey
             )
             val replyAction = if (canInlineReply) {
@@ -250,18 +284,18 @@ class SmsNotificationHelper(private val context: Context) {
                 null
             }
 
-            val displayTitle = if (redactPreviewForAppLock) {
-                "New ${category.title} SMS"
-            } else if (actionableOtp != null) {
-                "$senderTitle • OTP: $actionableOtp"
-            } else {
-                "$senderTitle (${category.title})"
+            val displayTitle = when {
+                redactForLockedVault -> "New message"
+                redactPreviewForAppLock -> "New ${category.title} SMS"
+                actionableOtp != null -> "$senderTitle • OTP: $actionableOtp"
+                isVip -> "VIP • $senderTitle"
+                else -> "$senderTitle (${category.title})"
             }
 
-            val displayBody = if (redactPreviewForAppLock) {
-                "Unlock TRAISms to view encrypted message"
-            } else {
-                body
+            val displayBody = when {
+                redactForLockedVault -> "Locked Vault message — unlock to view"
+                redactPreviewForAppLock -> "Unlock TRAISms to view encrypted message"
+                else -> body
             }
 
             val publicNotification = NotificationCompat.Builder(appContext, channelId)
@@ -282,7 +316,7 @@ class SmsNotificationHelper(private val context: Context) {
                     .setContentTitle(displayTitle)
                     .setContentText(displayBody)
                     .setPriority(
-                        if (channelId == CHANNEL_PRIORITY) NotificationCompat.PRIORITY_HIGH
+                        if (channelId == CHANNEL_PRIORITY || isVip) NotificationCompat.PRIORITY_HIGH
                         else if (channelId == CHANNEL_PROMO) NotificationCompat.PRIORITY_LOW
                         else NotificationCompat.PRIORITY_DEFAULT
                     )
@@ -327,7 +361,9 @@ class SmsNotificationHelper(private val context: Context) {
                         deletePendingIntent
                     )
 
-            val builder = if (actionableOtp != null && copyOtpPendingIntent != null) {
+            val builder = if (redactForLockedVault) {
+                newBaseBuilder()
+            } else if (actionableOtp != null && copyOtpPendingIntent != null) {
                 runCatching {
                     val collapsedViews = RemoteViews(
                         appContext.packageName,
@@ -571,8 +607,15 @@ class SmsNotificationHelper(private val context: Context) {
         const val CHANNEL_DIGEST = "traisms_daily_digest_v1"
         const val NOTIFICATION_ID_DAILY_DIGEST = 780_001
         const val EXTRA_OPEN_THREAD_KEY = "extra_open_thread_key"
+        const val EXTRA_OPEN_LOCKED_VAULT = "extra_open_locked_vault"
         const val EXTRA_FOCUS_MESSAGE_ID = "extra_focus_message_id"
         const val EXTRA_COMPLETE_REMINDER_ID = "extra_complete_reminder_id"
+
+        fun vipChannelIdFor(threadKey: String): String {
+            val sanitized = threadKey.replace(Regex("[^A-Za-z0-9_]"), "_").take(32).ifEmpty { "default" }
+            val hash = (threadKey.hashCode().toLong() and 0x7FFF_FFFFL).toString(16)
+            return "traisms_vip_${sanitized}_$hash"
+        }
 
         const val ACTION_COPY_OTP = "com.traisms.app.action.NOTIF_COPY_OTP"
         const val ACTION_ARCHIVE = "com.traisms.app.action.NOTIF_ARCHIVE"

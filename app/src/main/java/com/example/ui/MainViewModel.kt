@@ -13,6 +13,7 @@ import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.AutomationRuleEntity
 import com.example.data.db.BillPaymentStatus
+import com.example.data.db.BlockedSenderEntity
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.ParcelDeliveryStatus
@@ -23,6 +24,7 @@ import com.example.data.db.SmsMessageWithAttachments
 import com.example.data.db.SmsReminderEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.db.TrashItem
+import com.example.data.db.VipSenderEntity
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.MessageExportEngine
@@ -110,6 +112,62 @@ class MainViewModel(
         )
 
     val mutedThreadKeys: StateFlow<Set<String>> = repository.observeMutedThreadKeys()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet()
+        )
+
+    val lockedThreadKeys: StateFlow<Set<String>> = repository.observeLockedThreadKeys()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet()
+        )
+
+    val lockedThreads: StateFlow<List<ThreadSummary>> = repository.observeLockedThreads()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val blockedSenders: StateFlow<List<BlockedSenderEntity>> = repository.observeBlockedSenders()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val blockedThreadKeys: StateFlow<Set<String>> = repository.observeBlockedThreadKeys()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet()
+        )
+
+    val blockedMessages: StateFlow<List<SmsMessageEntity>> = repository.observeBlockedMessages()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val spam1909Candidates: StateFlow<List<SmsMessageEntity>> = repository.observeSpam1909Candidates()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val vipSenders: StateFlow<List<VipSenderEntity>> = repository.observeVipSenders()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val vipThreadKeys: StateFlow<Set<String>> = repository.observeVipThreadKeys()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -1298,6 +1356,97 @@ class MainViewModel(
     fun clearParcelDeliveryOverride(messageId: Long) {
         viewModelScope.launch {
             runCatching { repository.clearParcelDeliveryState(messageId) }
+        }
+    }
+
+    // --- Release 1: Locked Vault (#1), Blocked Senders & Batch 1909 (#2), VIP & Quiet Hours (#3) ---
+
+    fun setThreadLocked(threadKey: String, locked: Boolean, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { repository.setThreadLocked(threadKey, locked) }
+            onDone(locked)
+        }
+    }
+
+    fun blockSender(
+        threadKey: String,
+        rawAddress: String,
+        displayName: String? = null,
+        reason: String? = null,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            runCatching { repository.blockSender(threadKey, rawAddress, displayName, reason) }
+            onDone()
+        }
+    }
+
+    fun unblockSender(threadKey: String, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { repository.unblockSender(threadKey) }
+            onDone()
+        }
+    }
+
+    fun toggleVipSender(threadKey: String, displayName: String? = null, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val isNowVip = runCatching { repository.toggleVipSender(threadKey, displayName) }.getOrDefault(false)
+            onResult(isNowVip)
+        }
+    }
+
+    fun updateQuietHoursSettings(
+        enabled: Boolean,
+        startHour: Int,
+        startMinute: Int,
+        endHour: Int,
+        endMinute: Int
+    ) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { current ->
+                current.copy(
+                    quietHoursEnabled = enabled,
+                    quietHoursStartHour = startHour.coerceIn(0, 23),
+                    quietHoursStartMinute = startMinute.coerceIn(0, 59),
+                    quietHoursEndHour = endHour.coerceIn(0, 23),
+                    quietHoursEndMinute = endMinute.coerceIn(0, 59)
+                )
+            }
+        }
+    }
+
+    fun setManualQuietMode(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { current ->
+                current.copy(manualQuietModeEnabled = enabled)
+            }
+        }
+    }
+
+    fun setQuietHoursAllowOtp(allowOtp: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { current ->
+                current.copy(quietHoursAllowOtp = allowOtp)
+            }
+        }
+    }
+
+    fun reportBatchTo1909(
+        formattedComplaints: List<String>,
+        onComplete: (sentCount: Int, failedCount: Int) -> Unit
+    ) {
+        viewModelScope.launch {
+            var sent = 0
+            var failed = 0
+            for (complaint in formattedComplaints) {
+                val res = repository.sendOutgoingSms(
+                    destinationAddress = com.example.domain.classifier.TraiDndReporter.TRAI_DND_SHORTCODE,
+                    body = complaint,
+                    subscriptionId = _selectedSubscriptionId.value
+                )
+                if (res.isSuccess) sent++ else failed++
+            }
+            onComplete(sent, failed)
         }
     }
 

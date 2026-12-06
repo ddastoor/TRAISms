@@ -473,3 +473,115 @@ interface AutomationRuleDao {
     @Query("DELETE FROM automation_rules")
     suspend fun deleteAllRules()
 }
+
+@Entity(
+    tableName = "locked_threads",
+    indices = [Index(value = ["lockedAtMillis"])]
+)
+data class LockedThreadEntity(
+    @PrimaryKey val threadKey: String,
+    val lockedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface LockedThreadDao {
+    @Query("SELECT * FROM locked_threads ORDER BY lockedAtMillis DESC")
+    fun observeAllLockedThreads(): Flow<List<LockedThreadEntity>>
+
+    @Query("SELECT threadKey FROM locked_threads")
+    fun observeLockedThreadKeys(): Flow<List<String>>
+
+    @Query("SELECT * FROM locked_threads ORDER BY lockedAtMillis DESC")
+    suspend fun getAllLockedThreads(): List<LockedThreadEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM locked_threads WHERE threadKey = :threadKey)")
+    suspend fun isThreadLocked(threadKey: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun lockThread(entity: LockedThreadEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun lockThreads(entities: List<LockedThreadEntity>)
+
+    @Query("DELETE FROM locked_threads WHERE threadKey = :threadKey")
+    suspend fun unlockThread(threadKey: String)
+
+    @Query("DELETE FROM locked_threads")
+    suspend fun deleteAllLockedThreads()
+}
+
+@Entity(
+    tableName = "blocked_senders",
+    indices = [Index(value = ["blockedAtMillis"])]
+)
+data class BlockedSenderEntity(
+    @PrimaryKey val threadKey: String,
+    val rawAddress: String,
+    val displayName: String? = null,
+    val reason: String? = null,
+    val blockedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface BlockedSenderDao {
+    @Query("SELECT * FROM blocked_senders ORDER BY blockedAtMillis DESC")
+    fun observeAllBlockedSenders(): Flow<List<BlockedSenderEntity>>
+
+    @Query("SELECT threadKey FROM blocked_senders")
+    fun observeBlockedThreadKeys(): Flow<List<String>>
+
+    @Query("SELECT * FROM blocked_senders ORDER BY blockedAtMillis DESC")
+    suspend fun getAllBlockedSenders(): List<BlockedSenderEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM blocked_senders WHERE threadKey = :threadKey)")
+    suspend fun isSenderBlocked(threadKey: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun blockSender(entity: BlockedSenderEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun blockSenders(entities: List<BlockedSenderEntity>)
+
+    @Query("DELETE FROM blocked_senders WHERE threadKey = :threadKey")
+    suspend fun unblockSender(threadKey: String)
+
+    @Query("DELETE FROM blocked_senders")
+    suspend fun deleteAllBlockedSenders()
+}
+
+@Entity(
+    tableName = "vip_senders",
+    indices = [Index(value = ["addedAtMillis"])]
+)
+data class VipSenderEntity(
+    @PrimaryKey val threadKey: String,
+    val displayName: String? = null,
+    val addedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface VipSenderDao {
+    @Query("SELECT * FROM vip_senders ORDER BY addedAtMillis DESC")
+    fun observeAllVipSenders(): Flow<List<VipSenderEntity>>
+
+    @Query("SELECT threadKey FROM vip_senders")
+    fun observeVipThreadKeys(): Flow<List<String>>
+
+    @Query("SELECT * FROM vip_senders ORDER BY addedAtMillis DESC")
+    suspend fun getAllVipSenders(): List<VipSenderEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM vip_senders WHERE threadKey = :threadKey)")
+    suspend fun isVipSender(threadKey: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertVip(entity: VipSenderEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAllVips(entities: List<VipSenderEntity>)
+
+    @Query("DELETE FROM vip_senders WHERE threadKey = :threadKey")
+    suspend fun removeVip(threadKey: String)
+
+    @Query("DELETE FROM vip_senders")
+    suspend fun deleteAllVipSenders()
+}
