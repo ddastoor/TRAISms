@@ -1,0 +1,147 @@
+appId: com.traisms.app
+---
+- launchApp
+- assertVisible:
+    id: "inbox_app_title"
+
+# 1. Release 1: Money & Bills Hub + Export Dialog (Sheets, Gmail, Calendar, CSV, PDF)
+- tapOn:
+    id: "inbox_overflow_menu_button"
+- tapOn:
+    id: "menu_money_and_bills"
+- assertVisible:
+    id: "money_and_bills_screen"
+- assertVisible:
+    id: "money_summary_card"
+- tapOn:
+    id: "money_tab_bills"
+- tapOn:
+    id: "money_export_action"
+- assertVisible:
+    id: "money_export_dialog"
+- assertVisible:
+    id: "money_open_sheets_button"
+- assertVisible:
+    id: "money_email_gmail_button"
+- assertVisible:
+    id: "money_export_bills_calendar_button"
+- tapOn:
+    id: "money_export_close_button"
+- assertNotVisible:
+    id: "money_export_dialog"
+- tapOn:
+    id: "money_bills_back_button"
+- assertVisible:
+    id: "inbox_app_title"
+
+# 2. Release 2: Trips & Parcels Hub + Export Dialog (Calendar, Docs, Gmail)
+- tapOn:
+    id: "inbox_overflow_menu_button"
+- tapOn:
+    id: "menu_trips_and_parcels"
+- assertVisible:
+    id: "trips_and_parcels_screen"
+- tapOn:
+    id: "trips_tab_trips"
+- tapOn:
+    id: "trips_export_action"
+- assertVisible:
+    id: "trips_export_dialog"
+- assertVisible:
+    id: "trips_export_calendar_button"
+- assertVisible:
+    id: "trips_export_docs_button"
+- assertVisible:
+    id: "trips_export_gmail_button"
+- tapOn: "Close"
+- assertNotVisible:
+    id: "trips_export_dialog"
+- tapOn:
+    id: "trips_parcels_back_button"
+- assertVisible:
+    id: "inbox_app_title"
+
+# 3. Release 4: Inbox Automation Rules (Starter Template) & Daily Evening Digest
+- tapOn:
+    id: "inbox_overflow_menu_button"
+- tapOn:
+    id: "menu_automation_rules"
+- assertVisible:
+    id: "automation_and_digest_screen"
+- scrollUntilVisible:
+    element:
+      id: "automation_add_template_remind_cc_bills"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "automation_add_template_remind_cc_bills"
+- scrollUntilVisible:
+    element:
+      id: "automation_rule_card_.*"
+    direction: UP
+    timeout: 10000
+- assertVisible:
+    id: "automation_rule_card_.*"
+- tapOn:
+    id: "automation_tab_digest"
+- assertVisible:
+    id: "digest_preview_card"
+- tapOn:
+    id: "digest_enable_toggle"
+- tapOn:
+    id: "digest_enable_toggle"
+- tapOn:
+    id: "automation_tab_rules"
+- tapOn:
+    id: "automation_rule_delete_.*"
+    index: 0
+- tapOn:
+    id: "automation_back_button"
+- assertVisible:
+    id: "inbox_app_title"
+
+# 4. Release 3: Send To Gmail, Google Translate & Offline Read Aloud in Thread Detail
+- tapOn:
+    id: "tab_transactional"
+- runFlow:
+    when:
+      visible:
+        id: "empty_unread_show_all_button"
+    commands:
+      - tapOn:
+          id: "empty_unread_show_all_button"
+- runFlow:
+    when:
+      visible:
+        id: "show_read_threads_footer_button"
+    commands:
+      - tapOn:
+          id: "show_read_threads_footer_button"
+- tapOn:
+    id: "thread_row_VM_HDFCBK_T"
+- assertVisible:
+    id: "thread_messages_list"
+- scrollUntilVisible:
+    element:
+      id: "send_to_action_.*"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "send_to_action_.*"
+    index: 0
+- assertVisible:
+    id: "send_to_dialog"
+- assertVisible:
+    id: "send_to_option_gmail"
+- assertVisible:
+    id: "send_to_option_translate"
+- assertVisible:
+    id: "send_to_read_aloud_button"
+- tapOn:
+    id: "send_to_cancel_button"
+- assertNotVisible:
+    id: "send_to_dialog"
+- tapOn:
+    id: "thread_back_button"
+- assertVisible:
+    id: "inbox_app_title"

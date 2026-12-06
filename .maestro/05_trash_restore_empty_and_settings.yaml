@@ -45,9 +45,19 @@ appId: com.traisms.app
 - assertVisible:
     id: "trash_empty_state"
 
-# Re-open Messages -> Unknown tab -> open +919877776655 -> verify both messages restored -> delete conversation again
+# Re-open Messages -> scroll top tabs to Unknown -> open +919877776655 -> verify both messages restored -> delete conversation again
 - tapOn:
     id: "bottom_nav_messages"
+- tapOn:
+    id: "tab_transactional"
+- tapOn:
+    id: "tab_service"
+- tapOn:
+    id: "tab_otp"
+- tapOn:
+    id: "tab_promotional"
+- tapOn:
+    id: "tab_government"
 - tapOn:
     id: "tab_unknown"
 - runFlow:

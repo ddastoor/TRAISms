@@ -49,6 +49,10 @@ mkdir -p "$REPORT_DIR"
 
 echo "==> Preparing clean app state & installing APK ($APK_PATH) onto $ANDROID_SERIAL..."
 adb -s "$ANDROID_SERIAL" shell pm clear com.traisms.app >/dev/null 2>&1 || true
+adb -s "$ANDROID_SERIAL" shell "su 0 content delete --uri content://sms" >/dev/null 2>&1 || true
+adb -s "$ANDROID_SERIAL" shell "su 1001 content delete --uri content://sms" >/dev/null 2>&1 || true
+adb -s "$ANDROID_SERIAL" shell "su 0 content delete --uri content://mms" >/dev/null 2>&1 || true
+adb -s "$ANDROID_SERIAL" shell "su 1001 content delete --uri content://mms" >/dev/null 2>&1 || true
 adb -s "$ANDROID_SERIAL" install -r -g "$APK_PATH"
 
 echo "==> Granting SMS Role & Restricted Settings AppOps on $ANDROID_SERIAL..."
@@ -183,6 +187,16 @@ check_intent_resolves_to_pkg "Google Maps VIEW geo:" "com.google.android.apps.ma
   -a android.intent.action.VIEW -d "geo:0,0?q=Bengaluru" -p "com.google.android.apps.maps"
 check_intent_resolves_to_pkg "Phone Dialer ACTION_DIAL tel:" "com.google.android.dialer" \
   -a android.intent.action.DIAL -d "tel:+919811122233" -p "com.google.android.dialer"
+check_intent_resolves_to_pkg "Gmail SEND text/plain" "com.google.android.gm" \
+  -a android.intent.action.SEND -t "text/plain" -p "com.google.android.gm"
+check_intent_resolves_to_pkg "Google Calendar INSERT event" "com.google.android.calendar" \
+  -a android.intent.action.INSERT -t "vnd.android.cursor.item/event" -p "com.google.android.calendar"
+check_intent_resolves_to_pkg "Google Photos SEND image/jpeg" "com.google.android.apps.photos" \
+  -a android.intent.action.SEND -t "image/jpeg" -p "com.google.android.apps.photos"
+check_intent_resolves_to_pkg "Google Drive SEND application/pdf" "com.google.android.apps.docs" \
+  -a android.intent.action.SEND -t "application/pdf" -p "com.google.android.apps.docs"
+check_intent_resolves_to_pkg "Google Translate SEND text/plain" "com.google.android.apps.translate" \
+  -a android.intent.action.SEND -t "text/plain" -p "com.google.android.apps.translate"
 
 echo "==> Checking adb logcat crash buffer (zero-crash gate)..."
 CRASH_LOG="$(adb -s "$ANDROID_SERIAL" logcat -d -b crash | grep -vE '^-+ beginning of crash' | sed '/^[[:space:]]*$/d' || true)"
