@@ -23,9 +23,10 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         SenderNicknameEntity::class,
         MutedThreadEntity::class,
         SmsReminderEntity::class,
-        BillPaymentStateEntity::class
+        BillPaymentStateEntity::class,
+        ParcelDeliveryStateEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(SmsTypeConverters::class)
@@ -40,6 +41,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
     abstract fun mutedThreadDao(): MutedThreadDao
     abstract fun smsReminderDao(): SmsReminderDao
     abstract fun billPaymentStateDao(): BillPaymentStateDao
+    abstract fun parcelDeliveryStateDao(): ParcelDeliveryStateDao
 
     /**
      * Defers Keystore passphrase derivation and native `libsqlcipher.so` loading until Room
@@ -252,6 +254,29 @@ abstract class TraiSmsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `parcel_delivery_states` (
+                        `messageId` INTEGER NOT NULL,
+                        `threadKey` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `deliveredAtMillis` INTEGER,
+                        `updatedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`messageId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_parcel_delivery_states_threadKey` ON `parcel_delivery_states` (`threadKey`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_parcel_delivery_states_updatedAtMillis` ON `parcel_delivery_states` (`updatedAtMillis`)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: TraiSmsDatabase? = null
 
@@ -266,7 +291,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
                     DB_NAME
                 )
                     .openHelperFactory(LazySqlCipherOpenHelperFactory(tinkKeyManager))
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .build()
                     .also { instance = it }
             }

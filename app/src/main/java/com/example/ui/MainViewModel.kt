@@ -13,6 +13,7 @@ import com.example.data.crypto.SmsFontSize
 import com.example.data.db.BillPaymentStatus
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
+import com.example.data.db.ParcelDeliveryStatus
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
@@ -33,6 +34,9 @@ import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyPeriod
 import com.example.domain.finance.MoneyRadarSnapshot
 import com.example.domain.finance.MoneyStripSummary
+import com.example.domain.travel.TripsAndParcelsEngine
+import com.example.domain.travel.TripsAndParcelsSnapshot
+import com.example.domain.travel.TripsParcelsStripSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -309,6 +313,38 @@ class MainViewModel(
             } else {
                 null
             }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
+
+    val tripsAndParcelsSnapshot: StateFlow<TripsAndParcelsSnapshot> = combine(
+        repository.observeNonTrashedMessagesForMoneyRadar(),
+        repository.observeParcelDeliveryStates(),
+        senderNicknames
+    ) { messages, deliveryStates, nicknames ->
+        withContext(Dispatchers.Default) {
+            TripsAndParcelsEngine.analyze(
+                messages = messages,
+                deliveryStates = deliveryStates,
+                nicknamesBySender = nicknames
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = TripsAndParcelsEngine.analyze(
+            messages = emptyList(),
+            deliveryStates = emptyMap()
+        )
+    )
+
+    val svcHubStrip: StateFlow<TripsParcelsStripSummary?> = tripsAndParcelsSnapshot
+        .map { snap ->
+            val s = snap.stripSummary
+            if (s.activeParcelCount > 0 || s.upcomingTripCount > 0) s else null
         }
         .stateIn(
             scope = viewModelScope,
@@ -1150,6 +1186,24 @@ class MainViewModel(
     fun clearBillPaymentOverride(messageId: Long) {
         viewModelScope.launch {
             runCatching { repository.clearBillPaymentState(messageId) }
+        }
+    }
+
+    fun markParcelDelivered(messageId: Long, threadKey: String) {
+        viewModelScope.launch {
+            runCatching { repository.setParcelDeliveryStatus(messageId, threadKey, ParcelDeliveryStatus.DELIVERED) }
+        }
+    }
+
+    fun markParcelActive(messageId: Long, threadKey: String) {
+        viewModelScope.launch {
+            runCatching { repository.setParcelDeliveryStatus(messageId, threadKey, ParcelDeliveryStatus.ACTIVE) }
+        }
+    }
+
+    fun clearParcelDeliveryOverride(messageId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.clearParcelDeliveryState(messageId) }
         }
     }
 

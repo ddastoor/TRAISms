@@ -132,6 +132,7 @@ import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
 import com.example.ui.trash.TrashScreen
+import com.example.ui.travel.TripsAndParcelsScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
@@ -165,6 +166,9 @@ object RemindersRoute
 
 @Serializable
 object MoneyAndBillsRoute
+
+@Serializable
+object TripsAndParcelsRoute
 
 @Serializable
 data class ThreadDetailRoute(val threadKey: String)
@@ -634,6 +638,8 @@ fun TraiSmsPrimaryApp(
     val activeReminders by viewModel.activeReminders.collectAsStateWithLifecycle()
     val moneyRadarSnapshot by viewModel.moneyRadarSnapshot.collectAsStateWithLifecycle()
     val txnMoneyStrip by viewModel.txnMoneyStrip.collectAsStateWithLifecycle()
+    val tripsAndParcelsSnapshot by viewModel.tripsAndParcelsSnapshot.collectAsStateWithLifecycle()
+    val svcHubStrip by viewModel.svcHubStrip.collectAsStateWithLifecycle()
     val transientNotice by viewModel.transientNotice.collectAsStateWithLifecycle()
     var foregroundDueReminder by remember { mutableStateOf<DueSmsReminderEvent?>(null) }
     var pendingFocusMessage by remember { mutableStateOf<Pair<String, Long>?>(null) }
@@ -849,6 +855,12 @@ fun TraiSmsPrimaryApp(
                             }
                         },
                         txnMoneyStrip = txnMoneyStrip,
+                        onOpenTripsAndParcels = {
+                            if (currentDestination?.hasRoute<TripsAndParcelsRoute>() != true) {
+                                navController.navigate(TripsAndParcelsRoute) { launchSingleTop = true }
+                            }
+                        },
+                        svcHubStrip = svcHubStrip,
                         onOpenTrash = { navigateTopLevel(TrashRoute) },
                         onTogglePinThread = viewModel::togglePinThread,
                         onMarkThreadRead = viewModel::markThreadRead,
@@ -1056,6 +1068,25 @@ fun TraiSmsPrimaryApp(
                         onMarkBillPaid = viewModel::markBillPaid,
                         onMarkBillUnpaid = viewModel::markBillUnpaid,
                         onClearBillOverride = viewModel::clearBillPaymentOverride,
+                        onSetSmsReminder = viewModel::setSmsReminder,
+                        onWriteExportToUri = viewModel::writeExportToUri
+                    )
+                }
+
+                composable<TripsAndParcelsRoute> {
+                    TripsAndParcelsScreen(
+                        snapshot = tripsAndParcelsSnapshot,
+                        nicknamesBySender = senderNicknames,
+                        onBack = safePopBackStack,
+                        onOpenThreadMessage = { key, msgId ->
+                            pendingFocusMessage = key to msgId
+                            navController.navigate(ThreadDetailRoute(key)) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onMarkParcelDelivered = viewModel::markParcelDelivered,
+                        onMarkParcelActive = viewModel::markParcelActive,
+                        onClearParcelOverride = viewModel::clearParcelDeliveryOverride,
                         onSetSmsReminder = viewModel::setSmsReminder,
                         onWriteExportToUri = viewModel::writeExportToUri
                     )

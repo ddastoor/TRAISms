@@ -1,4 +1,4 @@
-# TRAISms v1.0.40 — Offline Money & Bill Radar Hub (Sheets, Calendar, Gmail, UPI & Reminders)
+# TRAISms v1.0.41 — Offline Trips, Parcels & Tickets Hub (Delivery OTPs, AWBs, Flights, IRCTC, Maps, Calendar & Docs)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.40-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.41-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.40-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.41-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,20 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.41 (versionCode 42)
+
+- **Offline Trips, Parcels & Tickets Hub (`TripsAndParcelsScreen`, `TripsAndParcelsEngine`):**
+  - Added dual entry points: a compact inline **Trips & Parcels** summary strip at the top of the **Svc** tab (showing active parcels, out-for-delivery count, and upcoming trips) AND a **Trips & Parcels** menu item in the Messages `⋮` overflow menu.
+  - **Parcels & Deliveries Tab:** Automatically detects courier/shipment SMS (BlueDart, Delhivery, Ekart, DTDC, FedEx, DHL, etc., excluding promotional messages and plain bank debits), consolidates multi-SMS updates sharing an AWB, highlights **Delivery OTP** and **AWB** copy chips, extracts delivery-agent phone numbers without colliding with AWB digits, and gates shortened or suspicious tracking links behind `ScamLinkConfirmDialog`.
+  - **Hybrid Delivered Tracking (`Room v7 → v8`, `MIGRATION_7_8`):** Auto-detects follow-up `"delivered"` confirmations as **Likely Delivered** with 1-tap **Confirm Delivered** / **Keep Active** actions, persists manual **Delivered / Undo** overrides in `parcel_delivery_states`, preserves states across encrypted `.trai` backups/restores, and automatically cleans up states on Empty Trash / permanent deletion.
+  - **Trips & Tickets Tab:** Unifies Flights (`6E`/`AI`/PNR/route), IRCTC Trains (10-digit PNR/coach/berth), Hotels, Movies/Events, and Appointments across non-trashed messages (including Archived SMS) with **Upcoming** vs. **All** filtering.
+- **Google Suite & Default-App Integrations (100% offline, 0 network permissions, 0 `<queries>`):**
+  - Per-parcel 1-tap **Copy Delivery OTP**, **Copy AWB**, **Call Agent**, **Track** (Scam-Shield protected), **Remind** (`SmsReminderDialog`), **Delivered / Undo**, and **Open SMS**.
+  - Per-trip 1-tap **Copy PNR / Booking Ref**, **Navigate in Google Maps**, **Add to Google Calendar**, **Remind**, and **Open SMS**.
+  - Batch exports: **Export Upcoming Trips to Google Calendar (`.ics`)**, **Open Trip & Parcel Dossier in Google Docs**, **Email Dossier via Gmail** (FileProvider HTML attachment + chooser fallback), and **Save PDF / HTML Dossier**.
 
 ---
 

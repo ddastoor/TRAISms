@@ -49,6 +49,7 @@ import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -138,6 +139,7 @@ import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.SearchDateRange
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyStripSummary
+import com.example.domain.travel.TripsParcelsStripSummary
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
@@ -206,6 +208,8 @@ fun MessagesScreen(
     activeReminderCount: Int = 0,
     onOpenMoneyAndBills: () -> Unit = {},
     txnMoneyStrip: MoneyStripSummary? = null,
+    onOpenTripsAndParcels: () -> Unit = {},
+    svcHubStrip: TripsParcelsStripSummary? = null,
     onOpenTrash: () -> Unit = {},
     onTogglePinThread: (String) -> Unit = {},
     onMarkThreadRead: (String) -> Unit = {},
@@ -508,6 +512,17 @@ fun MessagesScreen(
                                         onOpenMoneyAndBills()
                                     },
                                     modifier = Modifier.testTag("menu_money_and_bills")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.trips_and_parcels_title)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.LocalShipping, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        onOpenTripsAndParcels()
+                                    },
+                                    modifier = Modifier.testTag("menu_trips_and_parcels")
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.nav_trash)) },
@@ -1045,6 +1060,64 @@ fun MessagesScreen(
                         Icon(
                             imageVector = Icons.Outlined.ChevronRight,
                             contentDescription = "Open Money & Bills",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (searchQuery.isBlank() && !isPowerFilterActive && selectedCategory == SmsCategory.SERVICE && svcHubStrip != null) {
+                Surface(
+                    onClick = onOpenTripsAndParcels,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .testTag("svc_trips_parcels_strip")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LocalShipping,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Trips & Parcels • ${svcHubStrip.activeParcelCount} active parcel${if (svcHubStrip.activeParcelCount == 1) "" else "s"}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val svcSubParts = buildList {
+                                if (svcHubStrip.outForDeliveryCount > 0) {
+                                    add("${svcHubStrip.outForDeliveryCount} out for delivery")
+                                }
+                                if (svcHubStrip.upcomingTripCount > 0) {
+                                    add("${svcHubStrip.upcomingTripCount} upcoming trip${if (svcHubStrip.upcomingTripCount == 1) "" else "s"}")
+                                }
+                            }
+                            if (svcSubParts.isNotEmpty()) {
+                                Text(
+                                    text = svcSubParts.joinToString(" • "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = "Open Trips & Parcels",
                             modifier = Modifier.size(18.dp)
                         )
                     }

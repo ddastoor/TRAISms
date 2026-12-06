@@ -361,3 +361,53 @@ interface BillPaymentStateDao {
     @Query("DELETE FROM bill_payment_states")
     suspend fun deleteAllStates()
 }
+
+object ParcelDeliveryStatus {
+    const val DELIVERED = "DELIVERED"
+    const val ACTIVE = "ACTIVE"
+}
+
+@Entity(
+    tableName = "parcel_delivery_states",
+    indices = [
+        Index(value = ["threadKey"]),
+        Index(value = ["updatedAtMillis"])
+    ]
+)
+data class ParcelDeliveryStateEntity(
+    @PrimaryKey val messageId: Long,
+    val threadKey: String,
+    val status: String = ParcelDeliveryStatus.DELIVERED,
+    val deliveredAtMillis: Long? = null,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface ParcelDeliveryStateDao {
+    @Query("SELECT * FROM parcel_delivery_states ORDER BY updatedAtMillis DESC")
+    fun observeAllStates(): Flow<List<ParcelDeliveryStateEntity>>
+
+    @Query("SELECT * FROM parcel_delivery_states")
+    suspend fun getAllStates(): List<ParcelDeliveryStateEntity>
+
+    @Query("SELECT * FROM parcel_delivery_states WHERE messageId = :messageId LIMIT 1")
+    suspend fun getByMessageId(messageId: Long): ParcelDeliveryStateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: ParcelDeliveryStateEntity)
+
+    @Query("DELETE FROM parcel_delivery_states WHERE messageId = :messageId")
+    suspend fun deleteByMessageId(messageId: Long)
+
+    @Query("DELETE FROM parcel_delivery_states WHERE messageId IN (:messageIds)")
+    suspend fun deleteByMessageIds(messageIds: List<Long>)
+
+    @Query("DELETE FROM parcel_delivery_states WHERE threadKey = :threadKey")
+    suspend fun deleteForThread(threadKey: String)
+
+    @Query("DELETE FROM parcel_delivery_states WHERE threadKey IN (:threadKeys)")
+    suspend fun deleteForThreads(threadKeys: List<String>)
+
+    @Query("DELETE FROM parcel_delivery_states")
+    suspend fun deleteAllStates()
+}

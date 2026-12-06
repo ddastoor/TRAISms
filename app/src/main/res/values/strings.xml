@@ -43,6 +43,7 @@
     <string name="starred_vault_title">Starred Vault</string>
     <string name="reminders_title">Reminders</string>
     <string name="money_and_bills_title">Money &amp; Bills</string>
+    <string name="trips_and_parcels_title">Trips &amp; Parcels</string>
     <string name="remind_pill_label">Remind</string>
     <string name="remind_dialog_title">Remind me about this SMS</string>
     <string name="remind_dialog_note_hint">Reminder note (optional)</string>

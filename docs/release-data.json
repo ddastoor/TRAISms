@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.40",
-  "versionCode": 41,
-  "tag": "v1.0.40",
-  "headline": "TRAISms v1.0.40 — Offline Money & Bill Radar Hub (Sheets, Calendar, Gmail, UPI & Reminders)",
-  "publishedAt": "2026-12-06T11:25:11Z",
-  "commit": "d0328e23635efcf6084e5eafba9ca6e491d2f6fe",
+  "version": "1.0.41",
+  "versionCode": 42,
+  "tag": "v1.0.41",
+  "headline": "TRAISms v1.0.41 — Offline Trips, Parcels & Tickets Hub (Delivery OTPs, AWBs, Flights, IRCTC, Maps, Calendar & Docs)",
+  "publishedAt": "2026-12-06T11:56:15Z",
+  "commit": "84edd3c7a44c258754efe1cd7cfaf89db7e8bcb7",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,46 +17,57 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.40",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.41",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.40-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.40/TRAISms-v1.0.40-release.apk",
+      "name": "TRAISms-v1.0.41-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.41/TRAISms-v1.0.41-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.40-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.40/TRAISms-v1.0.40-debug.apk",
+      "name": "TRAISms-v1.0.41-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.41/TRAISms-v1.0.41-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.40/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.41/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Offline Money & Bill Radar Hub (`MoneyAndBillsScreen`, `MoneyAndBillAnalyticsEngine`)",
+      "heading": "Offline Trips, Parcels & Tickets Hub (`TripsAndParcelsScreen`, `TripsAndParcelsEngine`)",
       "bullets": [
-        "Added dual entry points: a compact inline **Money & Bills** summary strip at the top of the **Txn** tab (showing current month spend + unpaid/overdue bill count) AND a **Money & Bills** menu item in the Messages `⋮` overflow menu.",
-        "**Overview Tab:** Period switcher (`This Month`, `Last Month`, `90 Days`, `All`), Spent / Received / Net Cashflow summary in INR with separate tracking for foreign currencies (`USD`, `EUR`, `GBP`, etc.) so mixed currencies never mis-sum, interactive **Account / Card Last-4** filter chips, **Top Merchants** ranking, and tappable transactions that jump straight to the exact SMS bubble. Guards against counting Available Balance, Credit Limit, OTPs, failed/declined transactions, or Promotional SMS as spend.",
-        "**Bills & Subscriptions Tab:** Tracks **Overdue**, **Upcoming**, **Likely Paid**, and **Paid** bills plus detected **Recurring Subscriptions** across non-trashed messages (including Archived SMS so archiving read bank/bill texts never breaks totals).",
-        "**Hybrid Paid Tracking (`Room v6 → v7`, `MIGRATION_6_7`):** Persists manual **Mark Paid / Undo** and **Keep Unpaid** overrides in `bill_payment_states` (with full encrypted `.trai` backup/restore and automatic cleanup on Empty Trash / permanent deletion), while auto-matching subsequent debit SMS from TRAI DLT billers (`AD-BESCOM-S` → `BESCOM`) as **Likely Paid**."
+        "Added dual entry points: a compact inline **Trips & Parcels** summary strip at the top of the **Svc** tab (showing active parcels, out-for-delivery count, and upcoming trips) AND a **Trips & Parcels** menu item in the Messages `⋮` overflow menu.",
+        "**Parcels & Deliveries Tab:** Automatically detects courier/shipment SMS (BlueDart, Delhivery, Ekart, DTDC, FedEx, DHL, etc., excluding promotional messages and plain bank debits), consolidates multi-SMS updates sharing an AWB, highlights **Delivery OTP** and **AWB** copy chips, extracts delivery-agent phone numbers without colliding with AWB digits, and gates shortened or suspicious tracking links behind `ScamLinkConfirmDialog`.",
+        "**Hybrid Delivered Tracking (`Room v7 → v8`, `MIGRATION_7_8`):** Auto-detects follow-up `\"delivered\"` confirmations as **Likely Delivered** with 1-tap **Confirm Delivered** / **Keep Active** actions, persists manual **Delivered / Undo** overrides in `parcel_delivery_states`, preserves states across encrypted `.trai` backups/restores, and automatically cleans up states on Empty Trash / permanent deletion.",
+        "**Trips & Tickets Tab:** Unifies Flights (`6E`/`AI`/PNR/route), IRCTC Trains (10-digit PNR/coach/berth), Hotels, Movies/Events, and Appointments across non-trashed messages (including Archived SMS) with **Upcoming** vs. **All** filtering."
       ]
     },
     {
-      "heading": "Google Suite & Default-App Integrations (100% offline, 0 network permissions)",
+      "heading": "Google Suite & Default-App Integrations (100% offline, 0 network permissions, 0 `<queries>`)",
       "bullets": [
-        "Open Period Ledger in **Google Sheets**, Copy Ledger TSV, Save CSV/PDF Statement, Batch Export Upcoming Bills to **Google Calendar (`.ics`)**, and **Email Statement via Gmail** (`com.google.android.gm` with FileProvider CSV attachment & chooser fallback).",
-        "Per-bill 1-tap **Pay UPI / GPay**, **Remind** (reusing `SmsReminderDialog`), **Calendar**, **Mark Paid / Undo**, and **Open SMS**."
+        "Per-parcel 1-tap **Copy Delivery OTP**, **Copy AWB**, **Call Agent**, **Track** (Scam-Shield protected), **Remind** (`SmsReminderDialog`), **Delivered / Undo**, and **Open SMS**.",
+        "Per-trip 1-tap **Copy PNR / Booking Ref**, **Navigate in Google Maps**, **Add to Google Calendar**, **Remind**, and **Open SMS**.",
+        "Batch exports: **Export Upcoming Trips to Google Calendar (`.ics`)**, **Open Trip & Parcel Dossier in Google Docs**, **Email Dossier via Gmail** (FileProvider HTML attachment + chooser fallback), and **Save PDF / HTML Dossier**."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.40",
+      "tag": "v1.0.40",
+      "title": "Offline Money & Bill Radar Hub (`MoneyAndBillsScreen`, `MoneyAndBillAnalyticsEngine`)",
+      "highlights": [
+        "Offline Money & Bill Radar Hub (`MoneyAndBillsScreen`, `MoneyAndBillAnalyticsEngine`)",
+        "Google Suite & Default-App Integrations (100% offline, 0 network permissions)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.40"
+    },
     {
       "version": "1.0.39",
       "tag": "v1.0.39",
@@ -96,16 +107,6 @@
         "Exact One-Tap Restore & Confirmed Empty Trash (`SmsRepository`, `MainViewModel`, `TrashScreen`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.36"
-    },
-    {
-      "version": "1.0.35",
-      "tag": "v1.0.35",
-      "title": "GitHub Pages Latest Release Landing Page (`docs/index.html`, `docs/icon.svg`, `docs/release-data.json`)",
-      "highlights": [
-        "GitHub Pages Latest Release Landing Page (`docs/index.html`, `docs/icon.svg`, `docs/release-data.json`)",
-        "Deterministic Release Page Generator & Spec Tests (`scripts/generate_release_page.py`, `app/src/test/test_release_page_generator.py`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.35"
     }
   ]
 }

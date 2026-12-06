@@ -109,6 +109,16 @@ data class BillPaymentBackupRecord(
 )
 
 @Serializable
+data class ParcelDeliveryBackupRecord(
+    val threadKey: String,
+    val messageTimestampMillis: Long,
+    val messageBodyHash: String,
+    val status: String,
+    val deliveredAtMillis: Long? = null,
+    val updatedAtMillis: Long
+)
+
+@Serializable
 data class BackupSettingsSnapshot(
     val promoAutoDeleteDays: Int = 0,
     val otpAutoDeleteDays: Int = 0,
@@ -144,6 +154,7 @@ data class EncryptedBackupPayload(
     val mutedThreads: List<MutedThreadBackupRecord> = emptyList(),
     val reminders: List<SmsReminderBackupRecord> = emptyList(),
     val billPaymentStates: List<BillPaymentBackupRecord> = emptyList(),
+    val parcelDeliveryStates: List<ParcelDeliveryBackupRecord> = emptyList(),
     val settingsSnapshot: BackupSettingsSnapshot? = null
 )
 

@@ -16,6 +16,7 @@ import com.example.data.crypto.BillPaymentBackupRecord
 import com.example.data.crypto.EncryptedBackupPayload
 import com.example.data.crypto.EncryptedSettingsStore
 import com.example.data.crypto.MutedThreadBackupRecord
+import com.example.data.crypto.ParcelDeliveryBackupRecord
 import com.example.data.crypto.ScheduledBackupRecord
 import com.example.data.crypto.SenderNicknameBackupRecord
 import com.example.data.crypto.SmsReminderBackupRecord
@@ -25,6 +26,8 @@ import com.example.data.db.BillPaymentStatus
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.MutedThreadEntity
+import com.example.data.db.ParcelDeliveryStateEntity
+import com.example.data.db.ParcelDeliveryStatus
 import com.example.data.db.PinnedThreadEntity
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.ScheduledSmsStatus
@@ -615,6 +618,36 @@ class SmsRepository(
     suspend fun clearBillPaymentState(messageId: Long) = withContext(Dispatchers.IO) {
         if (messageId <= 0L) return@withContext
         database?.billPaymentStateDao()?.deleteByMessageId(messageId)
+    }
+
+    // --- Trips, Parcels & Tickets Hub Operations (100% Offline) ---
+
+    fun observeParcelDeliveryStates(): Flow<Map<Long, ParcelDeliveryStateEntity>> =
+        database?.parcelDeliveryStateDao()?.observeAllStates()
+            ?.map { list -> list.associateBy { it.messageId } }
+            ?: flowOf(emptyMap())
+
+    suspend fun setParcelDeliveryStatus(
+        messageId: Long,
+        threadKey: String,
+        status: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        if (messageId <= 0L) return@withContext
+        database?.parcelDeliveryStateDao()?.upsert(
+            ParcelDeliveryStateEntity(
+                messageId = messageId,
+                threadKey = threadKey,
+                status = status,
+                deliveredAtMillis = if (status == ParcelDeliveryStatus.DELIVERED) nowMillis else null,
+                updatedAtMillis = nowMillis
+            )
+        )
+    }
+
+    suspend fun clearParcelDeliveryState(messageId: Long) = withContext(Dispatchers.IO) {
+        if (messageId <= 0L) return@withContext
+        database?.parcelDeliveryStateDao()?.deleteByMessageId(messageId)
     }
 
     suspend fun getReminderForMessage(messageId: Long): SmsReminderEntity? = withContext(Dispatchers.IO) {
@@ -2924,6 +2957,7 @@ class SmsRepository(
         }
         database?.smsReminderDao()?.deleteByMessageId(messageId)
         database?.billPaymentStateDao()?.deleteByMessageId(messageId)
+        database?.parcelDeliveryStateDao()?.deleteByMessageId(messageId)
         if (threadKey != null && smsDao.countVisibleMessagesInThread(threadKey) == 0) {
             smsDao.deleteHiddenReactionsForThread(threadKey)
             database?.pinnedThreadDao()?.unpinThread(threadKey)
@@ -3172,6 +3206,7 @@ class SmsRepository(
                 database?.starredMessageDao()?.unstarMessagesByIds(chunk)
                 database?.smsReminderDao()?.deleteByMessageIds(chunk)
                 database?.billPaymentStateDao()?.deleteByMessageIds(chunk)
+                database?.parcelDeliveryStateDao()?.deleteByMessageIds(chunk)
                 smsDao.deleteAttachmentsForMessageIds(chunk)
                 totalDeleted += smsDao.deleteMessagesByIds(chunk)
             }
@@ -3183,6 +3218,7 @@ class SmsRepository(
                     database?.scheduledSmsDao()?.deleteForThread(threadKey)
                     database?.smsReminderDao()?.deleteForThread(threadKey)
                     database?.billPaymentStateDao()?.deleteForThread(threadKey)
+                    database?.parcelDeliveryStateDao()?.deleteForThread(threadKey)
                 }
             }
             totalDeleted
@@ -3245,6 +3281,7 @@ class SmsRepository(
         pauseRemindersForMessageIds(messageIds)
         database?.smsReminderDao()?.deleteForThread(threadKey)
         database?.billPaymentStateDao()?.deleteForThread(threadKey)
+        database?.parcelDeliveryStateDao()?.deleteForThread(threadKey)
         syncPendingScheduledSmsWork()
         smsDao.deleteThread(threadKey)
     }
@@ -3277,6 +3314,7 @@ class SmsRepository(
             database?.scheduledSmsDao()?.deleteForThreads(chunk)
             database?.smsReminderDao()?.deleteForThreads(chunk)
             database?.billPaymentStateDao()?.deleteForThreads(chunk)
+            database?.parcelDeliveryStateDao()?.deleteForThreads(chunk)
             val sysIds = smsDao.getSystemIdsForThreads(chunk)
             systemSmsHelper.deleteFromSystemProvider(sysIds)
             val mmsIds = smsDao.getSystemMmsIdsForThreads(chunk)
@@ -3312,6 +3350,7 @@ class SmsRepository(
             smsDao.deleteAttachmentsForMessageIds(chunk)
             cancelAndDeleteRemindersForMessageIds(chunk)
             database?.billPaymentStateDao()?.deleteByMessageIds(chunk)
+            database?.parcelDeliveryStateDao()?.deleteByMessageIds(chunk)
             totalDeleted += smsDao.deleteMessagesByIds(chunk)
         }
         return totalDeleted
@@ -3449,6 +3488,7 @@ class SmsRepository(
         }
         database?.smsReminderDao()?.deleteAllReminders()
         database?.billPaymentStateDao()?.deleteAllStates()
+        database?.parcelDeliveryStateDao()?.deleteAllStates()
         smsDao.deleteAllMessages()
     }
 
@@ -3701,6 +3741,18 @@ class SmsRepository(
                         updatedAtMillis = state.updatedAtMillis
                     )
                 }
+            val parcelDeliveryRecords = database?.parcelDeliveryStateDao()?.getAllStates().orEmpty()
+                .mapNotNull { state ->
+                    val msg = entityById[state.messageId] ?: return@mapNotNull null
+                    ParcelDeliveryBackupRecord(
+                        threadKey = msg.threadKey,
+                        messageTimestampMillis = msg.timestampMillis,
+                        messageBodyHash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) },
+                        status = state.status,
+                        deliveredAtMillis = state.deliveredAtMillis,
+                        updatedAtMillis = state.updatedAtMillis
+                    )
+                }
             val currentSettings = runCatching { settingsStore.getSettingsSnapshot() }.getOrNull()
             val backupSettings = currentSettings?.let { s ->
                 BackupSettingsSnapshot(
@@ -3738,6 +3790,7 @@ class SmsRepository(
                 mutedThreads = mutedRecords,
                 reminders = reminderRecords,
                 billPaymentStates = billPaymentRecords,
+                parcelDeliveryStates = parcelDeliveryRecords,
                 settingsSnapshot = backupSettings
             )
             val encryptedBytes = BackupCryptoEngine.encryptPayload(payload, passphrase)
@@ -3904,7 +3957,7 @@ class SmsRepository(
                     }
                 }
 
-                if (pendingReplyRemaps.isNotEmpty() || payload.starredMessageFingerprints.isNotEmpty() || payload.reminders.isNotEmpty() || payload.billPaymentStates.isNotEmpty()) {
+                if (pendingReplyRemaps.isNotEmpty() || payload.starredMessageFingerprints.isNotEmpty() || payload.reminders.isNotEmpty() || payload.billPaymentStates.isNotEmpty() || payload.parcelDeliveryStates.isNotEmpty()) {
                     val allSnapshots = smsDao.getAllMessagesSnapshot()
                     val byFingerprint = HashMap<String, SmsMessageEntity>(allSnapshots.size)
                     for (msg in allSnapshots) {
@@ -3984,6 +4037,23 @@ class SmsRepository(
                                         status = billRec.status,
                                         paidAtMillis = billRec.paidAtMillis,
                                         updatedAtMillis = billRec.updatedAtMillis
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    if (payload.parcelDeliveryStates.isNotEmpty()) {
+                        database?.parcelDeliveryStateDao()?.let { parcelDao ->
+                            for (parcelRec in payload.parcelDeliveryStates) {
+                                val key = "${parcelRec.threadKey}|${parcelRec.messageTimestampMillis}|${parcelRec.messageBodyHash}"
+                                val matched = byFingerprint[key] ?: continue
+                                parcelDao.upsert(
+                                    ParcelDeliveryStateEntity(
+                                        messageId = matched.id,
+                                        threadKey = matched.threadKey,
+                                        status = parcelRec.status,
+                                        deliveredAtMillis = parcelRec.deliveredAtMillis,
+                                        updatedAtMillis = parcelRec.updatedAtMillis
                                     )
                                 )
                             }

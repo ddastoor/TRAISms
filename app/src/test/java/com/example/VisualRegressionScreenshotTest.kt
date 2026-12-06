@@ -46,6 +46,7 @@ import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.SendMessageToDialog
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyPeriod
+import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
@@ -57,6 +58,7 @@ import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
 import com.example.ui.trash.TrashScreen
+import com.example.ui.travel.TripsAndParcelsScreen
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
@@ -1446,6 +1448,132 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("26_money_and_bills_bills_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `27 trips and parcels parcels tab light tall`() {
+        val sampleMsgs = listOf(
+            SmsMessageEntity(
+                id = 971L,
+                threadKey = "AD_BLUDRT_S",
+                rawAddress = "AD_BLUDRT_S",
+                body = "Your BlueDart shipment AWB 78945612301 is out for delivery today. Share delivery OTP 4829 with agent Ramesh on +919876543210. Track at https://bluedart.com/track/78945612301",
+                bodySha256 = "tp_p1",
+                timestampMillis = fixedNowMillis - 2L * 3_600_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.SERVICE
+            ),
+            SmsMessageEntity(
+                id = 972L,
+                threadKey = "AD_DELHIV_S",
+                rawAddress = "AD_DELHIV_S",
+                body = "Delhivery: Package AWB DLHV98234109 is out for delivery today. Delivery OTP: 6512.",
+                bodySha256 = "tp_p2",
+                timestampMillis = fixedNowMillis - 8L * 3_600_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.SERVICE
+            ),
+            SmsMessageEntity(
+                id = 973L,
+                threadKey = "AD_DELHIV_S",
+                rawAddress = "AD_DELHIV_S",
+                body = "Delhivery: Package AWB DLHV98234109 has been delivered successfully.",
+                bodySha256 = "tp_p3",
+                timestampMillis = fixedNowMillis - 1L * 3_600_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.SERVICE
+            )
+        )
+        val snap = TripsAndParcelsEngine.analyze(
+            messages = sampleMsgs,
+            deliveryStates = emptyMap(),
+            nowMillis = fixedNowMillis
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                TripsAndParcelsScreen(
+                    snapshot = snap,
+                    initialTabIndex = 0,
+                    onBack = {},
+                    onOpenThreadMessage = { _, _ -> },
+                    onMarkParcelDelivered = { _, _ -> },
+                    onMarkParcelActive = { _, _ -> },
+                    onClearParcelOverride = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("27_trips_and_parcels_parcels_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `28 trips and parcels trips tab dark compact`() {
+        val sampleMsgs = listOf(
+            SmsMessageEntity(
+                id = 981L,
+                threadKey = "AD_INDIGO_S",
+                rawAddress = "AD_INDIGO_S",
+                body = "IndiGo Flight 6E 2145 from BLR to DEL on 28 Feb 2025 at 07:15 AM confirmed. PNR: AB12CD. Gate 14.",
+                bodySha256 = "tp_t1",
+                timestampMillis = fixedNowMillis - 2L * 86_400_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.SERVICE
+            ),
+            SmsMessageEntity(
+                id = 982L,
+                threadKey = "AD_IRCTC_S",
+                rawAddress = "AD_IRCTC_S",
+                body = "IRCTC Train 12951 Rajdhani Express on 02 Mar 2025 at 16:30. PNR: 4521897630 Coach B2 Berth 24 Confirmed.",
+                bodySha256 = "tp_t2",
+                timestampMillis = fixedNowMillis - 1L * 86_400_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.SERVICE
+            ),
+            SmsMessageEntity(
+                id = 983L,
+                threadKey = "AD_TAJHTL_S",
+                rawAddress = "AD_TAJHTL_S",
+                body = "Taj West End Hotel booking confirmed! Check-in on 25 Feb 2025 at 2:00 PM. Booking ID: TAJ88412.",
+                bodySha256 = "tp_t3",
+                timestampMillis = fixedNowMillis - 3L * 86_400_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.SERVICE
+            )
+        )
+        val snap = TripsAndParcelsEngine.analyze(
+            messages = sampleMsgs,
+            deliveryStates = emptyMap(),
+            nowMillis = fixedNowMillis
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                TripsAndParcelsScreen(
+                    snapshot = snap,
+                    initialTabIndex = 1,
+                    onBack = {},
+                    onOpenThreadMessage = { _, _ -> },
+                    onMarkParcelDelivered = { _, _ -> },
+                    onMarkParcelActive = { _, _ -> },
+                    onClearParcelOverride = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("28_trips_and_parcels_trips_dark_compact.png"),
             roborazziOptions = roborazziOptions
         )
     }
