@@ -843,8 +843,13 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     dao.getMessageById(subjectMmsId)?.reactionsJson == null
                 }
 
-                // Quoted reply to blank-body subjected MMS
+                // Quoted reply to blank-body subjected MMS (modal opens & confirms cleanly with unquoted mode)
                 composeTestRule.onNodeWithTag("reply_msg_button_$subjectMmsId", useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                composeTestRule.waitUntil(5_000) {
+                    composeTestRule.onAllNodesWithTag("reply_quote_confirm_button", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
                 composeTestRule.waitUntil(5_000) {
                     composeTestRule.onAllNodesWithTag("reply_context_banner", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()

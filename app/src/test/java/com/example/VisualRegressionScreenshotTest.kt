@@ -28,6 +28,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.crypto.AppSettings
 import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.LeftSwipeAction
+import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.AutomationRuleAction
 import com.example.data.db.AutomationRuleEntity
@@ -60,6 +61,7 @@ import com.example.ui.starred.StarredVaultScreen
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.MmsAttachmentBubbleContent
+import com.example.ui.thread.ReplyQuoteModeDialog
 import com.example.ui.thread.ThreadDetailScreen
 import com.example.ui.trash.TrashScreen
 import com.example.ui.travel.TripsAndParcelsScreen
@@ -673,6 +675,8 @@ class VisualRegressionScreenshotTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_msg_button_501", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertExists()
         composeRule.onRoot().captureRoboImage(
@@ -1732,6 +1736,54 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("31_daily_digest_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `32 reply quote mode dialog light tall`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    ReplyQuoteModeDialog(
+                        originalSender = "Khushnaz",
+                        originalMessageBody = "Dear Customer, +919892046247 is now available to take calls. Please reach out before 7 PM.",
+                        initialMode = ReplyQuoteMode.PARTIAL,
+                        currentReplyDraft = "On my way!",
+                        onConfirm = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).captureRoboImage(
+            filePath = screenshotPath("32_reply_quote_mode_dialog_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `33 reply quote mode dialog dark compact`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    ReplyQuoteModeDialog(
+                        originalSender = "Khushnaz",
+                        originalMessageBody = "Dear Customer, +919892046247 is now available to take calls. Please reach out before 7 PM.",
+                        initialMode = ReplyQuoteMode.FULL,
+                        currentReplyDraft = "Got it, thanks!",
+                        onConfirm = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).captureRoboImage(
+            filePath = screenshotPath("33_reply_quote_mode_dialog_dark_compact.png"),
             roborazziOptions = roborazziOptions
         )
     }

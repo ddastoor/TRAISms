@@ -2175,7 +2175,7 @@ class SmsRepository(
 
         val outcome = pipeline.categorize(
             rawAddress = trimmedDest,
-            body = trimmedBody,
+            body = ReplyQuoteFormatter.extractDisplayBody(trimmedBody),
             isSavedContact = contactName != null,
             customRuleCategory = rule?.category,
             activeRegion = region
@@ -2299,7 +2299,7 @@ class SmsRepository(
         }
         val outcome = pipeline.categorize(
             rawAddress = primaryAddress,
-            body = displayBody,
+            body = ReplyQuoteFormatter.extractDisplayBody(displayBody),
             isSavedContact = contactName != null || isGroup,
             customRuleCategory = rule?.category,
             activeRegion = region
@@ -2818,7 +2818,8 @@ class SmsRepository(
         } else {
             "You"
         }
-        val snippetSource = quotedTarget.body.trim().ifEmpty { quotedTarget.mmsSubject?.trim().orEmpty() }
+        val cleanTargetBody = ReplyQuoteFormatter.extractDisplayBody(quotedTarget.body).trim()
+        val snippetSource = cleanTargetBody.ifEmpty { quotedTarget.mmsSubject?.trim().orEmpty() }
         val replyToSnippet = snippetSource.takeIf { it.isNotEmpty() }?.let {
             RcsInteropCodec.takeCodePointSafe(it, 100)
         } ?: if (smsDao.getAttachmentsForMessage(quotedTarget.id).isNotEmpty()) {

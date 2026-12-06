@@ -145,6 +145,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
@@ -161,6 +162,7 @@ import com.example.data.sms.ParsedRbmPayload
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RbmSuggestionAction
 import com.example.data.sms.RcsInteropCodec
+import com.example.data.sms.ReplyQuoteFormatter
 import com.example.data.sms.SendToDestination
 import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SmsReminderScheduler
@@ -289,7 +291,9 @@ fun ThreadDetailScreen(
     },
     onSnoozeSmsReminder: (Long, Int) -> Unit = { _, _ -> },
     onCompleteSmsReminder: (Long) -> Unit = {},
-    onDeleteSmsReminder: (Long) -> Unit = {}
+    onDeleteSmsReminder: (Long) -> Unit = {},
+    defaultReplyQuoteMode: ReplyQuoteMode = ReplyQuoteMode.PARTIAL,
+    onUpdateReplyQuoteMode: (ReplyQuoteMode) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -322,13 +326,27 @@ fun ThreadDetailScreen(
     var mmsSubject by rememberSaveable { mutableStateOf("") }
     var showSubjectInput by rememberSaveable { mutableStateOf(false) }
     var replyTargetId by rememberSaveable(threadKey) { mutableStateOf<Long?>(null) }
+    var replyQuoteDialogTargetId by rememberSaveable(threadKey) { mutableStateOf<Long?>(null) }
+    var activeReplyQuoteModeName by rememberSaveable(threadKey) { mutableStateOf(defaultReplyQuoteMode.name) }
+    val activeReplyQuoteMode = remember(activeReplyQuoteModeName, defaultReplyQuoteMode) {
+        ReplyQuoteMode.entries.firstOrNull { it.name == activeReplyQuoteModeName } ?: defaultReplyQuoteMode
+    }
     val replyTarget = remember(messages, replyTargetId) {
         replyTargetId?.let { targetId -> messages.firstOrNull { it.id == targetId } }
     }
+    val replyQuoteDialogTarget = remember(messages, replyQuoteDialogTargetId) {
+        replyQuoteDialogTargetId?.let { targetId -> messages.firstOrNull { it.id == targetId } }
+    }
     var activeEmojiBarMessageId by remember { mutableStateOf<Long?>(null) }
 
-    val activateReplyTarget: (SmsMessageEntity) -> Unit = { targetMsg ->
+    val activateReplyTarget: (SmsMessageEntity, ReplyQuoteMode) -> Unit = { targetMsg, chosenMode ->
+        val effectiveMode = if (ReplyQuoteFormatter.hasQuotableText(targetMsg.body)) {
+            chosenMode
+        } else {
+            ReplyQuoteMode.NONE
+        }
         replyTargetId = targetMsg.id
+        activeReplyQuoteModeName = effectiveMode.name
         scope.launch {
             runCatching { replyInputFocusRequester.requestFocus() }
             keyboardController?.show()
@@ -337,8 +355,22 @@ fun ThreadDetailScreen(
 
     val dismissReplyTarget: () -> Unit = {
         replyTargetId = null
+        replyQuoteDialogTargetId = null
         if (replyText.isEmpty()) {
             keyboardController?.hide()
+        }
+    }
+
+    val formatReplyForSend: (String) -> String = { outgoing ->
+        val target = replyTarget
+        if (target != null && activeReplyQuoteMode != ReplyQuoteMode.NONE) {
+            ReplyQuoteFormatter.formatOutgoingSms(
+                replyText = outgoing,
+                originalMessageBody = target.body,
+                mode = activeReplyQuoteMode
+            )
+        } else {
+            outgoing
         }
     }
 
@@ -358,6 +390,10 @@ fun ThreadDetailScreen(
         val currentTargetId = replyTargetId
         if (currentTargetId != null && messages.none { it.id == currentTargetId }) {
             replyTargetId = null
+        }
+        val currentDialogId = replyQuoteDialogTargetId
+        if (currentDialogId != null && messages.none { it.id == currentDialogId }) {
+            replyQuoteDialogTargetId = null
         }
     }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
@@ -948,14 +984,45 @@ fun ThreadDetailScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "Replying to ${if (target.isIncoming) (target.contactName ?: target.rawAddress) else "You"}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            shape = RoundedCornerShape(6.dp),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                            ),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable { replyQuoteDialogTargetId = target.id }
+                                                .testTag("reply_quote_mode_chip")
+                                        ) {
+                                            Text(
+                                                text = activeReplyQuoteMode.shortLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        text = "Replying to ${if (target.isIncoming) (target.contactName ?: target.rawAddress) else "You"}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Text(
-                                        text = resolveActionableMessageText(target),
+                                        text = ReplyQuoteFormatter.extractDisplayBody(resolveActionableMessageText(target)),
                                         style = MaterialTheme.typography.bodySmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -1089,6 +1156,7 @@ fun ThreadDetailScreen(
                                                 onClick = {
                                                     val outgoing = template.trim()
                                                     if (outgoing.isNotEmpty()) {
+                                                        val wireOutgoing = formatReplyForSend(outgoing)
                                                         val targetRecipients = if (groupRecipients.size > 1) groupRecipients else listOf(rawAddress)
                                                         val quoteId = replyTarget?.id
                                                         replyTargetId = null
@@ -1105,11 +1173,11 @@ fun ThreadDetailScreen(
                                                             }
                                                         }
                                                         if (targetRecipients.size > 1 && onSendMmsReply != null) {
-                                                            onSendMmsReply(targetRecipients, outgoing, null, emptyList(), quoteId, onQuickSendComplete)
+                                                            onSendMmsReply(targetRecipients, wireOutgoing, null, emptyList(), quoteId, onQuickSendComplete)
                                                         } else if (quoteId != null && onSendReplyWithQuote != null) {
-                                                            onSendReplyWithQuote(rawAddress, outgoing, quoteId, onQuickSendComplete)
+                                                            onSendReplyWithQuote(rawAddress, wireOutgoing, quoteId, onQuickSendComplete)
                                                         } else {
-                                                            onSendReply(rawAddress, outgoing, onQuickSendComplete)
+                                                            onSendReply(rawAddress, wireOutgoing, onQuickSendComplete)
                                                         }
                                                     }
                                                 },
@@ -1127,6 +1195,41 @@ fun ThreadDetailScreen(
                                     }
                                 }
                             }
+                        }
+
+                        val effectiveSmsPayload = remember(replyText, replyTarget?.body, activeReplyQuoteMode) {
+                            val trimmed = replyText.trim()
+                            if (replyTarget != null && activeReplyQuoteMode != ReplyQuoteMode.NONE) {
+                                val prefix = ReplyQuoteFormatter.buildQuotePrefix(
+                                    originalMessageBody = replyTarget.body,
+                                    mode = activeReplyQuoteMode
+                                )
+                                if (prefix.isNotEmpty()) "$prefix$trimmed" else replyText
+                            } else {
+                                replyText
+                            }
+                        }
+                        if (!isStagingMmsReply && effectiveSmsPayload.isNotEmpty()) {
+                            val segmentMetrics = remember(effectiveSmsPayload) {
+                                ReplyQuoteFormatter.calculateSmsSegments(effectiveSmsPayload)
+                            }
+                            val quoteSuffix = when {
+                                replyTarget == null -> ""
+                                activeReplyQuoteMode == ReplyQuoteMode.PARTIAL -> " • includes partial quote"
+                                activeReplyQuoteMode == ReplyQuoteMode.FULL -> " • includes full quote"
+                                else -> ""
+                            }
+                            Text(
+                                text = "${segmentMetrics.charCount} chars • ${segmentMetrics.segmentCount} SMS$quoteSuffix",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 2.dp)
+                                    .testTag("thread_sms_segment_counter")
+                            )
                         }
 
                         Row(
@@ -1203,6 +1306,7 @@ fun ThreadDetailScreen(
                             IconButton(
                                 onClick = {
                                     val outgoing = replyText.trim()
+                                    val wireOutgoing = if (outgoing.isNotEmpty()) formatReplyForSend(outgoing) else outgoing
                                     val subject = mmsSubject.trim().takeIf { it.isNotEmpty() }
                                     val quoteId = replyTarget?.id
                                     val stagedAtts = pendingAttachments.toList()
@@ -1237,16 +1341,16 @@ fun ThreadDetailScreen(
                                     if (isMmsSend && onSendMmsReply != null) {
                                         onSendMmsReply(
                                             targetRecipients,
-                                            outgoing,
+                                            wireOutgoing,
                                             subject,
                                             stagedAtts,
                                             quoteId,
                                             onSendComplete
                                         )
                                     } else if (quoteId != null && onSendReplyWithQuote != null) {
-                                        onSendReplyWithQuote(rawAddress, outgoing, quoteId, onSendComplete)
+                                        onSendReplyWithQuote(rawAddress, wireOutgoing, quoteId, onSendComplete)
                                     } else {
-                                        onSendReply(rawAddress, outgoing, onSendComplete)
+                                        onSendReply(rawAddress, wireOutgoing, onSendComplete)
                                     }
                                 },
                                 enabled = canSend,
@@ -1489,12 +1593,17 @@ fun ThreadDetailScreen(
                 val reactions = remember(msg.reactionsJson) {
                     RcsInteropCodec.decodeReactions(msg.reactionsJson)
                 }
-                val actionableMsg = remember(msg, rbmPayload) {
+                val hasQuoteCard = !msg.replyToSender.isNullOrBlank() || !msg.replyToSnippet.isNullOrBlank()
+                val parsedQuotedSms = remember(msg.body, hasQuoteCard) {
+                    if (hasQuoteCard) ReplyQuoteFormatter.parseQuotedSms(msg.body) else null
+                }
+                val displayMessageBody = parsedQuotedSms?.replyBody ?: msg.body
+                val actionableMsg = remember(msg, displayMessageBody, rbmPayload) {
                     val rbmSummary = rbmPayload?.summaryText?.takeIf { it.isNotBlank() }
-                    if (msg.body.isBlank() && rbmSummary != null) {
-                        msg.copy(body = rbmSummary)
-                    } else {
-                        msg
+                    when {
+                        displayMessageBody.isBlank() && rbmSummary != null -> msg.copy(body = rbmSummary)
+                        displayMessageBody != msg.body -> msg.copy(body = displayMessageBody)
+                        else -> msg
                     }
                 }
                 val bubbleShape = RoundedCornerShape(
@@ -1526,7 +1635,7 @@ fun ThreadDetailScreen(
                                     onDragCancel = { totalDrag = 0f },
                                     onDragEnd = {
                                         if (totalDrag >= swipeThresholdPx) {
-                                            activateReplyTarget(msg)
+                                            activateReplyTarget(msg, defaultReplyQuoteMode)
                                         }
                                         totalDrag = 0f
                                     },
@@ -1561,6 +1670,7 @@ fun ThreadDetailScreen(
                                 containerColorOverride = IphoneBubbleSubCardBg,
                                 contentColorOverride = IphoneBubbleTextBlack,
                                 accentColorOverride = IphoneBubbleMetadataDark,
+                                quotedInSms = parsedQuotedSms != null,
                                 onClick = {
                                     val targetIdx = messages.indexOfFirst { it.id == msg.replyToMessageId }
                                     if (targetIdx >= 0) {
@@ -1666,16 +1776,16 @@ fun ThreadDetailScreen(
                                 rbmPayload.cards.any { !it.title.isNullOrBlank() || !it.description.isNullOrBlank() }
                             val isRedundantPlaceholderBody = rbmPayload != null &&
                                 rbmPayload.cards.isNotEmpty() &&
-                                msg.body.matches(Regex("^📎 \\d+ (?:Images?|Attachments?)$"))
+                                displayMessageBody.matches(Regex("^📎 \\d+ (?:Images?|Attachments?)$"))
                             val shouldRenderBodyText = when {
-                                msg.body.isBlank() || isRedundantPlaceholderBody -> false
+                                displayMessageBody.isBlank() || isRedundantPlaceholderBody -> false
                                 rbmPayload == null || rbmPayload.cards.isEmpty() -> true
-                                hasCardTextContent && msg.body == rbmPayload.summaryText -> false
+                                hasCardTextContent && displayMessageBody == rbmPayload.summaryText -> false
                                 else -> true
                             }
                             if (shouldRenderBodyText) {
                                 Text(
-                                    text = msg.body,
+                                    text = displayMessageBody,
                                     color = IphoneBubbleTextBlack,
                                     style = smsMessageBodyStyle(
                                         MaterialTheme.typography.bodyLarge,
@@ -1924,7 +2034,7 @@ fun ThreadDetailScreen(
                                     if (isSelectedReplyTarget) {
                                         dismissReplyTarget()
                                     } else {
-                                        activateReplyTarget(msg)
+                                        replyQuoteDialogTargetId = msg.id
                                     }
                                 },
                                 modifier = Modifier
@@ -2451,7 +2561,8 @@ fun ThreadDetailScreen(
                     return@ScheduleSmsDialog
                 }
                 showScheduleDialog = false
-                onScheduleSms(targetRecipients, outgoing, scheduledAtMillis) { result ->
+                val wireOutgoing = formatReplyForSend(outgoing)
+                onScheduleSms(targetRecipients, wireOutgoing, scheduledAtMillis) { result ->
                     if (result.isSuccess) {
                         replyText = ""
                         mmsSubject = ""
@@ -2498,6 +2609,35 @@ fun ThreadDetailScreen(
                         snackbarHostState.showSnackbar(feedback)
                     }
                 }
+            }
+        )
+    }
+
+    replyQuoteDialogTarget?.let { dialogTarget ->
+        val dialogSender = if (dialogTarget.isIncoming) {
+            dialogTarget.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(dialogTarget.rawAddress)
+        } else {
+            "You"
+        }
+        val initialDialogMode = if (replyTarget?.id == dialogTarget.id) {
+            activeReplyQuoteMode
+        } else {
+            defaultReplyQuoteMode
+        }
+        ReplyQuoteModeDialog(
+            originalSender = dialogSender,
+            originalMessageBody = dialogTarget.body,
+            initialMode = initialDialogMode,
+            currentReplyDraft = replyText,
+            onConfirm = { chosenMode ->
+                replyQuoteDialogTargetId = null
+                if (ReplyQuoteFormatter.hasQuotableText(dialogTarget.body)) {
+                    onUpdateReplyQuoteMode(chosenMode)
+                }
+                activateReplyTarget(dialogTarget, chosenMode)
+            },
+            onDismiss = {
+                replyQuoteDialogTargetId = null
             }
         )
     }

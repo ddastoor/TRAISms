@@ -934,8 +934,11 @@ class MmsRcsDefaultSmsRobolectricTest {
                 composeTestRule.waitForIdle()
                 assertEquals(listOf(12L to "❤️"), toggledReactions)
 
-                // Reply banner + cancel + send quoted reply on message 12
+                // Reply quote modal + banner + cancel + send quoted reply on message 12
                 composeTestRule.onNodeWithTag("reply_msg_button_12", useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                composeTestRule.waitForIdle()
+                composeTestRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
                 composeTestRule.waitForIdle()
                 composeTestRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertExists()
@@ -945,6 +948,12 @@ class MmsRcsDefaultSmsRobolectricTest {
                 composeTestRule.onAllNodesWithTag("reply_context_banner", useUnmergedTree = true).assertCountEquals(0)
 
                 composeTestRule.onNodeWithTag("reply_msg_button_12", useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                composeTestRule.waitForIdle()
+                composeTestRule.onNodeWithTag("reply_quote_option_NONE", useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                composeTestRule.waitForIdle()
+                composeTestRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
                 composeTestRule.waitForIdle()
                 composeTestRule.onNodeWithTag("thread_reply_input").performTextInput("Sounds good!")

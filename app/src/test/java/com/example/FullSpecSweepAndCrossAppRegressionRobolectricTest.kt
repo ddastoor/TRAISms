@@ -397,8 +397,10 @@ class FullSpecSweepAndCrossAppRegressionRobolectricTest {
             abs(sendToCenterY - starCenterY) <= 4.0f
         )
 
-        // 2. Activate reply target -> emulate rotation/recreation -> banner persists!
+        // 2. Activate reply target via quote modal -> emulate rotation/recreation -> banner persists!
         composeRule.onNodeWithTag("reply_msg_button_101", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertIsDisplayed()
 

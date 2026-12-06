@@ -1,4 +1,4 @@
-# TRAISms v1.0.44 — Live Android 16 KVM E2E & On-Device Room v1→v9 Verification Release
+# TRAISms v1.0.45 — Quoted SMS Reply Options Modal (Don't Quote / Quote Full / Quote Partial Over Standard SMS)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.44-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.45-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.44-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.45-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,21 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.45 (versionCode 46)
+
+- **Dismissible Text-Only Reply Quote Options Modal (`ReplyQuoteModeDialog` & `ReplyQuoteFormatter`):**
+  - Tapping the reply arrow below any individual SMS now opens a clean, dismissible, text-only modal card with **3 radio options** so the recipient on any phone (Android or iPhone) sees clear reply context over standard SMS:
+    1. **Don't quote original message** — sends only your reply text over SMS (while still preserving TRAISms's local quote card on your own phone).
+    2. **Quote full original message** — includes the complete original SMS text, a clean GSM-7 demarcation line (`---`), and your reply.
+    3. **Quote partial message** *(initial default, remembers your last choice in Tink-encrypted DataStore)* — includes a WhatsApp-style ~65-character word-boundary excerpt (`...` only when truncated), `---`, and your reply.
+  - Includes a live **Recipient sees** text preview with exact SMS character & segment count right inside the modal card, plus automatic handling of attachment-only MMS (disables Full/Partial safely) and nested replies (quotes only the reply body, never recursive quotes).
+- **100% GSM-7 Safe Wire Format, Live Segment Counter & Clean Own-Bubble Display:**
+  - Uses strictly 1-byte GSM-7 delimiters (`> "..."` + `---`) so standard SMS stays at 160 chars/segment without dropping to 70-char UCS-2.
+  - Keeps the reply composer clean (auto-prepends quote on Send/Quick Reply/Schedule), shows a 1-tap mode chip (`No quote` / `Partial quote` / `Full quote`) on the reply banner to switch modes mid-compose, and displays a live combined SMS char/segment counter.
+  - On your own phone, TRAISms keeps the clean native quote card on top with a subtle **`Quoted in SMS`** tag and renders **only your reply text** below (and in Inbox thread previews) — zero duplicate raw `> "..."` clutter and zero database schema changes.
 
 ---
 

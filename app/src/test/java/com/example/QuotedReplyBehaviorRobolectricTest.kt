@@ -211,8 +211,11 @@ class QuotedReplyBehaviorRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        // First click activates banner and focuses reply composer input
+        // First click opens quote-mode modal -> confirming activates banner and focuses reply composer input
         composeRule.onNodeWithTag("reply_msg_button_101", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_quote_mode_dialog", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("thread_reply_input").assertIsFocused()
@@ -225,7 +228,11 @@ class QuotedReplyBehaviorRobolectricTest {
         // Switching to a second message keeps the banner open with the new snippet
         composeRule.onNodeWithTag("reply_msg_button_101", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_msg_button_102", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true)
             .assertIsDisplayed()
@@ -261,6 +268,8 @@ class QuotedReplyBehaviorRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("reply_msg_button_101", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertIsDisplayed()
 
@@ -360,8 +369,10 @@ class QuotedReplyBehaviorRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        // Tap reply -> delete target message -> stale banner automatically disappears
+        // Tap reply -> confirm modal -> delete target message -> stale banner automatically disappears
         composeRule.onNodeWithTag("reply_msg_button_101", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertIsDisplayed()
 
@@ -369,17 +380,22 @@ class QuotedReplyBehaviorRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("reply_context_banner", useUnmergedTree = true).assertCountEquals(0)
 
-        // Restore message, tap reply arrow, tap Quick-Reply send -> quote attaches & banner clears
+        // Restore message, tap reply arrow -> confirm modal (default Partial quote), tap Quick-Reply send -> quote attaches & banner clears
         threadMsgs = listOf(m1)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_msg_button_101", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertIsDisplayed()
 
         composeRule.onNodeWithTag("quick_reply_send_0", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf(Triple("+919892046247", "In a meeting, will call back", 101L)), capturedQuotes)
+        assertEquals(
+            listOf(Triple("+919892046247", "> \"Did you reach safely?\"\n---\nIn a meeting, will call back", 101L)),
+            capturedQuotes
+        )
         composeRule.onAllNodesWithTag("reply_context_banner", useUnmergedTree = true).assertCountEquals(0)
         composeRule.onNodeWithTag("quoted_reply_preview_202", useUnmergedTree = true).assertIsDisplayed()
     }

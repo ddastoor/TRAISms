@@ -41,6 +41,13 @@ enum class AppThemeMode(val label: String) {
 }
 
 @Serializable
+enum class ReplyQuoteMode(val label: String, val shortLabel: String) {
+    NONE("Don't quote original message", "No quote"),
+    FULL("Quote full original message", "Full quote"),
+    PARTIAL("Quote partial message", "Partial quote")
+}
+
+@Serializable
 enum class BackupSchedule(val label: String, val intervalDays: Int) {
     OFF("Off", 0),
     DAILY("Daily", 1),
@@ -84,7 +91,8 @@ data class AppSettings(
     val trashAutoDeleteDays: Int = DEFAULT_TRASH_AUTO_DELETE_DAYS,
     val dailyDigestEnabled: Boolean = false,
     val dailyDigestHour: Int = 20,
-    val dailyDigestMinute: Int = 0
+    val dailyDigestMinute: Int = 0,
+    val replyQuoteMode: ReplyQuoteMode = ReplyQuoteMode.PARTIAL
 ) {
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =
         categoryShowUnreadOnly[category.name] ?: true

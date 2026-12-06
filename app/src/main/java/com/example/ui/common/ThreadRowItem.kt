@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.ThreadSummary
+import com.example.data.sms.ReplyQuoteFormatter
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SmartActionChip
 import com.example.domain.classifier.SmartEntityExtractor
@@ -395,8 +396,11 @@ fun ThreadRowItem(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
+                            val displayLatestBody = remember(thread.latestBody) {
+                                ReplyQuoteFormatter.extractDisplayBody(thread.latestBody)
+                            }
                             Text(
-                                text = thread.latestBody,
+                                text = displayLatestBody,
                                 style = smsSnippetBodyStyle(
                                     MaterialTheme.typography.bodyMedium,
                                     smsTextPrefs.fontSize,

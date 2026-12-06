@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TRAISms v1.0.44 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download TRAISms v1.0.44 (versionCode 45) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>TRAISms v1.0.45 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download TRAISms v1.0.45 (versionCode 46) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="TRAISms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.44",
-  "versionCode": 45,
-  "tag": "v1.0.44",
-  "headline": "TRAISms v1.0.44 — Live Android 16 KVM E2E & On-Device Room v1→v9 Verification Release",
-  "publishedAt": "2026-12-06T14:32:31Z",
-  "commit": "859704032d85a20c88d5a85700e18ea4fc6e3153",
+  "version": "1.0.45",
+  "versionCode": 46,
+  "tag": "v1.0.45",
+  "headline": "TRAISms v1.0.45 — Quoted SMS Reply Options Modal (Don't Quote / Quote Full / Quote Partial Over Standard SMS)",
+  "publishedAt": "2026-12-06T15:12:00Z",
+  "commit": "06e5669479457e4b1513fe629601e4b7f9c2ac08",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,48 +972,59 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.44",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.45",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.44-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.44/TRAISms-v1.0.44-release.apk",
+      "name": "TRAISms-v1.0.45-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.45/TRAISms-v1.0.45-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.44-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.44/TRAISms-v1.0.44-debug.apk",
+      "name": "TRAISms-v1.0.45-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.45/TRAISms-v1.0.45-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.44/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.45/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Full Releases 1–4 Live Android 16 KVM E2E Verification (`07_productivity_hubs_and_automation.yaml`)",
+      "heading": "Dismissible Text-Only Reply Quote Options Modal (`ReplyQuoteModeDialog` & `ReplyQuoteFormatter`)",
       "bullets": [
-        "Verified **Money & Bills** (overview summary, Bills tab, Sheets/Gmail/Calendar/CSV/PDF export dialog), **Trips & Parcels** (active parcels/trips, Calendar/Docs/Gmail export dialog), **Send to… Gmail / Google Translate / Offline Read Aloud**, and **Inbox Automation Rules & Daily Evening Digest** end-to-end on live Android 16 (`7/7` Maestro E2E flows passing with 0 crashes)."
+        "Tapping the reply arrow below any individual SMS now opens a clean, dismissible, text-only modal card with **3 radio options** so the recipient on any phone (Android or iPhone) sees clear reply context over standard SMS:",
+        "**Don't quote original message** — sends only your reply text over SMS (while still preserving TRAISms's local quote card on your own phone).",
+        "**Quote full original message** — includes the complete original SMS text, a clean GSM-7 demarcation line (`---`), and your reply.",
+        "**Quote partial message** *(initial default, remembers your last choice in Tink-encrypted DataStore)* — includes a WhatsApp-style ~65-character word-boundary excerpt (`...` only when truncated), `---`, and your reply.",
+        "Includes a live **Recipient sees** text preview with exact SMS character & segment count right inside the modal card, plus automatic handling of attachment-only MMS (disables Full/Partial safely) and nested replies (quotes only the reply body, never recursive quotes)."
       ]
     },
     {
-      "heading": "12/12 Google Suite & Default-App Intent Resolution Checks (`scripts/run-e2e-regression.sh`)",
+      "heading": "100% GSM-7 Safe Wire Format, Live Segment Counter & Clean Own-Bubble Display",
       "bullets": [
-        "Expanded live OS intent resolution verification to cover **Gmail**, **Google Calendar**, **Google Photos**, **Google Drive**, and **Google Translate** alongside Sheets, Docs, Tasks, Keep, Meet, Maps, and Phone Dialer, plus deterministic pre-run cleanup of emulator `content://sms` / `content://mms`."
-      ]
-    },
-    {
-      "heading": "Parallel-Safe Headless KVM Runner & On-Device Room SQLite Verification (`scripts/android-headless-runner.sh`)",
-      "bullets": [
-        "Upgraded the headless emulator harness to `-read-only` per-slot `flock` isolation and verified `RoomDatabaseInstrumentedTest` (`:app:connectedDebugAndroidTest`) across all 11 DAOs and the full `v1 → v9` SQLite migration chain on real Android 16 SQLite."
+        "Uses strictly 1-byte GSM-7 delimiters (`> \"...\"` + `---`) so standard SMS stays at 160 chars/segment without dropping to 70-char UCS-2.",
+        "Keeps the reply composer clean (auto-prepends quote on Send/Quick Reply/Schedule), shows a 1-tap mode chip (`No quote` / `Partial quote` / `Full quote`) on the reply banner to switch modes mid-compose, and displays a live combined SMS char/segment counter.",
+        "On your own phone, TRAISms keeps the clean native quote card on top with a subtle **`Quoted in SMS`** tag and renders **only your reply text** below (and in Inbox thread previews) — zero duplicate raw `> \"...\"` clutter and zero database schema changes."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.44",
+      "tag": "v1.0.44",
+      "title": "Full Releases 1–4 Live Android 16 KVM E2E Verification (`07_productivity_hubs_and_automation.yaml`)",
+      "highlights": [
+        "Full Releases 1–4 Live Android 16 KVM E2E Verification (`07_productivity_hubs_and_automation.yaml`)",
+        "12/12 Google Suite & Default-App Intent Resolution Checks (`scripts/run-e2e-regression.sh`)",
+        "Parallel-Safe Headless KVM Runner & On-Device Room SQLite Verification (`scripts/android-headless-runner.sh`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.44"
+    },
     {
       "version": "1.0.43",
       "tag": "v1.0.43",
@@ -1053,15 +1064,6 @@
         "Google Suite & Default-App Integrations (100% offline, 0 network permissions)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.40"
-    },
-    {
-      "version": "1.0.39",
-      "tag": "v1.0.39",
-      "title": "Expanded Testing Infrastructure & Strategy (`docs/testing.md`, `AGENTS.md`)",
-      "highlights": [
-        "Expanded Testing Infrastructure & Strategy (`docs/testing.md`, `AGENTS.md`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.39"
     }
   ]
 }

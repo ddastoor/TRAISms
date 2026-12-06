@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -70,6 +71,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,6 +85,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -92,12 +95,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.R
+import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ContactLookupCache
@@ -107,6 +114,7 @@ import com.example.data.sms.ParsedVcfCard
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RbmSuggestionAction
 import com.example.data.sms.RcsInteropCodec
+import com.example.data.sms.ReplyQuoteFormatter
 import com.example.data.sms.SimpleContact
 import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.VcfCardParser
@@ -1295,7 +1303,8 @@ fun QuotedReplyPreviewCard(
     onClick: () -> Unit,
     containerColorOverride: Color? = null,
     contentColorOverride: Color? = null,
-    accentColorOverride: Color? = null
+    accentColorOverride: Color? = null,
+    quotedInSms: Boolean = false
 ) {
     if (sender.isNullOrBlank() && snippet.isNullOrBlank()) return
     val bgColor = containerColorOverride ?: if (isIncoming) {
@@ -1329,15 +1338,39 @@ fun QuotedReplyPreviewCard(
                     .background(accent, RoundedCornerShape(2.dp))
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Column {
-                Text(
-                    text = sender ?: "Quoted message",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = sender ?: "Quoted message",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (quotedInSms) {
+                        Surface(
+                            color = accent.copy(alpha = 0.12f),
+                            contentColor = accent,
+                            shape = RoundedCornerShape(4.dp),
+                            modifier = Modifier.testTag("quoted_in_sms_badge_$messageId")
+                        ) {
+                            Text(
+                                text = "Quoted in SMS",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = snippet.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
@@ -1348,6 +1381,217 @@ fun QuotedReplyPreviewCard(
             }
         }
     }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun ReplyQuoteModeDialog(
+    originalSender: String,
+    originalMessageBody: String?,
+    initialMode: ReplyQuoteMode,
+    currentReplyDraft: String = "",
+    onConfirm: (ReplyQuoteMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val hasQuotableText = remember(originalMessageBody) {
+        ReplyQuoteFormatter.hasQuotableText(originalMessageBody)
+    }
+    val isShortForPartial = remember(originalMessageBody) {
+        ReplyQuoteFormatter.isShortMessageForPartial(originalMessageBody)
+    }
+    var selectedMode by remember(originalMessageBody, initialMode, hasQuotableText) {
+        mutableStateOf(if (hasQuotableText) initialMode else ReplyQuoteMode.NONE)
+    }
+
+    val previewText = remember(originalMessageBody, selectedMode, currentReplyDraft) {
+        ReplyQuoteFormatter.buildRecipientPreview(
+            originalMessageBody = originalMessageBody,
+            mode = selectedMode,
+            sampleReply = currentReplyDraft
+        )
+    }
+    val previewSegments = remember(previewText) {
+        ReplyQuoteFormatter.calculateSmsSegments(previewText)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Reply options",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Replying to $originalSender — choose how the original SMS appears on their phone.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                val options = listOf(
+                    Triple(
+                        ReplyQuoteMode.NONE,
+                        "Don't quote original message",
+                        "Send only your reply text"
+                    ),
+                    Triple(
+                        ReplyQuoteMode.FULL,
+                        "Quote full original message",
+                        if (!hasQuotableText) {
+                            "Unavailable — original message has no text"
+                        } else {
+                            "Include the complete original SMS above your reply"
+                        }
+                    ),
+                    Triple(
+                        ReplyQuoteMode.PARTIAL,
+                        "Quote partial message",
+                        when {
+                            !hasQuotableText -> "Unavailable — original message has no text"
+                            isShortForPartial -> "Same as full (message is already short)"
+                            else -> "Include a short excerpt above your reply"
+                        }
+                    )
+                )
+
+                options.forEach { (mode, title, subtitle) ->
+                    val enabled = mode == ReplyQuoteMode.NONE || hasQuotableText
+                    val isSelected = selectedMode == mode
+                    Surface(
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .selectable(
+                                selected = isSelected,
+                                enabled = enabled,
+                                role = Role.RadioButton,
+                                onClick = { selectedMode = mode }
+                            )
+                            .testTag("reply_quote_option_${mode.name}")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null,
+                                enabled = enabled
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (enabled) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                    }
+                                )
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (enabled) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("reply_quote_preview_box")
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Recipient sees",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "${previewSegments.charCount} chars • ${previewSegments.segmentCount} SMS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = previewText,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 6,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("reply_quote_preview_text")
+                        )
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("reply_quote_cancel_button")
+            ) {
+                Text("Cancel")
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(selectedMode) },
+                modifier = Modifier.testTag("reply_quote_confirm_button")
+            ) {
+                Text("Reply")
+            }
+        },
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag("reply_quote_mode_dialog")
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

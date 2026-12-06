@@ -1231,7 +1231,9 @@ fun TraiSmsPrimaryApp(
                         onSetSmsReminder = viewModel::setSmsReminder,
                         onSnoozeSmsReminder = { remId, mins -> viewModel.snoozeSmsReminder(remId, mins) },
                         onCompleteSmsReminder = { remId -> viewModel.completeSmsReminder(remId) },
-                        onDeleteSmsReminder = { remId -> viewModel.deleteSmsReminder(remId) }
+                        onDeleteSmsReminder = { remId -> viewModel.deleteSmsReminder(remId) },
+                        defaultReplyQuoteMode = settings.replyQuoteMode,
+                        onUpdateReplyQuoteMode = viewModel::updateReplyQuoteMode
                     )
                 }
 

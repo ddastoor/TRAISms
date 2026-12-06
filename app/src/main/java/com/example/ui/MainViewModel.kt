@@ -9,6 +9,7 @@ import com.example.data.crypto.AppSettings
 import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
+import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.AutomationRuleEntity
 import com.example.data.db.BillPaymentStatus
@@ -710,6 +711,14 @@ class MainViewModel(
                 subscriptionId = _selectedSubscriptionId.value
             )
             onResult(result)
+        }
+    }
+
+    fun updateReplyQuoteMode(mode: ReplyQuoteMode) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { current ->
+                current.copy(replyQuoteMode = mode)
+            }
         }
     }
 
