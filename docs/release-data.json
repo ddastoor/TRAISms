@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.39",
-  "versionCode": 40,
-  "tag": "v1.0.39",
-  "headline": "TRAISms v1.0.39 — JaCoCo Coverage, Navigation/Deep-Link, Adaptive Visual & Room Instrumented Testing Harness",
-  "publishedAt": "2026-12-06T10:30:25Z",
-  "commit": "dac81ea6628b2719b6a591875f23be6764849e16",
+  "version": "1.0.40",
+  "versionCode": 41,
+  "tag": "v1.0.40",
+  "headline": "TRAISms v1.0.40 — Offline Money & Bill Radar Hub (Sheets, Calendar, Gmail, UPI & Reminders)",
+  "publishedAt": "2026-12-06T11:25:11Z",
+  "commit": "d0328e23635efcf6084e5eafba9ca6e491d2f6fe",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,40 +17,55 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.39",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.40",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.39-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.39/TRAISms-v1.0.39-release.apk",
+      "name": "TRAISms-v1.0.40-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.40/TRAISms-v1.0.40-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.39-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.39/TRAISms-v1.0.39-debug.apk",
+      "name": "TRAISms-v1.0.40-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.40/TRAISms-v1.0.40-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.39/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.40/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Expanded Testing Infrastructure & Strategy (`docs/testing.md`, `AGENTS.md`)",
+      "heading": "Offline Money & Bill Radar Hub (`MoneyAndBillsScreen`, `MoneyAndBillAnalyticsEngine`)",
       "bullets": [
-        "Added **JaCoCo `0.8.12`** local code coverage reporting (`gradle :app:jacocoTestDebugUnitTestReport`) generating HTML and XML reports across all JVM & Robolectric test suites.",
-        "Added a dedicated **Navigation & Deep-Links** test suite (`NavigationAndDeepLinksRobolectricTest`) verifying 5-tab navigation, back handling (`Reminders`, `Starred Vault`, `ComposeSms`), `smsto:` URIs, `ACTION_SEND` share intents, reminder notification `EXTRA_FOCUS_MESSAGE_ID` deep-links, `ACTION_ASSIGN_CATEGORY` sheets, and expanded-width `NavigationRail` adaptation.",
-        "Added **3 new native Roborazzi visual goldens (`22–24`)** covering medium/expanded tablet `NavigationRail` viewports (`610dp` Light, `900dp` Dark) and `1.5×` accessibility font scaling on `ThreadDetailScreen`.",
-        "Added on-device instrumented Room SQLite tests (`RoomDatabaseInstrumentedTest`) exercising all 8 DAOs, Trash-excluded reminder queries, and the full `v1 → v6` migration chain on real Android SQLite.",
-        "Documented the complete testing pyramid, commands, coverage paths, and golden screenshot catalog in `docs/testing.md` and `AGENTS.md`."
+        "Added dual entry points: a compact inline **Money & Bills** summary strip at the top of the **Txn** tab (showing current month spend + unpaid/overdue bill count) AND a **Money & Bills** menu item in the Messages `⋮` overflow menu.",
+        "**Overview Tab:** Period switcher (`This Month`, `Last Month`, `90 Days`, `All`), Spent / Received / Net Cashflow summary in INR with separate tracking for foreign currencies (`USD`, `EUR`, `GBP`, etc.) so mixed currencies never mis-sum, interactive **Account / Card Last-4** filter chips, **Top Merchants** ranking, and tappable transactions that jump straight to the exact SMS bubble. Guards against counting Available Balance, Credit Limit, OTPs, failed/declined transactions, or Promotional SMS as spend.",
+        "**Bills & Subscriptions Tab:** Tracks **Overdue**, **Upcoming**, **Likely Paid**, and **Paid** bills plus detected **Recurring Subscriptions** across non-trashed messages (including Archived SMS so archiving read bank/bill texts never breaks totals).",
+        "**Hybrid Paid Tracking (`Room v6 → v7`, `MIGRATION_6_7`):** Persists manual **Mark Paid / Undo** and **Keep Unpaid** overrides in `bill_payment_states` (with full encrypted `.trai` backup/restore and automatic cleanup on Empty Trash / permanent deletion), while auto-matching subsequent debit SMS from TRAI DLT billers (`AD-BESCOM-S` → `BESCOM`) as **Likely Paid**."
+      ]
+    },
+    {
+      "heading": "Google Suite & Default-App Integrations (100% offline, 0 network permissions)",
+      "bullets": [
+        "Open Period Ledger in **Google Sheets**, Copy Ledger TSV, Save CSV/PDF Statement, Batch Export Upcoming Bills to **Google Calendar (`.ics`)**, and **Email Statement via Gmail** (`com.google.android.gm` with FileProvider CSV attachment & chooser fallback).",
+        "Per-bill 1-tap **Pay UPI / GPay**, **Remind** (reusing `SmsReminderDialog`), **Calendar**, **Mark Paid / Undo**, and **Open SMS**."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.39",
+      "tag": "v1.0.39",
+      "title": "Expanded Testing Infrastructure & Strategy (`docs/testing.md`, `AGENTS.md`)",
+      "highlights": [
+        "Expanded Testing Infrastructure & Strategy (`docs/testing.md`, `AGENTS.md`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.39"
+    },
     {
       "version": "1.0.38",
       "tag": "v1.0.38",
@@ -91,17 +106,6 @@
         "Deterministic Release Page Generator & Spec Tests (`scripts/generate_release_page.py`, `app/src/test/test_release_page_generator.py`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.35"
-    },
-    {
-      "version": "1.0.34",
-      "tag": "v1.0.34",
-      "title": "Quoted Reply, Scroll-to-Quote & Under-Bubble Alignment Fixes (`ThreadDetailScreen`)",
-      "highlights": [
-        "Quoted Reply, Scroll-to-Quote & Under-Bubble Alignment Fixes (`ThreadDetailScreen`)",
-        "Real Google Suite Intent Compatibility & Share Target Fixes (`AppIntegrationHelper`, `MessageExportEngine`)",
-        "RFC 5724 `sms:` / `smsto:` URI, Dual-SIM Headless Service & Share Target Fixes (`PhoneAndSenderNormalizer`, `MainActivity`, `HeadlessSmsSendService`, `ComposeSmsScreen`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.34"
     }
   ]
 }

@@ -187,7 +187,7 @@ class ApkUpgradeAndMigrationRobolectricTest {
             // 2. Open with Room v3 + MIGRATION_1_2, MIGRATION_2_3 (validates full entity & index schema)
             val v2Db = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
                 .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6)
+                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6, TraiSmsDatabase.MIGRATION_6_7)
                 .allowMainThreadQueries()
                 .build()
             try {
@@ -244,7 +244,7 @@ class ApkUpgradeAndMigrationRobolectricTest {
             // 4. Reopen a second time simulating subsequent app upgrade / restart
             val reopenedDb = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
                 .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6)
+                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6, TraiSmsDatabase.MIGRATION_6_7)
                 .allowMainThreadQueries()
                 .build()
             try {
@@ -362,7 +362,7 @@ class ApkUpgradeAndMigrationRobolectricTest {
 
             val v3Db = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
                 .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6)
+                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6, TraiSmsDatabase.MIGRATION_6_7)
                 .allowMainThreadQueries()
                 .build()
             try {
@@ -619,7 +619,7 @@ class ApkUpgradeAndMigrationRobolectricTest {
             val dbPath = File(dbDir, "restored.db").absolutePath
             val db = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbPath)
                 .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6)
+                .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6, TraiSmsDatabase.MIGRATION_6_7)
                 .allowMainThreadQueries()
                 .build()
             try {

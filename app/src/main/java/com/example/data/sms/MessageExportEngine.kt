@@ -989,4 +989,29 @@ object MessageExportEngine {
             chooser
         }
     }
+
+    fun launchEmailMoneyStatementViaGmail(
+        context: Context,
+        fileNamePrefix: String,
+        subject: String,
+        summaryBody: String,
+        messages: List<ExportableMessage>
+    ): Result<Boolean> = runCatching {
+        val stagedCsvUri = if (messages.isNotEmpty()) {
+            stageLedgerCsvForShare(context, fileNamePrefix, messages).getOrNull()
+        } else {
+            null
+        }
+        val launched = AppIntegrationHelper.launchEmailStatementViaGmail(
+            context = context,
+            subject = subject,
+            bodyText = summaryBody,
+            attachmentUri = stagedCsvUri,
+            attachmentMimeType = ExportFormat.CSV.mimeType
+        )
+        if (!launched) {
+            throw IllegalStateException("No email app available on this device.")
+        }
+        true
+    }
 }

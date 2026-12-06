@@ -12,6 +12,7 @@ import com.example.data.crypto.BackupCryptoEngine
 import com.example.data.crypto.BackupMessageRecord
 import com.example.data.crypto.BackupSenderRuleRecord
 import com.example.data.crypto.BackupSettingsSnapshot
+import com.example.data.crypto.BillPaymentBackupRecord
 import com.example.data.crypto.EncryptedBackupPayload
 import com.example.data.crypto.EncryptedSettingsStore
 import com.example.data.crypto.MutedThreadBackupRecord
@@ -19,6 +20,8 @@ import com.example.data.crypto.ScheduledBackupRecord
 import com.example.data.crypto.SenderNicknameBackupRecord
 import com.example.data.crypto.SmsReminderBackupRecord
 import com.example.data.crypto.StarredBackupFingerprint
+import com.example.data.db.BillPaymentStateEntity
+import com.example.data.db.BillPaymentStatus
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.MutedThreadEntity
@@ -581,6 +584,39 @@ class SmsRepository(
     fun observeActiveRemindersForThread(threadKey: String): Flow<List<SmsReminderEntity>> =
         database?.smsReminderDao()?.observeActivePendingRemindersForThread(threadKey) ?: flowOf(emptyList())
 
+    // --- Money & Bill Radar Operations (100% Offline) ---
+
+    fun observeNonTrashedMessagesForMoneyRadar(): Flow<List<SmsMessageEntity>> =
+        smsDao.observeAllNonTrashedMessages()
+
+    fun observeBillPaymentStates(): Flow<Map<Long, BillPaymentStateEntity>> =
+        database?.billPaymentStateDao()?.observeAllStates()
+            ?.map { list -> list.associateBy { it.messageId } }
+            ?: flowOf(emptyMap())
+
+    suspend fun setBillPaymentStatus(
+        messageId: Long,
+        threadKey: String,
+        status: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        if (messageId <= 0L) return@withContext
+        database?.billPaymentStateDao()?.upsert(
+            BillPaymentStateEntity(
+                messageId = messageId,
+                threadKey = threadKey,
+                status = status,
+                paidAtMillis = if (status == BillPaymentStatus.PAID) nowMillis else null,
+                updatedAtMillis = nowMillis
+            )
+        )
+    }
+
+    suspend fun clearBillPaymentState(messageId: Long) = withContext(Dispatchers.IO) {
+        if (messageId <= 0L) return@withContext
+        database?.billPaymentStateDao()?.deleteByMessageId(messageId)
+    }
+
     suspend fun getReminderForMessage(messageId: Long): SmsReminderEntity? = withContext(Dispatchers.IO) {
         if (messageId <= 0L) return@withContext null
         database?.smsReminderDao()?.getByMessageId(messageId)
@@ -665,6 +701,7 @@ class SmsRepository(
             SmsReminderScheduler.cancelReminder(appContext, existing.id)
         }
         database?.smsReminderDao()?.deleteByMessageId(messageId)
+        database?.billPaymentStateDao()?.deleteByMessageId(messageId)
     }
 
     suspend fun syncPendingReminders(nowMillis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
@@ -2886,6 +2923,7 @@ class SmsRepository(
             SmsReminderScheduler.cancelReminder(appContext, rem.id)
         }
         database?.smsReminderDao()?.deleteByMessageId(messageId)
+        database?.billPaymentStateDao()?.deleteByMessageId(messageId)
         if (threadKey != null && smsDao.countVisibleMessagesInThread(threadKey) == 0) {
             smsDao.deleteHiddenReactionsForThread(threadKey)
             database?.pinnedThreadDao()?.unpinThread(threadKey)
@@ -3133,6 +3171,7 @@ class SmsRepository(
             for (chunk in distinctIds.chunked(500)) {
                 database?.starredMessageDao()?.unstarMessagesByIds(chunk)
                 database?.smsReminderDao()?.deleteByMessageIds(chunk)
+                database?.billPaymentStateDao()?.deleteByMessageIds(chunk)
                 smsDao.deleteAttachmentsForMessageIds(chunk)
                 totalDeleted += smsDao.deleteMessagesByIds(chunk)
             }
@@ -3143,6 +3182,7 @@ class SmsRepository(
                     database?.mutedThreadDao()?.unmuteThread(threadKey)
                     database?.scheduledSmsDao()?.deleteForThread(threadKey)
                     database?.smsReminderDao()?.deleteForThread(threadKey)
+                    database?.billPaymentStateDao()?.deleteForThread(threadKey)
                 }
             }
             totalDeleted
@@ -3204,6 +3244,7 @@ class SmsRepository(
         database?.scheduledSmsDao()?.deleteForThread(threadKey)
         pauseRemindersForMessageIds(messageIds)
         database?.smsReminderDao()?.deleteForThread(threadKey)
+        database?.billPaymentStateDao()?.deleteForThread(threadKey)
         syncPendingScheduledSmsWork()
         smsDao.deleteThread(threadKey)
     }
@@ -3235,6 +3276,7 @@ class SmsRepository(
         for (chunk in threadKeys.chunked(500)) {
             database?.scheduledSmsDao()?.deleteForThreads(chunk)
             database?.smsReminderDao()?.deleteForThreads(chunk)
+            database?.billPaymentStateDao()?.deleteForThreads(chunk)
             val sysIds = smsDao.getSystemIdsForThreads(chunk)
             systemSmsHelper.deleteFromSystemProvider(sysIds)
             val mmsIds = smsDao.getSystemMmsIdsForThreads(chunk)
@@ -3269,6 +3311,7 @@ class SmsRepository(
             deleteAttachmentFiles(smsDao.getAttachmentPathsForMessageIds(chunk))
             smsDao.deleteAttachmentsForMessageIds(chunk)
             cancelAndDeleteRemindersForMessageIds(chunk)
+            database?.billPaymentStateDao()?.deleteByMessageIds(chunk)
             totalDeleted += smsDao.deleteMessagesByIds(chunk)
         }
         return totalDeleted
@@ -3405,6 +3448,7 @@ class SmsRepository(
             SmsReminderScheduler.cancelReminder(appContext, rem.id)
         }
         database?.smsReminderDao()?.deleteAllReminders()
+        database?.billPaymentStateDao()?.deleteAllStates()
         smsDao.deleteAllMessages()
     }
 
@@ -3645,6 +3689,18 @@ class SmsRepository(
                         updatedAtMillis = rem.updatedAtMillis
                     )
                 }
+            val billPaymentRecords = database?.billPaymentStateDao()?.getAllStates().orEmpty()
+                .mapNotNull { state ->
+                    val msg = entityById[state.messageId] ?: return@mapNotNull null
+                    BillPaymentBackupRecord(
+                        threadKey = msg.threadKey,
+                        messageTimestampMillis = msg.timestampMillis,
+                        messageBodyHash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) },
+                        status = state.status,
+                        paidAtMillis = state.paidAtMillis,
+                        updatedAtMillis = state.updatedAtMillis
+                    )
+                }
             val currentSettings = runCatching { settingsStore.getSettingsSnapshot() }.getOrNull()
             val backupSettings = currentSettings?.let { s ->
                 BackupSettingsSnapshot(
@@ -3681,6 +3737,7 @@ class SmsRepository(
                 senderNicknames = nicknameRecords,
                 mutedThreads = mutedRecords,
                 reminders = reminderRecords,
+                billPaymentStates = billPaymentRecords,
                 settingsSnapshot = backupSettings
             )
             val encryptedBytes = BackupCryptoEngine.encryptPayload(payload, passphrase)
@@ -3847,7 +3904,7 @@ class SmsRepository(
                     }
                 }
 
-                if (pendingReplyRemaps.isNotEmpty() || payload.starredMessageFingerprints.isNotEmpty() || payload.reminders.isNotEmpty()) {
+                if (pendingReplyRemaps.isNotEmpty() || payload.starredMessageFingerprints.isNotEmpty() || payload.reminders.isNotEmpty() || payload.billPaymentStates.isNotEmpty()) {
                     val allSnapshots = smsDao.getAllMessagesSnapshot()
                     val byFingerprint = HashMap<String, SmsMessageEntity>(allSnapshots.size)
                     for (msg in allSnapshots) {
@@ -3912,6 +3969,23 @@ class SmsRepository(
                                         entity.copy(id = resolvedId)
                                     )
                                 }
+                            }
+                        }
+                    }
+                    if (payload.billPaymentStates.isNotEmpty()) {
+                        database?.billPaymentStateDao()?.let { billDao ->
+                            for (billRec in payload.billPaymentStates) {
+                                val key = "${billRec.threadKey}|${billRec.messageTimestampMillis}|${billRec.messageBodyHash}"
+                                val matched = byFingerprint[key] ?: continue
+                                billDao.upsert(
+                                    BillPaymentStateEntity(
+                                        messageId = matched.id,
+                                        threadKey = matched.threadKey,
+                                        status = billRec.status,
+                                        paidAtMillis = billRec.paidAtMillis,
+                                        updatedAtMillis = billRec.updatedAtMillis
+                                    )
+                                )
                             }
                         }
                     }

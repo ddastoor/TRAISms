@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -134,6 +136,8 @@ import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.SearchDateRange
+import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.domain.finance.MoneyStripSummary
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
@@ -200,6 +204,8 @@ fun MessagesScreen(
     onOpenStarredVault: () -> Unit = {},
     onOpenReminders: () -> Unit = {},
     activeReminderCount: Int = 0,
+    onOpenMoneyAndBills: () -> Unit = {},
+    txnMoneyStrip: MoneyStripSummary? = null,
     onOpenTrash: () -> Unit = {},
     onTogglePinThread: (String) -> Unit = {},
     onMarkThreadRead: (String) -> Unit = {},
@@ -491,6 +497,17 @@ fun MessagesScreen(
                                         onOpenReminders()
                                     },
                                     modifier = Modifier.testTag("menu_reminders")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.money_and_bills_title)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        onOpenMoneyAndBills()
+                                    },
+                                    modifier = Modifier.testTag("menu_money_and_bills")
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.nav_trash)) },
@@ -961,6 +978,75 @@ fun MessagesScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            if (searchQuery.isBlank() && !isPowerFilterActive && selectedCategory == SmsCategory.TRANSACTIONAL && txnMoneyStrip != null) {
+                Surface(
+                    onClick = onOpenMoneyAndBills,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .testTag("txn_money_summary_strip")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            val spendFormatted = MoneyAndBillAnalyticsEngine.formatMoney(
+                                txnMoneyStrip.thisMonthDebit,
+                                txnMoneyStrip.primaryCurrencyCode,
+                                txnMoneyStrip.primaryCurrencySymbol
+                            )
+                            Text(
+                                text = "Money & Bills • This month: $spendFormatted",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val subParts = buildList {
+                                if (txnMoneyStrip.overdueBillCount > 0) {
+                                    add("${txnMoneyStrip.overdueBillCount} overdue")
+                                }
+                                if (txnMoneyStrip.unpaidBillCount > 0) {
+                                    add("${txnMoneyStrip.unpaidBillCount} unpaid bill${if (txnMoneyStrip.unpaidBillCount == 1) "" else "s"}")
+                                }
+                                if (txnMoneyStrip.thisMonthDebitCount > 0) {
+                                    add("${txnMoneyStrip.thisMonthDebitCount} debit${if (txnMoneyStrip.thisMonthDebitCount == 1) "" else "s"}")
+                                }
+                                if (txnMoneyStrip.foreignCurrencyCount > 0) {
+                                    add("+${txnMoneyStrip.foreignCurrencyCount} foreign currency")
+                                }
+                            }
+                            if (subParts.isNotEmpty()) {
+                                Text(
+                                    text = subParts.joinToString(" • "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = "Open Money & Bills",
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }

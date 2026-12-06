@@ -858,4 +858,7 @@ interface SmsDao {
 
     @Query("SELECT * FROM sms_messages WHERE isTrashed = 0 AND isIncoming = 0 AND transportType = 'MMS' AND deliveryStatus IN ('SENDING', 'SENT') ORDER BY timestampMillis DESC, id DESC LIMIT :limit")
     suspend fun getRecentOutgoingMmsCandidates(limit: Int = 25): List<SmsMessageEntity>
+
+    @Query("SELECT * FROM sms_messages WHERE isTrashed = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis DESC")
+    fun observeAllNonTrashedMessages(): Flow<List<SmsMessageEntity>>
 }

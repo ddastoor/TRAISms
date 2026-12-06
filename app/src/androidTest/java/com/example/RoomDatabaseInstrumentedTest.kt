@@ -174,7 +174,8 @@ class RoomDatabaseInstrumentedTest {
                     TraiSmsDatabase.MIGRATION_2_3,
                     TraiSmsDatabase.MIGRATION_3_4,
                     TraiSmsDatabase.MIGRATION_4_5,
-                    TraiSmsDatabase.MIGRATION_5_6
+                    TraiSmsDatabase.MIGRATION_5_6,
+                    TraiSmsDatabase.MIGRATION_6_7
                 )
                 .allowMainThreadQueries()
                 .build()

@@ -10,6 +10,7 @@ import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.SmsFontSize
+import com.example.data.db.BillPaymentStatus
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.ScheduledSmsEntity
@@ -28,6 +29,10 @@ import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimSubscriptionHelper
 import com.example.data.sms.SyncProgressState
 import com.example.domain.classifier.PowerSearchFilter
+import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.domain.finance.MoneyPeriod
+import com.example.domain.finance.MoneyRadarSnapshot
+import com.example.domain.finance.MoneyStripSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -263,6 +268,52 @@ class MainViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList()
+        )
+
+    private val _moneyPeriod = MutableStateFlow(MoneyPeriod.THIS_MONTH)
+    val moneyPeriod: StateFlow<MoneyPeriod> = _moneyPeriod.asStateFlow()
+
+    private val _selectedMoneyAccount = MutableStateFlow<String?>(null)
+    val selectedMoneyAccount: StateFlow<String?> = _selectedMoneyAccount.asStateFlow()
+
+    val moneyRadarSnapshot: StateFlow<MoneyRadarSnapshot> = combine(
+        repository.observeNonTrashedMessagesForMoneyRadar(),
+        repository.observeBillPaymentStates(),
+        senderNicknames,
+        _moneyPeriod,
+        _selectedMoneyAccount
+    ) { messages, paymentStates, nicknames, period, accountLast4 ->
+        withContext(Dispatchers.Default) {
+            MoneyAndBillAnalyticsEngine.analyze(
+                messages = messages,
+                paymentStates = paymentStates,
+                nicknamesBySender = nicknames,
+                period = period,
+                selectedAccountLast4 = accountLast4
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = MoneyAndBillAnalyticsEngine.analyze(
+            messages = emptyList(),
+            paymentStates = emptyMap()
+        )
+    )
+
+    val txnMoneyStrip: StateFlow<MoneyStripSummary?> = moneyRadarSnapshot
+        .map { snap ->
+            val strip = snap.thisMonthStrip
+            if (strip.thisMonthDebitCount > 0 || strip.unpaidBillCount > 0 || strip.foreignCurrencyCount > 0 || snap.bills.isNotEmpty()) {
+                strip
+            } else {
+                null
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
         )
 
     val pinnedThreadKeys: StateFlow<Set<String>> = repository.observePinnedThreadKeys()
@@ -1073,6 +1124,32 @@ class MainViewModel(
     fun syncPendingReminders() {
         viewModelScope.launch {
             runCatching { repository.syncPendingReminders() }
+        }
+    }
+
+    fun selectMoneyPeriod(period: MoneyPeriod) {
+        _moneyPeriod.value = period
+    }
+
+    fun selectMoneyAccount(accountLast4: String?) {
+        _selectedMoneyAccount.value = if (_selectedMoneyAccount.value == accountLast4) null else accountLast4
+    }
+
+    fun markBillPaid(messageId: Long, threadKey: String) {
+        viewModelScope.launch {
+            runCatching { repository.setBillPaymentStatus(messageId, threadKey, BillPaymentStatus.PAID) }
+        }
+    }
+
+    fun markBillUnpaid(messageId: Long, threadKey: String) {
+        viewModelScope.launch {
+            runCatching { repository.setBillPaymentStatus(messageId, threadKey, BillPaymentStatus.UNPAID) }
+        }
+    }
+
+    fun clearBillPaymentOverride(messageId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.clearBillPaymentState(messageId) }
         }
     }
 

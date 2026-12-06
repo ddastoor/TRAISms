@@ -44,7 +44,10 @@ import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.SendMessageToDialog
+import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.domain.finance.MoneyPeriod
 import com.example.ui.common.SmsReminderDialog
+import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.reminders.RemindersScreen
@@ -1311,6 +1314,138 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("24_thread_detail_1_5x_font_scale_light.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `25 money and bills overview light tall`() {
+        val sampleMsgs = listOf(
+            SmsMessageEntity(
+                id = 951L,
+                threadKey = "VM_HDFCBK_T",
+                rawAddress = "VM_HDFCBK_T",
+                body = "Acct XX4812 debited INR 2,450.00 at BLINKIT. Avl Bal INR 51,220.40.",
+                bodySha256 = "mb_1",
+                timestampMillis = fixedNowMillis - 2L * 86_400_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL
+            ),
+            SmsMessageEntity(
+                id = 952L,
+                threadKey = "VM_HDFCBK_T",
+                rawAddress = "VM_HDFCBK_T",
+                body = "Salary credited Rs. 85,000.00 to A/c XX4812.",
+                bodySha256 = "mb_2",
+                timestampMillis = fixedNowMillis - 5L * 86_400_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL
+            ),
+            SmsMessageEntity(
+                id = 953L,
+                threadKey = "VM_AMEX_T",
+                rawAddress = "VM_AMEX_T",
+                body = "Card ending 9011 charged USD 49.99 at OPENAI.",
+                bodySha256 = "mb_3",
+                timestampMillis = fixedNowMillis - 3L * 86_400_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL
+            )
+        )
+        val snap = MoneyAndBillAnalyticsEngine.analyze(
+            messages = sampleMsgs,
+            paymentStates = emptyMap(),
+            period = MoneyPeriod.THIS_MONTH,
+            nowMillis = fixedNowMillis
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                MoneyAndBillsScreen(
+                    snapshot = snap,
+                    initialTabIndex = 0,
+                    onBack = {},
+                    onSelectPeriod = {},
+                    onSelectAccount = {},
+                    onOpenThreadMessage = { _, _ -> },
+                    onMarkBillPaid = { _, _ -> },
+                    onMarkBillUnpaid = { _, _ -> },
+                    onClearBillOverride = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("25_money_and_bills_overview_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `26 money and bills bills tab dark compact`() {
+        val sampleMsgs = listOf(
+            SmsMessageEntity(
+                id = 961L,
+                threadKey = "AD_BESCOM_S",
+                rawAddress = "AD_BESCOM_S",
+                body = "BESCOM electricity bill of Rs. 1,890 due on 10 Feb 2025. Pay to bescom@sbi.",
+                bodySha256 = "mb_b1",
+                timestampMillis = fixedNowMillis - 12L * 86_400_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.SERVICE
+            ),
+            SmsMessageEntity(
+                id = 962L,
+                threadKey = "AD_AIRTEL_S",
+                rawAddress = "AD_AIRTEL_S",
+                body = "Airtel Broadband bill of Rs. 999 due on 28 Feb 2025.",
+                bodySha256 = "mb_b2",
+                timestampMillis = fixedNowMillis - 2L * 86_400_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.SERVICE
+            ),
+            SmsMessageEntity(
+                id = 963L,
+                threadKey = "VM_HDFCBK_T",
+                rawAddress = "VM_HDFCBK_T",
+                body = "A/c XX4812 debited INR 999.00 to AIRTEL via UPI.",
+                bodySha256 = "mb_b3",
+                timestampMillis = fixedNowMillis - 1L * 86_400_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.TRANSACTIONAL
+            )
+        )
+        val snap = MoneyAndBillAnalyticsEngine.analyze(
+            messages = sampleMsgs,
+            paymentStates = emptyMap(),
+            period = MoneyPeriod.THIS_MONTH,
+            nowMillis = fixedNowMillis
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                MoneyAndBillsScreen(
+                    snapshot = snap,
+                    initialTabIndex = 1,
+                    onBack = {},
+                    onSelectPeriod = {},
+                    onSelectAccount = {},
+                    onOpenThreadMessage = { _, _ -> },
+                    onMarkBillPaid = { _, _ -> },
+                    onMarkBillUnpaid = { _, _ -> },
+                    onClearBillOverride = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("26_money_and_bills_bills_dark_compact.png"),
             roborazziOptions = roborazziOptions
         )
     }

@@ -1,0 +1,1419 @@
+package com.example.ui.finance
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.Undo
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import com.example.R
+import com.example.data.db.SmsMessageEntity
+import com.example.data.db.SmsReminderEntity
+import com.example.data.sms.AppIntegrationHelper
+import com.example.data.sms.ExportFormat
+import com.example.data.sms.ExportableMessage
+import com.example.data.sms.MessageExportEngine
+import com.example.data.sms.SmsReminderScheduler
+import com.example.domain.classifier.PowerSearchMatcher
+import com.example.domain.finance.BillRadarItem
+import com.example.domain.finance.BillRadarStatus
+import com.example.domain.finance.CurrencyTotalSummary
+import com.example.domain.finance.MerchantSpendSummary
+import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.domain.finance.MoneyDirection
+import com.example.domain.finance.MoneyPeriod
+import com.example.domain.finance.MoneyRadarSnapshot
+import com.example.domain.finance.MoneyTransactionItem
+import com.example.domain.finance.RecurringSubscriptionSummary
+import com.example.ui.common.SmsReminderDialog
+import com.example.ui.theme.JetBrainsMonoFamily
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalLayoutApi::class,
+    ExperimentalComposeUiApi::class
+)
+@Composable
+fun MoneyAndBillsScreen(
+    snapshot: MoneyRadarSnapshot,
+    nicknamesBySender: Map<String, String> = emptyMap(),
+    initialTabIndex: Int = 0,
+    onBack: () -> Unit,
+    onSelectPeriod: (MoneyPeriod) -> Unit,
+    onSelectAccount: (String?) -> Unit,
+    onOpenThreadMessage: (threadKey: String, messageId: Long) -> Unit,
+    onMarkBillPaid: (messageId: Long, threadKey: String) -> Unit,
+    onMarkBillUnpaid: (messageId: Long, threadKey: String) -> Unit,
+    onClearBillOverride: (messageId: Long) -> Unit,
+    onSetSmsReminder: (
+        message: SmsMessageEntity,
+        senderDisplay: String,
+        noteText: String,
+        remindAtMillis: Long,
+        onComplete: (Result<SmsReminderEntity>) -> Unit
+    ) -> Unit = { _, _, _, _, cb -> cb(Result.failure(UnsupportedOperationException("Reminders unavailable"))) },
+    onWriteExportToUri: (Uri, ExportFormat, String, List<ExportableMessage>, (Result<Int>) -> Unit) -> Unit = { _, _, _, _, cb ->
+        cb(Result.failure(UnsupportedOperationException("Export unavailable")))
+    }
+) {
+    BackHandler(onBack = onBack)
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 1)) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var pendingSaveFormat by remember { mutableStateOf<ExportFormat?>(null) }
+    var remindBillTarget by remember { mutableStateOf<BillRadarItem?>(null) }
+
+    fun showNotice(message: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val exportablePeriodMessages = remember(snapshot.transactions, nicknamesBySender) {
+        snapshot.transactions.map { tx ->
+            val msg = tx.sourceMessage
+            ExportableMessage(
+                id = msg.id,
+                timestampMillis = msg.timestampMillis,
+                rawAddress = msg.rawAddress,
+                contactName = msg.contactName,
+                nickname = nicknamesBySender[PowerSearchMatcher.canonicalKey(msg.threadKey)]
+                    ?: nicknamesBySender[PowerSearchMatcher.canonicalKey(msg.rawAddress)],
+                category = msg.category,
+                isIncoming = msg.isIncoming,
+                extractedOtp = msg.extractedOtp,
+                body = msg.body,
+                mmsSubject = msg.mmsSubject
+            )
+        }
+    }
+
+    val exportableUnpaidBillMessages = remember(snapshot.bills, nicknamesBySender) {
+        snapshot.bills
+            .filter { it.status == BillRadarStatus.OVERDUE || it.status == BillRadarStatus.UPCOMING }
+            .map { bill ->
+                val msg = bill.sourceMessage
+                ExportableMessage(
+                    id = msg.id,
+                    timestampMillis = msg.timestampMillis,
+                    rawAddress = msg.rawAddress,
+                    contactName = msg.contactName,
+                    nickname = nicknamesBySender[PowerSearchMatcher.canonicalKey(msg.threadKey)]
+                        ?: nicknamesBySender[PowerSearchMatcher.canonicalKey(msg.rawAddress)],
+                    category = msg.category,
+                    isIncoming = msg.isIncoming,
+                    extractedOtp = msg.extractedOtp,
+                    body = msg.body,
+                    mmsSubject = msg.mmsSubject
+                )
+            }
+    }
+
+    val saveExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*")
+    ) { uri ->
+        val fmt = pendingSaveFormat
+        pendingSaveFormat = null
+        if (uri != null && fmt != null) {
+            onWriteExportToUri(
+                uri,
+                fmt,
+                "TRAISms Money Statement (${snapshot.period.label})",
+                exportablePeriodMessages
+            ) { res ->
+                showNotice(
+                    if (res.isSuccess) "Saved ${res.getOrDefault(0)} transaction(s)"
+                    else res.exceptionOrNull()?.message ?: "Export failed"
+                )
+            }
+        }
+    }
+
+    fun buildStatementSummaryText(): String {
+        val primary = snapshot.primaryCurrencySummary
+        return buildString {
+            appendLine("TRAISms Offline Money & Bill Summary (${snapshot.period.label})")
+            appendLine("Spent (${primary.currencyCode}): ${MoneyAndBillAnalyticsEngine.formatMoney(primary.totalDebit, primary.currencyCode, primary.symbol)} (${primary.debitCount} debits)")
+            appendLine("Received (${primary.currencyCode}): ${MoneyAndBillAnalyticsEngine.formatMoney(primary.totalCredit, primary.currencyCode, primary.symbol)} (${primary.creditCount} credits)")
+            appendLine("Net (${primary.currencyCode}): ${MoneyAndBillAnalyticsEngine.formatMoney(primary.net, primary.currencyCode, primary.symbol)}")
+            if (snapshot.foreignCurrencySummaries.isNotEmpty()) {
+                appendLine()
+                appendLine("Other Currencies:")
+                snapshot.foreignCurrencySummaries.forEach { fc ->
+                    appendLine("- ${fc.currencyCode}: Spent ${MoneyAndBillAnalyticsEngine.formatMoney(fc.totalDebit, fc.currencyCode, fc.symbol)}, Received ${MoneyAndBillAnalyticsEngine.formatMoney(fc.totalCredit, fc.currencyCode, fc.symbol)}")
+                }
+            }
+            val unpaid = snapshot.bills.filter { it.status == BillRadarStatus.OVERDUE || it.status == BillRadarStatus.UPCOMING }
+            if (unpaid.isNotEmpty()) {
+                appendLine()
+                appendLine("Unpaid Bills (${unpaid.size}):")
+                unpaid.take(10).forEach { b ->
+                    val amtStr = b.amount?.let { MoneyAndBillAnalyticsEngine.formatMoney(it, b.currencyCode, b.currencySymbol) } ?: "Amount N/A"
+                    appendLine("- ${b.billerTitle}: $amtStr (${b.status.name})")
+                }
+            }
+        }.trim()
+    }
+
+    val unpaidCount = remember(snapshot.bills) {
+        snapshot.bills.count { it.status == BillRadarStatus.OVERDUE || it.status == BillRadarStatus.UPCOMING }
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            Column {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("money_bills_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text(
+                                text = stringResource(R.string.money_and_bills_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "100% offline • SQLCipher vault",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { showExportDialog = true },
+                            modifier = Modifier.testTag("money_export_action")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = "Export & Google Suite Actions"
+                            )
+                        }
+                    }
+                )
+                PrimaryTabRow(selectedTabIndex = selectedTab) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = {
+                            Text(
+                                text = "Overview",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.testTag("money_tab_overview")
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = {
+                            Text(
+                                text = if (unpaidCount > 0) "Bills ($unpaidCount)" else "Bills",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.testTag("money_tab_bills")
+                    )
+                }
+            }
+        },
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("money_and_bills_screen")
+    ) { innerPadding ->
+        if (selectedTab == 0) {
+            MoneyOverviewTab(
+                snapshot = snapshot,
+                onSelectPeriod = onSelectPeriod,
+                onSelectAccount = onSelectAccount,
+                onOpenThreadMessage = onOpenThreadMessage,
+                onOpenGoogleSheets = {
+                    val res = MessageExportEngine.launchOpenInGoogleSheets(
+                        context = context,
+                        fileNamePrefix = "traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
+                        title = "TRAISms Money Statement (${snapshot.period.label})",
+                        messages = exportablePeriodMessages
+                    )
+                    res.onFailure { err -> showNotice(err.message ?: "No transactional rows to open in Sheets") }
+                },
+                onEmailGmail = {
+                    val res = MessageExportEngine.launchEmailMoneyStatementViaGmail(
+                        context = context,
+                        fileNamePrefix = "traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
+                        subject = "TRAISms Money Statement — ${snapshot.period.label}",
+                        summaryBody = buildStatementSummaryText(),
+                        messages = exportablePeriodMessages
+                    )
+                    res.onFailure { err -> showNotice(err.message ?: "No email app available") }
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+        } else {
+            BillsAndSubscriptionsTab(
+                bills = snapshot.bills,
+                recurring = snapshot.recurringSubscriptions,
+                onBatchExportCalendar = {
+                    val res = MessageExportEngine.launchOpenInGoogleCalendar(
+                        context = context,
+                        fileNamePrefix = "traisms_upcoming_bills",
+                        title = "TRAISms Upcoming Bills",
+                        messages = exportableUnpaidBillMessages
+                    )
+                    res.onFailure { err -> showNotice(err.message ?: "No upcoming bill dates found for Calendar") }
+                },
+                onEmailBillsGmail = {
+                    val res = MessageExportEngine.launchEmailMoneyStatementViaGmail(
+                        context = context,
+                        fileNamePrefix = "traisms_bills_summary",
+                        subject = "TRAISms Upcoming Bills Summary",
+                        summaryBody = buildStatementSummaryText(),
+                        messages = exportableUnpaidBillMessages
+                    )
+                    res.onFailure { err -> showNotice(err.message ?: "No email app available") }
+                },
+                onPayUpi = { bill ->
+                    if (!AppIntegrationHelper.launchBillUpiOrGpay(context, bill.upiPayUri)) {
+                        showNotice("No UPI or Google Pay app available")
+                    }
+                },
+                onRemindBill = { bill -> remindBillTarget = bill },
+                onAddBillToCalendar = { bill ->
+                    val startMillis = bill.dueDateMillis ?: (System.currentTimeMillis() + 24L * 60L * 60L * 1000L)
+                    val amtStr = bill.amount?.let {
+                        MoneyAndBillAnalyticsEngine.formatMoney(it, bill.currencyCode, bill.currencySymbol)
+                    }.orEmpty()
+                    val title = if (amtStr.isNotEmpty()) "Bill Due: ${bill.billerTitle} ($amtStr)" else "Bill Due: ${bill.billerTitle}"
+                    val launched = SmsReminderScheduler.launchAddReminderToCalendar(
+                        context = context,
+                        title = title,
+                        description = bill.snippet,
+                        startMillis = startMillis
+                    )
+                    if (!launched) {
+                        showNotice("No calendar app available")
+                    }
+                },
+                onMarkPaid = { bill ->
+                    onMarkBillPaid(bill.messageId, bill.threadKey)
+                    showNotice("Marked ${bill.billerTitle} as paid")
+                },
+                onMarkUnpaid = { bill ->
+                    onMarkBillUnpaid(bill.messageId, bill.threadKey)
+                    showNotice("Kept ${bill.billerTitle} as unpaid")
+                },
+                onClearOverride = { bill ->
+                    onClearBillOverride(bill.messageId)
+                    showNotice("Restored ${bill.billerTitle} to unpaid")
+                },
+                onOpenSms = onOpenThreadMessage,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+        }
+    }
+
+    if (showExportDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            icon = { Icon(Icons.Outlined.Download, contentDescription = null) },
+            title = { Text("Export & Google Suite") },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = "100% offline actions for ${snapshot.period.label} (${exportablePeriodMessages.size} transaction(s)).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = {
+                            showExportDialog = false
+                            val res = MessageExportEngine.launchOpenInGoogleSheets(
+                                context = context,
+                                fileNamePrefix = "traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
+                                title = "TRAISms Money Statement (${snapshot.period.label})",
+                                messages = exportablePeriodMessages
+                            )
+                            res.onFailure { err -> showNotice(err.message ?: "No transactional rows found") }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("money_open_sheets_button")
+                    ) {
+                        Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Open Ledger in Google Sheets")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showExportDialog = false
+                            val res = MessageExportEngine.launchEmailMoneyStatementViaGmail(
+                                context = context,
+                                fileNamePrefix = "traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
+                                subject = "TRAISms Money Statement — ${snapshot.period.label}",
+                                summaryBody = buildStatementSummaryText(),
+                                messages = exportablePeriodMessages
+                            )
+                            res.onFailure { err -> showNotice(err.message ?: "No email app available") }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("money_email_gmail_button")
+                    ) {
+                        Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Email Statement via Gmail")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showExportDialog = false
+                            val res = MessageExportEngine.launchOpenInGoogleCalendar(
+                                context = context,
+                                fileNamePrefix = "traisms_upcoming_bills",
+                                title = "TRAISms Upcoming Bills",
+                                messages = exportableUnpaidBillMessages
+                            )
+                            res.onFailure { err -> showNotice(err.message ?: "No upcoming bill due dates found") }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("money_export_bills_calendar_button")
+                    ) {
+                        Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export Upcoming Bills to Calendar")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showExportDialog = false
+                            val copied = MessageExportEngine.copyLedgerTsvToClipboard(
+                                context = context,
+                                messages = exportablePeriodMessages,
+                                includeHeader = true
+                            )
+                            showNotice(
+                                if (copied > 0) "Copied $copied ledger row(s) as TSV"
+                                else "No transactional rows found to copy"
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("money_copy_tsv_button")
+                    ) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Copy Ledger Table (TSV)")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showExportDialog = false
+                            pendingSaveFormat = ExportFormat.CSV
+                            saveExportLauncher.launch(
+                                MessageExportEngine.buildSuggestedFileName("traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}", ExportFormat.CSV)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("money_save_csv_button")
+                    ) {
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save CSV Statement")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showExportDialog = false
+                            pendingSaveFormat = ExportFormat.PDF
+                            saveExportLauncher.launch(
+                                MessageExportEngine.buildSuggestedFileName("traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}", ExportFormat.PDF)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("money_save_pdf_button")
+                    ) {
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save PDF Statement")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showExportDialog = false },
+                    modifier = Modifier.testTag("money_export_close_button")
+                ) {
+                    Text("Close")
+                }
+            },
+            modifier = Modifier
+                .semantics { testTagsAsResourceId = true }
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .testTag("money_export_dialog")
+        )
+    }
+
+    remindBillTarget?.let { bill ->
+        SmsReminderDialog(
+            senderDisplay = bill.billerTitle,
+            messagePreview = bill.snippet,
+            existingReminder = null,
+            onDismiss = { remindBillTarget = null },
+            onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
+                remindBillTarget = null
+                val finalNote = noteText.ifBlank {
+                    val amtStr = bill.amount?.let {
+                        MoneyAndBillAnalyticsEngine.formatMoney(it, bill.currencyCode, bill.currencySymbol)
+                    }.orEmpty()
+                    if (amtStr.isNotEmpty()) "Pay ${bill.billerTitle} bill ($amtStr)" else "Pay ${bill.billerTitle} bill"
+                }
+                onSetSmsReminder(bill.sourceMessage, bill.billerTitle, finalNote, remindAtMillis) { result ->
+                    if (result.isSuccess && alsoSetClockAlarm) {
+                        val label = SmsReminderScheduler.buildReminderSummaryLabel(bill.billerTitle, bill.snippet, finalNote)
+                        SmsReminderScheduler.launchSystemClockAlarm(context, remindAtMillis, label)
+                    }
+                    showNotice(
+                        if (result.isSuccess) "Bill reminder set for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}"
+                        else result.exceptionOrNull()?.message ?: "Could not save reminder"
+                    )
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoneyOverviewTab(
+    snapshot: MoneyRadarSnapshot,
+    onSelectPeriod: (MoneyPeriod) -> Unit,
+    onSelectAccount: (String?) -> Unit,
+    onOpenThreadMessage: (threadKey: String, messageId: Long) -> Unit,
+    onOpenGoogleSheets: () -> Unit,
+    onEmailGmail: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 84.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("money_overview_list")
+    ) {
+        item(key = "period_selector") {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(MoneyPeriod.entries) { period ->
+                    FilterChip(
+                        selected = snapshot.period == period,
+                        onClick = { onSelectPeriod(period) },
+                        label = { Text(period.label, maxLines = 1, softWrap = false) },
+                        modifier = Modifier.testTag("money_period_${period.name}")
+                    )
+                }
+            }
+        }
+
+        item(key = "primary_summary") {
+            PrimaryCurrencySummaryCard(
+                summary = snapshot.primaryCurrencySummary,
+                periodLabel = snapshot.period.label,
+                selectedAccount = snapshot.selectedAccountLast4
+            )
+        }
+
+        if (snapshot.foreignCurrencySummaries.isNotEmpty()) {
+            item(key = "foreign_currencies") {
+                ForeignCurrenciesCard(summaries = snapshot.foreignCurrencySummaries)
+            }
+        }
+
+        if (snapshot.accountBreakdowns.isNotEmpty()) {
+            item(key = "account_chips") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Filter by Account / Card",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("money_account_chips_row")
+                    ) {
+                        item(key = "all_accounts") {
+                            FilterChip(
+                                selected = snapshot.selectedAccountLast4 == null,
+                                onClick = { onSelectAccount(null) },
+                                label = { Text("All Accounts") },
+                                modifier = Modifier.testTag("money_account_chip_all")
+                            )
+                        }
+                        items(snapshot.accountBreakdowns, key = { "${it.accountLast4}_${it.currencyCode}" }) { acc ->
+                            val spendLabel = MoneyAndBillAnalyticsEngine.formatMoney(
+                                acc.totalDebit,
+                                acc.currencyCode,
+                                acc.symbol
+                            )
+                            FilterChip(
+                                selected = snapshot.selectedAccountLast4 == acc.accountLast4,
+                                onClick = { onSelectAccount(acc.accountLast4) },
+                                label = { Text("••${acc.accountLast4} ($spendLabel)") },
+                                modifier = Modifier.testTag("money_account_chip_${acc.accountLast4}")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "quick_workspace_actions") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedButton(
+                    onClick = onOpenGoogleSheets,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("money_quick_sheets_button")
+                ) {
+                    Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Google Sheets", style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(
+                    onClick = onEmailGmail,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("money_quick_gmail_button")
+                ) {
+                    Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Email via Gmail", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        if (snapshot.topMerchants.isNotEmpty()) {
+            item(key = "top_merchants") {
+                TopMerchantsCard(merchants = snapshot.topMerchants)
+            }
+        }
+
+        if (snapshot.transactions.isEmpty()) {
+            item(key = "empty_overview") {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp, horizontal = 16.dp)
+                        .testTag("money_overview_empty_state")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AccountBalanceWallet,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "No transactions in ${snapshot.period.label}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Switch period above or sync device bank/UPI SMS to inspect offline spend and credits.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            item(key = "tx_header") {
+                Text(
+                    text = "Transactions (${snapshot.transactions.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            items(snapshot.transactions, key = { "tx_${it.messageId}" }) { tx ->
+                TransactionRowCard(
+                    tx = tx,
+                    onClick = { onOpenThreadMessage(tx.threadKey, tx.messageId) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrimaryCurrencySummaryCard(
+    summary: CurrencyTotalSummary,
+    periodLabel: String,
+    selectedAccount: String?
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("money_summary_card")
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (selectedAccount != null) "$periodLabel • Card/A/c ••$selectedAccount" else "$periodLabel Summary (${summary.currencyCode})",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Spent",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = MoneyAndBillAnalyticsEngine.formatMoney(summary.totalDebit, summary.currencyCode, summary.symbol),
+                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = JetBrainsMonoFamily),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("money_total_debit_text")
+                    )
+                    Text(
+                        text = "${summary.debitCount} debit${if (summary.debitCount == 1) "" else "s"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Received",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = MoneyAndBillAnalyticsEngine.formatMoney(summary.totalCredit, summary.currencyCode, summary.symbol),
+                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = JetBrainsMonoFamily),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("money_total_credit_text")
+                    )
+                    Text(
+                        text = "${summary.creditCount} credit${if (summary.creditCount == 1) "" else "s"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Net Cashflow",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = MoneyAndBillAnalyticsEngine.formatMoney(summary.net, summary.currencyCode, summary.symbol),
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                    fontWeight = FontWeight.Bold,
+                    color = if (summary.net >= 0.0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ForeignCurrenciesCard(summaries: List<CurrencyTotalSummary>) {
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("money_foreign_currency_card")
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(14.dp)
+        ) {
+            Text(
+                text = "Other Currencies (Tracked Separately)",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            summaries.forEach { fc ->
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = fc.currencyCode,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Spent ${MoneyAndBillAnalyticsEngine.formatMoney(fc.totalDebit, fc.currencyCode, fc.symbol)} • Recv ${MoneyAndBillAnalyticsEngine.formatMoney(fc.totalCredit, fc.currencyCode, fc.symbol)}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopMerchantsCard(merchants: List<MerchantSpendSummary>) {
+    val maxSpend = remember(merchants) {
+        merchants.maxOfOrNull { it.totalDebit }?.coerceAtLeast(1.0) ?: 1.0
+    }
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("money_top_merchants_card")
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(14.dp)
+        ) {
+            Text(
+                text = "Top Merchants",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            merchants.forEach { m ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "${m.merchant} (${m.transactionCount})",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = MoneyAndBillAnalyticsEngine.formatMoney(m.totalDebit, m.currencyCode, m.symbol),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (m.totalDebit / maxSpend).toFloat().coerceIn(0.05f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransactionRowCard(
+    tx: MoneyTransactionItem,
+    onClick: () -> Unit
+) {
+    val dateStr = remember(tx.timestampMillis) {
+        SimpleDateFormat("dd MMM, h:mm a", Locale.getDefault()).format(Date(tx.timestampMillis))
+    }
+    val isDebit = tx.direction == MoneyDirection.DEBIT
+    val amtColor = if (isDebit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val amtPrefix = if (isDebit) "-" else "+"
+
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("money_tx_card_${tx.messageId}")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tx.merchant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val meta = buildString {
+                    append(dateStr)
+                    if (tx.accountLast4.isNotBlank()) append(" • ••${tx.accountLast4}")
+                    if (tx.isArchived) append(" • Archived")
+                }
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "$amtPrefix${MoneyAndBillAnalyticsEngine.formatMoney(tx.amount, tx.currencyCode, tx.currencySymbol)}",
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                fontWeight = FontWeight.Bold,
+                color = amtColor
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BillsAndSubscriptionsTab(
+    bills: List<BillRadarItem>,
+    recurring: List<RecurringSubscriptionSummary>,
+    onBatchExportCalendar: () -> Unit,
+    onEmailBillsGmail: () -> Unit,
+    onPayUpi: (BillRadarItem) -> Unit,
+    onRemindBill: (BillRadarItem) -> Unit,
+    onAddBillToCalendar: (BillRadarItem) -> Unit,
+    onMarkPaid: (BillRadarItem) -> Unit,
+    onMarkUnpaid: (BillRadarItem) -> Unit,
+    onClearOverride: (BillRadarItem) -> Unit,
+    onOpenSms: (threadKey: String, messageId: Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (bills.isEmpty() && recurring.isEmpty()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = modifier
+                .background(MaterialTheme.colorScheme.background)
+                .padding(24.dp)
+                .testTag("money_bills_empty_state")
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ReceiptLong,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.size(56.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "No bills or recurring payments detected",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Credit card statements, utility bills, broadband/postpaid dues, and EMIs will appear here automatically.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+        return
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 84.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("money_bills_list")
+    ) {
+        if (bills.isNotEmpty()) {
+            item(key = "bills_batch_actions") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedButton(
+                        onClick = onBatchExportCalendar,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("bills_batch_calendar_button")
+                    ) {
+                        Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export Bills to Calendar", style = MaterialTheme.typography.labelMedium)
+                    }
+                    OutlinedButton(
+                        onClick = onEmailBillsGmail,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("bills_email_gmail_button")
+                    ) {
+                        Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Email Bills via Gmail", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+
+            items(bills, key = { "bill_${it.messageId}" }) { bill ->
+                BillRadarCard(
+                    bill = bill,
+                    onPayUpi = { onPayUpi(bill) },
+                    onRemind = { onRemindBill(bill) },
+                    onCalendar = { onAddBillToCalendar(bill) },
+                    onMarkPaid = { onMarkPaid(bill) },
+                    onMarkUnpaid = { onMarkUnpaid(bill) },
+                    onUndoPaid = { onClearOverride(bill) },
+                    onOpenSms = { onOpenSms(bill.threadKey, bill.messageId) }
+                )
+            }
+        }
+
+        if (recurring.isNotEmpty()) {
+            item(key = "recurring_header") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Autorenew,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Detected Recurring Subscriptions (${recurring.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            items(recurring, key = { "rec_${it.billerKey}" }) { sub ->
+                RecurringSubscriptionCard(
+                    sub = sub,
+                    onClick = { onOpenSms(sub.latestThreadKey, sub.latestMessageId) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BillRadarCard(
+    bill: BillRadarItem,
+    onPayUpi: () -> Unit,
+    onRemind: () -> Unit,
+    onCalendar: () -> Unit,
+    onMarkPaid: () -> Unit,
+    onMarkUnpaid: () -> Unit,
+    onUndoPaid: () -> Unit,
+    onOpenSms: () -> Unit
+) {
+    val (badgeBg, badgeFg, badgeLabel) = when (bill.status) {
+        BillRadarStatus.OVERDUE -> Triple(
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer,
+            "Overdue"
+        )
+        BillRadarStatus.UPCOMING -> Triple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            "Upcoming"
+        )
+        BillRadarStatus.LIKELY_PAID -> Triple(
+            MaterialTheme.colorScheme.tertiaryContainer,
+            MaterialTheme.colorScheme.onTertiaryContainer,
+            "Likely Paid"
+        )
+        BillRadarStatus.PAID -> Triple(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            "Paid"
+        )
+    }
+
+    val dueText = remember(bill.dueDateMillis) {
+        bill.dueDateMillis?.let {
+            "Due " + SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(it))
+        } ?: "Bill notice"
+    }
+
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (bill.status == BillRadarStatus.OVERDUE) {
+                MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("bill_card_${bill.messageId}")
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = bill.billerTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    color = badgeBg,
+                    contentColor = badgeFg,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.testTag("bill_status_badge_${bill.messageId}")
+                ) {
+                    Text(
+                        text = badgeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = bill.amount?.let {
+                        MoneyAndBillAnalyticsEngine.formatMoney(it, bill.currencyCode, bill.currencySymbol)
+                    } ?: "Amount in SMS",
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFamily),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (bill.accountLast4.isNotBlank()) "$dueText • ••${bill.accountLast4}" else dueText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = bill.snippet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+
+            if (bill.status == BillRadarStatus.LIKELY_PAID) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "Matching debit detected:",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                        TextButton(
+                            onClick = onMarkPaid,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag("bill_confirm_paid_${bill.messageId}")
+                        ) {
+                            Text("Confirm Paid", style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(
+                            onClick = onMarkUnpaid,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag("bill_keep_unpaid_${bill.messageId}")
+                        ) {
+                            Text("Keep Unpaid", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val compact = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                if (bill.status != BillRadarStatus.PAID) {
+                    TextButton(
+                        onClick = onPayUpi,
+                        contentPadding = compact,
+                        modifier = Modifier.testTag("bill_pay_upi_${bill.messageId}")
+                    ) {
+                        Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Pay UPI")
+                    }
+                    TextButton(
+                        onClick = onRemind,
+                        contentPadding = compact,
+                        modifier = Modifier.testTag("bill_remind_${bill.messageId}")
+                    ) {
+                        Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Remind")
+                    }
+                    TextButton(
+                        onClick = onCalendar,
+                        contentPadding = compact,
+                        modifier = Modifier.testTag("bill_calendar_${bill.messageId}")
+                    ) {
+                        Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Calendar")
+                    }
+                    TextButton(
+                        onClick = onMarkPaid,
+                        contentPadding = compact,
+                        modifier = Modifier.testTag("bill_toggle_paid_${bill.messageId}")
+                    ) {
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Mark Paid")
+                    }
+                } else {
+                    TextButton(
+                        onClick = onUndoPaid,
+                        contentPadding = compact,
+                        modifier = Modifier.testTag("bill_toggle_paid_${bill.messageId}")
+                    ) {
+                        Icon(Icons.Outlined.Undo, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Undo Paid")
+                    }
+                }
+                TextButton(
+                    onClick = onOpenSms,
+                    contentPadding = compact,
+                    modifier = Modifier.testTag("bill_open_sms_${bill.messageId}")
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("SMS")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecurringSubscriptionCard(
+    sub: RecurringSubscriptionSummary,
+    onClick: () -> Unit
+) {
+    val nextStr = remember(sub.nextExpectedMillis) {
+        SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(sub.nextExpectedMillis))
+    }
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("recurring_sub_card_${sub.latestMessageId}")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = sub.billerTitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${sub.occurrenceCount}× every ~${sub.averageIntervalDays}d • Next est. $nextStr",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = MoneyAndBillAnalyticsEngine.formatMoney(sub.typicalAmount, sub.currencyCode, sub.symbol),
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}

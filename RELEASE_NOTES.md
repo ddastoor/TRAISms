@@ -1,4 +1,4 @@
-# TRAISms v1.0.39 — JaCoCo Coverage, Navigation/Deep-Link, Adaptive Visual & Room Instrumented Testing Harness
+# TRAISms v1.0.40 — Offline Money & Bill Radar Hub (Sheets, Calendar, Gmail, UPI & Reminders)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.39-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.40-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.39-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.40-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,19 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.40 (versionCode 41)
+
+- **Offline Money & Bill Radar Hub (`MoneyAndBillsScreen`, `MoneyAndBillAnalyticsEngine`):**
+  - Added dual entry points: a compact inline **Money & Bills** summary strip at the top of the **Txn** tab (showing current month spend + unpaid/overdue bill count) AND a **Money & Bills** menu item in the Messages `⋮` overflow menu.
+  - **Overview Tab:** Period switcher (`This Month`, `Last Month`, `90 Days`, `All`), Spent / Received / Net Cashflow summary in INR with separate tracking for foreign currencies (`USD`, `EUR`, `GBP`, etc.) so mixed currencies never mis-sum, interactive **Account / Card Last-4** filter chips, **Top Merchants** ranking, and tappable transactions that jump straight to the exact SMS bubble. Guards against counting Available Balance, Credit Limit, OTPs, failed/declined transactions, or Promotional SMS as spend.
+  - **Bills & Subscriptions Tab:** Tracks **Overdue**, **Upcoming**, **Likely Paid**, and **Paid** bills plus detected **Recurring Subscriptions** across non-trashed messages (including Archived SMS so archiving read bank/bill texts never breaks totals).
+  - **Hybrid Paid Tracking (`Room v6 → v7`, `MIGRATION_6_7`):** Persists manual **Mark Paid / Undo** and **Keep Unpaid** overrides in `bill_payment_states` (with full encrypted `.trai` backup/restore and automatic cleanup on Empty Trash / permanent deletion), while auto-matching subsequent debit SMS from TRAI DLT billers (`AD-BESCOM-S` → `BESCOM`) as **Likely Paid**.
+- **Google Suite & Default-App Integrations (100% offline, 0 network permissions):**
+  - Open Period Ledger in **Google Sheets**, Copy Ledger TSV, Save CSV/PDF Statement, Batch Export Upcoming Bills to **Google Calendar (`.ics`)**, and **Email Statement via Gmail** (`com.google.android.gm` with FileProvider CSV attachment & chooser fallback).
+  - Per-bill 1-tap **Pay UPI / GPay**, **Remind** (reusing `SmsReminderDialog`), **Calendar**, **Mark Paid / Undo**, and **Open SMS**.
 
 ---
 

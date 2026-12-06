@@ -52,6 +52,7 @@ object AppIntegrationHelper {
     const val PACKAGE_GOOGLE_CALENDAR = "com.google.android.calendar"
     const val PACKAGE_GPAY_INDIA = "com.google.android.apps.nbu.paisa.user"
     const val PACKAGE_GOOGLE_MAPS = "com.google.android.apps.maps"
+    const val PACKAGE_GMAIL = "com.google.android.gm"
 
     private val nonDigitOrPlusRegex = Regex("[^0-9+]")
     private val allowedMapsHosts = setOf(
@@ -361,6 +362,75 @@ object AppIntegrationHelper {
     fun launchUpiPay(context: Context, upiUriString: String): Boolean {
         val targeted = buildUpiPayIntent(context, upiUriString, PACKAGE_GPAY_INDIA) ?: return false
         return launchWithChooserFallback(context, targeted, "Pay with UPI", useChooserOnFallback = false)
+    }
+
+    fun launchBillUpiOrGpay(context: Context, upiPayUri: String?): Boolean {
+        if (!upiPayUri.isNullOrBlank()) {
+            return launchUpiPay(context, upiPayUri)
+        }
+        val gpayLaunch = runCatching {
+            context.packageManager.getLaunchIntentForPackage(PACKAGE_GPAY_INDIA)
+        }.getOrNull()
+        if (gpayLaunch != null) {
+            applyNewTaskIfNeeded(context, gpayLaunch)
+            if (runCatching { context.startActivity(gpayLaunch); true }.getOrDefault(false)) {
+                return true
+            }
+        }
+        val genericUpi = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay")).apply {
+            applyNewTaskIfNeeded(context, this)
+        }
+        return runCatching {
+            context.startActivity(genericUpi)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun buildEmailStatementIntent(
+        context: Context,
+        subject: String,
+        bodyText: String,
+        attachmentUri: Uri? = null,
+        attachmentMimeType: String = "text/csv",
+        targetPackage: String? = PACKAGE_GMAIL
+    ): Intent {
+        return Intent(Intent.ACTION_SEND).apply {
+            type = if (attachmentUri != null) attachmentMimeType else "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, bodyText)
+            if (attachmentUri != null) {
+                putExtra(Intent.EXTRA_STREAM, attachmentUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newUri(context.contentResolver, subject, attachmentUri)
+            }
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchEmailStatementViaGmail(
+        context: Context,
+        subject: String,
+        bodyText: String,
+        attachmentUri: Uri? = null,
+        attachmentMimeType: String = "text/csv"
+    ): Boolean {
+        val targeted = buildEmailStatementIntent(
+            context = context,
+            subject = subject,
+            bodyText = bodyText,
+            attachmentUri = attachmentUri,
+            attachmentMimeType = attachmentMimeType,
+            targetPackage = PACKAGE_GMAIL
+        )
+        return launchWithChooserFallback(
+            context = context,
+            targetedIntent = targeted,
+            chooserTitle = "Email Statement via Gmail",
+            useChooserOnFallback = true
+        )
     }
 
     fun buildMapsIntent(

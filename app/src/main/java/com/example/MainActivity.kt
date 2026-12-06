@@ -122,6 +122,7 @@ import com.example.ui.archive.ArchiveScreen
 import com.example.ui.backup.BackupScreen
 import com.example.ui.common.InAppDueReminderBanner
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.reminders.RemindersScreen
@@ -161,6 +162,9 @@ object StarredVaultRoute
 
 @Serializable
 object RemindersRoute
+
+@Serializable
+object MoneyAndBillsRoute
 
 @Serializable
 data class ThreadDetailRoute(val threadKey: String)
@@ -628,6 +632,8 @@ fun TraiSmsPrimaryApp(
     val trashItemCount by viewModel.trashItemCount.collectAsStateWithLifecycle()
     val trashedMessageCount by viewModel.trashedMessageCount.collectAsStateWithLifecycle()
     val activeReminders by viewModel.activeReminders.collectAsStateWithLifecycle()
+    val moneyRadarSnapshot by viewModel.moneyRadarSnapshot.collectAsStateWithLifecycle()
+    val txnMoneyStrip by viewModel.txnMoneyStrip.collectAsStateWithLifecycle()
     val transientNotice by viewModel.transientNotice.collectAsStateWithLifecycle()
     var foregroundDueReminder by remember { mutableStateOf<DueSmsReminderEvent?>(null) }
     var pendingFocusMessage by remember { mutableStateOf<Pair<String, Long>?>(null) }
@@ -837,6 +843,12 @@ fun TraiSmsPrimaryApp(
                             }
                         },
                         activeReminderCount = activeReminders.size,
+                        onOpenMoneyAndBills = {
+                            if (currentDestination?.hasRoute<MoneyAndBillsRoute>() != true) {
+                                navController.navigate(MoneyAndBillsRoute) { launchSingleTop = true }
+                            }
+                        },
+                        txnMoneyStrip = txnMoneyStrip,
                         onOpenTrash = { navigateTopLevel(TrashRoute) },
                         onTogglePinThread = viewModel::togglePinThread,
                         onMarkThreadRead = viewModel::markThreadRead,
@@ -1025,6 +1037,27 @@ fun TraiSmsPrimaryApp(
                             )
                         },
                         onDeleteReminder = { remId -> viewModel.deleteSmsReminder(remId) }
+                    )
+                }
+
+                composable<MoneyAndBillsRoute> {
+                    MoneyAndBillsScreen(
+                        snapshot = moneyRadarSnapshot,
+                        nicknamesBySender = senderNicknames,
+                        onBack = safePopBackStack,
+                        onSelectPeriod = viewModel::selectMoneyPeriod,
+                        onSelectAccount = viewModel::selectMoneyAccount,
+                        onOpenThreadMessage = { key, msgId ->
+                            pendingFocusMessage = key to msgId
+                            navController.navigate(ThreadDetailRoute(key)) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onMarkBillPaid = viewModel::markBillPaid,
+                        onMarkBillUnpaid = viewModel::markBillUnpaid,
+                        onClearBillOverride = viewModel::clearBillPaymentOverride,
+                        onSetSmsReminder = viewModel::setSmsReminder,
+                        onWriteExportToUri = viewModel::writeExportToUri
                     )
                 }
 

@@ -311,3 +311,53 @@ interface SmsReminderDao {
     @Query("DELETE FROM sms_reminders")
     suspend fun deleteAllReminders()
 }
+
+object BillPaymentStatus {
+    const val PAID = "PAID"
+    const val UNPAID = "UNPAID"
+}
+
+@Entity(
+    tableName = "bill_payment_states",
+    indices = [
+        Index(value = ["threadKey"]),
+        Index(value = ["updatedAtMillis"])
+    ]
+)
+data class BillPaymentStateEntity(
+    @PrimaryKey val messageId: Long,
+    val threadKey: String,
+    val status: String = BillPaymentStatus.PAID,
+    val paidAtMillis: Long? = null,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface BillPaymentStateDao {
+    @Query("SELECT * FROM bill_payment_states ORDER BY updatedAtMillis DESC")
+    fun observeAllStates(): Flow<List<BillPaymentStateEntity>>
+
+    @Query("SELECT * FROM bill_payment_states")
+    suspend fun getAllStates(): List<BillPaymentStateEntity>
+
+    @Query("SELECT * FROM bill_payment_states WHERE messageId = :messageId LIMIT 1")
+    suspend fun getByMessageId(messageId: Long): BillPaymentStateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: BillPaymentStateEntity)
+
+    @Query("DELETE FROM bill_payment_states WHERE messageId = :messageId")
+    suspend fun deleteByMessageId(messageId: Long)
+
+    @Query("DELETE FROM bill_payment_states WHERE messageId IN (:messageIds)")
+    suspend fun deleteByMessageIds(messageIds: List<Long>)
+
+    @Query("DELETE FROM bill_payment_states WHERE threadKey = :threadKey")
+    suspend fun deleteForThread(threadKey: String)
+
+    @Query("DELETE FROM bill_payment_states WHERE threadKey IN (:threadKeys)")
+    suspend fun deleteForThreads(threadKeys: List<String>)
+
+    @Query("DELETE FROM bill_payment_states")
+    suspend fun deleteAllStates()
+}

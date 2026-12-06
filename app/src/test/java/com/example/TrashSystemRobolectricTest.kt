@@ -536,7 +536,7 @@ class TrashSystemRobolectricTest {
 
         // Open as v5 via MIGRATION_4_5, move message to Trash, close DB, reopen DB -> verify persistence
         val migratedDb1 = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6)
+            .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6, TraiSmsDatabase.MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {
@@ -552,7 +552,7 @@ class TrashSystemRobolectricTest {
         }
 
         val migratedDb2 = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6)
+            .addMigrations(TraiSmsDatabase.MIGRATION_1_2, TraiSmsDatabase.MIGRATION_2_3, TraiSmsDatabase.MIGRATION_3_4, TraiSmsDatabase.MIGRATION_4_5, TraiSmsDatabase.MIGRATION_5_6, TraiSmsDatabase.MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {
