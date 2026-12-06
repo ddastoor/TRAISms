@@ -1,4 +1,4 @@
-# TRAISms v1.0.43 — Offline Inbox Automation Rules & Daily Evening Digest (Local "If SMS Matches → Do X" Rules & Evening Summary)
+# TRAISms v1.0.44 — Live Android 16 KVM E2E & On-Device Room v1→v9 Verification Release
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.43-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.44-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.43-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.44-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,17 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.44 (versionCode 45)
+
+- **Full Releases 1–4 Live Android 16 KVM E2E Verification (`07_productivity_hubs_and_automation.yaml`):**
+  - Verified **Money & Bills** (overview summary, Bills tab, Sheets/Gmail/Calendar/CSV/PDF export dialog), **Trips & Parcels** (active parcels/trips, Calendar/Docs/Gmail export dialog), **Send to… Gmail / Google Translate / Offline Read Aloud**, and **Inbox Automation Rules & Daily Evening Digest** end-to-end on live Android 16 (`7/7` Maestro E2E flows passing with 0 crashes).
+- **12/12 Google Suite & Default-App Intent Resolution Checks (`scripts/run-e2e-regression.sh`):**
+  - Expanded live OS intent resolution verification to cover **Gmail**, **Google Calendar**, **Google Photos**, **Google Drive**, and **Google Translate** alongside Sheets, Docs, Tasks, Keep, Meet, Maps, and Phone Dialer, plus deterministic pre-run cleanup of emulator `content://sms` / `content://mms`.
+- **Parallel-Safe Headless KVM Runner & On-Device Room SQLite Verification (`scripts/android-headless-runner.sh`):**
+  - Upgraded the headless emulator harness to `-read-only` per-slot `flock` isolation and verified `RoomDatabaseInstrumentedTest` (`:app:connectedDebugAndroidTest`) across all 11 DAOs and the full `v1 → v9` SQLite migration chain on real Android 16 SQLite.
 
 ---
 

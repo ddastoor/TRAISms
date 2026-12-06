@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.43",
-  "versionCode": 44,
-  "tag": "v1.0.43",
-  "headline": "TRAISms v1.0.43 — Offline Inbox Automation Rules & Daily Evening Digest (Local \"If SMS Matches → Do X\" Rules & Evening Summary)",
-  "publishedAt": "2026-12-06T12:58:01Z",
-  "commit": "5a634e8edc0fa192a91cfd0699622c72dea9844f",
+  "version": "1.0.44",
+  "versionCode": 45,
+  "tag": "v1.0.44",
+  "headline": "TRAISms v1.0.44 — Live Android 16 KVM E2E & On-Device Room v1→v9 Verification Release",
+  "publishedAt": "2026-12-06T14:32:31Z",
+  "commit": "859704032d85a20c88d5a85700e18ea4fc6e3153",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,45 +17,58 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.43",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.44",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.43-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.43/TRAISms-v1.0.43-release.apk",
+      "name": "TRAISms-v1.0.44-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.44/TRAISms-v1.0.44-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.43-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.43/TRAISms-v1.0.43-debug.apk",
+      "name": "TRAISms-v1.0.44-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.44/TRAISms-v1.0.44-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.43/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.44/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "100% Offline Inbox Automation Rules (`InboxAutomationEngine`, `AutomationAndDigestScreen`, `Room v8 → v9`)",
+      "heading": "Full Releases 1–4 Live Android 16 KVM E2E Verification (`07_productivity_hubs_and_automation.yaml`)",
       "bullets": [
-        "Added **Automation & Digest** in the Messages `⋮` overflow menu with a full custom **\"If SMS matches → Do X\"** rule builder (`Sender contains`, `Message text keywords`, `Category filter`, and `Minimum Amount ₹` → `Star in Vault`, `Create Reminder`, `Move to Trash`, `Auto-Archive`, `Mark as Read`, or `Move to Category`).",
-        "Includes **4 one-tap Starter Templates** (`Remind on Credit Card Bills`, `Star Receipts ≥ ₹5,000`, `Trash Loan & Gaming Spam`, `Auto-Read Delivery OTPs`), per-rule Enable/Disable switches, live match counters (`Matched N×`), and built-in **OTP safety guardrails** preventing non-OTP Trash/Archive rules from touching 2FA codes.",
-        "Persists rules in `automation_rules` (`MIGRATION_8_9`) with full encrypted `.trai` backup/restore support (deduplicated on restore)."
+        "Verified **Money & Bills** (overview summary, Bills tab, Sheets/Gmail/Calendar/CSV/PDF export dialog), **Trips & Parcels** (active parcels/trips, Calendar/Docs/Gmail export dialog), **Send to… Gmail / Google Translate / Offline Read Aloud**, and **Inbox Automation Rules & Daily Evening Digest** end-to-end on live Android 16 (`7/7` Maestro E2E flows passing with 0 crashes)."
       ]
     },
     {
-      "heading": "100% Offline Daily Evening Digest (`DailyDigestEngine`, `DailyDigestWorker`)",
+      "heading": "12/12 Google Suite & Default-App Intent Resolution Checks (`scripts/run-e2e-regression.sh`)",
       "bullets": [
-        "Optional daily offline WorkManager notification (Off by default, configurable for `7:00 PM`, `8:00 PM`, `9:00 PM`, or `10:00 PM`, persisted in Tink-encrypted DataStore & `.trai` backups) summarizing **24h Spend**, **Bills Due/Overdue**, **Active Parcels**, **Pending Reminders**, and **Unread Personal SMS**.",
-        "Includes a live **Today's Digest Preview** card with 1-tap shortcuts into **Money & Bills**, **Trips & Parcels**, and **Reminders**, a **\"Send Digest Notification Now\"** button, and automatic **Biometric App Lock redaction** so financial/personal details never leak on a locked device."
+        "Expanded live OS intent resolution verification to cover **Gmail**, **Google Calendar**, **Google Photos**, **Google Drive**, and **Google Translate** alongside Sheets, Docs, Tasks, Keep, Meet, Maps, and Phone Dialer, plus deterministic pre-run cleanup of emulator `content://sms` / `content://mms`."
+      ]
+    },
+    {
+      "heading": "Parallel-Safe Headless KVM Runner & On-Device Room SQLite Verification (`scripts/android-headless-runner.sh`)",
+      "bullets": [
+        "Upgraded the headless emulator harness to `-read-only` per-slot `flock` isolation and verified `RoomDatabaseInstrumentedTest` (`:app:connectedDebugAndroidTest`) across all 11 DAOs and the full `v1 → v9` SQLite migration chain on real Android 16 SQLite."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.43",
+      "tag": "v1.0.43",
+      "title": "100% Offline Inbox Automation Rules (`InboxAutomationEngine`, `AutomationAndDigestScreen`, `Room v8 → v9`)",
+      "highlights": [
+        "100% Offline Inbox Automation Rules (`InboxAutomationEngine`, `AutomationAndDigestScreen`, `Room v8 → v9`)",
+        "100% Offline Daily Evening Digest (`DailyDigestEngine`, `DailyDigestWorker`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.43"
+    },
     {
       "version": "1.0.42",
       "tag": "v1.0.42",
@@ -94,17 +107,6 @@
         "Expanded Testing Infrastructure & Strategy (`docs/testing.md`, `AGENTS.md`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.39"
-    },
-    {
-      "version": "1.0.38",
-      "tag": "v1.0.38",
-      "title": "Per-SMS Remind Pill Next to `Send To` (`ThreadDetailScreen`)",
-      "highlights": [
-        "Per-SMS Remind Pill Next to `Send To` (`ThreadDetailScreen`)",
-        "Remind Dialog (`SmsReminderDialog`)",
-        "Dedicated Reminders Screen & Foreground/Background Alerts"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.38"
     }
   ]
 }
