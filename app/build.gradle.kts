@@ -1,6 +1,8 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.io.StringReader
 import java.util.Properties
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
   alias(libs.plugins.android.application)
@@ -9,6 +11,7 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+  jacoco
 }
 
 val versionPropsText = providers.fileContents(
@@ -128,6 +131,10 @@ android {
         it.maxHeapSize = "3g"
         it.systemProperty("roborazzi.test.record", (project.findProperty("roborazzi.test.record") ?: "false").toString())
         it.systemProperty("roborazzi.test.verify", (project.findProperty("roborazzi.test.verify") ?: "true").toString())
+        it.extensions.configure(JacocoTaskExtension::class.java) {
+          isIncludeNoLocationClasses = true
+          excludes = listOf("jdk.internal.*")
+        }
         it.testLogging {
           events("failed")
           exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
@@ -152,6 +159,52 @@ secrets {
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
+
+jacoco {
+  toolVersion = "0.8.12"
+}
+
+tasks.register<JacocoReport>("jacocoTestDebugUnitTestReport") {
+  dependsOn("testDebugUnitTest")
+  group = "verification"
+  description = "Generates HTML and XML JaCoCo code coverage reports for local debug unit & Robolectric tests."
+
+  val classExcludes = listOf(
+    "**/R.class",
+    "**/R$*.class",
+    "**/BuildConfig.*",
+    "**/Manifest*.*",
+    "**/*Test*.*",
+    "android/**/*.*",
+    "**/*_Impl*.*",
+    "**/*\$\$serializer.class",
+    "**/ComposableSingletons*.*"
+  )
+
+  val kotlinDebugClasses = fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")) {
+    exclude(classExcludes)
+  }
+  val javaDebugClasses = fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+    exclude(classExcludes)
+  }
+
+  classDirectories.setFrom(files(kotlinDebugClasses, javaDebugClasses))
+  sourceDirectories.setFrom(files("src/main/java", "src/main/kotlin"))
+  executionData.setFrom(
+    fileTree(layout.buildDirectory) {
+      include(
+        "jacoco/testDebugUnitTest.exec",
+        "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+      )
+    }
+  )
+
+  reports {
+    xml.required.set(true)
+    html.required.set(true)
+    csv.required.set(false)
+  }
+}
 
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.

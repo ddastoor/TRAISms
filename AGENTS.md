@@ -13,3 +13,13 @@ Whenever you complete any code, UI, resource, manifest, build, workflow, or user
    - Never commit, push, or tag if `:app:assembleRelease`, `:app:assembleDebug`, `test_apk_upgrade_compatibility_spec.py`, or any executed targeted/full regression suite fails.
    - Never stage or commit `.workflow/`, `local.properties`, `keystore.properties`, `my-upload-key.jks`, `debug.keystore`, `*.jks`, `*.keystore`, `*.p12`, `*.pfx`, `*.pem`, `*.der`, or `__pycache__/`.
    - Always preserve the permanent release signing certificate SHA-256 (`d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`), `0` `INTERNET` / `ACCESS_NETWORK_STATE` permissions, and `0` `FLAG_SECURE` flags.
+
+## Testing Strategy & Verification Commands
+
+See [docs/testing.md](docs/testing.md) for the complete testing strategy, golden screenshot catalog (`app/src/test/screenshots/`), and runnable commands across:
+- **Local unit, Compose UI & Navigation tests:** `gradle :app:testDebugUnitTest --console=plain` (includes `NavigationAndDeepLinksRobolectricTest`, `SmsReminderRobolectricTest`, `TrashSystemRobolectricTest`, and 36+ feature suites).
+- **Local code coverage (JaCoCo):** `gradle :app:jacocoTestDebugUnitTestReport --console=plain` → HTML/XML reports in `app/build/reports/jacoco/jacocoTestDebugUnitTestReport/`.
+- **Native Roborazzi visual goldens (`24` PNGs):** `gradle :app:testDebugUnitTest --tests "com.example.VisualRegressionScreenshotTest"` (record via `-Proborazzi.test.record=true -Proborazzi.test.verify=false`).
+- **On-device Room SQLite instrumented tests:** `app/src/androidTest/java/com/example/RoomDatabaseInstrumentedTest.kt` (`gradle :app:compileDebugAndroidTestKotlin` / `:app:connectedDebugAndroidTest`).
+- **Python static, security & APK upgrade specs:** `python3 -m unittest discover -s app/src/test -p "test_*.py" -v`.
+- **Maestro E2E flows:** `.maestro/01_*.yaml`–`.maestro/06_*.yaml` via `./scripts/run-e2e-regression.sh`.

@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.isDialog
@@ -1083,6 +1086,231 @@ class VisualRegressionScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("21_thread_remind_pill_and_banner_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w610dp-h900dp-xhdpi")
+    fun `22 inbox navigation rail tablet medium light`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    androidx.compose.material3.NavigationRail {
+                        androidx.compose.material3.NavigationRailItem(
+                            selected = true,
+                            onClick = {},
+                            icon = {
+                                androidx.compose.material3.Icon(
+                                    Icons.Filled.ChatBubble,
+                                    contentDescription = "Messages"
+                                )
+                            },
+                            label = { androidx.compose.material3.Text("Messages") }
+                        )
+                        androidx.compose.material3.NavigationRailItem(
+                            selected = false,
+                            onClick = {},
+                            icon = {
+                                androidx.compose.material3.Icon(
+                                    Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Trash"
+                                )
+                            },
+                            label = { androidx.compose.material3.Text("Trash") }
+                        )
+                    }
+                    androidx.compose.material3.VerticalDivider()
+                    androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                        MessagesScreen(
+                            selectedCategory = SmsCategory.TRANSACTIONAL,
+                            threads = sampleTransactionalThreads(),
+                            categoryCounts = sampleCounts(),
+                            totalMessageCount = 12,
+                            searchQuery = "",
+                            leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                            rightSwipeAction = LeftSwipeAction.ASSIGN_CATEGORY,
+                            syncProgress = SyncProgressState(),
+                            isDefaultSmsApp = true,
+                            showSetupBanner = false,
+                            showEmulatorDemoBanner = false,
+                            systemSmsHelper = systemSmsHelper,
+                            onSelectCategory = {},
+                            onSearchQueryChange = {},
+                            onOpenThread = {},
+                            onOpenCompose = {},
+                            onOpenOnboardingGuide = {},
+                            onDismissSetupBanner = {},
+                            onArchiveThread = { _, _ -> },
+                            onDeleteThread = {},
+                            onAssignSenderCategory = { _, _, _, _ -> },
+                            onDeleteAllInCurrentTab = { _, cb -> cb(0) },
+                            onRequestCountInCurrentTab = { 2 },
+                            onDeleteAllInApp = {},
+                            onTriggerDeviceSync = {},
+                            onSeedDemoInbox = {},
+                            showUnreadOnly = false,
+                            appVersion = "1.0.38",
+                            activeReminderCount = 2
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("22_inbox_navigation_rail_tablet_medium_light.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w900dp-h1000dp-xhdpi")
+    fun `23 inbox navigation rail tablet expanded dark`() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    androidx.compose.material3.NavigationRail {
+                        androidx.compose.material3.NavigationRailItem(
+                            selected = true,
+                            onClick = {},
+                            icon = {
+                                androidx.compose.material3.Icon(
+                                    Icons.Filled.ChatBubble,
+                                    contentDescription = "Messages"
+                                )
+                            },
+                            label = { androidx.compose.material3.Text("Messages") }
+                        )
+                        androidx.compose.material3.NavigationRailItem(
+                            selected = false,
+                            onClick = {},
+                            icon = {
+                                androidx.compose.material3.Icon(
+                                    Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Trash"
+                                )
+                            },
+                            label = { androidx.compose.material3.Text("Trash") }
+                        )
+                    }
+                    androidx.compose.material3.VerticalDivider()
+                    androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                        MessagesScreen(
+                            selectedCategory = SmsCategory.TRANSACTIONAL,
+                            threads = sampleTransactionalThreads(),
+                            categoryCounts = sampleCounts(),
+                            totalMessageCount = 12,
+                            searchQuery = "",
+                            leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                            rightSwipeAction = LeftSwipeAction.ASSIGN_CATEGORY,
+                            syncProgress = SyncProgressState(),
+                            isDefaultSmsApp = true,
+                            showSetupBanner = false,
+                            showEmulatorDemoBanner = false,
+                            systemSmsHelper = systemSmsHelper,
+                            onSelectCategory = {},
+                            onSearchQueryChange = {},
+                            onOpenThread = {},
+                            onOpenCompose = {},
+                            onOpenOnboardingGuide = {},
+                            onDismissSetupBanner = {},
+                            onArchiveThread = { _, _ -> },
+                            onDeleteThread = {},
+                            onAssignSenderCategory = { _, _, _, _ -> },
+                            onDeleteAllInCurrentTab = { _, cb -> cb(0) },
+                            onRequestCountInCurrentTab = { 2 },
+                            onDeleteAllInApp = {},
+                            onTriggerDeviceSync = {},
+                            onSeedDemoInbox = {},
+                            showUnreadOnly = false,
+                            appVersion = "1.0.38",
+                            activeReminderCount = 2
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("23_inbox_navigation_rail_tablet_expanded_dark.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
+    fun `24 thread detail 1_5x font scale light`() {
+        val deterministicFutureMillis = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2030, java.util.Calendar.JUNE, 15, 20, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density, fontScale = 1.5f)
+            ) {
+                TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                    ThreadDetailScreen(
+                        threadKey = "NUM_9870600486",
+                        messages = listOf(
+                            SmsMessageEntity(
+                                id = 911L,
+                                threadKey = "NUM_9870600486",
+                                rawAddress = "+919870600486",
+                                contactName = "Raju Car Wash",
+                                body = "Car wash tomorrow 7:30 AM. Please share gate code.",
+                                bodySha256 = "a11y_15x_1",
+                                timestampMillis = fixedNowMillis - 120_000L,
+                                isIncoming = true,
+                                isRead = true,
+                                category = SmsCategory.PERSONAL,
+                                classificationSource = "SAVED_CONTACT"
+                            ),
+                            SmsMessageEntity(
+                                id = 912L,
+                                threadKey = "NUM_9870600486",
+                                rawAddress = "+919870600486",
+                                contactName = "Raju Car Wash",
+                                body = "Will message the gate code tonight.",
+                                bodySha256 = "a11y_15x_2",
+                                timestampMillis = fixedNowMillis - 30_000L,
+                                isIncoming = false,
+                                isRead = true,
+                                category = SmsCategory.PERSONAL,
+                                deliveryStatus = "DELIVERED",
+                                classificationSource = "SENT"
+                            )
+                        ),
+                        threadReminders = listOf(
+                            SmsReminderEntity(
+                                id = 24L,
+                                messageId = 911L,
+                                threadKey = "NUM_9870600486",
+                                senderDisplay = "Raju Car Wash",
+                                messageSnippet = "Car wash tomorrow 7:30 AM. Please share gate code.",
+                                noteText = "Reply before 8 PM",
+                                remindAtMillis = deterministicFutureMillis
+                            )
+                        ),
+                        onBack = {},
+                        onMarkThreadRead = {},
+                        onSendReply = { _, _, cb -> cb(Result.success("NUM_9870600486")) },
+                        onDeleteSingleMessage = {},
+                        onToggleArchive = { _, _ -> },
+                        onAssignCategory = { _, _, _, _ -> }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("24_thread_detail_1_5x_font_scale_light.png"),
             roborazziOptions = roborazziOptions
         )
     }

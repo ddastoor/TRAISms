@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.38",
-  "versionCode": 39,
-  "tag": "v1.0.38",
-  "headline": "TRAISms v1.0.38 — Offline Per-SMS Reminders, Clock Alarm & Calendar Integration",
-  "publishedAt": "2026-12-06T10:06:22Z",
-  "commit": "3c073d81b1549e3443a3c035e16469775e4a9602",
+  "version": "1.0.39",
+  "versionCode": 40,
+  "tag": "v1.0.39",
+  "headline": "TRAISms v1.0.39 — JaCoCo Coverage, Navigation/Deep-Link, Adaptive Visual & Room Instrumented Testing Harness",
+  "publishedAt": "2026-12-06T10:30:25Z",
+  "commit": "dac81ea6628b2719b6a591875f23be6764849e16",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,64 +17,51 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.38",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.39",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.38-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.38/TRAISms-v1.0.38-release.apk",
+      "name": "TRAISms-v1.0.39-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.39/TRAISms-v1.0.39-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.38-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.38/TRAISms-v1.0.38-debug.apk",
+      "name": "TRAISms-v1.0.39-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.39/TRAISms-v1.0.39-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.38/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.39/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Per-SMS Remind Pill Next to `Send To` (`ThreadDetailScreen`)",
+      "heading": "Expanded Testing Infrastructure & Strategy (`docs/testing.md`, `AGENTS.md`)",
       "bullets": [
-        "Added a compact **Remind** pill directly next to **Send To** under every individual SMS message while keeping existing incoming green and outgoing blue bubbles untouched.",
-        "Supports one active reminder per SMS: once scheduled, the pill highlights the scheduled time (`Remind • 8:00 PM` or `Remind • Overdue`), and tapping reopens the dialog pre-filled to reschedule, edit the note, or remove the reminder.",
-        "Added an inline top thread banner (`ThreadActiveRemindersBanner`) displaying active reminders for the open conversation with tap-to-jump-to-SMS, quick `+15m` snooze, and `Done` actions."
-      ]
-    },
-    {
-      "heading": "Remind Dialog (`SmsReminderDialog`)",
-      "bullets": [
-        "Shows sender + 2-line SMS preview header, `15 min` / `1 hour` / `Tonight 8 PM` / `Custom` presets, dual `Custom` selectors (numeric `Minutes from now` and Material 3 `Pick Date & Time`), optional blank `Reminder note (optional)`, **`Also set audible Clock alarm`** toggle (`AlarmClock.ACTION_SET_ALARM`), and **`Add to Calendar`** button (`CalendarContract.Events.CONTENT_URI`) with graceful `ActivityNotFoundException` fallbacks."
-      ]
-    },
-    {
-      "heading": "Dedicated Reminders Screen & Foreground/Background Alerts",
-      "bullets": [
-        "Added a **Reminders** screen accessible from the Messages `⋮` overflow menu (with active reminder count badge) to review, open directly scrolled to the SMS, snooze `+15m`, edit, or complete reminders.",
-        "Added 100% offline `AlarmManager` scheduling (`SmsReminderScheduler`), reboot/time-change rescheduling (`SmsReminderBootReceiver`), high-priority `SMS Reminders` notifications with `Open Thread`, `Snooze 15m`, and `Done` actions (all `FLAG_IMMUTABLE`, zero notification trampolines), plus an in-app foreground due banner (`InAppDueReminderBanner`)."
-      ]
-    },
-    {
-      "heading": "Room v6 Migration, Trash Awareness & `.trai` Encrypted Backup",
-      "bullets": [
-        "Upgraded `TraiSmsDatabase` (`v5 → v6`, `MIGRATION_5_6`) with the `sms_reminders` table while preserving all existing SMS columns and data.",
-        "Moving an SMS or conversation to Trash pauses its active alarm and hides it from Reminders; restoring from Trash re-schedules future reminders; Empty Trash / permanent deletion cleans up associated reminders; `.trai` backups export and restore reminders matched by message fingerprint."
-      ]
-    },
-    {
-      "heading": "Verification",
-      "bullets": [
-        "Passed all **234** JVM/Robolectric/Roborazzi tests (including 10 new `SmsReminderRobolectricTest` tests and 3 new native Roborazzi goldens) and **154** Python specification tests."
+        "Added **JaCoCo `0.8.12`** local code coverage reporting (`gradle :app:jacocoTestDebugUnitTestReport`) generating HTML and XML reports across all JVM & Robolectric test suites.",
+        "Added a dedicated **Navigation & Deep-Links** test suite (`NavigationAndDeepLinksRobolectricTest`) verifying 5-tab navigation, back handling (`Reminders`, `Starred Vault`, `ComposeSms`), `smsto:` URIs, `ACTION_SEND` share intents, reminder notification `EXTRA_FOCUS_MESSAGE_ID` deep-links, `ACTION_ASSIGN_CATEGORY` sheets, and expanded-width `NavigationRail` adaptation.",
+        "Added **3 new native Roborazzi visual goldens (`22–24`)** covering medium/expanded tablet `NavigationRail` viewports (`610dp` Light, `900dp` Dark) and `1.5×` accessibility font scaling on `ThreadDetailScreen`.",
+        "Added on-device instrumented Room SQLite tests (`RoomDatabaseInstrumentedTest`) exercising all 8 DAOs, Trash-excluded reminder queries, and the full `v1 → v6` migration chain on real Android SQLite.",
+        "Documented the complete testing pyramid, commands, coverage paths, and golden screenshot catalog in `docs/testing.md` and `AGENTS.md`."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.38",
+      "tag": "v1.0.38",
+      "title": "Per-SMS Remind Pill Next to `Send To` (`ThreadDetailScreen`)",
+      "highlights": [
+        "Per-SMS Remind Pill Next to `Send To` (`ThreadDetailScreen`)",
+        "Remind Dialog (`SmsReminderDialog`)",
+        "Dedicated Reminders Screen & Foreground/Background Alerts"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.38"
+    },
     {
       "version": "1.0.37",
       "tag": "v1.0.37",
@@ -115,17 +102,6 @@
         "RFC 5724 `sms:` / `smsto:` URI, Dual-SIM Headless Service & Share Target Fixes (`PhoneAndSenderNormalizer`, `MainActivity`, `HeadlessSmsSendService`, `ComposeSmsScreen`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.34"
-    },
-    {
-      "version": "1.0.33",
-      "tag": "v1.0.33",
-      "title": "Quoted Reply (`\"Replying to\"`) Fixes & UX Polish (`ThreadDetailScreen`, `SmsRepository`)",
-      "highlights": [
-        "Quoted Reply (`\"Replying to\"`) Fixes & UX Polish (`ThreadDetailScreen`, `SmsRepository`)",
-        "GSM-7 `§` → `_` TRAI DLT Header Repair & Smart Chip / Dark Theme Fixes (`PhoneAndSenderNormalizer`, `SmartEntityExtractor`, `SettingsScreen`)",
-        "Checked-In 3-Layer Unattended Headless Testing Suite"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.33"
     }
   ]
 }

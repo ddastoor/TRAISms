@@ -9,7 +9,7 @@ appId: com.traisms.app
 - assertVisible:
     id: "bottom_nav_messages"
 - tapOn:
-    id: "messages_overflow_button"
+    id: "inbox_overflow_menu_button"
 - assertVisible:
     id: "menu_reminders"
 - tapOn:

@@ -1,4 +1,4 @@
-# TRAISms v1.0.38 — Offline Per-SMS Reminders, Clock Alarm & Calendar Integration
+# TRAISms v1.0.39 — JaCoCo Coverage, Navigation/Deep-Link, Adaptive Visual & Room Instrumented Testing Harness
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.38-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.39-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.38-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.39-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,17 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.39 (versionCode 40)
+
+- **Expanded Testing Infrastructure & Strategy (`docs/testing.md`, `AGENTS.md`):**
+  - Added **JaCoCo `0.8.12`** local code coverage reporting (`gradle :app:jacocoTestDebugUnitTestReport`) generating HTML and XML reports across all JVM & Robolectric test suites.
+  - Added a dedicated **Navigation & Deep-Links** test suite (`NavigationAndDeepLinksRobolectricTest`) verifying 5-tab navigation, back handling (`Reminders`, `Starred Vault`, `ComposeSms`), `smsto:` URIs, `ACTION_SEND` share intents, reminder notification `EXTRA_FOCUS_MESSAGE_ID` deep-links, `ACTION_ASSIGN_CATEGORY` sheets, and expanded-width `NavigationRail` adaptation.
+  - Added **3 new native Roborazzi visual goldens (`22–24`)** covering medium/expanded tablet `NavigationRail` viewports (`610dp` Light, `900dp` Dark) and `1.5×` accessibility font scaling on `ThreadDetailScreen`.
+  - Added on-device instrumented Room SQLite tests (`RoomDatabaseInstrumentedTest`) exercising all 8 DAOs, Trash-excluded reminder queries, and the full `v1 → v6` migration chain on real Android SQLite.
+  - Documented the complete testing pyramid, commands, coverage paths, and golden screenshot catalog in `docs/testing.md` and `AGENTS.md`.
 
 ---
 
