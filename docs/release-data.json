@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.47",
-  "versionCode": 48,
-  "tag": "v1.0.47",
-  "headline": "TRAISms v1.0.47 — Release 2: Subscriptions & RBI UPI AutoPay Radar, \"Needs Reply\" Follow-Up Radar, and Expense Pack & Bill Split Builder",
-  "publishedAt": "2026-12-06T17:19:44Z",
-  "commit": "dc6efcaa54f8ee79cc9c4890477f2f8e47bfaee7",
+  "version": "1.0.48",
+  "versionCode": 49,
+  "tag": "v1.0.48",
+  "headline": "TRAISms v1.0.48 — Release 2: Subscriptions & RBI UPI AutoPay Radar, \"Needs Reply\" Follow-Up Radar, and Expense Pack & Bill Split Builder",
+  "publishedAt": "2026-12-06T17:42:42Z",
+  "commit": "0e6509f7e61907c5c742f8e20ddcfae8d5109107",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,25 +17,25 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.47",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.48",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.47-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.47/TRAISms-v1.0.47-release.apk",
+      "name": "TRAISms-v1.0.48-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.48/TRAISms-v1.0.48-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.47-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.47/TRAISms-v1.0.47-debug.apk",
+      "name": "TRAISms-v1.0.48-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.48/TRAISms-v1.0.48-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.47/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.48/SHA256SUMS.txt"
     }
   },
   "whatsNew": [

@@ -1,4 +1,4 @@
-# TRAISms v1.0.47 — Release 2: Subscriptions & RBI UPI AutoPay Radar, "Needs Reply" Follow-Up Radar, and Expense Pack & Bill Split Builder
+# TRAISms v1.0.48 — Release 2: Subscriptions & RBI UPI AutoPay Radar, "Needs Reply" Follow-Up Radar, and Expense Pack & Bill Split Builder
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.47-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.48-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.47-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.48-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,7 +44,7 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.47 (versionCode 48)
+## What's New in v1.0.48 (versionCode 49)
 
 - **#4 Subscriptions, EMIs & RBI UPI AutoPay / e-Mandate Radar (`SubscriptionAndAutoPayEngine`, `MoneyAndBillsScreen` → `Subs` tab):**
   - Added a dedicated **Subs** tab in **Money & Bills** (`Overview | Bills | Subs`) that 100% offline detects recurring monthly/quarterly/annual subscriptions, EMIs & SIPs, and **RBI 24-hour UPI AutoPay / e-Mandate pre-debit alerts**.
