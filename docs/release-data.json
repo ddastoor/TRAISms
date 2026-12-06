@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "appName": "TRAISms",
+  "packageId": "com.traisms.app",
+  "version": "1.0.35",
+  "versionCode": 36,
+  "tag": "v1.0.35",
+  "headline": "TRAISms v1.0.35 — Automated GitHub Pages Latest Release Site & Offline APK Hub",
+  "publishedAt": "2026-12-06T08:15:46Z",
+  "commit": "63e9a7748ee3e8b22b6e7ebd2095b0dced5ea7d1",
+  "minSdk": "Android 7.0 (API 24)",
+  "targetSdk": "Android 16 (API 36)",
+  "networkPermissions": 0,
+  "signingCertSha256Hex": "d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6",
+  "signingCertSha256Colon": "D2:8E:00:87:A0:A1:B0:8F:1E:5E:4C:E9:EB:39:F6:B8:89:44:68:C5:BA:21:CB:8B:DA:DC:1A:A0:2B:64:84:E6",
+  "repoOwner": "ddastoor",
+  "repoName": "TRAISms",
+  "repoUrl": "https://github.com/ddastoor/TRAISms",
+  "pagesUrl": "https://ddastoor.github.io/TRAISms/",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.35",
+  "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
+  "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
+  "assets": {
+    "releaseApk": {
+      "name": "TRAISms-v1.0.35-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.35/TRAISms-v1.0.35-release.apk",
+      "sha256": "",
+      "sizeBytes": null
+    },
+    "debugApk": {
+      "name": "TRAISms-v1.0.35-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.35/TRAISms-v1.0.35-debug.apk",
+      "sha256": "",
+      "sizeBytes": null
+    },
+    "checksums": {
+      "name": "SHA256SUMS.txt",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.35/SHA256SUMS.txt"
+    }
+  },
+  "whatsNew": [
+    {
+      "heading": "GitHub Pages Latest Release Landing Page (`docs/index.html`, `docs/icon.svg`, `docs/release-data.json`)",
+      "bullets": [
+        "Added a dedicated, responsive, Light / Dark / True OLED AMOLED release download page published at `https://ddastoor.github.io/TRAISms/` featuring direct Release & Debug APK downloads, file sizes, one-click SHA-256 & permanent signing certificate copy controls, Android 15/16 Restricted Settings 3-step install instructions, 8-tab categorization highlights, and a collapsible Recent Releases drawer.",
+        "Added dual-layer auto-updating: `.github/workflows/release-apk.yml` automatically generates fresh `docs/release-data.json` with exact CI-built APK SHA-256 checksums and deploys to GitHub Pages on every `v*` release, while the page also hydrates live from `api.github.com/repos/ddastoor/TRAISms/releases/latest` with zero-flicker static fallback."
+      ]
+    },
+    {
+      "heading": "Deterministic Release Page Generator & Spec Tests (`scripts/generate_release_page.py`, `app/src/test/test_release_page_generator.py`)",
+      "bullets": [
+        "Parses `version.properties`, `RELEASE_NOTES.md`, `PINNED_RELEASE_CERT_SHA256`, and `SHA256SUMS.txt` into `docs/release-data.json` and safely syncs inline fallback JSON + `<title>`/`<meta>` tags in `docs/index.html`."
+      ]
+    }
+  ],
+  "recentReleases": [
+    {
+      "version": "1.0.34",
+      "tag": "v1.0.34",
+      "title": "Quoted Reply, Scroll-to-Quote & Under-Bubble Alignment Fixes (`ThreadDetailScreen`)",
+      "highlights": [
+        "Quoted Reply, Scroll-to-Quote & Under-Bubble Alignment Fixes (`ThreadDetailScreen`)",
+        "Real Google Suite Intent Compatibility & Share Target Fixes (`AppIntegrationHelper`, `MessageExportEngine`)",
+        "RFC 5724 `sms:` / `smsto:` URI, Dual-SIM Headless Service & Share Target Fixes (`PhoneAndSenderNormalizer`, `MainActivity`, `HeadlessSmsSendService`, `ComposeSmsScreen`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.34"
+    },
+    {
+      "version": "1.0.33",
+      "tag": "v1.0.33",
+      "title": "Quoted Reply (`\"Replying to\"`) Fixes & UX Polish (`ThreadDetailScreen`, `SmsRepository`)",
+      "highlights": [
+        "Quoted Reply (`\"Replying to\"`) Fixes & UX Polish (`ThreadDetailScreen`, `SmsRepository`)",
+        "GSM-7 `§` → `_` TRAI DLT Header Repair & Smart Chip / Dark Theme Fixes (`PhoneAndSenderNormalizer`, `SmartEntityExtractor`, `SettingsScreen`)",
+        "Checked-In 3-Layer Unattended Headless Testing Suite"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.33"
+    },
+    {
+      "version": "1.0.32",
+      "tag": "v1.0.32",
+      "title": "Extensible Per-Message `\"Send To\"` Action & Popup",
+      "highlights": [
+        "Extensible Per-Message `\"Send To\"` Action & Popup"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.32"
+    },
+    {
+      "version": "1.0.31",
+      "tag": "v1.0.31",
+      "title": "10 Offline Google Workspace & Default Phone App Integrations",
+      "highlights": [
+        "10 Offline Google Workspace & Default Phone App Integrations"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.31"
+    },
+    {
+      "version": "1.0.30",
+      "tag": "v1.0.30",
+      "title": "Strictly 0-Internet MMS Jio/No-MMSC Fail-Fast, Outbound Watchdog Timeout & `m-delivery-ind` Fix",
+      "highlights": [
+        "Strictly 0-Internet MMS Jio/No-MMSC Fail-Fast, Outbound Watchdog Timeout & `m-delivery-ind` Fix"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.30"
+    }
+  ]
+}

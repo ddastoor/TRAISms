@@ -20,6 +20,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: release-apk-${{ github.sha }}
@@ -355,3 +357,39 @@ jobs:
               --target "${GITHUB_SHA}" \
               --latest
           fi
+
+      - name: Generate Latest Release Page Metadata for GitHub Pages
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          python3 scripts/generate_release_page.py \
+            --version-name "${VERSION_NAME}" \
+            --version-code "${VERSION_CODE}" \
+            --checksums "release-dist/SHA256SUMS.txt" \
+            --release-apk "release-dist/TRAISms-v${VERSION_NAME}-release.apk" \
+            --debug-apk "release-dist/TRAISms-v${VERSION_NAME}-debug.apk" \
+            --commit "${GITHUB_SHA}"
+
+      - name: Upload GitHub Pages Release Site Artifact
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy-pages:
+    name: Deploy GitHub Pages Latest Release Site
+    needs: build-and-release
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

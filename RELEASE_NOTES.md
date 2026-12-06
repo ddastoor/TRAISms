@@ -1,4 +1,4 @@
-# TRAISms v1.0.34 — Spec-Anchored Bug-Hunt Sweep, Quoted Reply & Google Suite Fixes
+# TRAISms v1.0.35 — Automated GitHub Pages Latest Release Site & Offline APK Hub
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.34-release.apk`** from the **Assets** section below:
+Download **`TRAISms-v1.0.35-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.34-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.35-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,16 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.35 (versionCode 36)
+
+- **GitHub Pages Latest Release Landing Page (`docs/index.html`, `docs/icon.svg`, `docs/release-data.json`):**
+  - Added a dedicated, responsive, Light / Dark / True OLED AMOLED release download page published at `https://ddastoor.github.io/TRAISms/` featuring direct Release & Debug APK downloads, file sizes, one-click SHA-256 & permanent signing certificate copy controls, Android 15/16 Restricted Settings 3-step install instructions, 8-tab categorization highlights, and a collapsible Recent Releases drawer.
+  - Added dual-layer auto-updating: `.github/workflows/release-apk.yml` automatically generates fresh `docs/release-data.json` with exact CI-built APK SHA-256 checksums and deploys to GitHub Pages on every `v*` release, while the page also hydrates live from `api.github.com/repos/ddastoor/TRAISms/releases/latest` with zero-flicker static fallback.
+- **Deterministic Release Page Generator & Spec Tests (`scripts/generate_release_page.py`, `app/src/test/test_release_page_generator.py`):**
+  - Parses `version.properties`, `RELEASE_NOTES.md`, `PINNED_RELEASE_CERT_SHA256`, and `SHA256SUMS.txt` into `docs/release-data.json` and safely syncs inline fallback JSON + `<title>`/`<meta>` tags in `docs/index.html`.
 
 ---
 

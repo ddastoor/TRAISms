@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TRAISms v1.0.35 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download TRAISms v1.0.35 (versionCode 36) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <meta property="og:title" content="TRAISms — Latest Release &amp; Offline Android APK">
+  <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#0B2545">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0B2545;
+      --on-primary: #FFFFFF;
+      --primary-container: #DCE8FA;
+      --on-primary-container: #06172E;
+      --secondary: #0052CC;
+      --secondary-hover: #0041A8;
+      --secondary-container: #E3EEFF;
+      --on-secondary-container: #001C4D;
+      --emerald: #067647;
+      --emerald-bg: #D1FADF;
+      --emerald-fg: #022C1A;
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-variant: #F1F5F9;
+      --surface-high: #E8EEF5;
+      --ink: #0F172A;
+      --muted: #475569;
+      --border: #CBD5E1;
+      --border-subtle: #E2E8F0;
+      --code-bg: #0F172A;
+      --code-ink: #E2E8F0;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(11, 37, 69, 0.08);
+      --cat-personal-bg: #E0F2FE; --cat-personal-fg: #0369A1;
+      --cat-txn-bg: #D1FADF; --cat-txn-fg: #027A48;
+      --cat-service-bg: #E0E7FF; --cat-service-fg: #3730A3;
+      --cat-otp-bg: #FEF3C7; --cat-otp-fg: #B45309;
+      --cat-promo-bg: #FCE7F3; --cat-promo-fg: #BE185D;
+      --cat-gov-bg: #EDE9FE; --cat-gov-fg: #5B21B6;
+      --cat-unknown-bg: #FFEDD5; --cat-unknown-fg: #C2410C;
+      --cat-other-bg: #F1F5F9; --cat-other-fg: #334155;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      --primary: #93C5FD;
+      --on-primary: #062040;
+      --primary-container: #173A6B;
+      --on-primary-container: #DCE8FA;
+      --secondary: #3B82F6;
+      --secondary-hover: #60A5FA;
+      --secondary-container: #163566;
+      --on-secondary-container: #DCE8FA;
+      --emerald: #34D399;
+      --emerald-bg: #0A3D29;
+      --emerald-fg: #D1FADF;
+      --bg: #0E1318;
+      --surface: #121820;
+      --surface-variant: #1A222D;
+      --surface-high: #242E3D;
+      --ink: #F1F5F9;
+      --muted: #94A3B8;
+      --border: #334155;
+      --border-subtle: #243041;
+      --code-bg: #090D12;
+      --code-ink: #E2E8F0;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+      --cat-personal-bg: #0C3554; --cat-personal-fg: #7DD3FC;
+      --cat-txn-bg: #083B28; --cat-txn-fg: #6EE7B7;
+      --cat-service-bg: #1E265B; --cat-service-fg: #A5B4FC;
+      --cat-otp-bg: #452A06; --cat-otp-fg: #FCD34D;
+      --cat-promo-bg: #4F1233; --cat-promo-fg: #F9A8D4;
+      --cat-gov-bg: #2E1A5E; --cat-gov-fg: #C4B5FD;
+      --cat-unknown-bg: #4A2008; --cat-unknown-fg: #FDBA74;
+      --cat-other-bg: #1E293B; --cat-other-fg: #CBD5E1;
+    }
+
+    [data-theme="amoled"] {
+      --primary: #93C5FD;
+      --on-primary: #062040;
+      --primary-container: #142C52;
+      --on-primary-container: #DCE8FA;
+      --secondary: #3B82F6;
+      --secondary-hover: #60A5FA;
+      --secondary-container: #12284A;
+      --on-secondary-container: #DCE8FA;
+      --emerald: #34D399;
+      --emerald-bg: #062C1E;
+      --emerald-fg: #D1FADF;
+      --bg: #000000;
+      --surface: #0A0A0A;
+      --surface-variant: #121212;
+      --surface-high: #1A1A1A;
+      --ink: #F8FAFC;
+      --muted: #94A3B8;
+      --border: #2A2A2A;
+      --border-subtle: #1F1F1F;
+      --code-bg: #050505;
+      --code-ink: #E2E8F0;
+      --shadow-sm: none;
+      --shadow-md: none;
+      --cat-personal-bg: #0C3554; --cat-personal-fg: #7DD3FC;
+      --cat-txn-bg: #083B28; --cat-txn-fg: #6EE7B7;
+      --cat-service-bg: #1E265B; --cat-service-fg: #A5B4FC;
+      --cat-otp-bg: #452A06; --cat-otp-fg: #FCD34D;
+      --cat-promo-bg: #4F1233; --cat-promo-fg: #F9A8D4;
+      --cat-gov-bg: #2E1A5E; --cat-gov-fg: #C4B5FD;
+      --cat-unknown-bg: #4A2008; --cat-unknown-fg: #FDBA74;
+      --cat-other-bg: #18181B; --cat-other-fg: #CBD5E1;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--secondary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    code, pre { font-family: var(--font-mono); }
+
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Top Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 64px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .nav-link:hover {
+      color: var(--ink);
+      background: var(--surface-variant);
+      text-decoration: none;
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+    }
+    .theme-btn:hover { background: var(--surface-variant); }
+
+    /* Hero */
+    .hero {
+      padding: 44px 0 32px;
+    }
+
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 24px;
+      padding: 36px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 5px;
+      background: linear-gradient(90deg, #1E3A8A 0%, #0052CC 50%, #067647 100%);
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+    }
+
+    .pill-latest {
+      background: var(--emerald-bg);
+      color: var(--emerald-fg);
+    }
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      flex-shrink: 0;
+    }
+
+    .pill-meta {
+      background: var(--surface-variant);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-weight: 500;
+    }
+
+    .pill-sync {
+      background: var(--secondary-container);
+      color: var(--on-secondary-container);
+      font-weight: 600;
+    }
+
+    .hero-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 20px;
+      margin-bottom: 18px;
+    }
+
+    .hero-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 8px 20px rgba(30, 58, 138, 0.22);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.7rem, 3.6vw, 2.45rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+
+    .hero-sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.03rem;
+      max-width: 72ch;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 26px 0 22px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 22px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.96rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      text-decoration: none;
+    }
+    .btn:hover { text-decoration: none; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+
+    .btn-primary {
+      background: var(--secondary);
+      color: #FFFFFF;
+      box-shadow: 0 6px 18px rgba(0, 82, 204, 0.26);
+    }
+    .btn-primary:hover { background: var(--secondary-hover); }
+
+    .btn-secondary {
+      background: var(--surface-variant);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { background: var(--surface-high); }
+
+    .btn-size {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 500;
+      opacity: 0.9;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-secondary .btn-size {
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .trust-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .trust-item {
+      background: var(--surface-variant);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .trust-label {
+      display: block;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .trust-value {
+      display: block;
+      font-size: 0.94rem;
+      font-weight: 700;
+      margin-top: 2px;
+      color: var(--ink);
+    }
+
+    /* Sections */
+    section { padding: 18px 0; }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.38rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* What's New */
+    .whats-new-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .change-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .change-card h3 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .change-card ul {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .change-card li { margin-bottom: 6px; }
+    .change-card li:last-child { margin-bottom: 0; }
+
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: var(--surface-variant);
+      color: var(--ink);
+      padding: 1px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      word-break: break-word;
+    }
+
+    /* Verification & Checksums */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .hash-box {
+      background: var(--surface-variant);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .hash-box:last-child { margin-bottom: 0; }
+
+    .hash-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .hash-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .copy-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--surface-high); }
+
+    .hash-val {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+      color: var(--muted);
+      word-break: break-all;
+      line-height: 1.45;
+    }
+
+    .cmd-block {
+      background: var(--code-bg);
+      color: var(--code-ink);
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 0.83rem;
+      overflow-x: auto;
+      margin: 12px 0 0;
+    }
+
+    /* Install Steps */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .step {
+      background: var(--surface-variant);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--secondary);
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+
+    .step h3 {
+      margin: 0 0 6px;
+      font-size: 0.96rem;
+      font-weight: 700;
+    }
+
+    .step p {
+      margin: 0;
+      font-size: 0.89rem;
+      color: var(--muted);
+    }
+
+    .tip-banner {
+      margin-top: 14px;
+      padding: 13px 16px;
+      border-radius: 12px;
+      background: var(--secondary-container);
+      color: var(--on-secondary-container);
+      font-size: 0.89rem;
+    }
+
+    /* 8-Tab Categories */
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .cat-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .cat-chip {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 8px;
+    }
+
+    .cat-card p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* Details / Previous Releases */
+    details.history {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 14px 18px;
+    }
+
+    details.history summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--ink);
+    }
+
+    .history-list {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-variant);
+      flex-wrap: wrap;
+    }
+
+    .history-tag {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: var(--secondary);
+    }
+
+    .history-title {
+      flex: 1;
+      font-size: 0.9rem;
+      color: var(--ink);
+    }
+
+    /* Metadata table */
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+    }
+    .meta-table th, .meta-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .meta-table th {
+      color: var(--muted);
+      font-weight: 600;
+      width: 34%;
+    }
+    .meta-table tr:last-child th, .meta-table tr:last-child td { border-bottom: none; }
+
+    /* Footer */
+    footer {
+      margin-top: 36px;
+      padding: 28px 0 42px;
+      border-top: 1px solid var(--border-subtle);
+      color: var(--muted);
+      font-size: 0.87rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 860px) {
+      .trust-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col, .steps { grid-template-columns: 1fr; }
+      .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero-card { padding: 24px 20px; }
+    }
+
+    @media (max-width: 520px) {
+      .hero-header { flex-direction: column; gap: 14px; }
+      .cat-grid { grid-template-columns: 1fr; }
+      .nav-link.hide-sm { display: none; }
+      .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./">
+        <img src="./icon.svg" alt="TRAISms">
+        <span>TRAISms</span>
+      </a>
+      <nav class="nav-actions" aria-label="Page navigation">
+        <a class="nav-link hide-sm" href="#whats-new">What's New</a>
+        <a class="nav-link hide-sm" href="#verify">Verify APK</a>
+        <a class="nav-link hide-sm" href="#android-15">Install Guide</a>
+        <a class="nav-link" id="nav-repo-link" href="https://github.com/ddastoor/TRAISms" target="_blank" rel="noopener">GitHub</a>
+        <button class="theme-btn" id="theme-toggle" type="button" aria-label="Switch color theme">Theme: Light</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-card">
+        <div class="status-row">
+          <span class="pill pill-latest"><span class="pill-dot"></span>Latest Release</span>
+          <span class="pill pill-meta" id="hero-version-pill">v1.0.34 • code 35</span>
+          <span class="pill pill-meta" id="hero-date-pill">Published —</span>
+          <span class="pill pill-sync" id="live-sync-pill" hidden>Synced with GitHub</span>
+        </div>
+
+        <div class="hero-header">
+          <img class="hero-icon" src="./icon.svg" alt="TRAISms app icon">
+          <div>
+            <h1 id="hero-title">TRAISms v1.0.34</h1>
+            <p class="hero-sub" id="hero-subtitle">100% offline, security-hardened Android SMS organizer with SQLCipher 256-bit encryption, Google Tink Keystore wrapping, zero network permissions, and 8-tab TRAI DLT + local ML categorization.</p>
+          </div>
+        </div>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" id="btn-download-release" href="https://github.com/ddastoor/TRAISms/releases/latest">
+            <span>Download Release APK</span>
+            <span class="btn-size" id="release-apk-size">Signed APK</span>
+          </a>
+          <a class="btn btn-secondary" id="btn-github-release" href="https://github.com/ddastoor/TRAISms/releases/latest" target="_blank" rel="noopener">
+            <span>GitHub Release Page</span>
+          </a>
+          <a class="btn btn-secondary" id="btn-download-debug" href="https://github.com/ddastoor/TRAISms/releases/latest">
+            <span>Debug APK</span>
+            <span class="btn-size" id="debug-apk-size">Debug</span>
+          </a>
+          <a class="btn btn-secondary" id="btn-download-sums" href="https://github.com/ddastoor/TRAISms/releases/latest">
+            <span>SHA256SUMS.txt</span>
+          </a>
+        </div>
+
+        <div class="trust-grid">
+          <div class="trust-item">
+            <span class="trust-label">Network Permissions</span>
+            <span class="trust-value">0 (Stripped at Merge)</span>
+          </div>
+          <div class="trust-item">
+            <span class="trust-label">Database Encryption</span>
+            <span class="trust-value">SQLCipher + Google Tink</span>
+          </div>
+          <div class="trust-item">
+            <span class="trust-label">Android Compatibility</span>
+            <span class="trust-value">Android 7.0 – 16 (API 24–36)</span>
+          </div>
+          <div class="trust-item">
+            <span class="trust-label">Package ID</span>
+            <span class="trust-value"><code>com.traisms.app</code></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="whats-new">
+      <div class="section-head">
+        <h2 id="whats-new-heading">What's New in v1.0.34</h2>
+        <a id="all-releases-link" href="https://github.com/ddastoor/TRAISms/releases" target="_blank" rel="noopener">Browse all releases →</a>
+      </div>
+      <div class="whats-new-grid" id="whats-new-list"></div>
+
+      <details class="history" id="recent-releases-drawer">
+        <summary>Recent Releases &amp; Changelog History</summary>
+        <ul class="history-list" id="recent-releases-list"></ul>
+      </details>
+    </section>
+
+    <section id="verify">
+      <div class="section-head">
+        <h2>SHA-256 Checksums &amp; Release Signing Verification</h2>
+        <span class="section-sub">Permanent signing key for seamless in-place upgrades (`v1.0.11+`)</span>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <h3 style="margin:0 0 14px; font-size:1.02rem;">APK SHA-256 Digests</h3>
+          <div class="hash-box">
+            <div class="hash-top">
+              <span class="hash-label" id="release-apk-label">TRAISms-v1.0.34-release.apk</span>
+              <button class="copy-btn" type="button" data-copy-target="release-apk-sha">Copy</button>
+            </div>
+            <code class="hash-val" id="release-apk-sha">Available in SHA256SUMS.txt</code>
+          </div>
+          <div class="hash-box">
+            <div class="hash-top">
+              <span class="hash-label" id="debug-apk-label">TRAISms-v1.0.34-debug.apk</span>
+              <button class="copy-btn" type="button" data-copy-target="debug-apk-sha">Copy</button>
+            </div>
+            <code class="hash-val" id="debug-apk-sha">Available in SHA256SUMS.txt</code>
+          </div>
+          <pre class="cmd-block"><code>sha256sum -c SHA256SUMS.txt</code></pre>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 14px; font-size:1.02rem;">Permanent Release Signing Certificate</h3>
+          <div class="hash-box">
+            <div class="hash-top">
+              <span class="hash-label">SHA-256 (Hex)</span>
+              <button class="copy-btn" type="button" data-copy-target="cert-sha-hex">Copy</button>
+            </div>
+            <code class="hash-val" id="cert-sha-hex">d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6</code>
+          </div>
+          <div class="hash-box">
+            <div class="hash-top">
+              <span class="hash-label">SHA-256 (Colon-Formatted)</span>
+              <button class="copy-btn" type="button" data-copy-target="cert-sha-colon">Copy</button>
+            </div>
+            <code class="hash-val" id="cert-sha-colon">D2:8E:00:87:A0:A1:B0:8F:1E:5E:4C:E9:EB:39:F6:B8:89:44:68:C5:BA:21:CB:8B:DA:DC:1A:A0:2B:64:84:E6</code>
+          </div>
+          <p style="margin:12px 0 0; font-size:0.86rem; color:var(--muted);">
+            All <code>TRAISms-v*-release.apk</code> builds from <code>v1.0.11</code> onward share this permanent certificate and upgrade directly in-place. Upgrading from an older <code>&lt;= v1.0.10</code> build requires a one-time encrypted <code>.trai</code> backup export, uninstall, and import.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="android-15">
+      <div class="card">
+        <div class="section-head" style="margin-bottom:8px;">
+          <h2>Installing on Android 15 / 16 (Sideloaded APKs &amp; Pixel)</h2>
+          <span class="section-sub">Enhanced Confirmation Mode</span>
+        </div>
+        <p style="margin:0; font-size:0.93rem; color:var(--muted);">
+          Android 15 and 16 restrict sideloaded APKs from becoming the Default SMS App until you explicitly allow restricted settings in App info. Unlock Default SMS access in 3 steps:
+        </p>
+        <div class="steps">
+          <div class="step">
+            <span class="step-num">1</span>
+            <h3>Open TRAISms App info</h3>
+            <p>Install the APK, open TRAISms, and tap <strong>Open App Info</strong> (or go to <strong>Settings → Apps → TRAISms</strong>).</p>
+          </div>
+          <div class="step">
+            <span class="step-num">2</span>
+            <h3>Allow restricted settings</h3>
+            <p>Tap the <strong>⋮</strong> (top-right) menu → <strong>Allow restricted settings</strong>, then verify with your PIN, pattern, or fingerprint.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">3</span>
+            <h3>Set as Default SMS App</h3>
+            <p>Return to <strong>TRAISms</strong> and tap <strong>Set TRAISms as Default SMS App</strong> (or choose TRAISms under <strong>Default apps → SMS app</strong>).</p>
+          </div>
+        </div>
+        <div class="tip-banner">
+          <strong>Tip:</strong> On Android 13–16, the <strong>⋮ → Allow restricted settings</strong> option often appears <em>only after</em> you tap <strong>Set TRAISms as Default SMS App</strong> once and dismiss Android's blocked dialog.
+        </div>
+      </div>
+    </section>
+
+    <section id="categories">
+      <div class="section-head">
+        <h2>8-Tab 100% Offline SMS Categorization</h2>
+        <span class="section-sub">TRAI DLT headers + priority OTP fast-path + on-device LiteRT ML</span>
+      </div>
+      <div class="cat-grid">
+        <div class="cat-card">
+          <span class="cat-chip" style="background:var(--cat-personal-bg); color:var(--cat-personal-fg);">Personal</span>
+          <p>Saved device contacts and user-assigned personal conversations.</p>
+        </div>
+        <div class="cat-card">
+          <span class="cat-chip" style="background:var(--cat-txn-bg); color:var(--cat-txn-fg);">Transactional</span>
+          <p>Banking, UPI, card alerts, invoices, and India TRAI <code>-T</code> headers.</p>
+        </div>
+        <div class="cat-card">
+          <span class="cat-chip" style="background:var(--cat-service-bg); color:var(--cat-service-fg);">Service</span>
+          <p>Telecom, deliveries, travel/IRCTC, <code>127xxx</code> consent, and TRAI <code>-S</code> headers.</p>
+        </div>
+        <div class="cat-card">
+          <span class="cat-chip" style="background:var(--cat-otp-bg); color:var(--cat-otp-fg);">OTP</span>
+          <p>Priority 4–8 char verification codes with 1-tap Copy OTP &amp; optional auto-clear.</p>
+        </div>
+        <div class="cat-card">
+          <span class="cat-chip" style="background:var(--cat-promo-bg); color:var(--cat-promo-fg);">Promotional</span>
+          <p>Offers, marketing, and TRAI <code>-P</code> headers with optional auto-cleanup.</p>
+        </div>
+        <div class="cat-card">
+          <span class="cat-chip" style="background:var(--cat-gov-bg); color:var(--cat-gov-fg);">Government</span>
+          <p>Civic advisories, emergency alerts, NHS/GOVUK/IRS/NDMA, and TRAI <code>-G</code> headers.</p>
+        </div>
+        <div class="cat-card">
+          <span class="cat-chip" style="background:var(--cat-unknown-bg); color:var(--cat-unknown-fg);">Unknown</span>
+          <p>Unsaved 7–15 digit phone numbers without alphanumeric sender headers.</p>
+        </div>
+        <div class="cat-card">
+          <span class="cat-chip" style="background:var(--cat-other-bg); color:var(--cat-other-fg);">Other</span>
+          <p>Safe catch-all for messages below the <code>0.60</code> local ML confidence threshold.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="metadata">
+      <div class="card">
+        <h2 style="margin-bottom:14px;">Release Build Metadata</h2>
+        <table class="meta-table">
+          <tbody>
+            <tr><th>Release Tag</th><td><code id="meta-tag">v1.0.34</code></td></tr>
+            <tr><th>App Version</th><td id="meta-version">1.0.34 (versionCode 35)</td></tr>
+            <tr><th>Package ID</th><td><code>com.traisms.app</code></td></tr>
+            <tr><th>SDK Support</th><td id="meta-sdk">Android 7.0 (API 24) → Android 16 (API 36)</td></tr>
+            <tr><th>Network Permissions</th><td><strong>0</strong> (<code>INTERNET</code> &amp; <code>ACCESS_NETWORK_STATE</code> stripped)</td></tr>
+            <tr><th>Source Commit</th><td><code id="meta-commit">—</code></td></tr>
+            <tr><th>Backup Format</th><td>Offline SAF Google Drive <code>.trai</code> (GZIP + AES-256-GCM, 600k PBKDF2)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div><strong>TRAISms</strong> — 100% Offline, Security-Hardened Android SMS Organizer.</div>
+      <div class="footer-links">
+        <a href="https://github.com/ddastoor/TRAISms" target="_blank" rel="noopener">Repository</a>
+        <a href="https://github.com/ddastoor/TRAISms/releases" target="_blank" rel="noopener">All Releases</a>
+        <a href="https://github.com/ddastoor/TRAISms/blob/main/RELEASE_NOTES.md" target="_blank" rel="noopener">Full Changelog</a>
+        <a href="https://github.com/ddastoor/TRAISms/blob/main/README.md" target="_blank" rel="noopener">README</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- RELEASE_DATA_START -->
+  <script id="release-data-fallback" type="application/json">
+{
+  "schemaVersion": 1,
+  "appName": "TRAISms",
+  "packageId": "com.traisms.app",
+  "version": "1.0.35",
+  "versionCode": 36,
+  "tag": "v1.0.35",
+  "headline": "TRAISms v1.0.35 — Automated GitHub Pages Latest Release Site & Offline APK Hub",
+  "publishedAt": "2026-12-06T08:15:46Z",
+  "commit": "63e9a7748ee3e8b22b6e7ebd2095b0dced5ea7d1",
+  "minSdk": "Android 7.0 (API 24)",
+  "targetSdk": "Android 16 (API 36)",
+  "networkPermissions": 0,
+  "signingCertSha256Hex": "d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6",
+  "signingCertSha256Colon": "D2:8E:00:87:A0:A1:B0:8F:1E:5E:4C:E9:EB:39:F6:B8:89:44:68:C5:BA:21:CB:8B:DA:DC:1A:A0:2B:64:84:E6",
+  "repoOwner": "ddastoor",
+  "repoName": "TRAISms",
+  "repoUrl": "https://github.com/ddastoor/TRAISms",
+  "pagesUrl": "https://ddastoor.github.io/TRAISms/",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.35",
+  "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
+  "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
+  "assets": {
+    "releaseApk": {
+      "name": "TRAISms-v1.0.35-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.35/TRAISms-v1.0.35-release.apk",
+      "sha256": "",
+      "sizeBytes": null
+    },
+    "debugApk": {
+      "name": "TRAISms-v1.0.35-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.35/TRAISms-v1.0.35-debug.apk",
+      "sha256": "",
+      "sizeBytes": null
+    },
+    "checksums": {
+      "name": "SHA256SUMS.txt",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.35/SHA256SUMS.txt"
+    }
+  },
+  "whatsNew": [
+    {
+      "heading": "GitHub Pages Latest Release Landing Page (`docs/index.html`, `docs/icon.svg`, `docs/release-data.json`)",
+      "bullets": [
+        "Added a dedicated, responsive, Light / Dark / True OLED AMOLED release download page published at `https://ddastoor.github.io/TRAISms/` featuring direct Release & Debug APK downloads, file sizes, one-click SHA-256 & permanent signing certificate copy controls, Android 15/16 Restricted Settings 3-step install instructions, 8-tab categorization highlights, and a collapsible Recent Releases drawer.",
+        "Added dual-layer auto-updating: `.github/workflows/release-apk.yml` automatically generates fresh `docs/release-data.json` with exact CI-built APK SHA-256 checksums and deploys to GitHub Pages on every `v*` release, while the page also hydrates live from `api.github.com/repos/ddastoor/TRAISms/releases/latest` with zero-flicker static fallback."
+      ]
+    },
+    {
+      "heading": "Deterministic Release Page Generator & Spec Tests (`scripts/generate_release_page.py`, `app/src/test/test_release_page_generator.py`)",
+      "bullets": [
+        "Parses `version.properties`, `RELEASE_NOTES.md`, `PINNED_RELEASE_CERT_SHA256`, and `SHA256SUMS.txt` into `docs/release-data.json` and safely syncs inline fallback JSON + `<title>`/`<meta>` tags in `docs/index.html`."
+      ]
+    }
+  ],
+  "recentReleases": [
+    {
+      "version": "1.0.34",
+      "tag": "v1.0.34",
+      "title": "Quoted Reply, Scroll-to-Quote & Under-Bubble Alignment Fixes (`ThreadDetailScreen`)",
+      "highlights": [
+        "Quoted Reply, Scroll-to-Quote & Under-Bubble Alignment Fixes (`ThreadDetailScreen`)",
+        "Real Google Suite Intent Compatibility & Share Target Fixes (`AppIntegrationHelper`, `MessageExportEngine`)",
+        "RFC 5724 `sms:` / `smsto:` URI, Dual-SIM Headless Service & Share Target Fixes (`PhoneAndSenderNormalizer`, `MainActivity`, `HeadlessSmsSendService`, `ComposeSmsScreen`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.34"
+    },
+    {
+      "version": "1.0.33",
+      "tag": "v1.0.33",
+      "title": "Quoted Reply (`\"Replying to\"`) Fixes & UX Polish (`ThreadDetailScreen`, `SmsRepository`)",
+      "highlights": [
+        "Quoted Reply (`\"Replying to\"`) Fixes & UX Polish (`ThreadDetailScreen`, `SmsRepository`)",
+        "GSM-7 `§` → `_` TRAI DLT Header Repair & Smart Chip / Dark Theme Fixes (`PhoneAndSenderNormalizer`, `SmartEntityExtractor`, `SettingsScreen`)",
+        "Checked-In 3-Layer Unattended Headless Testing Suite"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.33"
+    },
+    {
+      "version": "1.0.32",
+      "tag": "v1.0.32",
+      "title": "Extensible Per-Message `\"Send To\"` Action & Popup",
+      "highlights": [
+        "Extensible Per-Message `\"Send To\"` Action & Popup"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.32"
+    },
+    {
+      "version": "1.0.31",
+      "tag": "v1.0.31",
+      "title": "10 Offline Google Workspace & Default Phone App Integrations",
+      "highlights": [
+        "10 Offline Google Workspace & Default Phone App Integrations"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.31"
+    },
+    {
+      "version": "1.0.30",
+      "tag": "v1.0.30",
+      "title": "Strictly 0-Internet MMS Jio/No-MMSC Fail-Fast, Outbound Watchdog Timeout & `m-delivery-ind` Fix",
+      "highlights": [
+        "Strictly 0-Internet MMS Jio/No-MMSC Fail-Fast, Outbound Watchdog Timeout & `m-delivery-ind` Fix"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.30"
+    }
+  ]
+}
+  </script>
+  <!-- RELEASE_DATA_END -->
+
+  <script>
+    (function () {
+      const THEMES = ["light", "dark", "amoled"];
+      const THEME_LABELS = { light: "Light", dark: "Dark", amoled: "AMOLED" };
+      const themeBtn = document.getElementById("theme-toggle");
+
+      function applyTheme(theme) {
+        const chosen = THEMES.includes(theme) ? theme : "light";
+        document.documentElement.setAttribute("data-theme", chosen);
+        if (themeBtn) themeBtn.textContent = "Theme: " + THEME_LABELS[chosen];
+      }
+
+      const savedTheme = (() => {
+        try { return localStorage.getItem("traisms-release-theme"); } catch (_) { return null; }
+      })();
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      applyTheme(savedTheme || (prefersDark ? "dark" : "light"));
+
+      if (themeBtn) {
+        themeBtn.addEventListener("click", () => {
+          const current = document.documentElement.getAttribute("data-theme") || "light";
+          const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
+          applyTheme(next);
+          try { localStorage.setItem("traisms-release-theme", next); } catch (_) {}
+        });
+      }
+
+      function formatBytes(bytes) {
+        if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
+        const mb = bytes / (1024 * 1024);
+        return mb.toFixed(1) + " MB";
+      }
+
+      function formatDate(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "";
+        return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+      }
+
+      function appendFormattedText(parent, text) {
+        // Safely render inline `code` and **bold** spans without innerHTML
+        const tokenRe = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+        let lastIndex = 0;
+        let match;
+        while ((match = tokenRe.exec(text)) !== null) {
+          if (match.index > lastIndex) {
+            parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+          }
+          const tok = match[0];
+          if (tok.startsWith("`") && tok.endsWith("`")) {
+            const codeEl = document.createElement("code");
+            codeEl.className = "inline-code";
+            codeEl.textContent = tok.slice(1, -1);
+            parent.appendChild(codeEl);
+          } else if (tok.startsWith("**") && tok.endsWith("**")) {
+            const strongEl = document.createElement("strong");
+            strongEl.textContent = tok.slice(2, -2);
+            parent.appendChild(strongEl);
+          }
+          lastIndex = tokenRe.lastIndex;
+        }
+        if (lastIndex < text.length) {
+          parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+        }
+      }
+
+      function parseSemver(ver) {
+        const cleaned = String(ver || "").replace(/^v/, "").split("-")[0];
+        const parts = cleaned.split(".").map((n) => parseInt(n, 10) || 0);
+        return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+      }
+
+      function isNewerOrEqual(a, b) {
+        const pa = parseSemver(a);
+        const pb = parseSemver(b);
+        for (let i = 0; i < 3; i++) {
+          if (pa[i] !== pb[i]) return pa[i] > pb[i];
+        }
+        return true;
+      }
+
+      function parseBodyMetadata(bodyText, versionName) {
+        const result = { checksums: {}, versionCode: null, commit: "", whatsNew: [] };
+        if (!bodyText) return result;
+
+        const vcMatch = bodyText.match(/versionCode\s+(\d+)/i);
+        if (vcMatch) result.versionCode = parseInt(vcMatch[1], 10);
+
+        const commitMatch = bodyText.match(/\*\*Commit\*\*\s*\|\s*`([0-9a-f]{7,40})`/i);
+        if (commitMatch) result.commit = commitMatch[1];
+
+        const shaRegex = /^([0-9a-fA-F]{64})\s+\*?(\S+\.apk)\s*$/gm;
+        let sm;
+        while ((sm = shaRegex.exec(bodyText)) !== null) {
+          result.checksums[sm[2]] = sm[1].toLowerCase();
+        }
+
+        const escapedVer = String(versionName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const secMatch = bodyText.match(new RegExp("^##\\s+What's New in v" + escapedVer + "[^\\n]*\\n([\\s\\S]*?)(?=\\n---|\\n##\\s+|\\n###\\s+Previous Highlights|$)", "m"));
+        if (secMatch) {
+          const lines = secMatch[1].split(/\r?\n/);
+          let current = null;
+          for (const raw of lines) {
+            const sub = raw.match(/^\s{2,}(?:[-*]|\d+\.)\s+(.*)$/);
+            const top = raw.match(/^(?:[-*]|\d+\.)\s+(.*)$/);
+            if (sub) {
+              if (!current) {
+                current = { heading: "Highlights", bullets: [] };
+                result.whatsNew.push(current);
+              }
+              current.bullets.push(sub[1].trim());
+            } else if (top) {
+              const content = top[1].trim();
+              const bold = content.match(/^\*\*(.+?)\*\*:?\s*(.*)$/);
+              if (bold) {
+                current = { heading: bold[1].replace(/:$/, "").trim(), bullets: [] };
+                if (bold[2].trim()) current.bullets.push(bold[2].trim());
+                result.whatsNew.push(current);
+              } else {
+                if (!current) {
+                  current = { heading: "Highlights", bullets: [] };
+                  result.whatsNew.push(current);
+                }
+                current.bullets.push(content);
+              }
+            }
+          }
+        }
+        return result;
+      }
+
+      function renderRelease(data, syncedLive) {
+        if (!data || !data.version) return;
+        const ver = data.version;
+        const tag = data.tag || ("v" + ver);
+        const code = data.versionCode ? "code " + data.versionCode : "";
+
+        document.title = "TRAISms " + tag + " — Latest Release & Offline Android APK Download";
+
+        const setText = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && val !== undefined && val !== null) el.textContent = val;
+        };
+        const setHref = (id, url) => {
+          const el = document.getElementById(id);
+          if (el && url) el.setAttribute("href", url);
+        };
+
+        setText("hero-version-pill", code ? (tag + " • " + code) : tag);
+        const formattedDate = formatDate(data.publishedAt);
+        setText("hero-date-pill", formattedDate ? ("Published " + formattedDate) : "Latest build");
+
+        const syncPill = document.getElementById("live-sync-pill");
+        if (syncPill) syncPill.hidden = !syncedLive;
+
+        setText("hero-title", data.headline || ("TRAISms " + tag));
+        setText("whats-new-heading", "What's New in " + tag + (data.versionCode ? " (versionCode " + data.versionCode + ")" : ""));
+
+        const relAsset = (data.assets && data.assets.releaseApk) || {};
+        const dbgAsset = (data.assets && data.assets.debugApk) || {};
+        const sumAsset = (data.assets && data.assets.checksums) || {};
+
+        setHref("btn-download-release", relAsset.url || data.latestReleaseUrl);
+        setHref("btn-github-release", data.releaseUrl || data.latestReleaseUrl);
+        setHref("btn-download-debug", dbgAsset.url || data.latestReleaseUrl);
+        setHref("btn-download-sums", sumAsset.url || data.latestReleaseUrl);
+        setHref("all-releases-link", data.allReleasesUrl || "https://github.com/ddastoor/TRAISms/releases");
+
+        setText("release-apk-size", formatBytes(relAsset.sizeBytes) || "Signed APK");
+        setText("debug-apk-size", formatBytes(dbgAsset.sizeBytes) || "Debug APK");
+        setText("release-apk-label", relAsset.name || ("TRAISms-" + tag + "-release.apk"));
+        setText("debug-apk-label", dbgAsset.name || ("TRAISms-" + tag + "-debug.apk"));
+        setText("release-apk-sha", relAsset.sha256 || "Verify against SHA256SUMS.txt on GitHub Releases");
+        setText("debug-apk-sha", dbgAsset.sha256 || "Verify against SHA256SUMS.txt on GitHub Releases");
+
+        if (data.signingCertSha256Hex) setText("cert-sha-hex", data.signingCertSha256Hex);
+        if (data.signingCertSha256Colon) setText("cert-sha-colon", data.signingCertSha256Colon);
+
+        setText("meta-tag", tag);
+        setText("meta-version", ver + (data.versionCode ? " (versionCode " + data.versionCode + ")" : ""));
+        if (data.minSdk && data.targetSdk) setText("meta-sdk", data.minSdk + " → " + data.targetSdk);
+        setText("meta-commit", data.commit ? data.commit.slice(0, 12) : "—");
+
+        // Render What's New cards
+        const listEl = document.getElementById("whats-new-list");
+        if (listEl) {
+          listEl.textContent = "";
+          const groups = Array.isArray(data.whatsNew) ? data.whatsNew : [];
+          if (groups.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "change-card";
+            empty.textContent = "See full release notes on GitHub Releases.";
+            listEl.appendChild(empty);
+          } else {
+            for (const grp of groups) {
+              const card = document.createElement("article");
+              card.className = "change-card";
+              const h3 = document.createElement("h3");
+              appendFormattedText(h3, grp.heading || "Highlights");
+              card.appendChild(h3);
+
+              const ul = document.createElement("ul");
+              for (const b of (grp.bullets || [])) {
+                const li = document.createElement("li");
+                appendFormattedText(li, b);
+                ul.appendChild(li);
+              }
+              card.appendChild(ul);
+              listEl.appendChild(card);
+            }
+          }
+        }
+
+        // Render Recent Releases
+        const histList = document.getElementById("recent-releases-list");
+        const drawer = document.getElementById("recent-releases-drawer");
+        if (histList && drawer) {
+          histList.textContent = "";
+          const recents = Array.isArray(data.recentReleases) ? data.recentReleases : [];
+          drawer.hidden = recents.length === 0;
+          for (const r of recents) {
+            const li = document.createElement("li");
+            li.className = "history-item";
+            const a = document.createElement("a");
+            a.className = "history-tag";
+            a.href = r.url || ("https://github.com/ddastoor/TRAISms/releases/tag/" + r.tag);
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.textContent = r.tag || ("v" + r.version);
+
+            const span = document.createElement("span");
+            span.className = "history-title";
+            appendFormattedText(span, r.title || "");
+
+            li.appendChild(a);
+            li.appendChild(span);
+            histList.appendChild(li);
+          }
+        }
+      }
+
+      // Copy buttons
+      document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const target = document.getElementById(btn.getAttribute("data-copy-target"));
+          if (!target) return;
+          const text = target.textContent.trim();
+          try {
+            await navigator.clipboard.writeText(text);
+            const orig = btn.textContent;
+            btn.textContent = "Copied!";
+            setTimeout(() => { btn.textContent = orig; }, 1600);
+          } catch (_) {
+            // Clipboard fallback ignored cleanly
+          }
+        });
+      });
+
+      // 1. Immediate render from inline fallback
+      let currentData = {};
+      try {
+        const el = document.getElementById("release-data-fallback");
+        if (el && el.textContent.trim()) {
+          currentData = JSON.parse(el.textContent);
+          renderRelease(currentData, false);
+        }
+      } catch (_) {}
+
+      // 2. Fetch fresh static release-data.json (same origin on GitHub Pages)
+      fetch("./release-data.json", { cache: "no-cache" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (json && json.version && isNewerOrEqual(json.version, currentData.version)) {
+            currentData = json;
+            renderRelease(currentData, false);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          // 3. Hydrate live from GitHub Releases API for zero-lag latest updates
+          const apiUrl = "https://api.github.com/repos/ddastoor/TRAISms/releases/latest";
+          fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((gh) => {
+              if (!gh || !gh.tag_name) return;
+              const liveVer = gh.tag_name.replace(/^v/, "");
+              if (currentData.version && !isNewerOrEqual(liveVer, currentData.version)) return;
+
+              const assets = Array.isArray(gh.assets) ? gh.assets : [];
+              const rel = assets.find((a) => /-release\.apk$/i.test(a.name));
+              const dbg = assets.find((a) => /-debug\.apk$/i.test(a.name));
+              const sums = assets.find((a) => /^SHA256SUMS\.txt$/i.test(a.name));
+              const parsed = parseBodyMetadata(gh.body || "", liveVer);
+
+              const merged = Object.assign({}, currentData, {
+                version: liveVer,
+                versionCode: parsed.versionCode || currentData.versionCode,
+                tag: gh.tag_name,
+                headline: (liveVer === currentData.version && currentData.headline)
+                  ? currentData.headline
+                  : (gh.name || ("TRAISms " + gh.tag_name)),
+                publishedAt: gh.published_at || currentData.publishedAt,
+                commit: parsed.commit || currentData.commit,
+                releaseUrl: gh.html_url || currentData.releaseUrl,
+                assets: {
+                  releaseApk: {
+                    name: (rel && rel.name) || (currentData.assets && currentData.assets.releaseApk && currentData.assets.releaseApk.name) || ("TRAISms-" + gh.tag_name + "-release.apk"),
+                    url: (rel && rel.browser_download_url) || (currentData.assets && currentData.assets.releaseApk && currentData.assets.releaseApk.url),
+                    sha256: (rel && parsed.checksums[rel.name]) || (currentData.assets && currentData.assets.releaseApk && currentData.assets.releaseApk.sha256) || "",
+                    sizeBytes: (rel && rel.size) || (currentData.assets && currentData.assets.releaseApk && currentData.assets.releaseApk.sizeBytes) || null,
+                  },
+                  debugApk: {
+                    name: (dbg && dbg.name) || (currentData.assets && currentData.assets.debugApk && currentData.assets.debugApk.name) || ("TRAISms-" + gh.tag_name + "-debug.apk"),
+                    url: (dbg && dbg.browser_download_url) || (currentData.assets && currentData.assets.debugApk && currentData.assets.debugApk.url),
+                    sha256: (dbg && parsed.checksums[dbg.name]) || (currentData.assets && currentData.assets.debugApk && currentData.assets.debugApk.sha256) || "",
+                    sizeBytes: (dbg && dbg.size) || (currentData.assets && currentData.assets.debugApk && currentData.assets.debugApk.sizeBytes) || null,
+                  },
+                  checksums: {
+                    name: (sums && sums.name) || "SHA256SUMS.txt",
+                    url: (sums && sums.browser_download_url) || (currentData.assets && currentData.assets.checksums && currentData.assets.checksums.url),
+                  },
+                },
+                whatsNew: parsed.whatsNew.length > 0 ? parsed.whatsNew : (currentData.whatsNew || []),
+              });
+
+              currentData = merged;
+              renderRelease(currentData, true);
+            })
+            .catch(() => {});
+        });
+    })();
+  </script>
+</body>
+</html>
