@@ -91,6 +91,13 @@ import com.example.ui.MainViewModel
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.messages.formatInboxAppTitleText
 import com.example.ui.messages.formatInboxAppVersion
+import com.example.ui.theme.CategoryTabSelectedBadgeBg
+import com.example.ui.theme.CategoryTabSelectedPaleBlueBg
+import com.example.ui.theme.CategoryTabSelectedPaleBlueBorder
+import com.example.ui.theme.CategoryTabTextBlack
+import com.example.ui.theme.CategoryTabUnselectedBadgeBg
+import com.example.ui.theme.CategoryTabUnselectedDarkBg
+import com.example.ui.theme.CategoryTabUnselectedLightBg
 import com.example.ui.theme.ComposeFabDarkBlueFg
 import com.example.ui.theme.ComposeFabLightBlueBg
 import com.example.ui.theme.MyApplicationTheme
@@ -571,6 +578,110 @@ class InboxUiRefinementsRobolectricTest {
         } finally {
             vmStore.clear()
             Shadows.shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    @Test
+    fun `Inbox category pills use pale blue selected background with pure black bold text and WCAG AAA contrast across themes`(): Unit = runBlocking {
+        // Selected pill background must be opaque pale blue (not black/dark navy)
+        assertEquals(1f, CategoryTabSelectedPaleBlueBg.alpha, 0.001f)
+        assertNotEquals(Color.Black, CategoryTabSelectedPaleBlueBg)
+        assertTrue(
+            "Expected blue > green > red on selected category pill",
+            CategoryTabSelectedPaleBlueBg.blue > CategoryTabSelectedPaleBlueBg.green &&
+                CategoryTabSelectedPaleBlueBg.green > CategoryTabSelectedPaleBlueBg.red
+        )
+        assertTrue(
+            "Expected high blue channel on pale blue category pill",
+            CategoryTabSelectedPaleBlueBg.blue >= 0.90f
+        )
+        assertTrue(
+            "Expected pale high-luminance blue on selected category pill",
+            CategoryTabSelectedPaleBlueBg.luminance() >= 0.60f
+        )
+        assertTrue(
+            "Expected pale blue accent border to be blue-dominant",
+            CategoryTabSelectedPaleBlueBorder.blue > CategoryTabSelectedPaleBlueBorder.red
+        )
+
+        // Foreground text must be pure black with WCAG AAA contrast (>= 7.0) on all pill & badge surfaces
+        assertEquals(Color(0xFF000000), CategoryTabTextBlack)
+        assertTrue(
+            "Expected WCAG AAA contrast >= 7.0 on selected pale blue pill",
+            wcagContrastRatio(CategoryTabTextBlack, CategoryTabSelectedPaleBlueBg) >= 7.0f
+        )
+        assertTrue(
+            "Expected WCAG AAA contrast >= 7.0 on unselected light pill",
+            wcagContrastRatio(CategoryTabTextBlack, CategoryTabUnselectedLightBg) >= 7.0f
+        )
+        assertTrue(
+            "Expected WCAG AAA contrast >= 7.0 on unselected dark pill",
+            wcagContrastRatio(CategoryTabTextBlack, CategoryTabUnselectedDarkBg) >= 7.0f
+        )
+        assertTrue(
+            "Expected WCAG AAA contrast >= 7.0 on selected unread badge",
+            wcagContrastRatio(CategoryTabTextBlack, CategoryTabSelectedBadgeBg) >= 7.0f
+        )
+        assertTrue(
+            "Expected WCAG AAA contrast >= 7.0 on unselected unread badge",
+            wcagContrastRatio(CategoryTabTextBlack, CategoryTabUnselectedBadgeBg) >= 7.0f
+        )
+
+        // Live Compose rendering & tab switching verification across Light & Dark themes
+        withHostActivity { host ->
+            var selected by mutableStateOf(SmsCategory.PERSONAL)
+            var isDark by mutableStateOf(false)
+            val counts = mapOf(
+                SmsCategory.PERSONAL to CategoryUnreadCount(SmsCategory.PERSONAL, 1, 2),
+                SmsCategory.SERVICE to CategoryUnreadCount(SmsCategory.SERVICE, 2, 5)
+            )
+            host.setContent {
+                TraiSmsTheme(
+                    themeMode = if (isDark) com.example.data.crypto.AppThemeMode.DARK
+                    else com.example.data.crypto.AppThemeMode.LIGHT
+                ) {
+                    Box(modifier = Modifier.size(width = 411.dp, height = 890.dp)) {
+                        MessagesScreen(
+                            selectedCategory = selected,
+                            threads = emptyList(),
+                            categoryCounts = counts,
+                            totalMessageCount = 7,
+                            searchQuery = "",
+                            leftSwipeAction = LeftSwipeAction.ARCHIVE,
+                            syncProgress = SyncProgressState(),
+                            isDefaultSmsApp = true,
+                            showSetupBanner = false,
+                            showEmulatorDemoBanner = false,
+                            systemSmsHelper = systemSmsHelper,
+                            onSelectCategory = { selected = it },
+                            onSearchQueryChange = {},
+                            onOpenThread = {},
+                            onOpenCompose = {},
+                            onOpenOnboardingGuide = {},
+                            onDismissSetupBanner = {},
+                            onArchiveThread = { _, _ -> },
+                            onDeleteThread = {},
+                            onAssignSenderCategory = { _, _, _, _ -> },
+                            onDeleteAllInCurrentTab = { _, _ -> },
+                            onRequestCountInCurrentTab = { 0 },
+                            onDeleteAllInApp = {},
+                            onTriggerDeviceSync = {},
+                            onSeedDemoInbox = {}
+                        )
+                    }
+                }
+            }
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("tab_personal").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("tab_transactional").assertIsDisplayed().performClick()
+            composeTestRule.waitForIdle()
+            assertEquals(SmsCategory.TRANSACTIONAL, selected)
+            composeTestRule.onNodeWithTag("tab_service").assertIsDisplayed()
+
+            isDark = true
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("tab_transactional").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("tab_otp").assertIsDisplayed()
         }
     }
 

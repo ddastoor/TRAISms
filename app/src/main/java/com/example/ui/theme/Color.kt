@@ -65,6 +65,16 @@ val CategoryOtherFg = Color(0xFF334155)
 val ComposeFabLightBlueBg = Color(0xFFBFDBFE)
 val ComposeFabDarkBlueFg = Color(0xFF0B2545)
 
+// Inbox Category Tab Pill Tokens (Pale Blue Selected + High-Contrast Black Bold Text)
+val CategoryTabSelectedPaleBlueBg = Color(0xFFC7E2FF)
+val CategoryTabSelectedPaleBlueBorder = Color(0xFF60A5FA)
+val CategoryTabUnselectedLightBg = Color(0xFFF8FAFC)
+val CategoryTabUnselectedDarkBg = Color(0xFFE6EEF8)
+val CategoryTabUnselectedBorder = Color(0xFFCBD5E1)
+val CategoryTabTextBlack = Color(0xFF000000)
+val CategoryTabSelectedBadgeBg = Color(0xE6FFFFFF)
+val CategoryTabUnselectedBadgeBg = Color(0xFFDBEAFE)
+
 // Dark Slate Palette
 val DarkPrimary = Color(0xFF93C5FD)
 val OnDarkPrimary = Color(0xFF062040)

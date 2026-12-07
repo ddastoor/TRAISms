@@ -165,6 +165,14 @@ import com.example.ui.common.ThreadRowItem
 import com.example.ui.common.ThreadSnoozeDialog
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.visualStyle
+import com.example.ui.theme.CategoryTabSelectedBadgeBg
+import com.example.ui.theme.CategoryTabSelectedPaleBlueBg
+import com.example.ui.theme.CategoryTabSelectedPaleBlueBorder
+import com.example.ui.theme.CategoryTabTextBlack
+import com.example.ui.theme.CategoryTabUnselectedBadgeBg
+import com.example.ui.theme.CategoryTabUnselectedBorder
+import com.example.ui.theme.CategoryTabUnselectedDarkBg
+import com.example.ui.theme.CategoryTabUnselectedLightBg
 import com.example.ui.theme.ComposeFabDarkBlueFg
 import com.example.ui.theme.ComposeFabLightBlueBg
 import com.example.ui.theme.LocalIsDarkTheme
@@ -1137,11 +1145,12 @@ fun MessagesScreen(
                 if (searchQuery.isBlank() && !isPowerFilterActive) {
                     val tabs = SmsCategory.orderedTabs
                     val selectedIndex = tabs.indexOf(selectedCategory).coerceAtLeast(0)
+                    val isDarkTheme = LocalIsDarkTheme.current
                     PrimaryScrollableTabRow(
                         selectedTabIndex = selectedIndex,
                         edgePadding = 12.dp,
                         containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.primary,
+                        contentColor = CategoryTabTextBlack,
                         indicator = {},
                         divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)) },
                         modifier = Modifier.testTag("category_scrollable_tab_row")
@@ -1150,6 +1159,18 @@ fun MessagesScreen(
                             val unread = categoryCounts[category]?.unreadCount ?: 0
                             val isSelected = category == selectedCategory
                             val pillShape = RoundedCornerShape(999.dp)
+                            val pillBg = if (isSelected) {
+                                CategoryTabSelectedPaleBlueBg
+                            } else if (isDarkTheme) {
+                                CategoryTabUnselectedDarkBg
+                            } else {
+                                CategoryTabUnselectedLightBg
+                            }
+                            val pillBorder = if (isSelected) {
+                                BorderStroke(1.5.dp, CategoryTabSelectedPaleBlueBorder)
+                            } else {
+                                BorderStroke(1.dp, CategoryTabUnselectedBorder)
+                            }
                             Tab(
                                 selected = isSelected,
                                 onClick = { onSelectCategory(category) },
@@ -1158,13 +1179,10 @@ fun MessagesScreen(
                                     .testTag("tab_${category.name.lowercase(Locale.ROOT)}"),
                                 content = {
                                     Surface(
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.surfaceContainerLow,
-                                        contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = pillBg,
+                                        contentColor = CategoryTabTextBlack,
                                         shape = pillShape,
-                                        border = if (isSelected) null
-                                        else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                                        border = pillBorder
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -1173,7 +1191,8 @@ fun MessagesScreen(
                                             Text(
                                                 text = category.title,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = CategoryTabTextBlack,
+                                                fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 softWrap = false
                                             )
@@ -1185,16 +1204,15 @@ fun MessagesScreen(
                                                         .defaultMinSize(minWidth = 20.dp)
                                                         .clip(RoundedCornerShape(999.dp))
                                                         .background(
-                                                            if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
-                                                            else MaterialTheme.colorScheme.primaryContainer
+                                                            if (isSelected) CategoryTabSelectedBadgeBg
+                                                            else CategoryTabUnselectedBadgeBg
                                                         )
                                                         .padding(horizontal = 6.dp, vertical = 1.5.dp)
                                                 ) {
                                                     Text(
                                                         text = unread.coerceAtMost(99).toString(),
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                                        else MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        color = CategoryTabTextBlack,
                                                         fontWeight = FontWeight.Bold,
                                                         maxLines = 1,
                                                         softWrap = false
