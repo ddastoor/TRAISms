@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TRAISms v1.0.49 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download TRAISms v1.0.49 (versionCode 50) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>TRAISms v1.0.50 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download TRAISms v1.0.50 (versionCode 51) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="TRAISms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.49",
-  "versionCode": 50,
-  "tag": "v1.0.49",
-  "headline": "TRAISms v1.0.49 — Release 3: In-Thread Search, Jump-to-Date & Info/Media Drawer, and Multi-Select Batch Actions",
-  "publishedAt": "2026-12-06T18:22:00Z",
-  "commit": "b666f77ebcc8b83e651d093b2a69c8cb1456a9a4",
+  "version": "1.0.50",
+  "versionCode": 51,
+  "tag": "v1.0.50",
+  "headline": "TRAISms v1.0.50 — Zero-Bug Testing & Static Analysis Stack (Detekt 2, Android Lint CI, Turbine, WorkManager Testing, Room Schemas, LeakCanary & UI Automator)",
+  "publishedAt": "2026-12-06T18:54:09Z",
+  "commit": "ea47f3a0a79eeb9483e3fad050c6ad3096d4a33d",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,45 +972,49 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.49",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.50",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.49-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.49/TRAISms-v1.0.49-release.apk",
+      "name": "TRAISms-v1.0.50-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.50/TRAISms-v1.0.50-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.49-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.49/TRAISms-v1.0.49-debug.apk",
+      "name": "TRAISms-v1.0.50-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.50/TRAISms-v1.0.50-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.49/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.50/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "#7 In-Thread Search, Jump-to-Date & Thread Info / Media Drawer (`ThreadInsightsAndSearchEngine`, `ThreadSearchAndInfoComponents`)",
+      "heading": "Upgraded Zero-Bug Testing & Static Analysis Stack (`/testing-setup`)",
       "bullets": [
-        "**Search in conversation (`Thread ⋮ → Search in conversation`):** Live case-insensitive in-thread search across message text, MMS subjects, and OTP codes with match counter (`1/N`), Previous/Next jump arrows, active match highlight ring + `\"Search match\"` pill, and smooth auto-scroll.",
-        "**Jump to Date (`Thread ⋮ → Jump to date`):** Instant day-bucket index (`Today`, `Yesterday`, `dd MMM yyyy`) showing message counts per day with 1-tap scroll to the first message of any day.",
-        "**Thread Info & Media Drawer (`Thread ⋮ → Thread info & media`):** 100% offline 4-tab drawer (**Media**, **Links**, **Money**, **OTPs**) with conversation stats, 1-tap jump-to-message, and 1-tap copy for links & OTP codes."
-      ]
-    },
-    {
-      "heading": "#8 Multi-Select Batch Actions in Inbox & Threads (`MessagesScreen`, `ThreadDetailScreen`, `ThreadRowItem`)",
-      "bullets": [
-        "**Inbox Multi-Select (preserving existing long-press menus):** Tap any conversation's circular avatar or **Inbox ⋮ → Select conversations** to enter contextual selection mode with Select All, **Mark Read**, **Archive**, **Move Category** (with optional *\"Always move future SMS\"* rule), and **Delete to Trash**.",
-        "**Thread Message Multi-Select (preserving existing Copy & Forward long-press sheet):** Enter via **Thread ⋮ → Select messages** to batch **Copy**, **Forward**, **Star**, **Expense Pack & Split** (when selected messages contain amounts), or **Delete to Trash**."
+        "**Static Analysis & Lint Enforced in CI:** Installed **Detekt `2.0.0-alpha.6`** + **Jetpack Compose Rules `0.6.8`** (`config/detekt/detekt.yml` + baseline) and added `:app:detekt`, `:app:lintDebug`, and all `176+` Python security/architecture/APK specs directly to `.github/workflows/release-apk.yml`.",
+        "**Deterministic Flow & WorkManager Harnesses:** Added **Cash App Turbine `1.2.1`** and **AndroidX WorkManager Testing `2.10.0`** with `FlowAndWorkerTestingHarnessRobolectricTest` verifying reactive `StateFlow` emissions and `TrashCleanupWorker`/`OtpCleanupWorker` execution.",
+        "**Exported Room v10 Schema & UI Automator:** Enabled Room KSP schema JSON export (`app/schemas/com.example.data.db.TraiSmsDatabase/10.json`), added `androidx.room:room-testing:2.7.0`, and added **UI Automator `2.4.1`** (`SystemUiAutomatorSmokeTest`) for real OS SystemUI verification.",
+        "**Debug-Only Runtime Diagnostics:** Added **LeakCanary `2.14`** (`debugImplementation`, 0 bytes in release APK) and debug-only log-only `StrictMode` in `TraiSmsApp` (auto-disabled under Robolectric) to catch memory leaks and main-thread disk I/O during development and E2E runs."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.49",
+      "tag": "v1.0.49",
+      "title": "#7 In-Thread Search, Jump-to-Date & Thread Info / Media Drawer (`ThreadInsightsAndSearchEngine`, `ThreadSearchAndInfoComponents`)",
+      "highlights": [
+        "#7 In-Thread Search, Jump-to-Date & Thread Info / Media Drawer (`ThreadInsightsAndSearchEngine`, `ThreadSearchAndInfoComponents`)",
+        "#8 Multi-Select Batch Actions in Inbox & Threads (`MessagesScreen`, `ThreadDetailScreen`, `ThreadRowItem`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.49"
+    },
     {
       "version": "1.0.48",
       "tag": "v1.0.48",
@@ -1053,16 +1057,6 @@
         "Parallel-Safe Headless KVM Runner & On-Device Room SQLite Verification (`scripts/android-headless-runner.sh`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.44"
-    },
-    {
-      "version": "1.0.43",
-      "tag": "v1.0.43",
-      "title": "100% Offline Inbox Automation Rules (`InboxAutomationEngine`, `AutomationAndDigestScreen`, `Room v8 → v9`)",
-      "highlights": [
-        "100% Offline Inbox Automation Rules (`InboxAutomationEngine`, `AutomationAndDigestScreen`, `Room v8 → v9`)",
-        "100% Offline Daily Evening Digest (`DailyDigestEngine`, `DailyDigestWorker`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.43"
     }
   ]
 }

@@ -2,6 +2,8 @@ package com.example
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
+import android.os.StrictMode
 import com.example.data.crypto.EncryptedSettingsStore
 import com.example.data.crypto.TinkKeyManager
 import com.example.data.db.TraiSmsDatabase
@@ -57,6 +59,7 @@ class TraiSmsApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        enableDebugStrictModeIfApplicable()
         container = AppContainer(this)
 
         appScope.launch {
@@ -78,5 +81,27 @@ class TraiSmsApp : Application() {
                 container.smsRepository.recoverStaleSendingMessages()
             }
         }
+    }
+
+    private fun enableDebugStrictModeIfApplicable() {
+        if (!BuildConfig.DEBUG) return
+        if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return
+        StrictMode.setThreadPolicy(
+            StrictMode.ThreadPolicy.Builder()
+                .detectDiskReads()
+                .detectDiskWrites()
+                .detectCustomSlowCalls()
+                .penaltyLog()
+                .build()
+        )
+        StrictMode.setVmPolicy(
+            StrictMode.VmPolicy.Builder()
+                .detectLeakedSqlLiteObjects()
+                .detectLeakedClosableObjects()
+                .detectActivityLeaks()
+                .detectFileUriExposure()
+                .penaltyLog()
+                .build()
+        )
     }
 }

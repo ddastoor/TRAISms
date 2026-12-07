@@ -206,6 +206,12 @@ jobs:
           done
           ls -lh "$ROBO_DIR"
 
+      - name: Run Detekt Static Analysis (Kotlin + Compose Rules)
+        run: gradle :app:detekt --console=plain
+
+      - name: Run Android Lint (Debug)
+        run: gradle :app:lintDebug --console=plain
+
       - name: Run Unit & Robolectric Verification Suite
         run: >-
           gradle :app:testDebugUnitTest
@@ -281,6 +287,9 @@ jobs:
           echo "$DEBUG_SIG" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" || { echo "ERROR: Debug APK v3 signing not verified"; exit 1; }
 
           echo "Verified release APK v${VERSION_NAME} (code ${VERSION_CODE}), package com.traisms.app, cert SHA-256 ${ACTUAL_RELEASE_SHA256}, v2/v3 schemes, and zero network permissions."
+
+      - name: Run Python Static, Security & APK Upgrade Specs
+        run: python3 -m unittest discover -s app/src/test -p "test_*.py" -v
 
       - name: Stage Versioned Release Artifacts & SHA-256 Checksums
         env:

@@ -31,7 +31,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         VipSenderEntity::class
     ],
     version = 10,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(SmsTypeConverters::class)
 abstract class TraiSmsDatabase : RoomDatabase() {

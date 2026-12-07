@@ -1,0 +1,17 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>EmptyFunctionBlock:ShowUnreadToggleComprehensiveRobolectricTest.kt:ShowUnreadToggleComprehensiveRobolectricTest.FakeMmsContentProvider${}</ID>
+    <ID>LambdaParameterInRestartableEffect:LockedVaultScreen.kt:onRequestUnlock: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:MainActivity.kt:onConsumeExternalAction: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:MainActivity.kt:onRequestCompanionPermissionsIfNeeded: () -&gt; Unit = {}</ID>
+    <ID>LambdaParameterInRestartableEffect:MainActivity.kt:onRequestDefaultSmsPopup: () -&gt; Unit = {}</ID>
+    <ID>LambdaParameterInRestartableEffect:ThreadDetailScreen.kt:onBack: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:ThreadDetailScreen.kt:onConsumeMmsStatusMessage: () -&gt; Unit = {}</ID>
+    <ID>LambdaParameterInRestartableEffect:ThreadDetailScreen.kt:onMarkThreadRead: (String) -&gt; Unit</ID>
+    <ID>MutableStateAutoboxing:ThreadDetailScreen.kt:mutableStateOf(initialSelectedMessageIds)</ID>
+    <ID>UnusedParameter:SettingsScreen.kt:onToggleBlockScreenshots: (Boolean) -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:Theme.kt:dynamicColor: Boolean = false</ID>
+  </CurrentIssues>
+</SmellBaseline>

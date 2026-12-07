@@ -11,6 +11,7 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+  alias(libs.plugins.detekt)
   jacoco
 }
 
@@ -144,6 +145,21 @@ android {
       }
     }
   }
+  sourceSets {
+    getByName("test").assets.directories.add("$projectDir/schemas")
+    getByName("androidTest").assets.directories.add("$projectDir/schemas")
+  }
+  lint {
+    abortOnError = true
+    warningsAsErrors = false
+    checkReleaseBuilds = true
+    disable += listOf(
+      "GradleDependency",
+      "NewerVersionAvailable",
+      "AndroidGradlePluginVersion",
+      "ObsoleteLintCustomCheck"
+    )
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
@@ -159,6 +175,17 @@ secrets {
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+detekt {
+  buildUponDefaultConfig = true
+  parallel = true
+  config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+  baseline.set(file("$rootDir/config/detekt/baseline.xml"))
+}
 
 jacoco {
   toolVersion = "0.8.12"
@@ -264,13 +291,20 @@ dependencies {
   testImplementation(libs.robolectric)
   testImplementation(libs.roborazzi)
   testImplementation(libs.roborazzi.compose)
+  testImplementation(libs.turbine)
+  testImplementation(libs.androidx.work.testing)
+  testImplementation(libs.androidx.room.testing)
   androidTestImplementation(platform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.androidx.runner)
+  androidTestImplementation(libs.androidx.room.testing)
+  androidTestImplementation(libs.androidx.uiautomator)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
+  debugImplementation(libs.leakcanary.android)
+  detektPlugins(libs.compose.rules.detekt)
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }

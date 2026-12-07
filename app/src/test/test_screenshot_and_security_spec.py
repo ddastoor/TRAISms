@@ -421,7 +421,7 @@ class SecurityHardeningNonRegressionSpecTest(unittest.TestCase):
         db_code = strip_kotlin_comments(
             read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt")
         )
-        self.assertRegex(db_code, r"exportSchema\s*=\s*false")
+        self.assertRegex(db_code, r"exportSchema\s*=\s*true")
         self.assertIn('DB_NAME = "traisms_encrypted_vault.db"', db_code)
         self.assertIn("LazySqlCipherOpenHelperFactory", db_code)
         self.assertIn("tinkKeyManager.getOrCreateDatabasePassphrase()", db_code)
