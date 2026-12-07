@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.55",
-  "versionCode": 56,
-  "tag": "v1.0.55",
-  "headline": "TRAISms v1.0.55 — Doze-Proof Scheduled SMS Alarms & Settings Battery Optimization Guidance",
-  "publishedAt": "2026-12-07T09:20:07Z",
-  "commit": "73bc67d039db0bbab9f2f441687ef1863d251b0e",
+  "version": "1.0.56",
+  "versionCode": 57,
+  "tag": "v1.0.56",
+  "headline": "TRAISms v1.0.56 — Doze-Proof Scheduled SMS Alarms & Settings Battery Optimization Guidance",
+  "publishedAt": "2026-12-07T09:35:07Z",
+  "commit": "a3f64db184262f1095fc1adb3947850951f2442e",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,25 +17,25 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.55",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.56",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.55-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.55/TRAISms-v1.0.55-release.apk",
+      "name": "TRAISms-v1.0.56-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.56/TRAISms-v1.0.56-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.55-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.55/TRAISms-v1.0.55-debug.apk",
+      "name": "TRAISms-v1.0.56-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.56/TRAISms-v1.0.56-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.55/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.56/SHA256SUMS.txt"
     }
   },
   "whatsNew": [

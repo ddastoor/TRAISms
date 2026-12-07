@@ -157,9 +157,10 @@ class WorkScheduler(context: Context) {
         fun scheduleScheduledSms(context: Context, triggerAtMillis: Long) {
             // Primary Doze-proof exact wake-up via AlarmManager
             ScheduledSmsAlarmScheduler.scheduleNextAlarm(context, triggerAtMillis)
-            // Secondary WorkManager safety net (offline-only, survives process death)
+            // Secondary WorkManager safety net (offline-only, survives process death;
+            // 2s minimum cushion avoids redundant simultaneous wake-up with AlarmManager)
             val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
-            val delayMillis = (triggerAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+            val delayMillis = (triggerAtMillis - System.currentTimeMillis()).coerceAtLeast(2_000L)
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
                 .build()
