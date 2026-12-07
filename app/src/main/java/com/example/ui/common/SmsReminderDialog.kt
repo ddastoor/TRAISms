@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.crypto.ReminderDestination
 import com.example.data.db.SmsReminderEntity
 import com.example.data.sms.DueSmsReminderEvent
 import com.example.data.sms.SmsReminderScheduler
@@ -90,10 +91,13 @@ fun SmsReminderDialog(
     senderDisplay: String,
     messagePreview: String,
     existingReminder: SmsReminderEntity? = null,
+    defaultNote: String = "",
+    initialDestination: ReminderDestination = ReminderDestination.IN_APP,
+    onDestinationChanged: (ReminderDestination) -> Unit = {},
     onDismiss: () -> Unit,
     onConfirm: (remindAtMillis: Long, noteText: String, alsoSetClockAlarm: Boolean) -> Unit,
     onRemove: (() -> Unit)? = null,
-    onAddToCalendar: ((remindAtMillis: Long, noteText: String) -> Unit)? = null
+    onAddToCalendar: ((remindAtMillis: Long, noteText: String) -> Boolean)? = null
 ) {
     val context = LocalContext.current
     val openedAtMillis = remember { System.currentTimeMillis() }
@@ -123,7 +127,14 @@ fun SmsReminderDialog(
     var usingPickedDateTime by remember(existingReminder?.id) {
         mutableStateOf(existingReminder != null && existingReminder.remindAtMillis > openedAtMillis)
     }
-    var noteText by remember(existingReminder?.id) { mutableStateOf(existingReminder?.noteText.orEmpty()) }
+    var selectedDestination by remember(existingReminder?.id, initialDestination) {
+        mutableStateOf(
+            if (existingReminder != null) ReminderDestination.IN_APP else initialDestination
+        )
+    }
+    var noteText by remember(existingReminder?.id, defaultNote) {
+        mutableStateOf(existingReminder?.noteText ?: defaultNote)
+    }
     var alsoSetClockAlarm by remember(existingReminder?.id) { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -200,6 +211,82 @@ fun SmsReminderDialog(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                             )
                         }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.remind_dialog_where_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val destChipShape = RoundedCornerShape(12.dp)
+                    val destChipColors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("remind_destination_selector")
+                    ) {
+                        FilterChip(
+                            selected = selectedDestination == ReminderDestination.IN_APP,
+                            onClick = {
+                                selectedDestination = ReminderDestination.IN_APP
+                                validationError = null
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.NotificationsActive,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.remind_destination_in_app),
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            shape = destChipShape,
+                            colors = destChipColors,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("remind_destination_in_app")
+                        )
+                        FilterChip(
+                            selected = selectedDestination == ReminderDestination.CALENDAR,
+                            onClick = {
+                                selectedDestination = ReminderDestination.CALENDAR
+                                validationError = null
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Event,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.remind_destination_calendar),
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            shape = destChipShape,
+                            colors = destChipColors,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("remind_destination_calendar")
+                        )
                     }
                 }
 
@@ -342,73 +429,58 @@ fun SmsReminderDialog(
                         .testTag("remind_note_input")
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = stringResource(R.string.remind_dialog_clock_alarm),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                if (selectedDestination == ReminderDestination.IN_APP) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.remind_dialog_clock_alarm),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        )
+                        Switch(
+                            checked = alsoSetClockAlarm,
+                            onCheckedChange = { alsoSetClockAlarm = it },
+                            modifier = Modifier.testTag("remind_clock_alarm_switch")
+                        )
+                    }
+                } else {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp)
-                    )
-                    Switch(
-                        checked = alsoSetClockAlarm,
-                        onCheckedChange = { alsoSetClockAlarm = it },
-                        modifier = Modifier.testTag("remind_clock_alarm_switch")
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        val now = System.currentTimeMillis()
-                        val target = computeTargetMillis(now)
-                        if (target == null || target <= now) {
-                            validationError = "Choose a future reminder time first."
-                            return@OutlinedButton
+                            .fillMaxWidth()
+                            .testTag("remind_calendar_mode_hint")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Event,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(
+                                    if (existingReminder != null) {
+                                        R.string.remind_dialog_calendar_move_hint
+                                    } else {
+                                        R.string.remind_dialog_calendar_hint
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
                         }
-                        if (onAddToCalendar != null) {
-                            onAddToCalendar(target, noteText.trim())
-                        } else {
-                            val title = SmsReminderScheduler.buildReminderSummaryLabel(
-                                senderDisplay = senderDisplay,
-                                messageSnippet = cleanSnippet,
-                                noteText = noteText
-                            )
-                            val desc = SmsReminderScheduler.buildCalendarDescription(
-                                senderDisplay = senderDisplay,
-                                messageSnippet = cleanSnippet,
-                                noteText = noteText
-                            )
-                            val launched = SmsReminderScheduler.launchAddReminderToCalendar(
-                                context = context,
-                                title = title,
-                                description = desc,
-                                startMillis = target
-                            )
-                            if (!launched) {
-                                validationError = "No calendar app available on this device."
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("remind_add_to_calendar_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Event,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.remind_dialog_add_calendar),
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    }
                 }
 
                 validationError?.let { err ->
@@ -434,15 +506,59 @@ fun SmsReminderDialog(
                         validationError = "Reminder time must be in the future."
                         return@TextButton
                     }
-                    onConfirm(target, noteText.trim(), alsoSetClockAlarm)
+                    val trimmedNote = noteText.trim()
+                    if (selectedDestination == ReminderDestination.CALENDAR) {
+                        val launched = if (onAddToCalendar != null) {
+                            onAddToCalendar(target, trimmedNote)
+                        } else {
+                            val title = SmsReminderScheduler.buildReminderSummaryLabel(
+                                senderDisplay = senderDisplay,
+                                messageSnippet = cleanSnippet,
+                                noteText = trimmedNote
+                            )
+                            val desc = SmsReminderScheduler.buildCalendarDescription(
+                                senderDisplay = senderDisplay,
+                                messageSnippet = cleanSnippet,
+                                noteText = trimmedNote
+                            )
+                            SmsReminderScheduler.launchAddReminderToCalendar(
+                                context = context,
+                                title = title,
+                                description = desc,
+                                startMillis = target
+                            )
+                        }
+                        if (launched) {
+                            onDestinationChanged(ReminderDestination.CALENDAR)
+                            if (onAddToCalendar == null) {
+                                if (existingReminder != null) {
+                                    onRemove?.invoke()
+                                } else {
+                                    onDismiss()
+                                }
+                            }
+                        } else {
+                            validationError = "No calendar app available on this device."
+                        }
+                    } else {
+                        if (existingReminder == null) {
+                            onDestinationChanged(ReminderDestination.IN_APP)
+                        }
+                        onConfirm(target, trimmedNote, alsoSetClockAlarm)
+                    }
                 },
                 modifier = Modifier.testTag("remind_confirm_button")
             ) {
                 Text(
-                    text = if (existingReminder != null) {
-                        stringResource(R.string.remind_dialog_update)
-                    } else {
-                        stringResource(R.string.remind_dialog_set)
+                    text = when {
+                        selectedDestination == ReminderDestination.CALENDAR && existingReminder != null ->
+                            stringResource(R.string.remind_dialog_move_calendar)
+                        selectedDestination == ReminderDestination.CALENDAR ->
+                            stringResource(R.string.remind_dialog_add_calendar)
+                        existingReminder != null ->
+                            stringResource(R.string.remind_dialog_update)
+                        else ->
+                            stringResource(R.string.remind_dialog_set)
                     },
                     fontWeight = FontWeight.SemiBold
                 )

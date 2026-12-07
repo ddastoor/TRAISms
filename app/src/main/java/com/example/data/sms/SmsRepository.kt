@@ -4490,6 +4490,7 @@ class SmsRepository(
                     manualQuietModeEnabled = s.manualQuietModeEnabled,
                     quietHoursAllowOtp = s.quietHoursAllowOtp,
                     moneyBillsLockEnabled = s.moneyBillsLockEnabled,
+                    reminderDestination = s.reminderDestination,
                     needsReplyDismissedMessageIds = s.needsReplyDismissedMessageIds,
                     needsReplyDismissedFingerprints = dismissedFingerprints
                 )
@@ -4972,6 +4973,7 @@ class SmsRepository(
                             manualQuietModeEnabled = snap.manualQuietModeEnabled,
                             quietHoursAllowOtp = snap.quietHoursAllowOtp,
                             moneyBillsLockEnabled = snap.moneyBillsLockEnabled,
+                            reminderDestination = snap.reminderDestination,
                             needsReplyDismissedMessageIds = resolvedDismissed
                         ).also { updatedSettingsSnapshot = it }
                     }

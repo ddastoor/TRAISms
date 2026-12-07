@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FormatSize
@@ -102,6 +103,7 @@ import com.example.data.crypto.AppSettings
 import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
+import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.SmsCategory
 import com.example.data.sms.BatteryOptimizationHelper
@@ -135,6 +137,7 @@ fun SettingsScreen(
     onNavigateToBackupTab: () -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
     onToggleMoneyBillsLock: (Boolean) -> Unit = {},
+    onUpdateReminderDestination: (ReminderDestination) -> Unit = {},
     onToggleBlockScreenshots: (Boolean) -> Unit = {},
     onRerunCategorization: ((Int) -> Unit) -> Unit,
     onDeleteAllMessagesInApp: () -> Unit,
@@ -1234,6 +1237,61 @@ fun SettingsScreen(
                                 .testTag("settings_add_otp_tile_button")
                         ) {
                             Text("Add OTP Tile", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+
+                // 6A-2. DEFAULT REMINDER DESTINATION
+                SettingsGroupCard(
+                    icon = Icons.Outlined.Event,
+                    title = "Default Reminder Destination",
+                    subtitle = "Choose where new SMS, bill, and trip reminders are saved by default. Also remembers your last choice in the reminder dialog.",
+                    modifier = Modifier.testTag("settings_reminder_destination_card")
+                ) {
+                    val destinationOptions = listOf(
+                        Triple(
+                            ReminderDestination.IN_APP,
+                            "In-App Reminder",
+                            "Schedule an offline TRAISms alert in Reminders Center (with optional Clock alarm)."
+                        ),
+                        Triple(
+                            ReminderDestination.CALENDAR,
+                            "Default Calendar App",
+                            "Open your default Calendar app pre-filled with the reminder time, note, and SMS snippet."
+                        )
+                    )
+                    destinationOptions.forEachIndexed { idx, (dest, title, desc) ->
+                        val selected = settings.reminderDestination == dest
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .selectable(
+                                    selected = selected,
+                                    onClick = { onUpdateReminderDestination(dest) },
+                                    role = Role.RadioButton
+                                )
+                                .padding(horizontal = 4.dp, vertical = 6.dp)
+                                .testTag("settings_reminder_dest_${dest.name.lowercase()}")
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (idx < destinationOptions.lastIndex) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }

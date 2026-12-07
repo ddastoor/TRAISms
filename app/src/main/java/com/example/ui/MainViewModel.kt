@@ -9,6 +9,7 @@ import com.example.data.crypto.AppSettings
 import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
+import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.AutomationRuleEntity
@@ -1244,6 +1245,12 @@ class MainViewModel(
     fun updateMoneyBillsLockEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(moneyBillsLockEnabled = enabled) }
+        }
+    }
+
+    fun updateReminderDestination(destination: ReminderDestination) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(reminderDestination = destination) }
         }
     }
 

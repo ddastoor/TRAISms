@@ -104,6 +104,7 @@ import com.example.domain.travel.TripOrTicketItem
 import com.example.domain.travel.TripOrTicketKind
 import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.domain.travel.TripsAndParcelsSnapshot
+import com.example.data.crypto.ReminderDestination
 import com.example.ui.common.ScamLinkConfirmDialog
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.common.copyPlainTextToClipboard
@@ -145,7 +146,9 @@ fun TripsAndParcelsScreen(
     ) -> Unit = { _, _, _, _, cb -> cb(Result.failure(UnsupportedOperationException("Reminders unavailable"))) },
     onWriteExportToUri: (Uri, ExportFormat, String, List<ExportableMessage>, (Result<Int>) -> Unit) -> Unit = { _, _, _, _, cb ->
         cb(Result.failure(UnsupportedOperationException("Export unavailable")))
-    }
+    },
+    reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
+    onUpdateReminderDestination: (ReminderDestination) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -533,6 +536,9 @@ fun TripsAndParcelsScreen(
             senderDisplay = target.senderDisplay,
             messagePreview = previewSnippet,
             existingReminder = null,
+            defaultNote = target.defaultNote,
+            initialDestination = reminderDestination,
+            onDestinationChanged = onUpdateReminderDestination,
             onDismiss = { remindTarget = null },
             onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
                 val savedTarget = target
@@ -558,6 +564,30 @@ fun TripsAndParcelsScreen(
                         showNotice("Reminder failed: ${err.message ?: "Unable to save"}")
                     }
                 }
+            },
+            onAddToCalendar = { remindAtMillis, noteText ->
+                val finalNote = noteText.ifBlank { target.defaultNote }
+                val title = SmsReminderScheduler.buildReminderSummaryLabel(
+                    target.senderDisplay,
+                    previewSnippet,
+                    finalNote
+                )
+                val desc = SmsReminderScheduler.buildCalendarDescription(
+                    target.senderDisplay,
+                    previewSnippet,
+                    finalNote
+                )
+                val launched = SmsReminderScheduler.launchAddReminderToCalendar(
+                    context = context,
+                    title = title,
+                    description = desc,
+                    startMillis = remindAtMillis
+                )
+                if (launched) {
+                    remindTarget = null
+                    showNotice("Opening Calendar for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}")
+                }
+                launched
             }
         )
     }

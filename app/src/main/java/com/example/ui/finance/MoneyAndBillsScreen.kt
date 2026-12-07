@@ -122,6 +122,7 @@ import com.example.domain.finance.RecurringSubscriptionSummary
 import com.example.domain.finance.SubscriptionAndAutoPayEngine
 import com.example.domain.finance.SubscriptionKind
 import com.example.domain.finance.SubscriptionRadarSnapshot
+import com.example.data.crypto.ReminderDestination
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.Dispatchers
@@ -160,7 +161,9 @@ fun MoneyAndBillsScreen(
     ) -> Unit = { _, _, _, _, cb -> cb(Result.failure(UnsupportedOperationException("Reminders unavailable"))) },
     onWriteExportToUri: (Uri, ExportFormat, String, List<ExportableMessage>, (Result<Int>) -> Unit) -> Unit = { _, _, _, _, cb ->
         cb(Result.failure(UnsupportedOperationException("Export unavailable")))
-    }
+    },
+    reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
+    onUpdateReminderDestination: (ReminderDestination) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -649,15 +652,19 @@ fun MoneyAndBillsScreen(
     }
 
     remindSubscriptionTarget?.let { sub ->
+        val amtStr = MoneyAndBillAnalyticsEngine.formatMoney(sub.latestAmount, sub.currencyCode, sub.symbol)
+        val defaultSubNote = "Review ${sub.billerTitle} (${sub.kind.label} • $amtStr)"
         SmsReminderDialog(
             senderDisplay = sub.billerTitle,
             messagePreview = sub.snippet,
             existingReminder = null,
+            defaultNote = defaultSubNote,
+            initialDestination = reminderDestination,
+            onDestinationChanged = onUpdateReminderDestination,
             onDismiss = { remindSubscriptionTarget = null },
             onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
                 remindSubscriptionTarget = null
-                val amtStr = MoneyAndBillAnalyticsEngine.formatMoney(sub.latestAmount, sub.currencyCode, sub.symbol)
-                val finalNote = noteText.ifBlank { "Review ${sub.billerTitle} (${sub.kind.label} • $amtStr)" }
+                val finalNote = noteText.ifBlank { defaultSubNote }
                 onSetSmsReminder(sub.sourceMessage, sub.billerTitle, finalNote, remindAtMillis) { result ->
                     if (result.isSuccess && alsoSetClockAlarm) {
                         val label = SmsReminderScheduler.buildReminderSummaryLabel(sub.billerTitle, sub.snippet, finalNote)
@@ -668,24 +675,46 @@ fun MoneyAndBillsScreen(
                         else result.exceptionOrNull()?.message ?: "Could not save reminder"
                     )
                 }
+            },
+            onAddToCalendar = { remindAtMillis, noteText ->
+                val finalNote = noteText.ifBlank { defaultSubNote }
+                val title = SmsReminderScheduler.buildReminderSummaryLabel(sub.billerTitle, sub.snippet, finalNote)
+                val desc = SmsReminderScheduler.buildCalendarDescription(sub.billerTitle, sub.snippet, finalNote)
+                val launched = SmsReminderScheduler.launchAddReminderToCalendar(
+                    context = context,
+                    title = title,
+                    description = desc,
+                    startMillis = remindAtMillis
+                )
+                if (launched) {
+                    remindSubscriptionTarget = null
+                    showNotice("Opening Calendar for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}")
+                }
+                launched
             }
         )
     }
 
     remindBillTarget?.let { bill ->
+        val amtStr = bill.amount?.let {
+            MoneyAndBillAnalyticsEngine.formatMoney(it, bill.currencyCode, bill.currencySymbol)
+        }.orEmpty()
+        val defaultBillNote = if (amtStr.isNotEmpty()) {
+            "Pay ${bill.billerTitle} bill ($amtStr)"
+        } else {
+            "Pay ${bill.billerTitle} bill"
+        }
         SmsReminderDialog(
             senderDisplay = bill.billerTitle,
             messagePreview = bill.snippet,
             existingReminder = null,
+            defaultNote = defaultBillNote,
+            initialDestination = reminderDestination,
+            onDestinationChanged = onUpdateReminderDestination,
             onDismiss = { remindBillTarget = null },
             onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
                 remindBillTarget = null
-                val finalNote = noteText.ifBlank {
-                    val amtStr = bill.amount?.let {
-                        MoneyAndBillAnalyticsEngine.formatMoney(it, bill.currencyCode, bill.currencySymbol)
-                    }.orEmpty()
-                    if (amtStr.isNotEmpty()) "Pay ${bill.billerTitle} bill ($amtStr)" else "Pay ${bill.billerTitle} bill"
-                }
+                val finalNote = noteText.ifBlank { defaultBillNote }
                 onSetSmsReminder(bill.sourceMessage, bill.billerTitle, finalNote, remindAtMillis) { result ->
                     if (result.isSuccess && alsoSetClockAlarm) {
                         val label = SmsReminderScheduler.buildReminderSummaryLabel(bill.billerTitle, bill.snippet, finalNote)
@@ -696,6 +725,22 @@ fun MoneyAndBillsScreen(
                         else result.exceptionOrNull()?.message ?: "Could not save reminder"
                     )
                 }
+            },
+            onAddToCalendar = { remindAtMillis, noteText ->
+                val finalNote = noteText.ifBlank { defaultBillNote }
+                val title = SmsReminderScheduler.buildReminderSummaryLabel(bill.billerTitle, bill.snippet, finalNote)
+                val desc = SmsReminderScheduler.buildCalendarDescription(bill.billerTitle, bill.snippet, finalNote)
+                val launched = SmsReminderScheduler.launchAddReminderToCalendar(
+                    context = context,
+                    title = title,
+                    description = desc,
+                    startMillis = remindAtMillis
+                )
+                if (launched) {
+                    remindBillTarget = null
+                    showNotice("Opening Calendar for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}")
+                }
+                launched
             }
         )
     }

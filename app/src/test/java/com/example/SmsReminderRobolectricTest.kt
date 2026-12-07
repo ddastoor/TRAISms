@@ -519,18 +519,19 @@ class SmsReminderRobolectricTest {
         composeRule.onNodeWithTag("send_to_action_701", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("remind_action_701", useUnmergedTree = true).assertIsDisplayed()
 
-        // Tap Remind pill -> opens dialog with blank note, SMS preview, presets, clock switch, calendar button
+        // Tap Remind pill -> opens dialog with destination selector, SMS preview, presets, clock switch
         composeRule.onNodeWithTag("remind_action_701", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("sms_reminder_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("remind_dialog_sms_preview").assertIsDisplayed()
+        composeRule.onNodeWithTag("remind_destination_in_app").assertIsDisplayed()
+        composeRule.onNodeWithTag("remind_destination_calendar").assertIsDisplayed()
         composeRule.onNodeWithTag("remind_preset_15m").assertIsDisplayed()
         composeRule.onNodeWithTag("remind_preset_1h").assertIsDisplayed()
         composeRule.onNodeWithTag("remind_preset_tonight_8pm").assertIsDisplayed()
         composeRule.onNodeWithTag("remind_preset_custom").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("remind_clock_alarm_switch").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("remind_add_to_calendar_button").performScrollTo().assertIsDisplayed()
 
         // Select Custom -> shows both Minutes from now AND Pick Date & Time
         composeRule.onNodeWithTag("remind_preset_custom").performScrollTo().performClick()

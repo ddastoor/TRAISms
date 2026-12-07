@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.58",
-  "versionCode": 59,
-  "tag": "v1.0.58",
-  "headline": "TRAISms v1.0.58 — Biometric Protection for Money & Bills",
-  "publishedAt": "2026-12-07T10:29:42Z",
-  "commit": "417e662f4fd5cc0d3c1a69f6ce6a3f5e398ede7b",
+  "version": "1.0.59",
+  "versionCode": 60,
+  "tag": "v1.0.59",
+  "headline": "TRAISms v1.0.59 — Save Any Reminder to Your Default Calendar App Instead",
+  "publishedAt": "2026-12-07T11:03:45Z",
+  "commit": "22eea212ac24191ad20d68686b7041011a7d9dca",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,45 +17,54 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.58",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.59",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.58-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.58/TRAISms-v1.0.58-release.apk",
+      "name": "TRAISms-v1.0.59-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.59/TRAISms-v1.0.59-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.58-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.58/TRAISms-v1.0.58-debug.apk",
+      "name": "TRAISms-v1.0.59-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.59/TRAISms-v1.0.59-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.58/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.59/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Biometric Protection for Money & Bills (ON by Default)",
+      "heading": "Default Calendar App Option Everywhere Reminders Exist (Zero Extra Permissions)",
       "bullets": [
-        "**Every-Visit Biometric / Device PIN Gate (`MoneyBillsLockGateScreen`):** Opening **Money & Bills** from any entry point (`Txn` tab banner, Inbox overflow `⋮ → Money & Bills`, Automation & Digest shortcut, or the `Money & Bills` launcher shortcut) now immediately prompts fingerprint, face, or device PIN authentication (`BiometricPrompt` on API 29+, `KeyguardManager` device-credential fallback on API 24–28).",
-        "**Automatic Re-Lock on Exit & Background:** Leaving Money & Bills (back button or navigating to another screen) or backgrounding TRAISms immediately re-locks Money & Bills for the next visit — independently of full-app App Lock.",
-        "**Masked `Txn` Summary Strip:** While Money & Bills biometric lock is active, the `Txn` tab banner hides monthly spend amounts and debit/bill counts behind a lock badge (**`Money & Bills • Protected`** • **`Tap to unlock with biometrics`**).",
-        "**Settings Control & Graceful Fallback:** Added **Money & Bills Biometric Lock** under **Settings → Security Hardening** (ON by default, backed up in encrypted `.trai` backups). Turning the lock OFF requires biometric/device PIN verification first, and devices with no system screen lock configured fall back cleanly until a PIN or biometric is set."
+        "**In-App vs. Default Calendar Mode Selector (`SmsReminderDialog`):** Every interactive reminder flow across TRAISms (**SMS Thread \"Remind\" pill**, **Money & Bills → Bills**, **Money & Bills → Subscriptions**, **Trips & Parcels**, and **Reminders Center → Edit**) now features a top **\"Save reminder in\"** switcher (**In-App** vs **Calendar**). Choosing **Calendar** hides the in-app-only Clock alarm switch, switches the primary button to **Add to Calendar** (or **Move to Calendar** when editing an existing in-app reminder), and launches your default Calendar app via zero-permission `Intent.ACTION_INSERT` pre-filled with the title, contextual bill/subscription/trip note, SMS snippet, chosen date/time, 30-minute duration, and alert — without creating a duplicate in-app reminder.",
+        "**Remembered Destination Preference & Settings Mirror (`ReminderDestination`):** Your last confirmed destination (`In-App Reminder` or `Default Calendar App`) is automatically remembered in Tink-encrypted settings, backed up in `.trai` encrypted backups, and configurable directly under **Settings → Default Reminder Destination**.",
+        "**One-Tap Move to Calendar in Reminders Center:** Added a direct **Calendar** button on every card in **Reminders Center** (`RemindersScreen`) so existing in-app reminders (including ones created automatically by background Automation Rules) can be handed off to your default Calendar app in one tap — removing the in-app reminder only after Calendar launches successfully (and safely keeping it intact if no calendar app is installed)."
       ]
     },
     {
       "heading": "Verification",
       "bullets": [
-        "Added `MoneyBillsBiometricLockRobolectricTest` & `MoneyBillsBiometricGateActivityRobolectricTest` (6 unit, Compose UI & full-Activity integration tests) and verified Detekt, Android Lint, Roborazzi visual goldens, and Python security/upgrade specs."
+        "Added `CalendarReminderDestinationRobolectricTest` (8 unit & Compose UI suites), updated `SmsReminderRobolectricTest` & 2 Roborazzi visual goldens (`19_sms_reminder_dialog_light_tall.png`, `20_reminders_screen_dark_compact.png`), and verified Detekt, Android Lint, all 39 Roborazzi goldens, and all 191 Python security/upgrade specs."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.58",
+      "tag": "v1.0.58",
+      "title": "Biometric Protection for Money & Bills (ON by Default)",
+      "highlights": [
+        "Biometric Protection for Money & Bills (ON by Default)",
+        "Verification"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.58"
+    },
     {
       "version": "1.0.57",
       "tag": "v1.0.57",
@@ -98,16 +107,6 @@
         "Sleek Material 3 Expressive / Fintech-Clean UI Polish"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.53"
-    },
-    {
-      "version": "1.0.52",
-      "tag": "v1.0.52",
-      "title": "#9 Unknown-Number Auto-Name Extractor → 1-Tap Save to Contacts (`UnknownContactNameExtractor`, `SuggestedContactNameBanner`)",
-      "highlights": [
-        "#9 Unknown-Number Auto-Name Extractor → 1-Tap Save to Contacts (`UnknownContactNameExtractor`, `SuggestedContactNameBanner`)",
-        "#10 Android Quick Settings Tiles & 4 Launcher Shortcuts (`QuietModeTileService`, `CopyLatestOtpTileService`, `res/xml/shortcuts.xml`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.52"
     }
   ]
 }

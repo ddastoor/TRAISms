@@ -164,6 +164,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.ScheduledSmsEntity
@@ -317,6 +318,8 @@ fun ThreadDetailScreen(
     onSnoozeSmsReminder: (Long, Int) -> Unit = { _, _ -> },
     onCompleteSmsReminder: (Long) -> Unit = {},
     onDeleteSmsReminder: (Long) -> Unit = {},
+    reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
+    onUpdateReminderDestination: (ReminderDestination) -> Unit = {},
     defaultReplyQuoteMode: ReplyQuoteMode = ReplyQuoteMode.PARTIAL,
     onUpdateReplyQuoteMode: (ReplyQuoteMode) -> Unit = {},
     isLockedInVault: Boolean = false,
@@ -3802,6 +3805,8 @@ fun ThreadDetailScreen(
             senderDisplay = displayHeaderTitle,
             messagePreview = previewText,
             existingReminder = existingReminder,
+            initialDestination = reminderDestination,
+            onDestinationChanged = onUpdateReminderDestination,
             onDismiss = { remindCandidate = null },
             onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
                 remindCandidate = null
@@ -3846,6 +3851,40 @@ fun ThreadDetailScreen(
                         snackbarHostState.showSnackbar("Reminder removed")
                     }
                 }
+            },
+            onAddToCalendar = { remindAtMillis, noteText ->
+                val cleanSnippet = SmsReminderScheduler.buildMessageSnippet(targetMsg.body, targetMsg.mmsSubject)
+                val title = SmsReminderScheduler.buildReminderSummaryLabel(
+                    senderDisplay = displayHeaderTitle,
+                    messageSnippet = cleanSnippet,
+                    noteText = noteText
+                )
+                val desc = SmsReminderScheduler.buildCalendarDescription(
+                    senderDisplay = displayHeaderTitle,
+                    messageSnippet = cleanSnippet,
+                    noteText = noteText
+                )
+                val launched = SmsReminderScheduler.launchAddReminderToCalendar(
+                    context = context,
+                    title = title,
+                    description = desc,
+                    startMillis = remindAtMillis
+                )
+                if (launched) {
+                    remindCandidate = null
+                    existingReminder?.let { existing -> onDeleteSmsReminder(existing.id) }
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            if (existingReminder != null) {
+                                "Moved reminder to Calendar"
+                            } else {
+                                "Opening Calendar for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}"
+                            }
+                        )
+                    }
+                }
+                launched
             }
         )
     }

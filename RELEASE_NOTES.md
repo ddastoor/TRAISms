@@ -1,4 +1,4 @@
-# TRAISms v1.0.58 — Biometric Protection for Money & Bills
+# TRAISms v1.0.59 — Save Any Reminder to Your Default Calendar App Instead
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.58-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.59-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.58-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.59-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,16 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.59 (versionCode 60)
+
+- **Default Calendar App Option Everywhere Reminders Exist (Zero Extra Permissions):**
+  - **In-App vs. Default Calendar Mode Selector (`SmsReminderDialog`):** Every interactive reminder flow across TRAISms (**SMS Thread "Remind" pill**, **Money & Bills → Bills**, **Money & Bills → Subscriptions**, **Trips & Parcels**, and **Reminders Center → Edit**) now features a top **"Save reminder in"** switcher (**In-App** vs **Calendar**). Choosing **Calendar** hides the in-app-only Clock alarm switch, switches the primary button to **Add to Calendar** (or **Move to Calendar** when editing an existing in-app reminder), and launches your default Calendar app via zero-permission `Intent.ACTION_INSERT` pre-filled with the title, contextual bill/subscription/trip note, SMS snippet, chosen date/time, 30-minute duration, and alert — without creating a duplicate in-app reminder.
+  - **Remembered Destination Preference & Settings Mirror (`ReminderDestination`):** Your last confirmed destination (`In-App Reminder` or `Default Calendar App`) is automatically remembered in Tink-encrypted settings, backed up in `.trai` encrypted backups, and configurable directly under **Settings → Default Reminder Destination**.
+  - **One-Tap Move to Calendar in Reminders Center:** Added a direct **Calendar** button on every card in **Reminders Center** (`RemindersScreen`) so existing in-app reminders (including ones created automatically by background Automation Rules) can be handed off to your default Calendar app in one tap — removing the in-app reminder only after Calendar launches successfully (and safely keeping it intact if no calendar app is installed).
+- **Verification:** Added `CalendarReminderDestinationRobolectricTest` (8 unit & Compose UI suites), updated `SmsReminderRobolectricTest` & 2 Roborazzi visual goldens (`19_sms_reminder_dialog_light_tall.png`, `20_reminders_screen_dark_compact.png`), and verified Detekt, Android Lint, all 39 Roborazzi goldens, and all 191 Python security/upgrade specs.
 
 ---
 

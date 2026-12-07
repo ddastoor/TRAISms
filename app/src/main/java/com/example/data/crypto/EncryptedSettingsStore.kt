@@ -59,6 +59,12 @@ enum class BackupSchedule(val label: String, val intervalDays: Int) {
 }
 
 @Serializable
+enum class ReminderDestination(val label: String) {
+    IN_APP("In-App Reminder"),
+    CALENDAR("Default Calendar App")
+}
+
+@Serializable
 data class AppSettings(
     val promoAutoDeleteDays: Int = 0, // Default: 0 = Off (0, 1, 3, 7, 15, 30, 90)
     val otpAutoDeleteDays: Int = 0, // Default: 0 = Off; options: 0, 1, 3, 7, 15, 30, 90
@@ -75,6 +81,7 @@ data class AppSettings(
     val lastBackupCount: Int = 0,
     val appLockEnabled: Boolean = false, // OFF by default
     val moneyBillsLockEnabled: Boolean = true, // ON by default when device has PIN/biometric lock
+    val reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
     val initialSyncCompleted: Boolean = false,
     val onboardingDismissed: Boolean = false,
     val smsFontSize: SmsFontSize = SmsFontSize.DEFAULT,

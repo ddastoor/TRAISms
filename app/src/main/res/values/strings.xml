@@ -51,9 +51,15 @@
     <string name="stop_reading_action">Stop</string>
     <string name="remind_pill_label">Remind</string>
     <string name="remind_dialog_title">Remind me about this SMS</string>
+    <string name="remind_dialog_where_label">Save reminder in</string>
+    <string name="remind_destination_in_app">In-App</string>
+    <string name="remind_destination_calendar">Calendar</string>
     <string name="remind_dialog_note_hint">Reminder note (optional)</string>
     <string name="remind_dialog_clock_alarm">Also set audible Clock alarm</string>
     <string name="remind_dialog_add_calendar">Add to Calendar</string>
+    <string name="remind_dialog_move_calendar">Move to Calendar</string>
+    <string name="remind_dialog_calendar_hint">Opens your default Calendar app pre-filled — no in-app reminder will be saved.</string>
+    <string name="remind_dialog_calendar_move_hint">Opens your default Calendar app pre-filled and removes this in-app reminder to avoid duplicates.</string>
     <string name="remind_dialog_set">Set reminder</string>
     <string name="remind_dialog_update">Update reminder</string>
     <string name="remind_dialog_remove">Remove</string>

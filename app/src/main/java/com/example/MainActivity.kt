@@ -1183,6 +1183,7 @@ fun TraiSmsPrimaryApp(
                                 viewModel.updateMoneyBillsLockEnabled(enable)
                             }
                         },
+                        onUpdateReminderDestination = viewModel::updateReminderDestination,
                         onRerunCategorization = viewModel::rerunCategorizationOnAll,
                         onDeleteAllMessagesInApp = viewModel::deleteAllMessagesInApp,
                         onUpdateSmsFontSize = viewModel::updateSmsFontSize,
@@ -1295,7 +1296,9 @@ fun TraiSmsPrimaryApp(
                                 remindAtMillis = newTime
                             )
                         },
-                        onDeleteReminder = { remId -> viewModel.deleteSmsReminder(remId) }
+                        onDeleteReminder = { remId -> viewModel.deleteSmsReminder(remId) },
+                        reminderDestination = settings.reminderDestination,
+                        onUpdateReminderDestination = viewModel::updateReminderDestination
                     )
                 }
 
@@ -1349,7 +1352,9 @@ fun TraiSmsPrimaryApp(
                                 }
                             },
                             onSetSmsReminder = viewModel::setSmsReminder,
-                            onWriteExportToUri = viewModel::writeExportToUri
+                            onWriteExportToUri = viewModel::writeExportToUri,
+                            reminderDestination = settings.reminderDestination,
+                            onUpdateReminderDestination = viewModel::updateReminderDestination
                         )
                     }
                 }
@@ -1369,7 +1374,9 @@ fun TraiSmsPrimaryApp(
                         onMarkParcelActive = viewModel::markParcelActive,
                         onClearParcelOverride = viewModel::clearParcelDeliveryOverride,
                         onSetSmsReminder = viewModel::setSmsReminder,
-                        onWriteExportToUri = viewModel::writeExportToUri
+                        onWriteExportToUri = viewModel::writeExportToUri,
+                        reminderDestination = settings.reminderDestination,
+                        onUpdateReminderDestination = viewModel::updateReminderDestination
                     )
                 }
 
@@ -1571,6 +1578,8 @@ fun TraiSmsPrimaryApp(
                         onSnoozeSmsReminder = { remId, mins -> viewModel.snoozeSmsReminder(remId, mins) },
                         onCompleteSmsReminder = { remId -> viewModel.completeSmsReminder(remId) },
                         onDeleteSmsReminder = { remId -> viewModel.deleteSmsReminder(remId) },
+                        reminderDestination = settings.reminderDestination,
+                        onUpdateReminderDestination = viewModel::updateReminderDestination,
                         defaultReplyQuoteMode = settings.replyQuoteMode,
                         onUpdateReplyQuoteMode = viewModel::updateReplyQuoteMode,
                         isLockedInVault = route.threadKey in lockedThreadKeys,

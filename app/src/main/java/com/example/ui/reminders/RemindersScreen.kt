@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Snooze
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.crypto.ReminderDestination
 import com.example.data.db.SmsReminderEntity
 import com.example.data.sms.SmsReminderScheduler
 import com.example.ui.common.SmsReminderDialog
@@ -74,7 +76,9 @@ fun RemindersScreen(
     onSnooze15m: (Long) -> Unit,
     onMarkDone: (Long) -> Unit,
     onRescheduleReminder: (reminder: SmsReminderEntity, remindAtMillis: Long, noteText: String) -> Unit,
-    onDeleteReminder: (Long) -> Unit
+    onDeleteReminder: (Long) -> Unit,
+    reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
+    onUpdateReminderDestination: (ReminderDestination) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -186,6 +190,42 @@ fun RemindersScreen(
                             }
                         },
                         onEdit = { editingReminder = reminder },
+                        onMoveToCalendar = {
+                            val currentNow = System.currentTimeMillis()
+                            val calendarStartMillis = if (reminder.remindAtMillis > currentNow) {
+                                reminder.remindAtMillis
+                            } else {
+                                currentNow + 15L * 60L * 1000L
+                            }
+                            val title = SmsReminderScheduler.buildReminderSummaryLabel(
+                                senderDisplay = reminder.senderDisplay,
+                                messageSnippet = reminder.messageSnippet,
+                                noteText = reminder.noteText
+                            )
+                            val desc = SmsReminderScheduler.buildCalendarDescription(
+                                senderDisplay = reminder.senderDisplay,
+                                messageSnippet = reminder.messageSnippet,
+                                noteText = reminder.noteText
+                            )
+                            val launched = SmsReminderScheduler.launchAddReminderToCalendar(
+                                context = context,
+                                title = title,
+                                description = desc,
+                                startMillis = calendarStartMillis
+                            )
+                            if (launched) {
+                                onDeleteReminder(reminder.id)
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar("Moved reminder to Calendar")
+                                }
+                            } else {
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar("No calendar app available on this device.")
+                                }
+                            }
+                        },
                         onDone = {
                             onMarkDone(reminder.id)
                             scope.launch {
@@ -204,6 +244,8 @@ fun RemindersScreen(
             senderDisplay = target.senderDisplay,
             messagePreview = target.messageSnippet,
             existingReminder = target,
+            initialDestination = reminderDestination,
+            onDestinationChanged = onUpdateReminderDestination,
             onDismiss = { editingReminder = null },
             onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
                 editingReminder = null
@@ -241,6 +283,33 @@ fun RemindersScreen(
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar("Reminder removed")
                 }
+            },
+            onAddToCalendar = { remindAtMillis, noteText ->
+                val title = SmsReminderScheduler.buildReminderSummaryLabel(
+                    senderDisplay = target.senderDisplay,
+                    messageSnippet = target.messageSnippet,
+                    noteText = noteText
+                )
+                val desc = SmsReminderScheduler.buildCalendarDescription(
+                    senderDisplay = target.senderDisplay,
+                    messageSnippet = target.messageSnippet,
+                    noteText = noteText
+                )
+                val launched = SmsReminderScheduler.launchAddReminderToCalendar(
+                    context = context,
+                    title = title,
+                    description = desc,
+                    startMillis = remindAtMillis
+                )
+                if (launched) {
+                    editingReminder = null
+                    onDeleteReminder(target.id)
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar("Moved reminder to Calendar")
+                    }
+                }
+                launched
             }
         )
     }
@@ -254,6 +323,7 @@ private fun ReminderCardItem(
     onOpen: () -> Unit,
     onSnooze: () -> Unit,
     onEdit: () -> Unit,
+    onMoveToCalendar: () -> Unit,
     onDone: () -> Unit
 ) {
     val badgeBg = if (isOverdue) {
@@ -399,6 +469,15 @@ private fun ReminderCardItem(
                     Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Edit")
+                }
+                TextButton(
+                    onClick = onMoveToCalendar,
+                    contentPadding = compactPadding,
+                    modifier = Modifier.testTag("reminder_calendar_${reminder.id}")
+                ) {
+                    Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Calendar")
                 }
                 TextButton(
                     onClick = onDone,

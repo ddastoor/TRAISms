@@ -169,6 +169,7 @@ data class BackupSettingsSnapshot(
     val manualQuietModeEnabled: Boolean = false,
     val quietHoursAllowOtp: Boolean = true,
     val moneyBillsLockEnabled: Boolean = true,
+    val reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
     val needsReplyDismissedMessageIds: List<Long> = emptyList(),
     val needsReplyDismissedFingerprints: List<String> = emptyList()
 )
