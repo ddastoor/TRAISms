@@ -1,4 +1,4 @@
-# TRAISms v1.0.50 — Zero-Bug Testing & Static Analysis Stack (Detekt 2, Android Lint CI, Turbine, WorkManager Testing, Room Schemas, LeakCanary & UI Automator)
+# TRAISms v1.0.51 — Zero-Bug Testing & Static Analysis Stack (Detekt 2, Android Lint CI, Turbine, WorkManager Testing, Room Schemas, LeakCanary & UI Automator)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.50-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.51-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.50-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.51-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,10 +44,11 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.50 (versionCode 51)
+## What's New in v1.0.51 (versionCode 52)
 
 - **Upgraded Zero-Bug Testing & Static Analysis Stack (`/testing-setup`):**
-  - **Static Analysis & Lint Enforced in CI:** Installed **Detekt `2.0.0-alpha.6`** + **Jetpack Compose Rules `0.6.8`** (`config/detekt/detekt.yml` + baseline) and added `:app:detekt`, `:app:lintDebug`, and all `176+` Python security/architecture/APK specs directly to `.github/workflows/release-apk.yml`.
+  - **Static Analysis & Lint Enforced in CI:** Installed **Detekt `2.0.0-alpha.6`** + **Jetpack Compose Rules `0.6.8`** (`config/detekt/detekt.yml` + baseline) and added `:app:detekt`, `:app:lintDebug`, and all `176+` Python security/architecture/APK specs (with Python 3.12 + Pillow provisioned on CI runners) directly to `.github/workflows/release-apk.yml`.
+  - **Hermetic Python CI Specs:** Removed a stale `.workflow/change-code-plan.md` reference from `test_bubbles_mms_read_autodelete_spec.py` so the full Python verification suite runs cleanly on fresh CI checkouts.
   - **Deterministic Flow & WorkManager Harnesses:** Added **Cash App Turbine `1.2.1`** and **AndroidX WorkManager Testing `2.10.0`** with `FlowAndWorkerTestingHarnessRobolectricTest` verifying reactive `StateFlow` emissions and `TrashCleanupWorker`/`OtpCleanupWorker` execution.
   - **Exported Room v10 Schema & UI Automator:** Enabled Room KSP schema JSON export (`app/schemas/com.example.data.db.TraiSmsDatabase/10.json`), added `androidx.room:room-testing:2.7.0`, and added **UI Automator `2.4.1`** (`SystemUiAutomatorSmokeTest`) for real OS SystemUI verification.
   - **Debug-Only Runtime Diagnostics:** Added **LeakCanary `2.14`** (`debugImplementation`, 0 bytes in release APK) and debug-only log-only `StrictMode` in `TraiSmsApp` (auto-disabled under Robolectric) to catch memory leaks and main-thread disk I/O during development and E2E runs.

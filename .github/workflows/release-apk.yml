@@ -288,8 +288,15 @@ jobs:
 
           echo "Verified release APK v${VERSION_NAME} (code ${VERSION_CODE}), package com.traisms.app, cert SHA-256 ${ACTUAL_RELEASE_SHA256}, v2/v3 schemes, and zero network permissions."
 
+      - name: Set up Python 3.12 for Static & Security Specs
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Run Python Static, Security & APK Upgrade Specs
-        run: python3 -m unittest discover -s app/src/test -p "test_*.py" -v
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 -m unittest discover -s app/src/test -p "test_*.py" -v
 
       - name: Stage Versioned Release Artifacts & SHA-256 Checksums
         env:

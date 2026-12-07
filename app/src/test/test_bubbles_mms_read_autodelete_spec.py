@@ -170,9 +170,7 @@ class BubblesMmsReadAutoDeleteSpecTest(unittest.TestCase):
         codec_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/sms/MmsPduCodec.kt"))
         repo_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/sms/SmsRepository.kt"))
         file_paths_xml = read_text("app/src/main/res/xml/mms_file_paths.xml")
-        plan_doc = read_text(".workflow/change-code-plan.md")
 
-        self.assertIn("## Outgoing MMS Root-Cause Diagnosis", plan_doc)
         self.assertIn('path="mms_pdu/"', file_paths_xml)
         self.assertIn('path="mms_share/"', file_paths_xml)
 
