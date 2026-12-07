@@ -347,6 +347,48 @@ interface SmsDao {
     @Query("UPDATE sms_messages SET isRead = 1 WHERE id = :id")
     suspend fun markMessageReadById(id: Long)
 
+    @Query("UPDATE sms_messages SET isRead = 0 WHERE id = :id AND isIncoming = 1 AND isTrashed = 0")
+    suspend fun markMessageUnreadById(id: Long): Int
+
+    @Query("UPDATE sms_messages SET isRead = 0 WHERE id IN (:ids) AND isIncoming = 1 AND isTrashed = 0")
+    suspend fun markMessagesUnreadByIds(ids: List<Long>): Int
+
+    @Query(
+        """
+        SELECT * FROM sms_messages
+        WHERE threadKey = :threadKey
+          AND isIncoming = 1
+          AND isTrashed = 0
+          AND isHiddenReaction = 0
+        ORDER BY timestampMillis DESC, id DESC
+        LIMIT 1
+        """
+    )
+    suspend fun getLatestIncomingMessageForThread(threadKey: String): SmsMessageEntity?
+
+    @Query(
+        """
+        SELECT m.* FROM sms_messages m
+        WHERE m.category = :category
+          AND m.isArchived = 0
+          AND m.isTrashed = 0
+          AND m.isIncoming = 1
+          AND m.isHiddenReaction = 0
+          AND NOT EXISTS (
+              SELECT 1 FROM sms_messages m2
+              WHERE m2.threadKey = m.threadKey
+                AND m2.category = :category
+                AND m2.isArchived = 0
+                AND m2.isTrashed = 0
+                AND m2.isIncoming = 1
+                AND m2.isHiddenReaction = 0
+                AND (m2.timestampMillis > m.timestampMillis
+                     OR (m2.timestampMillis = m.timestampMillis AND m2.id > m.id))
+          )
+        """
+    )
+    suspend fun getLatestIncomingMessagesInActiveCategory(category: SmsCategory): List<SmsMessageEntity>
+
     @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages)")
     suspend fun getExpiredActiveUnstarredIdsByCategory(category: SmsCategory, cutoffMillis: Long): List<Long>
 

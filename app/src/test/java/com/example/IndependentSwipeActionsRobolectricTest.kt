@@ -125,12 +125,18 @@ class IndependentSwipeActionsRobolectricTest {
         runBlocking {
         // 1. Enum entries, labels, SwipeAction typealias, and out-of-the-box AppSettings() defaults
         assertEquals(
-            listOf(LeftSwipeAction.ARCHIVE, LeftSwipeAction.DELETE, LeftSwipeAction.ASSIGN_CATEGORY),
+            listOf(
+                LeftSwipeAction.ARCHIVE,
+                LeftSwipeAction.DELETE,
+                LeftSwipeAction.ASSIGN_CATEGORY,
+                LeftSwipeAction.MARK_UNREAD
+            ),
             LeftSwipeAction.entries
         )
         assertEquals("Archive", LeftSwipeAction.ARCHIVE.label)
         assertEquals("Delete", LeftSwipeAction.DELETE.label)
         assertEquals("Assign Category", LeftSwipeAction.ASSIGN_CATEGORY.label)
+        assertEquals("Mark Read / Unread", LeftSwipeAction.MARK_UNREAD.label)
 
         val aliasedAssignAction: SwipeAction = SwipeAction.ASSIGN_CATEGORY
         assertEquals(LeftSwipeAction.ASSIGN_CATEGORY, aliasedAssignAction)
@@ -139,12 +145,12 @@ class IndependentSwipeActionsRobolectricTest {
         assertEquals(LeftSwipeAction.ARCHIVE, defaultSettings.leftSwipeAction)
         assertEquals(LeftSwipeAction.ASSIGN_CATEGORY, defaultSettings.rightSwipeAction)
 
-        // 2. Exercise all 3 x 3 = 9 (leftSwipeAction, rightSwipeAction) combinations via EncryptedSettingsStore + cold reload
+        // 2. Exercise all 4 x 4 = 16 (leftSwipeAction, rightSwipeAction) combinations via EncryptedSettingsStore + cold reload
         val allNinePairs: List<Pair<LeftSwipeAction, LeftSwipeAction>> =
             LeftSwipeAction.entries.flatMap { left ->
                 LeftSwipeAction.entries.map { right -> left to right }
             }
-        assertEquals(9, allNinePairs.size)
+        assertEquals(16, allNinePairs.size)
         assertTrue((LeftSwipeAction.ASSIGN_CATEGORY to LeftSwipeAction.ARCHIVE) in allNinePairs)
         assertTrue((LeftSwipeAction.DELETE to LeftSwipeAction.ARCHIVE) in allNinePairs)
         assertTrue((LeftSwipeAction.DELETE to LeftSwipeAction.DELETE) in allNinePairs)

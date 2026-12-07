@@ -63,6 +63,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -994,7 +995,10 @@ fun TraiSmsPrimaryApp(
                         onBatchArchiveThreads = viewModel::setThreadsArchived,
                         onBatchDeleteThreads = viewModel::deleteThreads,
                         onBatchMarkThreadsRead = viewModel::markThreadsRead,
-                        onBatchAssignCategory = viewModel::assignSendersCategory
+                        onBatchAssignCategory = viewModel::assignSendersCategory,
+                        onMarkThreadUnread = viewModel::markThreadUnread,
+                        onBatchMarkThreadsUnread = viewModel::markThreadsUnread,
+                        onMarkAllUnreadInCurrentTab = viewModel::markAllUnreadInCategory
                     )
                 }
 
@@ -1014,7 +1018,8 @@ fun TraiSmsPrimaryApp(
                         rightSwipeAction = settings.rightSwipeAction,
                         markOtpReadOnCopy = settings.markOtpReadOnCopy,
                         autoClearOtpClipboard = settings.autoClearOtpClipboard,
-                        onMarkThreadRead = viewModel::markThreadRead
+                        onMarkThreadRead = viewModel::markThreadRead,
+                        onMarkThreadUnread = viewModel::markThreadUnread
                     )
                 }
 
@@ -1360,6 +1365,9 @@ fun TraiSmsPrimaryApp(
                         onScheduleSms = viewModel::scheduleSms,
                         onCancelScheduledSms = viewModel::cancelScheduledSms,
                         onMarkMessageRead = viewModel::markMessageAsRead,
+                        onMarkThreadUnread = viewModel::markThreadUnread,
+                        onMarkMessageUnread = viewModel::markMessageAsUnread,
+                        onMarkMessagesUnread = viewModel::markMessagesAsUnread,
                         onSaveAttachmentToUri = viewModel::saveMmsAttachment,
                         markOtpReadOnCopy = settings.markOtpReadOnCopy,
                         autoClearOtpClipboard = settings.autoClearOtpClipboard,
@@ -1655,35 +1663,49 @@ fun BottomNavigationBar(
     onNavigate: (Any) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-        modifier = modifier.testTag("bottom_navigation_bar")
-    ) {
-        PrimaryBottomDestinations.forEach { item ->
-            val selected = isRouteSelected(currentDestination, item.route)
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onNavigate(item.route) },
-                icon = {
-                    NavItemBadgedIcon(
-                        item = item,
-                        selected = selected,
-                        totalUnreadCount = totalUnreadCount,
-                        archivedCount = archivedCount,
-                        trashItemCount = trashItemCount
-                    )
-                },
-                label = {
-                    Text(
-                        text = stringResource(item.labelRes),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                modifier = Modifier.testTag(item.testTag)
-            )
+    Column(modifier = modifier) {
+        androidx.compose.material3.HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        )
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            modifier = Modifier.testTag("bottom_navigation_bar")
+        ) {
+            PrimaryBottomDestinations.forEach { item ->
+                val selected = isRouteSelected(currentDestination, item.route)
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { onNavigate(item.route) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    icon = {
+                        NavItemBadgedIcon(
+                            item = item,
+                            selected = selected,
+                            totalUnreadCount = totalUnreadCount,
+                            archivedCount = archivedCount,
+                            trashItemCount = trashItemCount
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(item.labelRes),
+                            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold
+                            else androidx.compose.ui.text.font.FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    modifier = Modifier.testTag(item.testTag)
+                )
+            }
         }
     }
 }

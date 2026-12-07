@@ -1,4 +1,4 @@
-# TRAISms v1.0.52 — Release 4: Unknown-Number Auto-Name Extractor, Quick Settings Tiles & 4 Launcher Shortcuts
+# TRAISms v1.0.53 — Mark as Unread Everywhere, Pinned TTS Stop & Speed Bar, and Sleek Material 3 Expressive UI Polish
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.52-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.53-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.52-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.53-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,20 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.53 (versionCode 54)
+
+- **Mark as Unread (Individual SMS, Entire Conversation & Whole Category Tab):**
+  - **Individual SMS:** Long-press any incoming SMS → **Mark as unread** (or batch-select messages in Thread Multi-Select → **Mark unread**). Stays in the conversation, suppresses auto-re-read for the rest of that visit, and surfaces a crisp **Unread** badge right below the message.
+  - **Entire Conversation:** Mark any conversation unread from Inbox thread long-press, Inbox multi-select batch bar, Thread overflow (**⋮ → Mark conversation as unread**, returning cleanly to Inbox), or the new configurable **Mark Read / Unread** Left/Right swipe gesture in **Settings** (strictly flips the latest incoming SMS so the thread shows badge `1` cleanly and syncs `READ=0` to Android's Telephony provider).
+  - **Entire Category Tab:** Added **Mark all as unread in [Category]** to the Inbox **⋮** overflow menu with a confirmation dialog, strictly scoped to active (non-archived) conversations in that tab without touching other categories or Archive.
+- **Fixed & Upgraded TTS "Read Aloud" Stop & Playback Speed Bar:**
+  - Fixed the z-order and Binder-thread callback bug in `OfflineSmsTtsSpeaker` + `ThreadDetailScreen` that hid the Stop control behind the message list.
+  - Added a sleek **pinned audio control bar** right below the thread TopAppBar displaying the message preview, 1-tap playback speed cycling (**1.0x / 1.25x / 1.5x**), and a prominent **Stop** button — plus an inline **Stop reading** chip on the message bubble being spoken.
+- **Sleek Material 3 Expressive / Fintech-Clean UI Polish:**
+  - Upgraded the shared theme canvas and card hierarchy across **Light**, **Dark**, and **True AMOLED Black** with elevated rounded conversation cards, tonal avatar rings, pill-shaped scrollable category tabs, a streamlined bordered **Show unread** card, a tidy two-tier message bubble footer with zero awkward wrapping, a pill-shaped reply composer, and a refined bottom navigation bar.
 
 ---
 

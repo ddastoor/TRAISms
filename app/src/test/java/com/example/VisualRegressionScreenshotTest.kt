@@ -2300,4 +2300,93 @@ class VisualRegressionScreenshotTest {
             roborazziOptions = roborazziOptions
         )
     }
+
+    @Test
+    fun `42 tts audio control bar and unread message badge light tall`() {
+        val sampleMsgs = listOf(
+            SmsMessageEntity(
+                id = 971L,
+                threadKey = "NUM_9820112255",
+                rawAddress = "+919820112255",
+                contactName = "Meera Nair",
+                body = "Flight AI-680 gate changed to Gate 14B. Boarding begins at 6:15 PM sharp.",
+                bodySha256 = "tts_971",
+                timestampMillis = fixedNowMillis - 120_000L,
+                isIncoming = true,
+                isRead = false,
+                category = SmsCategory.PERSONAL
+            ),
+            SmsMessageEntity(
+                id = 972L,
+                threadKey = "NUM_9820112255",
+                rawAddress = "+919820112255",
+                contactName = "Meera Nair",
+                body = "Got it, heading to Gate 14B now!",
+                bodySha256 = "tts_972",
+                timestampMillis = fixedNowMillis - 60_000L,
+                isIncoming = false,
+                isRead = true,
+                category = SmsCategory.PERSONAL
+            )
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                ThreadDetailScreen(
+                    threadKey = "NUM_9820112255",
+                    messages = sampleMsgs,
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("OK")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> },
+                    initialReadingMessageId = 971L
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("42_tts_audio_bar_and_unread_badge_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+    fun `43 tts audio control bar dark compact`() {
+        val sampleMsgs = listOf(
+            SmsMessageEntity(
+                id = 973L,
+                threadKey = "NUM_9820112266",
+                rawAddress = "+919820112266",
+                contactName = "Rohan Kapoor",
+                body = "Dinner reservation confirmed for 8:30 PM at Bombay Canteen.",
+                bodySha256 = "tts_973",
+                timestampMillis = fixedNowMillis - 90_000L,
+                isIncoming = true,
+                isRead = false,
+                category = SmsCategory.PERSONAL
+            )
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                ThreadDetailScreen(
+                    threadKey = "NUM_9820112266",
+                    messages = sampleMsgs,
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("OK")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> },
+                    initialReadingMessageId = 973L
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("43_tts_audio_bar_dark_compact.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
 }

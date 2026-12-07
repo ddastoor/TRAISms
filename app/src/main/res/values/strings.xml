@@ -167,4 +167,9 @@
     <string name="shortcut_reminders_long">SMS Reminders</string>
     <string name="shortcut_vault_short">Vault</string>
     <string name="shortcut_vault_long">Locked Vault</string>
+
+    <!-- Mark as Unread & TTS Controls -->
+    <string name="mark_all_unread_in_tab">Mark all as unread in %1$s</string>
+    <string name="message_action_mark_unread">Mark as unread</string>
+    <string name="message_action_mark_read">Mark as read</string>
 </resources>

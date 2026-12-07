@@ -114,7 +114,7 @@ class ShowUnreadToggleFixSpecTest(unittest.TestCase):
             'if (showUnreadOnly) "Unread only ($unreadInTab)" else "All ($totalInTab)"',
             messages_code,
         )
-        self.assertIn("MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)", messages_code)
+        self.assertIn("MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)", messages_code)
         self.assertIn("MaterialTheme.colorScheme.surfaceContainerLow", messages_code)
 
         # 5. Defensive displayedThreads filtering in MessagesScreen

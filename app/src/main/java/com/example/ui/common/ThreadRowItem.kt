@@ -1,5 +1,6 @@
 package com.example.ui.common
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,8 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -90,7 +93,8 @@ private data class SwipeActionVisualSpec(
 @Composable
 private fun resolveSwipeActionVisualSpec(
     action: LeftSwipeAction,
-    isArchiveScreen: Boolean
+    isArchiveScreen: Boolean,
+    hasUnread: Boolean = false
 ): SwipeActionVisualSpec = when (action) {
     LeftSwipeAction.ARCHIVE -> if (isArchiveScreen) {
         SwipeActionVisualSpec(
@@ -119,6 +123,21 @@ private fun resolveSwipeActionVisualSpec(
         icon = Icons.Outlined.DriveFileMove,
         tint = MaterialTheme.colorScheme.onSecondaryContainer
     )
+    LeftSwipeAction.MARK_UNREAD -> if (hasUnread) {
+        SwipeActionVisualSpec(
+            bgColor = MaterialTheme.colorScheme.tertiaryContainer,
+            label = "Mark Read",
+            icon = Icons.Outlined.MarkEmailRead,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer
+        )
+    } else {
+        SwipeActionVisualSpec(
+            bgColor = MaterialTheme.colorScheme.primaryContainer,
+            label = "Mark Unread",
+            icon = Icons.Outlined.MarkEmailUnread,
+            tint = MaterialTheme.colorScheme.primary
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -173,10 +192,13 @@ fun ThreadRowItem(
         }
     )
 
+    val cardShape = RoundedCornerShape(16.dp)
     SwipeToDismissBox(
         state = dismissState,
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(cardShape)
             .testTag("thread_row_${thread.threadKey}"),
         backgroundContent = {
             val direction = dismissState.dismissDirection
@@ -186,11 +208,13 @@ fun ThreadRowItem(
             val activeSpec = when {
                 isStartToEnd -> resolveSwipeActionVisualSpec(
                     action = rightSwipeAction,
-                    isArchiveScreen = isArchiveScreen
+                    isArchiveScreen = isArchiveScreen,
+                    hasUnread = thread.unreadCount > 0
                 )
                 isEndToStart -> resolveSwipeActionVisualSpec(
                     action = leftSwipeAction,
-                    isArchiveScreen = isArchiveScreen
+                    isArchiveScreen = isArchiveScreen,
+                    hasUnread = thread.unreadCount > 0
                 )
                 else -> null
             }
@@ -268,11 +292,25 @@ fun ThreadRowItem(
             val otpBg = if (isDark) DarkCategoryOtpBg else CategoryOtpBg
             val otpFg = if (isDark) DarkCategoryOtpFg else CategoryOtpFg
 
+            val rowContainerColor = when {
+                isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
+                hasUnread && !isDark -> MaterialTheme.colorScheme.surface
+                hasUnread && isDark -> MaterialTheme.colorScheme.surfaceContainer
+                else -> MaterialTheme.colorScheme.surface
+            }
+            val rowBorderColor = when {
+                isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                hasUnread -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.38f else 0.24f)
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.72f)
+            }
             Surface(
-                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                else MaterialTheme.colorScheme.surface,
+                color = rowContainerColor,
+                shape = cardShape,
+                border = BorderStroke(if (isSelected || hasUnread) 1.2.dp else 1.dp, rowBorderColor),
+                shadowElevation = if (hasUnread && !isDark) 1.5.dp else 0.dp,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(cardShape)
                     .combinedClickable(
                         onClick = onClick,
                         onLongClick = onLongClick
@@ -282,9 +320,9 @@ fun ThreadRowItem(
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 13.dp)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
-                    // Sender Avatar
+                    // Sender Avatar with subtle tonal ring
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -293,6 +331,12 @@ fun ThreadRowItem(
                             .background(
                                 if (isSelected) MaterialTheme.colorScheme.primary
                                 else style.containerColor
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary
+                                else style.contentColor.copy(alpha = 0.20f),
+                                shape = CircleShape
                             )
                             .then(
                                 if (onAvatarClick != null) {

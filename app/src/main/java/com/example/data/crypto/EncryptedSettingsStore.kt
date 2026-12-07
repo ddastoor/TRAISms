@@ -20,7 +20,8 @@ import java.io.OutputStream
 enum class LeftSwipeAction(val label: String) {
     ARCHIVE("Archive"),
     DELETE("Delete"),
-    ASSIGN_CATEGORY("Assign Category")
+    ASSIGN_CATEGORY("Assign Category"),
+    MARK_UNREAD("Mark Read / Unread")
 }
 
 typealias SwipeAction = LeftSwipeAction

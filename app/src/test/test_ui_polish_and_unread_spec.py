@@ -648,7 +648,7 @@ class UiLayoutAndPolishContractsSpecTest(unittest.TestCase):
         self.assertIn("PaddingValues(horizontal = 12.dp, vertical = 10.dp)", messages_code)
         self.assertIn(".verticalScroll(rememberScrollState())", messages_code)
         self.assertIn("padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 96.dp)", messages_code)
-        self.assertIn("Modifier.padding(start = 73.dp, end = 16.dp)", messages_code)
+        self.assertIn("RoundedCornerShape(14.dp)", messages_code)
 
         # Optimistic generation-guarded Show-Unread state in MainViewModel
         for token in (

@@ -747,6 +747,38 @@ class MainViewModel(
         }
     }
 
+    fun markMessageAsUnread(messageId: Long, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val marked = repository.markMessageAsUnread(messageId).getOrDefault(false)
+            onDone(marked)
+        }
+    }
+
+    fun markMessagesAsUnread(messageIds: List<Long>, onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            val marked = repository.markMessagesAsUnread(messageIds)
+            onDone(marked)
+        }
+    }
+
+    fun markThreadUnread(threadKey: String, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val marked = repository.markThreadAsUnread(threadKey)
+            onDone(marked)
+        }
+    }
+
+    fun markThreadsUnread(threadKeys: List<String>, onDone: (Int) -> Unit = {}) {
+        if (threadKeys.isEmpty()) {
+            onDone(0)
+            return
+        }
+        viewModelScope.launch {
+            val marked = repository.markThreadsAsUnread(threadKeys)
+            onDone(marked)
+        }
+    }
+
     fun saveMmsAttachment(
         attachment: MmsAttachmentEntity,
         destinationUri: Uri,
@@ -973,6 +1005,13 @@ class MainViewModel(
     fun markAllReadInCategory(category: SmsCategory, onDone: (Int) -> Unit = {}) {
         viewModelScope.launch {
             val marked = repository.markAllActiveInCategoryAsRead(category)
+            onDone(marked)
+        }
+    }
+
+    fun markAllUnreadInCategory(category: SmsCategory, onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            val marked = repository.markAllActiveInCategoryAsUnread(category)
             onDone(marked)
         }
     }

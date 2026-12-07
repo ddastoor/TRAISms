@@ -83,7 +83,8 @@ fun ArchiveScreen(
     rightSwipeAction: LeftSwipeAction = LeftSwipeAction.ASSIGN_CATEGORY,
     markOtpReadOnCopy: Boolean = true,
     autoClearOtpClipboard: Boolean = false,
-    onMarkThreadRead: (String) -> Unit = {}
+    onMarkThreadRead: (String) -> Unit = {},
+    onMarkThreadUnread: ((String, (Boolean) -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -143,6 +144,30 @@ fun ArchiveScreen(
             }
             LeftSwipeAction.ASSIGN_CATEGORY -> {
                 moveSheetTarget = swiped
+            }
+            LeftSwipeAction.MARK_UNREAD -> {
+                if (swiped.unreadCount > 0) {
+                    onMarkThreadRead(swiped.threadKey)
+                    showReplacingSnackbar(
+                        message = "Marked $senderTitle as read",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short,
+                        onAction = { onMarkThreadUnread?.invoke(swiped.threadKey) {} }
+                    )
+                } else {
+                    onMarkThreadUnread?.invoke(swiped.threadKey) { marked ->
+                        if (marked) {
+                            showReplacingSnackbar(
+                                message = "Marked $senderTitle as unread",
+                                actionLabel = "Undo",
+                                duration = SnackbarDuration.Short,
+                                onAction = { onMarkThreadRead(swiped.threadKey) }
+                            )
+                        } else {
+                            showReplacingSnackbar("No incoming messages to mark unread")
+                        }
+                    }
+                }
             }
         }
     }

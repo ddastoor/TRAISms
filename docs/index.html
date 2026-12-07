@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TRAISms v1.0.52 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download TRAISms v1.0.52 (versionCode 53) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>TRAISms v1.0.53 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download TRAISms v1.0.53 (versionCode 54) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="TRAISms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.52",
-  "versionCode": 53,
-  "tag": "v1.0.52",
-  "headline": "TRAISms v1.0.52 — Release 4: Unknown-Number Auto-Name Extractor, Quick Settings Tiles & 4 Launcher Shortcuts",
-  "publishedAt": "2026-12-07T06:08:40Z",
-  "commit": "14613642d51808e3eddc3be8dd9dcfb432e693d3",
+  "version": "1.0.53",
+  "versionCode": 54,
+  "tag": "v1.0.53",
+  "headline": "TRAISms v1.0.53 — Mark as Unread Everywhere, Pinned TTS Stop & Speed Bar, and Sleek Material 3 Expressive UI Polish",
+  "publishedAt": "2026-12-07T07:16:55Z",
+  "commit": "84bf10d513ca84ba9e17e341db1f12c1d4ef5fad",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,47 +972,61 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.52",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.53",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.52-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.52/TRAISms-v1.0.52-release.apk",
+      "name": "TRAISms-v1.0.53-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.53/TRAISms-v1.0.53-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.52-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.52/TRAISms-v1.0.52-debug.apk",
+      "name": "TRAISms-v1.0.53-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.53/TRAISms-v1.0.53-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.52/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.53/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "#9 Unknown-Number Auto-Name Extractor → 1-Tap Save to Contacts (`UnknownContactNameExtractor`, `SuggestedContactNameBanner`)",
+      "heading": "Mark as Unread (Individual SMS, Entire Conversation & Whole Category Tab)",
       "bullets": [
-        "Automatically scans incoming messages from unsaved numeric phone numbers 100% offline to detect self-introductions (*\"Hi, this is Rahul Sharma from Urban Company\"*), delivery/service partners (*\"Your Swiggy delivery partner Arjun Kumar\"*), titles/initials (*\"Dr. R. Mehta\"*), and message sign-offs (*\"Regards, Ananya Rao\"*), while strictly rejecting OTPs, banking alerts, URLs, stopwords, TRAI alphanumeric headers, short codes, group threads, blocked senders, and already-saved contacts.",
-        "Pins a compact, dismissible **Save as [Name • Company]?** suggestion banner at the top of the conversation with **1-tap Save to Contacts** (launches Android's native Contacts insert screen pre-filled with phone, name, and company — zero `WRITE_CONTACTS` permission needed), **1-tap Use as Nickname** (offline in-app alias), and automatic contact-cache refresh on resume.",
-        "Also pre-fills the extracted name and organization in the thread overflow menu's **Add to Contacts** action."
+        "**Individual SMS:** Long-press any incoming SMS → **Mark as unread** (or batch-select messages in Thread Multi-Select → **Mark unread**). Stays in the conversation, suppresses auto-re-read for the rest of that visit, and surfaces a crisp **Unread** badge right below the message.",
+        "**Entire Conversation:** Mark any conversation unread from Inbox thread long-press, Inbox multi-select batch bar, Thread overflow (**⋮ → Mark conversation as unread**, returning cleanly to Inbox), or the new configurable **Mark Read / Unread** Left/Right swipe gesture in **Settings** (strictly flips the latest incoming SMS so the thread shows badge `1` cleanly and syncs `READ=0` to Android's Telephony provider).",
+        "**Entire Category Tab:** Added **Mark all as unread in [Category]** to the Inbox **⋮** overflow menu with a confirmation dialog, strictly scoped to active (non-archived) conversations in that tab without touching other categories or Archive."
       ]
     },
     {
-      "heading": "#10 Android Quick Settings Tiles & 4 Launcher Shortcuts (`QuietModeTileService`, `CopyLatestOtpTileService`, `res/xml/shortcuts.xml`)",
+      "heading": "Fixed & Upgraded TTS \"Read Aloud\" Stop & Playback Speed Bar",
       "bullets": [
-        "**TRAI Quiet Tile (`QuietModeTileService`):** 1-tap toggle for TRAISms Quiet Mode right from the Android Quick Settings shade (synchronized with manual and scheduled Quiet Hours in Tink-encrypted DataStore).",
-        "**Copy OTP Tile (`CopyLatestOtpTileService`):** 1-tap copy of the latest active verification code from Quick Settings using Android 13+ sensitive clipboard masking (`EXTRA_IS_SENSITIVE`) and optional auto-clear; strictly redacts OTP digits when the lockscreen or Biometric App Lock is active and excludes Locked Vault & Blocked senders.",
-        "**1-Tap Tile Pinning in Settings:** Added **Add Quiet Tile** and **Add OTP Tile** buttons under **Settings → Quiet Hours, VIP & Privacy Vault** using Android 13+ `StatusBarManager.requestAddTileService` (with clean instructions on Android 7–12).",
-        "**4 Static Launcher Shortcuts:** Long-press the TRAISms app icon on your home screen for instant 1-tap jumps to **New SMS**, **Money & Bills**, **Reminders**, and **Locked Vault** — all strictly respecting Biometric App Lock when enabled."
+        "Fixed the z-order and Binder-thread callback bug in `OfflineSmsTtsSpeaker` + `ThreadDetailScreen` that hid the Stop control behind the message list.",
+        "Added a sleek **pinned audio control bar** right below the thread TopAppBar displaying the message preview, 1-tap playback speed cycling (**1.0x / 1.25x / 1.5x**), and a prominent **Stop** button — plus an inline **Stop reading** chip on the message bubble being spoken."
+      ]
+    },
+    {
+      "heading": "Sleek Material 3 Expressive / Fintech-Clean UI Polish",
+      "bullets": [
+        "Upgraded the shared theme canvas and card hierarchy across **Light**, **Dark**, and **True AMOLED Black** with elevated rounded conversation cards, tonal avatar rings, pill-shaped scrollable category tabs, a streamlined bordered **Show unread** card, a tidy two-tier message bubble footer with zero awkward wrapping, a pill-shaped reply composer, and a refined bottom navigation bar."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.52",
+      "tag": "v1.0.52",
+      "title": "#9 Unknown-Number Auto-Name Extractor → 1-Tap Save to Contacts (`UnknownContactNameExtractor`, `SuggestedContactNameBanner`)",
+      "highlights": [
+        "#9 Unknown-Number Auto-Name Extractor → 1-Tap Save to Contacts (`UnknownContactNameExtractor`, `SuggestedContactNameBanner`)",
+        "#10 Android Quick Settings Tiles & 4 Launcher Shortcuts (`QuietModeTileService`, `CopyLatestOtpTileService`, `res/xml/shortcuts.xml`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.52"
+    },
     {
       "version": "1.0.51",
       "tag": "v1.0.51",
@@ -1053,16 +1067,6 @@
         "#3 VIP Bypass, Per-VIP Custom Tones & Scheduled Quiet Hours (`PrivacyAndFocusPolicy`, `vip_senders`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.46"
-    },
-    {
-      "version": "1.0.45",
-      "tag": "v1.0.45",
-      "title": "Dismissible Text-Only Reply Quote Options Modal (`ReplyQuoteModeDialog` & `ReplyQuoteFormatter`)",
-      "highlights": [
-        "Dismissible Text-Only Reply Quote Options Modal (`ReplyQuoteModeDialog` & `ReplyQuoteFormatter`)",
-        "100% GSM-7 Safe Wire Format, Live Segment Counter & Clean Own-Bubble Display"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.45"
     }
   ]
 }

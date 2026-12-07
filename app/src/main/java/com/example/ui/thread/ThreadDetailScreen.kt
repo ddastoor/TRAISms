@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -58,6 +59,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.AddReaction
@@ -78,6 +80,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -321,10 +324,14 @@ fun ThreadDetailScreen(
     onToggleVipSender: () -> Unit = {},
     onDeleteMultipleMessages: ((List<Long>) -> Unit)? = null,
     onStarMultipleMessages: ((List<Long>) -> Unit)? = null,
+    onMarkThreadUnread: ((String, (Boolean) -> Unit) -> Unit)? = null,
+    onMarkMessageUnread: ((Long, (Boolean) -> Unit) -> Unit)? = null,
+    onMarkMessagesUnread: ((List<Long>, (Int) -> Unit) -> Unit)? = null,
     initialInThreadSearchQuery: String = "",
     initialShowInfoDrawer: Boolean = false,
     initialInfoDrawerTab: Int = 0,
-    initialSelectedMessageIds: Set<Long> = emptySet()
+    initialSelectedMessageIds: Set<Long> = emptySet(),
+    initialReadingMessageId: Long? = null
 ) {
     val context = LocalContext.current
     var isInThreadSearchOpen by rememberSaveable(threadKey) { mutableStateOf(initialInThreadSearchQuery.isNotEmpty()) }
@@ -334,6 +341,7 @@ fun ThreadDetailScreen(
     var showInfoDrawerDialog by remember { mutableStateOf(initialShowInfoDrawer) }
     var isMessageMultiSelectMode by rememberSaveable(threadKey) { mutableStateOf(initialSelectedMessageIds.isNotEmpty()) }
     var selectedMessageIds by remember(threadKey) { mutableStateOf(initialSelectedMessageIds) }
+    var suppressAutoMarkRead by rememberSaveable(threadKey) { mutableStateOf(false) }
     var dismissedContactSuggestion by rememberSaveable(threadKey) { mutableStateOf(false) }
     var refreshContactsOnResume by rememberSaveable(threadKey) { mutableStateOf(false) }
     var contactRefreshEpoch by rememberSaveable(threadKey) { mutableIntStateOf(0) }
@@ -451,10 +459,21 @@ fun ThreadDetailScreen(
     }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var sendToCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
-    var isReadingAloud by remember { mutableStateOf(false) }
+    var isReadingAloud by remember(threadKey) { mutableStateOf(initialReadingMessageId != null) }
+    var readingMessageId by remember(threadKey) { mutableStateOf(initialReadingMessageId) }
+    var readingPreviewText by remember(threadKey) {
+        mutableStateOf(
+            initialReadingMessageId?.let { id ->
+                messages.firstOrNull { it.id == id }?.body?.take(60)
+            }.orEmpty()
+        )
+    }
+    var ttsPlaybackRate by remember(threadKey) { mutableStateOf(OfflineSmsTtsSpeaker.DEFAULT_SPEECH_RATE) }
     val ttsSpeaker = remember(context) {
-        OfflineSmsTtsSpeaker(context) { speaking, _ ->
+        OfflineSmsTtsSpeaker(context) { speaking, msgId ->
             isReadingAloud = speaking
+            readingMessageId = if (speaking) msgId else null
+            if (!speaking) readingPreviewText = ""
         }
     }
     DisposableEffect(ttsSpeaker) {
@@ -741,8 +760,8 @@ fun ThreadDetailScreen(
     var didInvokeBack by remember(threadKey) { mutableStateOf(false) }
     var didScrollToFocus by remember(threadKey, focusMessageId) { mutableStateOf(false) }
 
-    LaunchedEffect(threadKey, messages.size, isLifecycleResumed) {
-        if (isLifecycleResumed && keyguardManager?.isKeyguardLocked != true) {
+    LaunchedEffect(threadKey, messages.size, isLifecycleResumed, suppressAutoMarkRead) {
+        if (!suppressAutoMarkRead && isLifecycleResumed && keyguardManager?.isKeyguardLocked != true) {
             onMarkThreadRead(threadKey)
         }
         if (messages.isNotEmpty()) {
@@ -891,6 +910,38 @@ fun ThreadDetailScreen(
                                     .testTag("thread_batch_star")
                             ) {
                                 Icon(Icons.Outlined.StarOutline, contentDescription = "Star selected", modifier = Modifier.size(20.dp))
+                            }
+                            val selectedIncomingIds = selectedMessagesList.filter { it.isIncoming }.map { it.id }
+                            if (selectedIncomingIds.isNotEmpty() && (onMarkMessagesUnread != null || onMarkMessageUnread != null)) {
+                                IconButton(
+                                    onClick = {
+                                        suppressAutoMarkRead = true
+                                        isMessageMultiSelectMode = false
+                                        selectedMessageIds = emptySet()
+                                        if (onMarkMessagesUnread != null) {
+                                            onMarkMessagesUnread(selectedIncomingIds) { count ->
+                                                scope.launch {
+                                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                                    snackbarHostState.showSnackbar(
+                                                        if (count > 0) "Marked $count message${if (count == 1) "" else "s"} as unread"
+                                                        else "No incoming messages to mark unread"
+                                                    )
+                                                }
+                                            }
+                                        } else if (onMarkMessageUnread != null) {
+                                            selectedIncomingIds.forEach { id -> onMarkMessageUnread(id) {} }
+                                            scope.launch {
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                snackbarHostState.showSnackbar("Marked ${selectedIncomingIds.size} message${if (selectedIncomingIds.size == 1) "" else "s"} as unread")
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .testTag("thread_batch_mark_unread")
+                                ) {
+                                    Icon(Icons.Outlined.MarkEmailUnread, contentDescription = "Mark selected unread", modifier = Modifier.size(20.dp))
+                                }
                             }
                             if (selectedExpensePackSummary != null) {
                                 IconButton(
@@ -1149,6 +1200,30 @@ fun ThreadDetailScreen(
                                     },
                                     modifier = Modifier.testTag("thread_search_action")
                                 )
+                                if (onMarkThreadUnread != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Mark conversation as unread") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.MarkEmailUnread, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            suppressAutoMarkRead = true
+                                            onMarkThreadUnread(threadKey) { marked ->
+                                                if (marked) {
+                                                    onNotifyTransientMessage?.invoke("Conversation marked as unread")
+                                                    onBack()
+                                                } else {
+                                                    scope.launch {
+                                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                                        snackbarHostState.showSnackbar("No incoming messages to mark unread")
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("thread_mark_unread_action")
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text("Jump to date") },
                                     leadingIcon = {
@@ -1415,6 +1490,101 @@ fun ThreadDetailScreen(
                             inThreadSearchQuery = ""
                         }
                     )
+                }
+                if (isReadingAloud) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f)),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("tts_reading_banner")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Reading SMS aloud",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (readingPreviewText.isNotBlank()) {
+                                    Text(
+                                        text = readingPreviewText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = {
+                                    ttsPlaybackRate = ttsSpeaker.cycleSpeechRate()
+                                },
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.testTag("tts_speed_button")
+                            ) {
+                                Text(
+                                    text = OfflineSmsTtsSpeaker.formatSpeechRateLabel(ttsPlaybackRate),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                            Button(
+                                onClick = { ttsSpeaker.stop() },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 34.dp)
+                                    .testTag("tts_stop_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Stop,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.stop_reading_action),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
                 }
                 if (activeContactSuggestion != null && !isMessageMultiSelectMode) {
                     SuggestedContactNameBanner(
@@ -1796,7 +1966,13 @@ fun ThreadDetailScreen(
                                     )
                                 },
                                 maxLines = 4,
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .focusRequester(replyInputFocusRequester)
@@ -1905,42 +2081,6 @@ fun ThreadDetailScreen(
                 .background(MaterialTheme.colorScheme.background)
         ) {
             val bubbleMaxWidth = (maxWidth * 0.85f).coerceIn(240.dp, 420.dp)
-            if (isReadingAloud) {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    shape = RoundedCornerShape(999.dp),
-                    shadowElevation = 4.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 8.dp)
-                        .testTag("tts_reading_banner")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Reading SMS aloud (offline)…",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        TextButton(
-                            onClick = { ttsSpeaker.stop() },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.testTag("tts_stop_button")
-                        ) {
-                            Text(stringResource(R.string.stop_reading_action))
-                        }
-                    }
-                }
-            }
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
@@ -2145,6 +2285,7 @@ fun ThreadDetailScreen(
                         contentColor = IphoneBubbleTextBlack,
                         shape = bubbleShape,
                         border = BorderStroke(bubbleBorderWidth, bubbleBorderColor),
+                        shadowElevation = 1.dp,
                         modifier = Modifier
                             .widthIn(max = bubbleMaxWidth)
                             .clip(bubbleShape)
@@ -2528,12 +2669,16 @@ fun ThreadDetailScreen(
                     }
 
                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 28.dp) {
+                    Column(
+                        horizontalAlignment = if (isIncoming) Alignment.Start else Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .padding(top = 5.dp, start = 4.dp, end = 4.dp)
+                            .testTag("thread_metadata_row_${msg.id}")
+                    ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier
-                            .padding(top = 4.dp, start = 4.dp, end = 4.dp)
-                            .testTag("thread_metadata_row_${msg.id}")
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
                             text = "${formatFullDateTime(msg.timestampMillis)} • ${msg.classificationSource}",
@@ -2552,7 +2697,54 @@ fun ThreadDetailScreen(
                                 )
                             }
                         }
+                        if (isReadingAloud && readingMessageId == msg.id) {
+                            Surface(
+                                onClick = { ttsSpeaker.stop() },
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("bubble_stop_tts_${msg.id}")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Stop,
+                                        contentDescription = "Stop reading aloud",
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "Stop reading",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
                         if (!msg.isRead && isIncoming) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("thread_message_unread_badge_${msg.id}")
+                            ) {
+                                Text(
+                                    text = "Unread",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
                             Surface(
                                 onClick = { onMarkMessageRead(msg.id) },
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
@@ -2583,6 +2775,11 @@ fun ThreadDetailScreen(
                                 }
                             }
                         }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         if (canReply) {
                             val isSelectedReplyTarget = replyTarget?.id == msg.id
                             IconButton(
@@ -2845,6 +3042,7 @@ fun ThreadDetailScreen(
                         }
                     }
                     }
+                    }
                 }
             }
         }
@@ -2976,6 +3174,71 @@ fun ThreadDetailScreen(
                     }
                 }
 
+                if (selectedMsg.isIncoming && (onMarkMessageUnread != null || !selectedMsg.isRead)) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val shouldMarkUnread = selectedMsg.isRead
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shape = optionShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(optionShape)
+                            .clickable {
+                                actionMenuMessage = null
+                                if (shouldMarkUnread) {
+                                    suppressAutoMarkRead = true
+                                    onMarkMessageUnread?.invoke(selectedMsg.id) { marked ->
+                                        scope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(
+                                                if (marked) "Message marked as unread"
+                                                else "Unable to mark message as unread"
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    onMarkMessageRead(selectedMsg.id)
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar("Message marked as read")
+                                    }
+                                }
+                            }
+                            .testTag(if (shouldMarkUnread) "message_action_mark_unread" else "message_action_mark_read")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                            ) {
+                                Icon(
+                                    imageVector = if (shouldMarkUnread) Icons.Outlined.MarkEmailUnread else Icons.Outlined.MarkEmailRead,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(
+                                    if (shouldMarkUnread) R.string.message_action_mark_unread
+                                    else R.string.message_action_mark_read
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
@@ -3056,8 +3319,10 @@ fun ThreadDetailScreen(
             },
             onReadAloud = {
                 sendToCandidate = null
+                readingPreviewText = OfflineSmsTtsSpeaker.sanitizeTextForSpeech(candidatePreview, maxChars = 72)
                 val started = ttsSpeaker.speak(candidate.id, candidatePreview)
                 if (!started) {
+                    readingPreviewText = ""
                     scope.launch {
                         snackbarHostState.showSnackbar("Text-to-Speech unavailable on this device")
                     }

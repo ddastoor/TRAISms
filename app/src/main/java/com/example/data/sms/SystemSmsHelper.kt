@@ -1887,6 +1887,92 @@ class SystemSmsHelper(private val context: Context) {
         }
     }
 
+    fun markSystemMessagesUnread(systemIds: List<Long>) {
+        if (!isDefaultSmsApp() || systemIds.isEmpty()) return
+        runCatching {
+            val values = ContentValues().apply {
+                put(Telephony.Sms.READ, 0)
+                put(Telephony.Sms.SEEN, 0)
+            }
+            for (chunk in systemIds.chunked(200)) {
+                val placeholders = chunk.joinToString(",") { "?" }
+                val args = chunk.map { it.toString() }.toTypedArray()
+                appContext.contentResolver.update(
+                    Telephony.Sms.CONTENT_URI,
+                    values,
+                    "${Telephony.Sms._ID} IN ($placeholders)",
+                    args
+                )
+            }
+        }
+    }
+
+    fun markSystemMmsUnread(systemMmsIds: List<Long>) {
+        if (!isDefaultSmsApp() || systemMmsIds.isEmpty()) return
+        runCatching {
+            val values = ContentValues().apply {
+                put(Telephony.Mms.READ, 0)
+                put(Telephony.Mms.SEEN, 0)
+            }
+            for (chunk in systemMmsIds.chunked(200)) {
+                val placeholders = chunk.joinToString(",") { "?" }
+                val args = chunk.map { it.toString() }.toTypedArray()
+                appContext.contentResolver.update(
+                    Telephony.Mms.CONTENT_URI,
+                    values,
+                    "${Telephony.Mms._ID} IN ($placeholders)",
+                    args
+                )
+            }
+        }
+    }
+
+    fun markSingleMessageAsUnread(message: SmsMessageEntity) {
+        if (!isDefaultSmsApp() || !message.isIncoming) return
+        runCatching {
+            val sysSmsId = message.systemSmsId
+            if (sysSmsId != null) {
+                val values = ContentValues().apply {
+                    put(Telephony.Sms.READ, 0)
+                    put(Telephony.Sms.SEEN, 0)
+                }
+                val updated = appContext.contentResolver.update(
+                    Telephony.Sms.CONTENT_URI,
+                    values,
+                    "${Telephony.Sms._ID} = ?",
+                    arrayOf(sysSmsId.toString())
+                )
+                if (updated > 0) return@runCatching
+            }
+            val sysMmsId = message.systemMmsId
+            if (sysMmsId != null) {
+                val values = ContentValues().apply {
+                    put(Telephony.Mms.READ, 0)
+                    put(Telephony.Mms.SEEN, 0)
+                }
+                appContext.contentResolver.update(
+                    Telephony.Mms.CONTENT_URI,
+                    values,
+                    "${Telephony.Mms._ID} = ?",
+                    arrayOf(sysMmsId.toString())
+                )
+                return@runCatching
+            }
+            if (!message.transportType.equals("MMS", ignoreCase = true) && message.rawAddress.isNotBlank()) {
+                val values = ContentValues().apply {
+                    put(Telephony.Sms.READ, 0)
+                    put(Telephony.Sms.SEEN, 0)
+                }
+                appContext.contentResolver.update(
+                    Telephony.Sms.CONTENT_URI,
+                    values,
+                    "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.DATE} = ?",
+                    arrayOf(message.rawAddress, message.timestampMillis.toString())
+                )
+            }
+        }
+    }
+
     fun deleteFromSystemProvider(systemIds: List<Long>) {
         if (!isDefaultSmsApp() || systemIds.isEmpty()) return
         runCatching {

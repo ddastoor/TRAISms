@@ -253,6 +253,9 @@ fun MessagesScreen(
     onBatchDeleteThreads: ((List<String>) -> Unit)? = null,
     onBatchMarkThreadsRead: ((List<String>) -> Unit)? = null,
     onBatchAssignCategory: ((List<Pair<String, String>>, SmsCategory, Boolean) -> Unit)? = null,
+    onMarkThreadUnread: ((String, (Boolean) -> Unit) -> Unit)? = null,
+    onBatchMarkThreadsUnread: ((List<String>, (Int) -> Unit) -> Unit)? = null,
+    onMarkAllUnreadInCurrentTab: ((SmsCategory, (Int) -> Unit) -> Unit)? = null,
     initialSelectedThreadKeys: Set<String> = emptySet()
 ) {
     val context = LocalContext.current
@@ -314,6 +317,7 @@ fun MessagesScreen(
     var pinContextThreadKey by remember { mutableStateOf<String?>(null) }
     var nicknameTargetThread by remember { mutableStateOf<ThreadSummary?>(null) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
+    var confirmMarkAllUnreadCategory by remember { mutableStateOf<SmsCategory?>(null) }
     var categoryExportTarget by remember { mutableStateOf<Pair<SmsCategory, List<ExportableMessage>>?>(null) }
     var pendingExportFormat by remember { mutableStateOf<ExportFormat?>(null) }
 
@@ -436,6 +440,30 @@ fun MessagesScreen(
             LeftSwipeAction.ASSIGN_CATEGORY -> {
                 moveSheetTarget = swiped
             }
+            LeftSwipeAction.MARK_UNREAD -> {
+                if (swiped.unreadCount > 0) {
+                    onMarkThreadRead(swiped.threadKey)
+                    showReplacingSnackbar(
+                        message = "Marked $senderTitle as read",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short,
+                        onAction = { onMarkThreadUnread?.invoke(swiped.threadKey) {} }
+                    )
+                } else {
+                    onMarkThreadUnread?.invoke(swiped.threadKey) { marked ->
+                        if (marked) {
+                            showReplacingSnackbar(
+                                message = "Marked $senderTitle as unread",
+                                actionLabel = "Undo",
+                                duration = SnackbarDuration.Short,
+                                onAction = { onMarkThreadRead(swiped.threadKey) }
+                            )
+                        } else {
+                            showReplacingSnackbar("No incoming messages to mark unread")
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -507,6 +535,30 @@ fun MessagesScreen(
                                     .testTag("inbox_batch_mark_read")
                             ) {
                                 Icon(Icons.Outlined.MarkEmailRead, contentDescription = "Mark selected read", modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(
+                                enabled = selectedThreadKeys.isNotEmpty(),
+                                onClick = {
+                                    val keys = selectedThreadKeys.toList()
+                                    isInboxMultiSelectMode = false
+                                    selectedThreadKeys = emptySet()
+                                    if (onBatchMarkThreadsUnread != null) {
+                                        onBatchMarkThreadsUnread(keys) { count ->
+                                            showReplacingSnackbar(
+                                                if (count > 0) "Marked $count conversation${if (count == 1) "" else "s"} as unread"
+                                                else "No incoming messages to mark unread"
+                                            )
+                                        }
+                                    } else if (onMarkThreadUnread != null) {
+                                        keys.forEach { key -> onMarkThreadUnread(key) {} }
+                                        showReplacingSnackbar("Marked ${keys.size} conversation${if (keys.size == 1) "" else "s"} as unread")
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("inbox_batch_mark_unread")
+                            ) {
+                                Icon(Icons.Outlined.MarkEmailUnread, contentDescription = "Mark selected unread", modifier = Modifier.size(20.dp))
                             }
                             IconButton(
                                 enabled = selectedThreadKeys.isNotEmpty(),
@@ -784,6 +836,21 @@ fun MessagesScreen(
                                     modifier = Modifier.testTag("menu_mark_all_read_in_tab")
                                 )
                                 DropdownMenuItem(
+                                    text = {
+                                        Text(stringResource(R.string.mark_all_unread_in_tab, selectedCategory.title))
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.MarkEmailUnread, contentDescription = null)
+                                    },
+                                    enabled = totalInTab > 0,
+                                    onClick = {
+                                        val targetCat = selectedCategory
+                                        overflowExpanded = false
+                                        confirmMarkAllUnreadCategory = targetCat
+                                    },
+                                    modifier = Modifier.testTag("menu_mark_all_unread_in_tab")
+                                )
+                                DropdownMenuItem(
                                     text = { Text("Export ${selectedCategory.title}") },
                                     leadingIcon = {
                                         Icon(Icons.Outlined.Download, contentDescription = null)
@@ -1008,7 +1075,7 @@ fun MessagesScreen(
                     }
                 }
 
-                // Exhaustive 8-Category PrimaryScrollableTabRow with unread badges
+                // Exhaustive 8-Category Pill-Style PrimaryScrollableTabRow with unread badges
                 if (searchQuery.isBlank() && !isPowerFilterActive) {
                     val tabs = SmsCategory.orderedTabs
                     val selectedIndex = tabs.indexOf(selectedCategory).coerceAtLeast(0)
@@ -1017,47 +1084,64 @@ fun MessagesScreen(
                         edgePadding = 12.dp,
                         containerColor = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.primary,
-                        divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
+                        indicator = {},
+                        divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)) },
                         modifier = Modifier.testTag("category_scrollable_tab_row")
                     ) {
                         tabs.forEach { category ->
                             val unread = categoryCounts[category]?.unreadCount ?: 0
                             val isSelected = category == selectedCategory
+                            val pillShape = RoundedCornerShape(999.dp)
                             Tab(
                                 selected = isSelected,
                                 onClick = { onSelectCategory(category) },
-                                modifier = Modifier.testTag("tab_${category.name.lowercase(Locale.ROOT)}"),
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = category.title,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                        if (unread > 0) {
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .defaultMinSize(minWidth = 20.dp)
-                                                    .clip(RoundedCornerShape(999.dp))
-                                                    .background(
-                                                        if (isSelected) MaterialTheme.colorScheme.primary
-                                                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                                modifier = Modifier
+                                    .padding(horizontal = 3.dp, vertical = 6.dp)
+                                    .testTag("tab_${category.name.lowercase(Locale.ROOT)}"),
+                                content = {
+                                    Surface(
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                                        contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        shape = pillShape,
+                                        border = if (isSelected) null
+                                        else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        ) {
+                                            Text(
+                                                text = category.title,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                            if (unread > 0) {
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier
+                                                        .defaultMinSize(minWidth = 20.dp)
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .background(
+                                                            if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
+                                                            else MaterialTheme.colorScheme.primaryContainer
+                                                        )
+                                                        .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                                ) {
+                                                    Text(
+                                                        text = unread.coerceAtMost(99).toString(),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                                        else MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        softWrap = false
                                                     )
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                            ) {
-                                                Text(
-                                                    text = unread.coerceAtMost(99).toString(),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
+                                                }
                                             }
                                         }
                                     }
@@ -1066,13 +1150,14 @@ fun MessagesScreen(
                         }
                     }
                 } else {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 }
             }
         },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onOpenCompose,
+                shape = RoundedCornerShape(18.dp),
                 containerColor = ComposeFabLightBlueBg,
                 contentColor = ComposeFabDarkBlueFg,
                 modifier = Modifier.testTag("compose_sms_fab")
@@ -1414,14 +1499,23 @@ fun MessagesScreen(
             }
 
             if (searchQuery.isBlank() && !isPowerFilterActive) {
+                val filterCardShape = RoundedCornerShape(14.dp)
                 Surface(
                     color = if (showUnreadOnly) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
+                        MaterialTheme.colorScheme.surface
                     },
+                    shape = filterCardShape,
+                    border = BorderStroke(
+                        1.dp,
+                        if (showUnreadOnly) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clip(filterCardShape)
                         .testTag("category_unread_filter_bar")
                 ) {
                     Row(
@@ -1432,7 +1526,7 @@ fun MessagesScreen(
                             .clickable(role = Role.Switch) {
                                 latestOnToggleCategoryUnreadOnly(latestSelectedCategory, !latestShowUnreadOnly)
                             }
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1578,7 +1672,6 @@ fun MessagesScreen(
                         )
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
             Box(
@@ -1631,6 +1724,7 @@ fun MessagesScreen(
                                 onOpenContextMenu = { pinContextThreadKey = thread.threadKey },
                                 onDismissContextMenu = { pinContextThreadKey = null },
                                 onMarkThreadRead = onMarkThreadRead,
+                                onMarkThreadUnread = onMarkThreadUnread,
                                 onTogglePinThread = onTogglePinThread,
                                 onEditNickname = { nicknameTargetThread = it },
                                 onToggleMuteThread = onToggleMuteThread,
@@ -1774,6 +1868,7 @@ fun MessagesScreen(
                             onOpenContextMenu = { pinContextThreadKey = thread.threadKey },
                             onDismissContextMenu = { pinContextThreadKey = null },
                             onMarkThreadRead = onMarkThreadRead,
+                            onMarkThreadUnread = onMarkThreadUnread,
                             onTogglePinThread = onTogglePinThread,
                             onEditNickname = { nicknameTargetThread = it },
                             onToggleMuteThread = onToggleMuteThread,
@@ -2059,6 +2154,59 @@ fun MessagesScreen(
                 .testTag("inbox_batch_category_dialog")
         )
     }
+
+    confirmMarkAllUnreadCategory?.let { targetCat ->
+        AlertDialog(
+            onDismissRequest = { confirmMarkAllUnreadCategory = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            title = {
+                Text(
+                    text = stringResource(R.string.mark_all_unread_in_tab, targetCat.title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Mark the latest incoming message of every active conversation in ${targetCat.title} as unread? Other categories and Archive will not be affected.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmMarkAllUnreadCategory = null
+                        onMarkAllUnreadInCurrentTab?.invoke(targetCat) { markedCount ->
+                            showReplacingSnackbar(
+                                if (markedCount == 0) {
+                                    "No incoming ${targetCat.title} conversations to mark unread"
+                                } else {
+                                    "Marked $markedCount ${targetCat.title} conversation${if (markedCount == 1) "" else "s"} as unread"
+                                }
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("confirm_mark_all_unread_button")
+                ) {
+                    Text("Mark Unread")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmMarkAllUnreadCategory = null },
+                    modifier = Modifier.testTag("cancel_mark_all_unread_button")
+                ) {
+                    Text("Cancel")
+                }
+            },
+            modifier = Modifier
+                .semantics { testTagsAsResourceId = true }
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .padding(horizontal = 20.dp)
+                .testTag("confirm_mark_all_unread_dialog")
+        )
+    }
 }
 
 @Composable
@@ -2178,6 +2326,7 @@ private fun MessagesThreadItemRow(
     onOpenContextMenu: () -> Unit,
     onDismissContextMenu: () -> Unit,
     onMarkThreadRead: (String) -> Unit,
+    onMarkThreadUnread: ((String, (Boolean) -> Unit) -> Unit)? = null,
     onTogglePinThread: (String) -> Unit,
     onEditNickname: (ThreadSummary) -> Unit,
     onToggleMuteThread: (String) -> Unit,
@@ -2243,6 +2392,26 @@ private fun MessagesThreadItemRow(
                         onMarkThreadRead(thread.threadKey)
                     },
                     modifier = Modifier.testTag("mark_thread_read_action")
+                )
+            } else if (onMarkThreadUnread != null) {
+                DropdownMenuItem(
+                    text = { Text("Mark as unread") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.MarkEmailUnread,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        onDismissContextMenu()
+                        onMarkThreadUnread(thread.threadKey) { marked ->
+                            onFeedback(
+                                if (marked) "Marked as unread"
+                                else "No incoming messages to mark unread"
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("mark_thread_unread_action")
                 )
             }
             DropdownMenuItem(
@@ -2341,8 +2510,4 @@ private fun MessagesThreadItemRow(
             )
         }
     }
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-        modifier = Modifier.padding(start = 73.dp, end = 16.dp)
-    )
 }

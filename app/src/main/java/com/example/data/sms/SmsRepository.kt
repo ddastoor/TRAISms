@@ -3228,7 +3228,63 @@ class SmsRepository(
         smsDao.markMessageReadById(messageId)
         systemSmsHelper.markSingleMessageAsRead(msg)
         SmsNotificationHelper.cancelMessageNotification(appContext, msg.id, msg.threadKey)
+        TraiSmsWidgetUpdater.requestUpdate(appContext)
         Result.success(Unit)
+    }
+
+    suspend fun markMessageAsUnread(messageId: Long): Result<Boolean> = withContext(Dispatchers.IO) {
+        val msg = smsDao.getMessageById(messageId)
+            ?: return@withContext Result.failure(IllegalArgumentException("Message not found."))
+        if (!msg.isIncoming) {
+            return@withContext Result.success(false)
+        }
+        val updated = smsDao.markMessageUnreadById(messageId)
+        if (updated > 0) {
+            systemSmsHelper.markSingleMessageAsUnread(msg)
+            TraiSmsWidgetUpdater.requestUpdate(appContext)
+        }
+        Result.success(updated > 0)
+    }
+
+    suspend fun markMessagesAsUnread(messageIds: List<Long>): Int = withContext(Dispatchers.IO) {
+        val distinctIds = messageIds.distinct()
+        if (distinctIds.isEmpty()) return@withContext 0
+        val incomingTargets = distinctIds.mapNotNull { id ->
+            smsDao.getMessageById(id)?.takeIf { it.isIncoming && !it.isTrashed }
+        }
+        if (incomingTargets.isEmpty()) return@withContext 0
+        val updated = smsDao.markMessagesUnreadByIds(incomingTargets.map { it.id })
+        val sysSmsIds = incomingTargets.mapNotNull { it.systemSmsId }
+        val sysMmsIds = incomingTargets.mapNotNull { it.systemMmsId }
+        if (sysSmsIds.isNotEmpty()) systemSmsHelper.markSystemMessagesUnread(sysSmsIds)
+        if (sysMmsIds.isNotEmpty()) systemSmsHelper.markSystemMmsUnread(sysMmsIds)
+        if (updated > 0) TraiSmsWidgetUpdater.requestUpdate(appContext)
+        updated
+    }
+
+    /**
+     * Marks the latest incoming non-trashed message in [threadKey] as unread (`isRead = false`)
+     * so the conversation cleanly surfaces with badge `1` without inflating unread counts.
+     */
+    suspend fun markThreadAsUnread(threadKey: String): Boolean = withContext(Dispatchers.IO) {
+        val latestIncoming = smsDao.getLatestIncomingMessageForThread(threadKey)
+            ?: return@withContext false
+        val updated = smsDao.markMessageUnreadById(latestIncoming.id)
+        if (updated > 0) {
+            systemSmsHelper.markSingleMessageAsUnread(latestIncoming)
+            TraiSmsWidgetUpdater.requestUpdate(appContext)
+        }
+        updated > 0
+    }
+
+    suspend fun markThreadsAsUnread(threadKeys: List<String>): Int = withContext(Dispatchers.IO) {
+        var markedThreads = 0
+        for (key in threadKeys.distinct()) {
+            if (markThreadAsUnread(key)) {
+                markedThreads++
+            }
+        }
+        markedThreads
     }
 
     suspend fun markThreadAsRead(threadKey: String) = withContext(Dispatchers.IO) {
@@ -3802,6 +3858,23 @@ class SmsRepository(
             }
         }
         smsDao.markAllReadInActiveCategory(category)
+    }
+
+    /**
+     * Strictly marks ONLY the latest incoming message of each active (unarchived, non-trashed)
+     * conversation in [category] as unread (`isRead = false`) in both Room and Android's
+     * Telephony ContentProvider, leaving all other 7 categories and Archive untouched.
+     */
+    suspend fun markAllActiveInCategoryAsUnread(category: SmsCategory): Int = withContext(Dispatchers.IO) {
+        val targets = smsDao.getLatestIncomingMessagesInActiveCategory(category)
+        if (targets.isEmpty()) return@withContext 0
+        val updated = smsDao.markMessagesUnreadByIds(targets.map { it.id })
+        val sysSmsIds = targets.mapNotNull { it.systemSmsId }
+        val sysMmsIds = targets.mapNotNull { it.systemMmsId }
+        if (sysSmsIds.isNotEmpty()) systemSmsHelper.markSystemMessagesUnread(sysSmsIds)
+        if (sysMmsIds.isNotEmpty()) systemSmsHelper.markSystemMmsUnread(sysMmsIds)
+        if (updated > 0) TraiSmsWidgetUpdater.requestUpdate(appContext)
+        updated
     }
 
     /**

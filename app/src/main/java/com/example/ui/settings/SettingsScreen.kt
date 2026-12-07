@@ -741,6 +741,12 @@ fun SettingsScreen(
                             label = { Text("Assign Category") },
                             modifier = Modifier.testTag("swipe_left_assign_category_chip")
                         )
+                        FilterChip(
+                            selected = settings.leftSwipeAction == LeftSwipeAction.MARK_UNREAD,
+                            onClick = { onUpdateLeftSwipeAction(LeftSwipeAction.MARK_UNREAD) },
+                            label = { Text("Mark Read / Unread") },
+                            modifier = Modifier.testTag("swipe_left_mark_unread_chip")
+                        )
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -770,6 +776,12 @@ fun SettingsScreen(
                             onClick = { onUpdateRightSwipeAction(LeftSwipeAction.ASSIGN_CATEGORY) },
                             label = { Text("Assign Category (Default)") },
                             modifier = Modifier.testTag("swipe_right_assign_category_chip")
+                        )
+                        FilterChip(
+                            selected = settings.rightSwipeAction == LeftSwipeAction.MARK_UNREAD,
+                            onClick = { onUpdateRightSwipeAction(LeftSwipeAction.MARK_UNREAD) },
+                            label = { Text("Mark Read / Unread") },
+                            modifier = Modifier.testTag("swipe_right_mark_unread_chip")
                         )
                     }
 
