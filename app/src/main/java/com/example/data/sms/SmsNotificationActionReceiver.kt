@@ -213,7 +213,15 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
                     val appLockEnabled = runCatching {
                         app.container.settingsStore.getSettingsSnapshot().appLockEnabled
                     }.getOrDefault(true)
-                    if (appLockEnabled) return@withTimeout
+                    if (appLockEnabled) {
+                        val verb = when (action) {
+                            SmsNotificationHelper.ACTION_ARCHIVE -> "archive"
+                            SmsNotificationHelper.ACTION_DELETE -> "delete"
+                            else -> "continue"
+                        }
+                        postToastOnMain(context, "Unlock MySms to $verb")
+                        return@withTimeout
+                    }
                     when (action) {
                         SmsNotificationHelper.ACTION_ARCHIVE -> {
                             app.container.smsRepository.archiveNotificationMessage(

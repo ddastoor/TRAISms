@@ -32,7 +32,12 @@ class SmsReminderReceiver : BroadcastReceiver() {
                     val container = app.container
                     val repo = container.smsRepository
                     if (isSnoozeWakeup) {
-                        repo.wakeUpDueSnoozedThreads()
+                        val triggeredKey = intent.getStringExtra(SmsNotificationHelper.EXTRA_THREAD_KEY)?.trim()
+                        repo.wakeUpDueSnoozedThreads(
+                            nowMillis = System.currentTimeMillis() + 2_000L,
+                            triggeredThreadKey = triggeredKey
+                        )
+                        repo.syncPendingSnoozedThreads()
                         return@withTimeout
                     }
                     val appLockEnabled = runCatching {

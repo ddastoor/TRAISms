@@ -18,7 +18,7 @@ enum class SubscriptionCadence(val label: String, val monthlyMultiplier: Double)
     MONTHLY("Monthly", 1.0),
     QUARTERLY("Quarterly", 1.0 / 3.0),
     ANNUAL("Annual", 1.0 / 12.0),
-    ONE_TIME_MANDATE("Scheduled Mandate", 1.0)
+    ONE_TIME_MANDATE("Scheduled Mandate", 0.0)
 }
 
 data class DetectedSubscriptionItem(
@@ -147,6 +147,9 @@ object SubscriptionAndAutoPayEngine {
     )
 
     private val merchantNormalizeRegex = Regex("[^a-z0-9]+")
+    private val failedMandateGuardRegex = Regex(
+        """(?i)\b(?:declined|failed|unsuccessful|insufficient\s+funds|cancelled|revoked|could\s+not\s+be\s+processed)\b"""
+    )
 
     fun analyze(
         messages: List<SmsMessageEntity>,
@@ -165,6 +168,7 @@ object SubscriptionAndAutoPayEngine {
         for (msg in eligible) {
             val body = msg.body.trim()
             if (body.isEmpty()) continue
+            if (failedMandateGuardRegex.containsMatchIn(body)) continue
             val lower = body.lowercase(Locale.ROOT)
             val parsedAmount = MoneyAndBillAnalyticsEngine.extractPrimaryAmount(body) ?: continue
             if (parsedAmount.amount <= 0.0) continue
@@ -191,6 +195,7 @@ object SubscriptionAndAutoPayEngine {
             val billerKey = merchantNormalizeRegex.replace(displayBiller.lowercase(Locale.ROOT), "_")
                 .trim('_')
                 .ifEmpty { msg.threadKey }
+            val currencyBillerKey = "${billerKey}_${parsedAmount.currencyCode.lowercase(Locale.ROOT)}"
 
             val dueMillis = MoneyAndBillAnalyticsEngine.extractDueDateMillis(body, msg.timestampMillis)
             val isWithinMandateWindow = if (dueMillis != null) {
@@ -202,7 +207,7 @@ object SubscriptionAndAutoPayEngine {
                 mandateUpcomingDateHintKeywords.any { it in lower } &&
                 isWithinMandateWindow
 
-            candidatesByBiller.getOrPut(billerKey) { mutableListOf() }.add(
+            candidatesByBiller.getOrPut(currencyBillerKey) { mutableListOf() }.add(
                 CandidateDebit(
                     billerKey = billerKey,
                     billerTitle = displayBiller,
@@ -221,8 +226,11 @@ object SubscriptionAndAutoPayEngine {
         }
 
         val detected = mutableListOf<DetectedSubscriptionItem>()
+        val currencyCountByBaseBiller = candidatesByBiller.values
+            .groupingBy { it.first().billerKey }
+            .eachCount()
 
-        for ((billerKey, rawList) in candidatesByBiller) {
+        for ((currencyBillerKey, rawList) in candidatesByBiller) {
             val sorted = rawList.sortedBy { it.timestampMillis }
             val latest = sorted.last()
 
@@ -300,9 +308,15 @@ object SubscriptionAndAutoPayEngine {
                 else -> latest.timestampMillis + avgInterval.coerceIn(25, 35).toLong() * DAY_MS
             }
 
+            val itemBillerKey = if ((currencyCountByBaseBiller[latest.billerKey] ?: 1) > 1) {
+                currencyBillerKey
+            } else {
+                latest.billerKey
+            }
+
             detected.add(
                 DetectedSubscriptionItem(
-                    billerKey = billerKey,
+                    billerKey = itemBillerKey,
                     billerTitle = latest.billerTitle,
                     kind = kind,
                     cadence = cadence,

@@ -26,6 +26,7 @@ data class DailyDigestSummary(
         get() = todayDebitCount > 0 ||
             billsAttentionCount > 0 ||
             activeParcelCount > 0 ||
+            upcomingTripCount > 0 ||
             pendingReminderCount > 0 ||
             unreadPersonalCount > 0
 }
@@ -51,7 +52,7 @@ object DailyDigestEngine {
         val moneySnap = MoneyAndBillAnalyticsEngine.analyze(
             messages = nonTrashed,
             paymentStates = billStates,
-            period = MoneyPeriod.THIS_MONTH,
+            period = MoneyPeriod.LAST_90_DAYS,
             nowMillis = nowMillis
         )
         val last24hDebits = moneySnap.transactions.filter { tx ->
@@ -110,6 +111,9 @@ object DailyDigestEngine {
         if (digest.activeParcelCount > 0) {
             val outSuffix = if (digest.outForDeliveryCount > 0) " (${digest.outForDeliveryCount} out today)" else ""
             lines.add("Active parcels: ${digest.activeParcelCount}$outSuffix")
+        }
+        if (digest.upcomingTripCount > 0) {
+            lines.add("Upcoming trips: ${digest.upcomingTripCount}")
         }
         if (digest.pendingReminderCount > 0) {
             lines.add("Pending reminders: ${digest.pendingReminderCount}")

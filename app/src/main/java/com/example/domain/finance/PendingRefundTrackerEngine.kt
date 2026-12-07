@@ -68,10 +68,15 @@ object PendingRefundTrackerEngine {
         """(?i)\b(?:will\s+be\s+credited|will\s+reflect|to\s+be\s+credited|expected\s+within|within\s+\d+\s*[-–to]*\s*\d*\s*(?:business|working)?\s*days)\b"""
     )
     private val orderRefRegex = Regex(
-        """(?i)\b(?:order|ord|booking|ref|reference|txn|ticket)\s*(?:id|no\.?|number|#|:)?\s*[:#-]?\s*([A-Z0-9-]{5,24})"""
+        """(?i)\b(?:order|ord|booking|ref|reference|txn|ticket)\s*(?:id|no\.?|number|#|:)?\s*[:#-]?\s*(?=[A-Z0-9-]*\d)([A-Z0-9-]{5,24})\b"""
     )
 
     private fun extractCurrencyAndAmount(body: String): Triple<Double, String, String>? {
+        MoneyAndBillAnalyticsEngine.parsePrimaryAmount(body)?.let { parsed ->
+            if (parsed.amount > 0.0) {
+                return Triple(parsed.amount, parsed.currencyCode, parsed.symbol)
+            }
+        }
         val m = amountRegex.find(body) ?: return null
         val full = m.value.lowercase(Locale.ROOT)
         val rawNum = m.groupValues[1].replace(",", "")
@@ -88,6 +93,9 @@ object PendingRefundTrackerEngine {
 
     private fun isRefundInitiatedMessage(body: String): Boolean {
         if (!body.contains("refund", ignoreCase = true) && !body.contains("reversal", ignoreCase = true)) {
+            return false
+        }
+        if (isActualCreditConfirmation(body)) {
             return false
         }
         if (refundInitiatedRegex.containsMatchIn(body) || reverseInitiatedRegex.containsMatchIn(body)) {
@@ -143,13 +151,17 @@ object PendingRefundTrackerEngine {
             val (amount, currencyCode, currencySymbol) = parsed
 
             val manualCredited = overridesByMessageId[msg.id] == OVERRIDE_CREDITED
-            val matchedCredit = creditCandidates.firstOrNull { cand ->
-                cand.message.id != msg.id &&
-                    cand.message.id !in consumedCreditIds &&
-                    cand.currencyCode == currencyCode &&
-                    cand.message.timestampMillis >= msg.timestampMillis &&
-                    (cand.message.timestampMillis - msg.timestampMillis) <= CREDIT_MATCH_WINDOW_MILLIS &&
-                    amountsMatch(amount, cand.amount)
+            val matchedCredit = if (manualCredited) {
+                null
+            } else {
+                creditCandidates.firstOrNull { cand ->
+                    cand.message.id != msg.id &&
+                        cand.message.id !in consumedCreditIds &&
+                        cand.currencyCode == currencyCode &&
+                        cand.message.timestampMillis >= msg.timestampMillis &&
+                        (cand.message.timestampMillis - msg.timestampMillis) <= CREDIT_MATCH_WINDOW_MILLIS &&
+                        amountsMatch(amount, cand.amount)
+                }
             }
             if (matchedCredit != null) {
                 consumedCreditIds += matchedCredit.message.id

@@ -95,12 +95,19 @@ object QuickSettingsTileController {
         current: AppSettings,
         nowMillis: Long = System.currentTimeMillis()
     ): AppSettings {
-        val scheduledActiveNow = !current.manualQuietModeEnabled &&
-            PrivacyAndFocusPolicy.isQuietModeActive(current, nowMillis)
+        val scheduledActiveNow = PrivacyAndFocusPolicy.isQuietModeActive(
+            current.copy(manualQuietModeEnabled = false),
+            nowMillis
+        )
         return when {
-            current.manualQuietModeEnabled -> current.copy(manualQuietModeEnabled = false)
-            scheduledActiveNow -> current.copy(quietHoursEnabled = false, manualQuietModeEnabled = false)
-            else -> current.copy(manualQuietModeEnabled = true)
+            current.manualQuietModeEnabled && scheduledActiveNow ->
+                current.copy(manualQuietModeEnabled = false, quietHoursEnabled = false)
+            current.manualQuietModeEnabled ->
+                current.copy(manualQuietModeEnabled = false)
+            scheduledActiveNow ->
+                current.copy(quietHoursEnabled = false, manualQuietModeEnabled = false)
+            else ->
+                current.copy(manualQuietModeEnabled = true)
         }
     }
 

@@ -724,7 +724,12 @@ class SmsNotificationHelper(private val context: Context) {
                 val manager = context.applicationContext.getSystemService(NotificationManager::class.java)
                     ?: return emptyList()
                 manager.activeNotifications
-                    .filter { it.notification?.extras?.getString(EXTRA_THREAD_KEY) == threadKey }
+                    .filter { sbn ->
+                        val extras = sbn.notification?.extras
+                        val isReminder = sbn.id >= REMINDER_NOTIF_BASE_ID ||
+                            (extras?.getLong(EXTRA_REMINDER_ID, -1L) ?: -1L) > 0L
+                        !isReminder && extras?.getString(EXTRA_THREAD_KEY) == threadKey
+                    }
                     .map { it.id }
                     .distinct()
             }.getOrDefault(emptyList())
@@ -735,7 +740,12 @@ class SmsNotificationHelper(private val context: Context) {
                 val manager = context.applicationContext.getSystemService(NotificationManager::class.java)
                     ?: return emptyList()
                 manager.activeNotifications
-                    .filter { it.notification?.extras?.getLong(EXTRA_MESSAGE_ID, -1L) == messageId }
+                    .filter { sbn ->
+                        val extras = sbn.notification?.extras
+                        val isReminder = sbn.id >= REMINDER_NOTIF_BASE_ID ||
+                            (extras?.getLong(EXTRA_REMINDER_ID, -1L) ?: -1L) > 0L
+                        !isReminder && extras?.getLong(EXTRA_MESSAGE_ID, -1L) == messageId
+                    }
                     .map { it.id }
                     .distinct()
             }.getOrDefault(emptyList())

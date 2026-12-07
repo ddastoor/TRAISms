@@ -94,9 +94,11 @@ object InboxAutomationEngine {
     }
 
     fun extractNumericAmount(body: String): Double? {
-        val raw = SmartEntityExtractor.extractPrimaryAmount(body) ?: return null
-        val match = numericAmountRegex.find(raw) ?: return null
-        return match.groupValues[1].replace(",", "").toDoubleOrNull()
+        val parsed = com.example.domain.finance.MoneyAndBillAnalyticsEngine.parsePrimaryAmount(body)
+        if (parsed != null && parsed.currencyCode == "INR") {
+            return parsed.amount
+        }
+        return null
     }
 
     fun formatConditionSummary(rule: AutomationRuleEntity): String {

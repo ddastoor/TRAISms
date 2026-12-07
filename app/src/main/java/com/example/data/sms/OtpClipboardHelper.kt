@@ -5,23 +5,32 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PersistableBundle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Offline OTP clipboard helper providing Android 13+ sensitive clip masking
- * and an optional cancellable auto-clear timer (60 seconds by default).
+ * and an optional cancellable auto-clear timer (60 seconds by default) that
+ * also clears reliably in the background on Android 10-16 when no other clip
+ * replaced the OTP.
  */
 object OtpClipboardHelper {
 
     const val DEFAULT_AUTO_CLEAR_DELAY_MS: Long = 60_000L
 
-    private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val exceptionHandler = CoroutineExceptionHandler { _, _ -> }
+    private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + exceptionHandler)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val jobLock = Any()
 
     @Volatile
@@ -45,7 +54,7 @@ object OtpClipboardHelper {
                 putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
             }
         }
-        clipboard.setPrimaryClip(clip)
+        runCatching { clipboard.setPrimaryClip(clip) }
 
         synchronized(jobLock) {
             pendingClearJob?.cancel()
@@ -71,9 +80,39 @@ object OtpClipboardHelper {
         val appContext = context.applicationContext ?: context
         val trimmedOtp = copiedOtp.trim()
         val targetScope = scopeOverride ?: defaultScope
+        val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clipReplacedAfterSchedule = AtomicBoolean(false)
+        val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
+            clipReplacedAfterSchedule.set(true)
+        }
+        if (clipboard != null) {
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                runCatching { clipboard.addPrimaryClipChangedListener(clipListener) }
+            } else {
+                mainHandler.post { runCatching { clipboard.addPrimaryClipChangedListener(clipListener) } }
+            }
+        }
         val job = targetScope.launch {
-            delay(delayMs.coerceAtLeast(0L))
-            clearClipboardIfMatches(appContext, trimmedOtp)
+            try {
+                delay(delayMs.coerceAtLeast(0L))
+                clearClipboardIfMatches(
+                    context = appContext,
+                    expectedOtp = trimmedOtp,
+                    allowBackgroundClearWhenUnchanged = !clipReplacedAfterSchedule.get()
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Keep clipboard auto-clear resilient across OEM clipboard restrictions
+            } finally {
+                if (clipboard != null) {
+                    if (Looper.myLooper() == Looper.getMainLooper()) {
+                        runCatching { clipboard.removePrimaryClipChangedListener(clipListener) }
+                    } else {
+                        mainHandler.post { runCatching { clipboard.removePrimaryClipChangedListener(clipListener) } }
+                    }
+                }
+            }
         }
         synchronized(jobLock) {
             pendingClearJob?.cancel()
@@ -82,22 +121,47 @@ object OtpClipboardHelper {
         return job
     }
 
-    internal fun clearClipboardIfMatches(context: Context, expectedOtp: String): Boolean {
+    internal fun clearClipboardIfMatches(
+        context: Context,
+        expectedOtp: String,
+        allowBackgroundClearWhenUnchanged: Boolean = false
+    ): Boolean {
         val expected = expectedOtp.trim()
         if (expected.isEmpty()) return false
 
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
-        val primary = clipboard.primaryClip ?: return false
+        val primary = runCatching { clipboard.primaryClip }.getOrNull()
+        if (primary == null) {
+            // Android 10+ returns null primaryClip while app lacks focus; clear if our OTP was not overwritten
+            if (allowBackgroundClearWhenUnchanged && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return runCatching {
+                    clipboard.clearPrimaryClip()
+                    true
+                }.getOrDefault(false)
+            }
+            return false
+        }
         if (primary.itemCount <= 0) return false
-        val currentText = primary.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
+        val currentText = runCatching {
+            primary.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
+        }.getOrNull()
         if (currentText != expected) return false
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            runCatching { clipboard.clearPrimaryClip() }
-                .onFailure { clipboard.setPrimaryClip(ClipData.newPlainText("", "")) }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            runCatching {
+                clipboard.clearPrimaryClip()
+                true
+            }.getOrElse {
+                runCatching {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+                    true
+                }.getOrDefault(false)
+            }
         } else {
-            clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+            runCatching {
+                clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+                true
+            }.getOrDefault(false)
         }
-        return true
     }
 }

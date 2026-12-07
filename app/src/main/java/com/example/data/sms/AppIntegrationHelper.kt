@@ -344,7 +344,14 @@ object AppIntegrationHelper {
         }
         val pkg = destination.targetPackage
         if (!pkg.isNullOrBlank()) {
-            val targeted = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, pkg)
+            val targeted = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, pkg).apply {
+                if (attachmentUri != null && (destination == SendToDestination.GOOGLE_KEEP || destination == SendToDestination.OTHER_APP)) {
+                    type = attachmentMimeType?.takeIf { it.isNotBlank() } ?: MIME_WILDCARD
+                    putExtra(Intent.EXTRA_STREAM, attachmentUri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    clipData = ClipData.newUri(context.contentResolver, "Attachment", attachmentUri)
+                }
+            }
             return launchWithChooserFallback(
                 context = context,
                 targetedIntent = targeted,
@@ -352,7 +359,14 @@ object AppIntegrationHelper {
                 useChooserOnFallback = true
             )
         }
-        val generic = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, null)
+        val generic = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, null).apply {
+            if (attachmentUri != null) {
+                type = attachmentMimeType?.takeIf { it.isNotBlank() } ?: MIME_WILDCARD
+                putExtra(Intent.EXTRA_STREAM, attachmentUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newUri(context.contentResolver, "Attachment", attachmentUri)
+            }
+        }
         val chooser = Intent.createChooser(generic, "Send message to").apply {
             applyNewTaskIfNeeded(context, this)
         }
@@ -787,6 +801,46 @@ object AppIntegrationHelper {
         }.getOrDefault(false)
     }
 
+    private val isoCountryCallingCodes = mapOf(
+        "IN" to "91",
+        "US" to "1",
+        "CA" to "1",
+        "GB" to "44",
+        "UK" to "44",
+        "AU" to "61",
+        "NZ" to "64",
+        "SG" to "65",
+        "AE" to "971",
+        "SA" to "966",
+        "DE" to "49",
+        "FR" to "33",
+        "NL" to "31",
+        "ES" to "34",
+        "IT" to "39",
+        "JP" to "81",
+        "KR" to "82",
+        "BR" to "55",
+        "MX" to "52",
+        "ZA" to "27",
+        "MY" to "60",
+        "ID" to "62",
+        "PH" to "63"
+    )
+
+    internal fun resolveDefaultCountryCallingCode(context: Context): String {
+        val tm = runCatching {
+            context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+        }.getOrNull()
+        val iso = listOfNotNull(
+            runCatching { tm?.networkCountryIso }.getOrNull(),
+            runCatching { tm?.simCountryIso }.getOrNull(),
+            Locale.getDefault().country
+        )
+            .map { it.trim().uppercase(Locale.ROOT) }
+            .firstOrNull { it.length == 2 }
+        return iso?.let { isoCountryCallingCodes[it] } ?: "91"
+    }
+
     /**
      * Opens a WhatsApp chat directly with [rawAddress] using standard `ACTION_VIEW` on
      * `https://wa.me/<digits>` — tries WhatsApp (`com.whatsapp`), then WhatsApp Business
@@ -794,7 +848,8 @@ object AppIntegrationHelper {
      * `<queries>`, and never starts a call automatically.
      */
     fun launchDirectWhatsAppChat(context: Context, rawAddress: String): Boolean {
-        val waDigits = normalizeWhatsAppPhoneDigits(rawAddress)
+        val callingCode = resolveDefaultCountryCallingCode(context)
+        val waDigits = normalizeWhatsAppPhoneDigits(rawAddress, defaultCountryCode = callingCode)
         if (waDigits.isEmpty()) return false
         val waUri = Uri.parse("https://wa.me/$waDigits")
         for (pkg in listOf(PACKAGE_WHATSAPP, PACKAGE_WHATSAPP_BUSINESS, null)) {

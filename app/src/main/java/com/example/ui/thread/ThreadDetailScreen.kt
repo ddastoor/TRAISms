@@ -468,9 +468,9 @@ fun ThreadDetailScreen(
         selectedMessageIds = emptySet()
     }
 
-    var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
-    var sendToCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
-    var whatsAppCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    var actionMenuMessage by remember(threadKey) { mutableStateOf<SmsMessageEntity?>(null) }
+    var sendToCandidate by remember(threadKey) { mutableStateOf<SmsMessageEntity?>(null) }
+    var whatsAppCandidate by remember(threadKey) { mutableStateOf<SmsMessageEntity?>(null) }
     var isReadingAloud by remember(threadKey) { mutableStateOf(initialReadingMessageId != null) }
     var readingMessageId by remember(threadKey) { mutableStateOf(initialReadingMessageId) }
     var readingPreviewText by remember(threadKey) {
@@ -481,7 +481,7 @@ fun ThreadDetailScreen(
         )
     }
     var ttsPlaybackRate by remember(threadKey) { mutableStateOf(OfflineSmsTtsSpeaker.DEFAULT_SPEECH_RATE) }
-    val ttsSpeaker = remember(context) {
+    val ttsSpeaker = remember(context, threadKey) {
         OfflineSmsTtsSpeaker(context) { speaking, msgId ->
             isReadingAloud = speaking
             readingMessageId = if (speaking) msgId else null
@@ -531,23 +531,23 @@ fun ThreadDetailScreen(
             ttsSpeaker.stop()
         }
     }
-    var remindCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    var remindCandidate by remember(threadKey) { mutableStateOf<SmsMessageEntity?>(null) }
     val remindersByMessageId = remember(threadReminders) {
         threadReminders.associateBy { it.messageId }
     }
-    var showMoveSheet by remember { mutableStateOf(false) }
-    var showAttachmentSheet by remember { mutableStateOf(false) }
-    var showContactVCardDialog by remember { mutableStateOf(false) }
-    var showLocationDialog by remember { mutableStateOf(false) }
-    var showScheduleDialog by remember { mutableStateOf(false) }
-    var moreMenuExpanded by remember { mutableStateOf(false) }
-    var showNicknameDialog by remember { mutableStateOf(false) }
-    var showExportDialog by remember { mutableStateOf(false) }
-    var pendingExportFormat by remember { mutableStateOf<ExportFormat?>(null) }
-    var dndReportCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
-    var pendingScamLinkUrl by remember { mutableStateOf<String?>(null) }
-    var pendingScamChipAction by remember { mutableStateOf<SmartActionChip?>(null) }
-    var pendingSaveAttachment by remember { mutableStateOf<MmsAttachmentEntity?>(null) }
+    var showMoveSheet by remember(threadKey) { mutableStateOf(false) }
+    var showAttachmentSheet by remember(threadKey) { mutableStateOf(false) }
+    var showContactVCardDialog by remember(threadKey) { mutableStateOf(false) }
+    var showLocationDialog by remember(threadKey) { mutableStateOf(false) }
+    var showScheduleDialog by remember(threadKey) { mutableStateOf(false) }
+    var moreMenuExpanded by remember(threadKey) { mutableStateOf(false) }
+    var showNicknameDialog by remember(threadKey) { mutableStateOf(false) }
+    var showExportDialog by remember(threadKey) { mutableStateOf(false) }
+    var pendingExportFormat by remember(threadKey) { mutableStateOf<ExportFormat?>(null) }
+    var dndReportCandidate by remember(threadKey) { mutableStateOf<SmsMessageEntity?>(null) }
+    var pendingScamLinkUrl by remember(threadKey) { mutableStateOf<String?>(null) }
+    var pendingScamChipAction by remember(threadKey) { mutableStateOf<SmartActionChip?>(null) }
+    var pendingSaveAttachment by remember(threadKey) { mutableStateOf<MmsAttachmentEntity?>(null) }
     val pendingAttachments = remember(threadKey) { mutableStateListOf<PendingMmsAttachment>() }
 
     val carrierMmsStatus = remember(systemSmsHelper, selectedSubscriptionId, activeSimSlots) {
@@ -664,10 +664,21 @@ fun ThreadDetailScreen(
             }
         }
     }
-    val senderTitle = if (groupRecipients.size > 1) {
-        latestMessage?.contactName ?: groupRecipients.joinToString(", ")
-    } else {
-        resolvedContactName ?: formattedAddress
+    val mergedBrandSpec = remember(threadKey, isMergedBrandThread) {
+        if (isMergedBrandThread) {
+            com.example.domain.classifier.BrandThreadMerger.parseMergedBrandThreadKey(threadKey)
+        } else {
+            null
+        }
+    }
+    val senderTitle = when {
+        mergedBrandSpec != null -> {
+            val distinctSenders = messages.map { it.rawAddress }.distinct().size
+            if (distinctSenders > 1) "${mergedBrandSpec.brandToken} ($distinctSenders IDs)"
+            else mergedBrandSpec.brandToken
+        }
+        groupRecipients.size > 1 -> latestMessage?.contactName ?: groupRecipients.joinToString(", ")
+        else -> resolvedContactName ?: formattedAddress
     }
     val effectiveNickname = customNickname?.trim()?.takeIf { it.isNotEmpty() }
     val displayHeaderTitle = effectiveNickname ?: senderTitle
@@ -834,6 +845,21 @@ fun ThreadDetailScreen(
     val activeSearchMatchedMessageId = inThreadSearchMatchIndices.getOrNull(clampedSearchCursor)
         ?.let { idx -> messages.getOrNull(idx)?.id }
 
+    fun scrollToMessageById(targetMessageId: Long) {
+        val ownerGroup = collapsedEntries.firstOrNull { entry ->
+            entry.hasDuplicates && entry.duplicateMessages.any { it.id == targetMessageId }
+        }
+        if (ownerGroup != null && ownerGroup.primary.id !in expandedDuplicatePrimaryIds) {
+            expandedDuplicatePrimaryIds = expandedDuplicatePrimaryIds + ownerGroup.primary.id
+        }
+        val idx = findDisplayIndexForMessageId(targetMessageId)
+        if (idx >= 0) {
+            scope.launch {
+                listState.animateScrollToItem(headerItemCount + idx)
+            }
+        }
+    }
+
     var lastSearchedQuery by rememberSaveable(threadKey) { mutableStateOf(initialInThreadSearchQuery) }
     LaunchedEffect(inThreadSearchQuery, inThreadSearchMatchIndices) {
         val queryChanged = inThreadSearchQuery != lastSearchedQuery
@@ -846,7 +872,19 @@ fun ThreadDetailScreen(
             }
             activeSearchMatchCursor = targetCursor
             if (queryChanged) {
-                listState.animateScrollToItem(headerItemCount + inThreadSearchMatchIndices[targetCursor])
+                val targetId = messages.getOrNull(inThreadSearchMatchIndices[targetCursor])?.id
+                if (targetId != null) {
+                    val ownerGroup = collapsedEntries.firstOrNull { entry ->
+                        entry.hasDuplicates && entry.duplicateMessages.any { it.id == targetId }
+                    }
+                    if (ownerGroup != null && ownerGroup.primary.id !in expandedDuplicatePrimaryIds) {
+                        expandedDuplicatePrimaryIds = expandedDuplicatePrimaryIds + ownerGroup.primary.id
+                    }
+                    val displayIdx = findDisplayIndexForMessageId(targetId)
+                    if (displayIdx >= 0) {
+                        listState.animateScrollToItem(headerItemCount + displayIdx)
+                    }
+                }
             }
         } else {
             activeSearchMatchCursor = 0
@@ -877,7 +915,8 @@ fun ThreadDetailScreen(
 
     var hadNonEmptyMessages by remember(threadKey) { mutableStateOf(false) }
     var didInvokeBack by remember(threadKey) { mutableStateOf(false) }
-    var didScrollToFocus by remember(threadKey, focusMessageId) { mutableStateOf(false) }
+    var hasCompletedInitialScroll by remember(threadKey) { mutableStateOf(false) }
+    var lastFocusedMessageId by remember(threadKey) { mutableStateOf<Long?>(null) }
     var lastObservedMessageId by remember(threadKey) { mutableStateOf<Long?>(null) }
     val latestOnFocusMessageConsumed by rememberUpdatedState(onFocusMessageConsumed)
 
@@ -899,17 +938,25 @@ fun ThreadDetailScreen(
         if (messages.isEmpty()) return@LaunchedEffect
         val latestId = messages.lastOrNull()?.id
         val newMessageArrived = lastObservedMessageId != null && latestId != lastObservedMessageId
-        if (focusMessageId != null && !didScrollToFocus) {
+        if (focusMessageId != null && focusMessageId != lastFocusedMessageId) {
+            val ownerGroup = collapsedEntries.firstOrNull { entry ->
+                entry.hasDuplicates && entry.duplicateMessages.any { it.id == focusMessageId }
+            }
+            if (ownerGroup != null && ownerGroup.primary.id !in expandedDuplicatePrimaryIds) {
+                expandedDuplicatePrimaryIds = expandedDuplicatePrimaryIds + ownerGroup.primary.id
+            }
             val targetIdx = findDisplayIndexForMessageId(focusMessageId)
             if (targetIdx >= 0) {
-                didScrollToFocus = true
+                lastFocusedMessageId = focusMessageId
+                hasCompletedInitialScroll = true
                 lastObservedMessageId = latestId
                 listState.animateScrollToItem(headerItemCount + targetIdx)
                 latestOnFocusMessageConsumed()
                 return@LaunchedEffect
             }
         }
-        if (focusMessageId == null || !didScrollToFocus || newMessageArrived) {
+        if (!hasCompletedInitialScroll || newMessageArrived) {
+            hasCompletedInitialScroll = true
             lastObservedMessageId = latestId
             listState.animateScrollToItem(headerItemCount + displayedMessageRows.lastIndex.coerceAtLeast(0))
         }
@@ -955,16 +1002,18 @@ fun ThreadDetailScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("thread_multi_select_count")
                             )
                         },
                         actions = {
                             IconButton(
                                 onClick = {
-                                    selectedMessageIds = if (selectedMessageIds.size == messages.size) {
+                                    val visibleIds = displayedMessageRows.map { it.first.id }.toSet()
+                                    selectedMessageIds = if (selectedMessageIds.size == visibleIds.size && visibleIds.isNotEmpty()) {
                                         emptySet()
                                     } else {
-                                        messages.map { it.id }.toSet()
+                                        visibleIds
                                     }
                                 },
                                 modifier = Modifier
@@ -1644,18 +1693,14 @@ fun ThreadDetailScreen(
                             if (inThreadSearchMatchIndices.isNotEmpty()) {
                                 val prev = if (clampedSearchCursor > 0) clampedSearchCursor - 1 else inThreadSearchMatchIndices.lastIndex
                                 activeSearchMatchCursor = prev
-                                scope.launch {
-                                    listState.animateScrollToItem(headerItemCount + inThreadSearchMatchIndices[prev])
-                                }
+                                messages.getOrNull(inThreadSearchMatchIndices[prev])?.id?.let(::scrollToMessageById)
                             }
                         },
                         onNextMatch = {
                             if (inThreadSearchMatchIndices.isNotEmpty()) {
                                 val next = (clampedSearchCursor + 1) % inThreadSearchMatchIndices.size
                                 activeSearchMatchCursor = next
-                                scope.launch {
-                                    listState.animateScrollToItem(headerItemCount + inThreadSearchMatchIndices[next])
-                                }
+                                messages.getOrNull(inThreadSearchMatchIndices[next])?.id?.let(::scrollToMessageById)
                             }
                         },
                         onClose = {
@@ -2133,9 +2178,10 @@ fun ThreadDetailScreen(
                             val canSend = replyText.isNotBlank() ||
                                 pendingAttachments.isNotEmpty() ||
                                 mmsSubject.isNotBlank()
+                            val canSchedule = replyText.isNotBlank()
                             IconButton(
                                 onClick = { showScheduleDialog = true },
-                                enabled = canSend,
+                                enabled = canSchedule,
                                 modifier = Modifier
                                     .size(36.dp)
                                     .testTag("schedule_sms_button")
@@ -2143,7 +2189,7 @@ fun ThreadDetailScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Schedule,
                                     contentDescription = "Schedule send later",
-                                    tint = if (canSend) MaterialTheme.colorScheme.primary
+                                    tint = if (canSchedule) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                                 )
                             }
@@ -2295,14 +2341,7 @@ fun ThreadDetailScreen(
                 item(key = "thread_active_reminders_banner") {
                     ThreadActiveRemindersBanner(
                         reminders = threadReminders,
-                        onJumpToMessage = { targetMsgId ->
-                            val idx = messages.indexOfFirst { it.id == targetMsgId }
-                            if (idx >= 0) {
-                                scope.launch {
-                                    listState.animateScrollToItem(headerItemCount + idx)
-                                }
-                            }
-                        },
+                        onJumpToMessage = { targetMsgId -> scrollToMessageById(targetMsgId) },
                         onSnooze15m = { remId ->
                             onSnoozeSmsReminder(remId, 15)
                             scope.launch {
@@ -2596,10 +2635,7 @@ fun ThreadDetailScreen(
                                 accentColorOverride = IphoneBubbleMetadataDark,
                                 quotedInSms = parsedQuotedSms != null,
                                 onClick = {
-                                    val targetIdx = messages.indexOfFirst { it.id == msg.replyToMessageId }
-                                    if (targetIdx >= 0) {
-                                        scope.launch { listState.animateScrollToItem(headerItemCount + targetIdx) }
-                                    }
+                                    msg.replyToMessageId?.let(::scrollToMessageById)
                                 }
                             )
 
@@ -3651,9 +3687,7 @@ fun ThreadDetailScreen(
             buckets = threadDateBuckets,
             onSelectBucket = { bucket ->
                 showJumpToDateDialog = false
-                scope.launch {
-                    listState.animateScrollToItem(headerItemCount + bucket.firstMessageIndex)
-                }
+                messages.getOrNull(bucket.firstMessageIndex)?.id?.let(::scrollToMessageById)
             },
             onDismiss = { showJumpToDateDialog = false }
         )
@@ -3667,12 +3701,7 @@ fun ThreadDetailScreen(
             initialTabIndex = initialInfoDrawerTab,
             onJumpToMessage = { targetMsgId ->
                 showInfoDrawerDialog = false
-                val idx = messages.indexOfFirst { it.id == targetMsgId }
-                if (idx >= 0) {
-                    scope.launch {
-                        listState.animateScrollToItem(headerItemCount + idx)
-                    }
-                }
+                scrollToMessageById(targetMsgId)
             },
             onNotice = { note ->
                 scope.launch {

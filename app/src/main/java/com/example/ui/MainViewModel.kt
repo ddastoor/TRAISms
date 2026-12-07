@@ -711,27 +711,37 @@ class MainViewModel(
 
     fun setSenderNickname(threadKeyOrAddress: String, nickname: String) {
         viewModelScope.launch {
-            repository.setSenderNickname(threadKeyOrAddress, nickname)
+            for (key in resolveActionThreadKeys(threadKeyOrAddress)) {
+                repository.setSenderNickname(key, nickname)
+            }
         }
     }
 
     fun clearSenderNickname(threadKeyOrAddress: String) {
         viewModelScope.launch {
-            repository.clearSenderNickname(threadKeyOrAddress)
+            for (key in resolveActionThreadKeys(threadKeyOrAddress)) {
+                repository.clearSenderNickname(key)
+            }
         }
     }
 
-    private fun resolveActionThreadKeys(threadKey: String): List<String> =
+    private suspend fun resolveActionThreadKeys(threadKey: String): List<String> =
         if (BrandThreadMerger.isMergedBrandThreadKey(threadKey)) {
-            BrandThreadMerger.resolveMemberThreadKeys(allActiveThreads.value, threadKey)
+            repository.resolveMergedBrandMemberKeys(threadKey)
+                .ifEmpty { BrandThreadMerger.resolveMemberThreadKeys(allActiveThreads.value, threadKey) }
         } else {
             listOf(threadKey)
         }
 
     fun toggleMuteThread(threadKey: String) {
         viewModelScope.launch {
-            for (key in resolveActionThreadKeys(threadKey)) {
-                repository.toggleMuteThread(key)
+            val keys = resolveActionThreadKeys(threadKey)
+            if (keys.size == 1) {
+                repository.toggleMuteThread(keys.first())
+            } else {
+                val mutedSet = mutedThreadKeys.value
+                val allMuted = keys.all { it in mutedSet }
+                repository.setThreadsMutedUniform(keys, muted = !allMuted)
             }
         }
     }
@@ -747,10 +757,7 @@ class MainViewModel(
 
     fun observeThreadMessagesWithAttachments(threadKey: String): Flow<List<SmsMessageWithAttachments>> =
         if (BrandThreadMerger.isMergedBrandThreadKey(threadKey)) {
-            repository.observeNonTrashedMessagesForMoneyRadar().map { all ->
-                BrandThreadMerger.filterMessagesForMergedBrand(all, threadKey)
-                    .map { SmsMessageWithAttachments(message = it, attachments = emptyList()) }
-            }
+            repository.observeMergedBrandMessagesWithAttachments(threadKey)
         } else {
             repository.observeThreadMessagesWithAttachments(threadKey)
         }
@@ -774,8 +781,13 @@ class MainViewModel(
 
     fun togglePinThread(threadKey: String) {
         viewModelScope.launch {
-            for (key in resolveActionThreadKeys(threadKey)) {
-                repository.togglePinThread(key)
+            val keys = resolveActionThreadKeys(threadKey)
+            if (keys.size == 1) {
+                repository.togglePinThread(keys.first())
+            } else {
+                val pinnedSet = pinnedThreadKeys.value
+                val anyPinned = keys.any { it in pinnedSet }
+                repository.setThreadsPinnedUniform(keys, pinned = !anyPinned)
             }
         }
     }
@@ -934,12 +946,14 @@ class MainViewModel(
         savePermanentRule: Boolean
     ) {
         viewModelScope.launch {
-            repository.assignSenderCategory(
-                threadKey = threadKey,
-                displaySender = senderTitle,
-                targetCategory = targetCategory,
-                savePermanentRule = savePermanentRule
-            )
+            for (key in resolveActionThreadKeys(threadKey)) {
+                repository.assignSenderCategory(
+                    threadKey = key,
+                    displaySender = senderTitle,
+                    targetCategory = targetCategory,
+                    savePermanentRule = savePermanentRule
+                )
+            }
         }
     }
 
@@ -951,12 +965,14 @@ class MainViewModel(
         if (targets.isEmpty()) return
         viewModelScope.launch {
             for ((threadKey, senderTitle) in targets.distinctBy { it.first }) {
-                repository.assignSenderCategory(
-                    threadKey = threadKey,
-                    displaySender = senderTitle,
-                    targetCategory = targetCategory,
-                    savePermanentRule = savePermanentRule
-                )
+                for (key in resolveActionThreadKeys(threadKey)) {
+                    repository.assignSenderCategory(
+                        threadKey = key,
+                        displaySender = senderTitle,
+                        targetCategory = targetCategory,
+                        savePermanentRule = savePermanentRule
+                    )
+                }
             }
         }
     }
@@ -1580,7 +1596,11 @@ class MainViewModel(
     }
 
     fun observeThreadReminders(threadKey: String): Flow<List<SmsReminderEntity>> =
-        repository.observeActiveRemindersForThread(threadKey)
+        if (BrandThreadMerger.isMergedBrandThreadKey(threadKey)) {
+            repository.observeRemindersForMergedBrand(threadKey)
+        } else {
+            repository.observeActiveRemindersForThread(threadKey)
+        }
 
     fun setSmsReminder(
         message: SmsMessageEntity,
@@ -1677,7 +1697,11 @@ class MainViewModel(
 
     fun setThreadLocked(threadKey: String, locked: Boolean, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            runCatching { repository.setThreadLocked(threadKey, locked) }
+            runCatching {
+                for (key in resolveActionThreadKeys(threadKey)) {
+                    repository.setThreadLocked(key, locked)
+                }
+            }
             onDone(locked)
         }
     }
@@ -1690,21 +1714,44 @@ class MainViewModel(
         onDone: () -> Unit = {}
     ) {
         viewModelScope.launch {
-            runCatching { repository.blockSender(threadKey, rawAddress, displayName, reason) }
+            runCatching {
+                for (key in resolveActionThreadKeys(threadKey)) {
+                    repository.blockSender(key, rawAddress, displayName, reason)
+                }
+            }
             onDone()
         }
     }
 
     fun unblockSender(threadKey: String, onDone: () -> Unit = {}) {
         viewModelScope.launch {
-            runCatching { repository.unblockSender(threadKey) }
+            runCatching {
+                for (key in resolveActionThreadKeys(threadKey)) {
+                    repository.unblockSender(key)
+                }
+            }
             onDone()
         }
     }
 
     fun toggleVipSender(threadKey: String, displayName: String? = null, onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            val isNowVip = runCatching { repository.toggleVipSender(threadKey, displayName) }.getOrDefault(false)
+            val keys = resolveActionThreadKeys(threadKey)
+            val isNowVip = runCatching {
+                if (keys.size == 1) {
+                    repository.toggleVipSender(keys.first(), displayName)
+                } else {
+                    val vipSet = vipThreadKeys.value
+                    val targetVip = keys.none { it in vipSet }
+                    keys.forEach { k ->
+                        val currentlyVip = k in vipSet
+                        if (currentlyVip != targetVip) {
+                            repository.toggleVipSender(k, displayName)
+                        }
+                    }
+                    targetVip
+                }
+            }.getOrDefault(false)
             onResult(isNowVip)
         }
     }

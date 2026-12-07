@@ -610,16 +610,26 @@ class SmsRepository(
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun observeCategoryCounts(): Flow<List<CategoryUnreadCount>> {
-        return observeHiddenThreadKeys()
+        val activeSnoozedFlow = settingsStore.settingsFlow
+            .map { settings ->
+                val now = System.currentTimeMillis()
+                settings.snoozedThreads
+                    .filterValues { wakeUp -> wakeUp > now }
+                    .keys
+            }
             .distinctUntilChanged()
-            .flatMapLatest { hiddenKeys ->
-                if (hiddenKeys.isEmpty()) {
+        return combine(observeHiddenThreadKeys(), activeSnoozedFlow) { hidden, snoozed ->
+            if (snoozed.isEmpty()) hidden else hidden + snoozed
+        }
+            .distinctUntilChanged()
+            .flatMapLatest { excludedKeys ->
+                if (excludedKeys.isEmpty()) {
                     smsDao.observeCategoryCounts()
                 } else {
                     smsDao.observeAllActiveMessages().map { activeMsgs ->
                         activeMsgs
                             .asSequence()
-                            .filterNot { it.isHiddenReaction || it.threadKey in hiddenKeys }
+                            .filterNot { it.isHiddenReaction || it.threadKey in excludedKeys }
                             .groupBy { it.category }
                             .map { (cat, list) ->
                                 CategoryUnreadCount(
@@ -690,6 +700,7 @@ class SmsRepository(
         if (locked) {
             dao.lockThread(LockedThreadEntity(threadKey = threadKey, lockedAtMillis = System.currentTimeMillis()))
             database.pinnedThreadDao().unpinThread(threadKey)
+            cancelSnoozesForThreadKeys(listOf(threadKey))
             SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
             val msgIds = smsDao.getMessageIdsForThread(threadKey)
             pauseRemindersForMessageIds(msgIds)
@@ -762,6 +773,7 @@ class SmsRepository(
         )
         database.pinnedThreadDao().unpinThread(threadKey)
         database.vipSenderDao().removeVip(threadKey)
+        cancelSnoozesForThreadKeys(listOf(threadKey))
         notificationHelper.deleteVipNotificationChannel(threadKey)
         smsDao.markThreadRead(threadKey)
         SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
@@ -2652,6 +2664,7 @@ class SmsRepository(
             if (smsDao.isThreadCurrentlyArchived(threadKey)) {
                 smsDao.setThreadArchived(threadKey, false)
             }
+            cancelSnoozesForThreadKeys(listOf(threadKey))
             val systemId = systemSmsHelper.insertIntoSystemProvider(
                 address = trimmedDest,
                 body = trimmedBody,
@@ -2833,6 +2846,7 @@ class SmsRepository(
             if (smsDao.isThreadCurrentlyArchived(threadKey)) {
                 smsDao.setThreadArchived(threadKey, false)
             }
+            cancelSnoozesForThreadKeys(listOf(threadKey))
             val insertedSystemMmsId = systemSmsHelper.insertMmsIntoSystemProvider(
                 fromAddress = "insert-address-token",
                 toAddresses = cleanRecipients,
@@ -3507,6 +3521,9 @@ class SmsRepository(
 
     suspend fun setThreadArchived(threadKey: String, archived: Boolean) = withContext(Dispatchers.IO) {
         smsDao.setThreadArchived(threadKey, archived)
+        if (archived) {
+            cancelSnoozesForThreadKeys(listOf(threadKey))
+        }
         TraiSmsWidgetUpdater.requestUpdate(appContext)
     }
 
@@ -3514,6 +3531,9 @@ class SmsRepository(
         if (threadKeys.isEmpty()) return@withContext
         for (chunk in threadKeys.chunked(500)) {
             smsDao.setThreadsArchived(chunk, archived)
+        }
+        if (archived) {
+            cancelSnoozesForThreadKeys(threadKeys)
         }
         TraiSmsWidgetUpdater.requestUpdate(appContext)
     }
@@ -3647,6 +3667,7 @@ class SmsRepository(
             smsDao.moveThreadToTrash(threadKey, nowMillis, groupId)
         }
         if (moved > 0) {
+            cancelSnoozesForThreadKeys(listOf(threadKey))
             SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey, activeIds)
             pauseRemindersForMessageIds(activeIds)
             TraiSmsWidgetUpdater.requestUpdate(appContext)
@@ -3685,6 +3706,7 @@ class SmsRepository(
         uniqueKeys.forEach { key ->
             SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
         }
+        cancelSnoozesForThreadKeys(uniqueKeys)
         pauseRemindersForMessageIds(allActiveIds)
         if (movedTotal > 0) TraiSmsWidgetUpdater.requestUpdate(appContext)
         movedTotal
@@ -3705,9 +3727,16 @@ class SmsRepository(
         }
         if (trashedCandidates.isEmpty()) return@withContext 0
 
+        val activeSnoozedKeys = runCatching {
+            settingsStore.getSettingsSnapshot().snoozedThreads
+                .filterValues { it > nowMillis }
+                .keys
+        }.getOrDefault(emptySet())
         val messagesByThread = trashedCandidates.chunked(500)
             .flatMap { smsDao.getMessagesByIds(it) }
+            .filterNot { it.threadKey in activeSnoozedKeys }
             .groupBy { it.threadKey }
+        if (messagesByThread.isEmpty()) return@withContext 0
 
         val moved = runInTransaction {
             var total = 0
@@ -4191,7 +4220,26 @@ class SmsRepository(
         database?.smsReminderDao()?.deleteAllReminders()
         database?.billPaymentStateDao()?.deleteAllStates()
         database?.parcelDeliveryStateDao()?.deleteAllStates()
+        val existingSnoozed = runCatching {
+            settingsStore.getSettingsSnapshot().snoozedThreads.keys
+        }.getOrDefault(emptySet())
+        existingSnoozed.forEach { key ->
+            ThreadSnoozeScheduler.cancelSnoozeWakeUp(appContext, key)
+        }
+        runCatching {
+            settingsStore.updateSettings { current ->
+                current.copy(
+                    snoozedThreads = emptyMap(),
+                    pinnedMessagesByThread = emptyMap(),
+                    refundStatusOverrides = emptyMap(),
+                    needsReplyDismissedMessageIds = emptyList()
+                )
+            }
+        }
         smsDao.deleteAllMessages()
+        runCatching { syncPendingScheduledSmsWork() }
+        TraiSmsWidgetUpdater.requestUpdate(appContext)
+        QuickSettingsTileUpdater.requestAllTilesUpdate(appContext)
     }
 
     /**
@@ -4661,13 +4709,10 @@ class SmsRepository(
 
                     if (!seenBatchKeys.add(dedupKey) || smsDao.existsDuplicate(normalizedKey, record.timestampMillis, bodySha)) {
                         duplicates++
-                        if (record.isArchived) {
-                            smsDao.setThreadArchived(normalizedKey, true)
-                        }
                         continue
                     }
 
-                    val sysId = if (!record.isHiddenReaction && record.transportType == "SMS") {
+                    val sysId = if (!record.isHiddenReaction && !record.isTrashed && record.transportType == "SMS") {
                         systemSmsHelper.insertIntoSystemProvider(
                             address = record.rawAddress,
                             body = record.body,
@@ -5018,7 +5063,7 @@ class SmsRepository(
                             fps.mapNotNull { fingerprintToNewId[it] }.distinct().take(2)
                         }.filterValues { it.isNotEmpty() }
                     } else {
-                        snap.pinnedMessagesByThread
+                        emptyMap()
                     }
                     val resolvedRefundOverrides = if (snap.refundStatusOverrideFingerprints.isNotEmpty()) {
                         snap.refundStatusOverrideFingerprints.mapNotNull { (fp, status) ->
@@ -5026,11 +5071,19 @@ class SmsRepository(
                             newId to status
                         }.toMap()
                     } else {
-                        snap.refundStatusOverrides
+                        emptyMap()
                     }
                     settingsStore.updateSettings { current ->
-                        val resolvedDismissed = remappedDismissedIds
-                            ?: snap.needsReplyDismissedMessageIds.distinct().takeLast(200)
+                        val resolvedDismissed = (current.needsReplyDismissedMessageIds + remappedDismissedIds.orEmpty())
+                            .distinct()
+                            .takeLast(200)
+                        val mergedSnoozed = current.snoozedThreads + snap.snoozedThreads
+                        val mergedPinned = current.pinnedMessagesByThread.toMutableMap().apply {
+                            resolvedPinnedByThread.forEach { (threadKey, ids) ->
+                                put(threadKey, (ids + get(threadKey).orEmpty()).distinct().take(2))
+                            }
+                        }
+                        val mergedRefundOverrides = current.refundStatusOverrides + resolvedRefundOverrides
                         current.copy(
                             promoAutoDeleteDays = snap.promoAutoDeleteDays,
                             otpAutoDeleteDays = snap.otpAutoDeleteDays,
@@ -5067,9 +5120,9 @@ class SmsRepository(
                             mergeBrandThreadsEnabled = snap.mergeBrandThreadsEnabled,
                             senderBuzzCooldownEnabled = snap.senderBuzzCooldownEnabled,
                             duplicateSmsCollapseEnabled = snap.duplicateSmsCollapseEnabled,
-                            snoozedThreads = snap.snoozedThreads,
-                            pinnedMessagesByThread = resolvedPinnedByThread,
-                            refundStatusOverrides = resolvedRefundOverrides,
+                            snoozedThreads = mergedSnoozed,
+                            pinnedMessagesByThread = mergedPinned,
+                            refundStatusOverrides = mergedRefundOverrides,
                             needsReplyDismissedMessageIds = resolvedDismissed
                         ).also { updatedSettingsSnapshot = it }
                     }
@@ -5108,6 +5161,21 @@ class SmsRepository(
 
     // --- Thread Snooze (Feature #3), In-Thread Pinned Messages (Feature #8) & Refund Overrides (Feature #10) ---
 
+    suspend fun cancelSnoozesForThreadKeys(threadKeys: Collection<String>) = withContext(Dispatchers.IO) {
+        val cleanKeys = threadKeys.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (cleanKeys.isEmpty()) return@withContext
+        val currentMap = runCatching { settingsStore.getSettingsSnapshot().snoozedThreads }.getOrDefault(emptyMap())
+        val matching = cleanKeys.filter { it in currentMap }
+        if (matching.isNotEmpty()) {
+            settingsStore.updateSettings { current ->
+                current.copy(snoozedThreads = current.snoozedThreads - matching.toSet())
+            }
+            matching.forEach { key ->
+                ThreadSnoozeScheduler.cancelSnoozeWakeUp(appContext, key)
+            }
+        }
+    }
+
     suspend fun snoozeThreads(threadKeys: List<String>, wakeUpMillis: Long) = withContext(Dispatchers.IO) {
         val cleanKeys = threadKeys.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (cleanKeys.isEmpty()) return@withContext
@@ -5135,16 +5203,27 @@ class SmsRepository(
         }
     }
 
-    suspend fun wakeUpDueSnoozedThreads(nowMillis: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
+    suspend fun wakeUpDueSnoozedThreads(
+        nowMillis: Long = System.currentTimeMillis(),
+        triggeredThreadKey: String? = null
+    ): Int = withContext(Dispatchers.IO) {
         val currentMap = runCatching { settingsStore.getSettingsSnapshot().snoozedThreads }.getOrDefault(emptyMap())
-        val dueKeys = currentMap.filterValues { wakeUp -> wakeUp <= nowMillis }.keys.toList()
+        val dueKeys = currentMap.filter { (key, wakeUp) ->
+            wakeUp <= nowMillis || (triggeredThreadKey != null && key == triggeredThreadKey && wakeUp <= nowMillis + 5_000L)
+        }.keys.toList()
         if (dueKeys.isEmpty()) return@withContext 0
         settingsStore.updateSettings { current ->
             current.copy(snoozedThreads = current.snoozedThreads - dueKeys.toSet())
         }
         dueKeys.forEach { key ->
             ThreadSnoozeScheduler.cancelSnoozeWakeUp(appContext, key)
-            runCatching { markThreadAsUnread(key) }
+            val isBlocked = runCatching { database?.blockedSenderDao()?.isSenderBlocked(key) == true }.getOrDefault(false)
+            val isLocked = runCatching { database?.lockedThreadDao()?.isThreadLocked(key) == true }.getOrDefault(false)
+            val isArchived = runCatching { smsDao.isThreadCurrentlyArchived(key) }.getOrDefault(false)
+            val hasActive = runCatching { smsDao.getActiveMessageIdsForThread(key).isNotEmpty() }.getOrDefault(false)
+            if (!isBlocked && !isLocked && !isArchived && hasActive) {
+                runCatching { markThreadAsUnread(key) }
+            }
         }
         dueKeys.size
     }
@@ -5156,6 +5235,78 @@ class SmsRepository(
             if (wakeUp > nowMillis) {
                 ThreadSnoozeScheduler.scheduleSnoozeWakeUp(appContext, key, wakeUp)
             }
+        }
+    }
+
+    /**
+     * Resolves all real Room member thread keys belonging to a `MERGED_BRAND|<CATEGORY>|<BRAND>`
+     * synthetic key directly from active messages so multi-category senders are never dropped.
+     */
+    suspend fun resolveMergedBrandMemberKeys(mergedThreadKey: String): List<String> = withContext(Dispatchers.IO) {
+        val spec = com.example.domain.classifier.BrandThreadMerger.parseMergedBrandThreadKey(mergedThreadKey)
+            ?: return@withContext listOf(mergedThreadKey)
+        val allMsgs = smsDao.getAllMessagesSnapshot()
+        com.example.domain.classifier.BrandThreadMerger.filterMessagesForMergedBrand(allMsgs, mergedThreadKey)
+            .map { it.threadKey }
+            .distinct()
+    }
+
+    suspend fun setThreadsPinnedUniform(threadKeys: List<String>, pinned: Boolean) = withContext(Dispatchers.IO) {
+        val dao = database?.pinnedThreadDao() ?: return@withContext
+        val now = System.currentTimeMillis()
+        threadKeys.distinct().forEachIndexed { idx, key ->
+            if (key.isNotBlank()) {
+                if (pinned) {
+                    dao.pinThread(PinnedThreadEntity(threadKey = key, pinnedAtMillis = now - idx))
+                } else {
+                    dao.unpinThread(key)
+                }
+            }
+        }
+    }
+
+    suspend fun setThreadsMutedUniform(threadKeys: List<String>, muted: Boolean) = withContext(Dispatchers.IO) {
+        val dao = database?.mutedThreadDao() ?: return@withContext
+        val now = System.currentTimeMillis()
+        threadKeys.distinct().forEach { key ->
+            if (key.isNotBlank()) {
+                if (muted) {
+                    dao.muteThread(MutedThreadEntity(threadKey = key, mutedAtMillis = now))
+                } else {
+                    dao.unmuteThread(key)
+                }
+            }
+        }
+    }
+
+    fun observeMergedBrandMessagesWithAttachments(mergedThreadKey: String): Flow<List<SmsMessageWithAttachments>> =
+        smsDao.observeAllNonTrashedMessages().map { allMsgs ->
+            val filtered = com.example.domain.classifier.BrandThreadMerger.filterMessagesForMergedBrand(allMsgs, mergedThreadKey)
+            if (filtered.isEmpty()) {
+                emptyList()
+            } else {
+                val ids = filtered.map { it.id }
+                val attachmentsByMsgId = withContext(Dispatchers.IO) {
+                    ids.chunked(500).flatMap { smsDao.getAttachmentsForMessageIds(it) }.groupBy { it.messageId }
+                }
+                filtered.map { msg ->
+                    SmsMessageWithAttachments(
+                        message = msg,
+                        attachments = attachmentsByMsgId[msg.id].orEmpty()
+                    )
+                }
+            }
+        }
+
+    fun observeRemindersForMergedBrand(mergedThreadKey: String): Flow<List<SmsReminderEntity>> {
+        val activeRemFlow = observeActiveReminders()
+        val allMsgsFlow = smsDao.observeAllNonTrashedMessages()
+        return combine(activeRemFlow, allMsgsFlow) { reminders, allMsgs ->
+            val memberKeys = com.example.domain.classifier.BrandThreadMerger
+                .filterMessagesForMergedBrand(allMsgs, mergedThreadKey)
+                .mapTo(HashSet()) { it.threadKey }
+            if (memberKeys.isEmpty()) emptyList()
+            else reminders.filter { it.threadKey in memberKeys }
         }
     }
 

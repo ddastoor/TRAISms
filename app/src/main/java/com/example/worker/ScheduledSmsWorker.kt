@@ -25,7 +25,7 @@ class ScheduledSmsWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as? TraiSmsApp ?: return Result.success()
         return try {
-            dispatchDueMessages(app)
+            dispatchDueMessages(app, fromWorker = true)
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -39,7 +39,10 @@ class ScheduledSmsWorker(
         private val workerJson = Json { ignoreUnknownKeys = true }
         private val dispatchMutex = Mutex()
 
-        internal suspend fun dispatchDueMessages(app: TraiSmsApp): Int = dispatchMutex.withLock {
+        internal suspend fun dispatchDueMessages(
+            app: TraiSmsApp,
+            fromWorker: Boolean = false
+        ): Int = dispatchMutex.withLock {
             val scheduledDao = app.container.database.scheduledSmsDao()
             val repository = app.container.smsRepository
             val nowMillis = System.currentTimeMillis()
@@ -98,6 +101,8 @@ class ScheduledSmsWorker(
             val nextScheduledAt = scheduledDao.getNextPendingScheduledAtMillis()
             if (nextScheduledAt != null) {
                 app.container.workScheduler.scheduleScheduledSms(nextScheduledAt)
+            } else if (fromWorker) {
+                com.example.data.sms.ScheduledSmsAlarmScheduler.cancelScheduledAlarm(app)
             } else {
                 app.container.workScheduler.cancelScheduledSms()
             }

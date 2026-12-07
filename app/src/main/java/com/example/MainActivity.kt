@@ -291,6 +291,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    internal var isRequestingBiometricPrompt: Boolean = false
+
     override fun onStart() {
         super.onStart()
         if (hasEnteredStopped) {
@@ -302,7 +304,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isRequestingCompanionPermissions && !isRequestingDeviceCredential) {
+        if (!isRequestingCompanionPermissions && !isRequestingDeviceCredential && !isRequestingBiometricPrompt) {
             if (!isChangingConfigurations && !isRequestingDefaultSmsRole) {
                 hasEnteredStopped = true
             }
@@ -871,7 +873,10 @@ fun TraiSmsPrimaryApp(
     LaunchedEffect(navBackStackEntry) {
         if (!isMoneyBillsUnlocked) return@LaunchedEffect
         val dest = navBackStackEntry?.destination ?: return@LaunchedEffect
-        if (!dest.hasRoute<MoneyAndBillsRoute>()) {
+        val stayingInMoneyFlow = dest.hasRoute<MoneyAndBillsRoute>() ||
+            dest.hasRoute<ThreadDetailRoute>() ||
+            dest.hasRoute<ComposeSmsRoute>()
+        if (!stayingInMoneyFlow) {
             isMoneyBillsUnlocked = false
         }
     }
@@ -1519,6 +1524,13 @@ fun TraiSmsPrimaryApp(
                     val attachmentsByMessageId = remember(threadMessagesWithAttachments) {
                         threadMessagesWithAttachments.associate { it.message.id to it.attachments }
                     }
+                    val resolvedMemberKeys = remember(route.threadKey, threadMessages) {
+                        if (BrandThreadMerger.isMergedBrandThreadKey(route.threadKey)) {
+                            threadMessages.map { it.threadKey }.distinct().ifEmpty { listOf(route.threadKey) }
+                        } else {
+                            listOf(route.threadKey)
+                        }
+                    }
 
                     ThreadDetailScreen(
                         threadKey = route.threadKey,
@@ -1545,10 +1557,13 @@ fun TraiSmsPrimaryApp(
                         onToggleReaction = { msgId, emoji -> viewModel.sendReaction(msgId, emoji) },
                         onDownloadMms = { msgId -> viewModel.downloadPendingMms(msgId) },
                         onRetryMessage = { msgId -> viewModel.retryFailedMessage(msgId) },
-                        isPinned = route.threadKey in pinnedThreadKeys,
+                        isPinned = resolvedMemberKeys.any { it in pinnedThreadKeys },
                         onTogglePin = { viewModel.togglePinThread(route.threadKey) },
                         starredMessageIds = starredMessageIds,
-                        onToggleStarMessage = { msgId -> viewModel.toggleStarMessage(msgId, route.threadKey) },
+                        onToggleStarMessage = { msgId ->
+                            val msgThreadKey = threadMessages.firstOrNull { it.id == msgId }?.threadKey ?: route.threadKey
+                            viewModel.toggleStarMessage(msgId, msgThreadKey)
+                        },
                         activeSimSlots = activeSimSlots,
                         selectedSubscriptionId = selectedSubscriptionId,
                         onSelectSubscriptionId = viewModel::selectSubscriptionId,
@@ -1562,10 +1577,12 @@ fun TraiSmsPrimaryApp(
                         onSaveAttachmentToUri = viewModel::saveMmsAttachment,
                         markOtpReadOnCopy = settings.markOtpReadOnCopy,
                         autoClearOtpClipboard = settings.autoClearOtpClipboard,
-                        customNickname = senderNicknames[PowerSearchMatcher.canonicalKey(route.threadKey)],
+                        customNickname = resolvedMemberKeys.firstNotNullOfOrNull { k ->
+                            senderNicknames[PowerSearchMatcher.canonicalKey(k)]
+                        } ?: senderNicknames[PowerSearchMatcher.canonicalKey(route.threadKey)],
                         onSetSenderNickname = { nick -> viewModel.setSenderNickname(route.threadKey, nick) },
                         onClearSenderNickname = { viewModel.clearSenderNickname(route.threadKey) },
-                        isMuted = route.threadKey in mutedThreadKeys,
+                        isMuted = resolvedMemberKeys.all { it in mutedThreadKeys },
                         onToggleMute = { viewModel.toggleMuteThread(route.threadKey) },
                         quickReplyTemplates = settings.quickReplyTemplates,
                         onReportDnd1909 = { complaintBody, onResult ->
@@ -1595,9 +1612,9 @@ fun TraiSmsPrimaryApp(
                         onUpdateReminderDestination = viewModel::updateReminderDestination,
                         defaultReplyQuoteMode = settings.replyQuoteMode,
                         onUpdateReplyQuoteMode = viewModel::updateReplyQuoteMode,
-                        isLockedInVault = route.threadKey in lockedThreadKeys,
+                        isLockedInVault = resolvedMemberKeys.any { it in lockedThreadKeys },
                         onToggleLockInVault = {
-                            val currentlyLocked = route.threadKey in lockedThreadKeys
+                            val currentlyLocked = resolvedMemberKeys.any { it in lockedThreadKeys }
                             if (!currentlyLocked) {
                                 val km = activity.getSystemService(KeyguardManager::class.java)
                                 if (km?.isDeviceSecure != true) {
@@ -1612,9 +1629,9 @@ fun TraiSmsPrimaryApp(
                                 viewModel.postTransientNotice("Unlocked from Vault")
                             }
                         },
-                        isBlockedSender = route.threadKey in blockedThreadKeys,
+                        isBlockedSender = resolvedMemberKeys.any { it in blockedThreadKeys },
                         onToggleBlockSender = {
-                            val currentlyBlocked = route.threadKey in blockedThreadKeys
+                            val currentlyBlocked = resolvedMemberKeys.any { it in blockedThreadKeys }
                             if (!currentlyBlocked) {
                                 val latest = threadMessages.lastOrNull()
                                 val addr = latest?.rawAddress ?: route.threadKey
@@ -1628,7 +1645,7 @@ fun TraiSmsPrimaryApp(
                                 viewModel.postTransientNotice("Sender unblocked")
                             }
                         },
-                        isVipSender = route.threadKey in vipThreadKeys,
+                        isVipSender = resolvedMemberKeys.any { it in vipThreadKeys },
                         onToggleVipSender = {
                             val latest = threadMessages.lastOrNull()
                             val display = senderNicknames[PowerSearchMatcher.canonicalKey(route.threadKey)]
@@ -2042,6 +2059,8 @@ private fun launchNativeBiometricUnlock(
             return
         }
 
+        val hostActivity = activity as? MainActivity
+        hostActivity?.isRequestingBiometricPrompt = true
         runCatching {
             val prompt = BiometricPrompt.Builder(activity)
                 .setTitle("Unlock MySms")
@@ -2054,18 +2073,23 @@ private fun launchNativeBiometricUnlock(
                 ContextCompat.getMainExecutor(activity),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(true)
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(false)
                     }
                 }
             )
         }.onFailure {
+            hostActivity?.isRequestingBiometricPrompt = false
             onResult(false)
         }
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val hostActivity = activity as? MainActivity
+        hostActivity?.isRequestingBiometricPrompt = true
         runCatching {
             @Suppress("DEPRECATION")
             val prompt = BiometricPrompt.Builder(activity)
@@ -2079,15 +2103,18 @@ private fun launchNativeBiometricUnlock(
                 ContextCompat.getMainExecutor(activity),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(true)
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(false)
                     }
                 }
             )
         }.onFailure {
+            hostActivity?.isRequestingBiometricPrompt = false
             onResult(false)
         }
     } else {
@@ -2124,6 +2151,8 @@ private fun launchLockedVaultBiometricUnlock(
             return
         }
 
+        val hostActivity = activity as? MainActivity
+        hostActivity?.isRequestingBiometricPrompt = true
         runCatching {
             val prompt = BiometricPrompt.Builder(activity)
                 .setTitle("Unlock Locked Vault")
@@ -2136,18 +2165,23 @@ private fun launchLockedVaultBiometricUnlock(
                 ContextCompat.getMainExecutor(activity),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(true)
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(false)
                     }
                 }
             )
         }.onFailure {
+            hostActivity?.isRequestingBiometricPrompt = false
             onResult(false)
         }
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val hostActivity = activity as? MainActivity
+        hostActivity?.isRequestingBiometricPrompt = true
         runCatching {
             @Suppress("DEPRECATION")
             val prompt = BiometricPrompt.Builder(activity)
@@ -2161,15 +2195,18 @@ private fun launchLockedVaultBiometricUnlock(
                 ContextCompat.getMainExecutor(activity),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(true)
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(false)
                     }
                 }
             )
         }.onFailure {
+            hostActivity?.isRequestingBiometricPrompt = false
             onResult(false)
         }
     } else {
@@ -2320,6 +2357,8 @@ private fun launchMoneyBillsBiometricUnlock(
             return
         }
 
+        val hostActivity = activity as? MainActivity
+        hostActivity?.isRequestingBiometricPrompt = true
         runCatching {
             val prompt = BiometricPrompt.Builder(activity)
                 .setTitle(title)
@@ -2332,18 +2371,23 @@ private fun launchMoneyBillsBiometricUnlock(
                 ContextCompat.getMainExecutor(activity),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(true)
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(false)
                     }
                 }
             )
         }.onFailure {
+            hostActivity?.isRequestingBiometricPrompt = false
             onResult(false)
         }
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val hostActivity = activity as? MainActivity
+        hostActivity?.isRequestingBiometricPrompt = true
         runCatching {
             @Suppress("DEPRECATION")
             val prompt = BiometricPrompt.Builder(activity)
@@ -2357,15 +2401,18 @@ private fun launchMoneyBillsBiometricUnlock(
                 ContextCompat.getMainExecutor(activity),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(true)
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        hostActivity?.isRequestingBiometricPrompt = false
                         onResult(false)
                     }
                 }
             )
         }.onFailure {
+            hostActivity?.isRequestingBiometricPrompt = false
             onResult(false)
         }
     } else {

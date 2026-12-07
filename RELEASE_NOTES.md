@@ -1,4 +1,4 @@
-# MySms v1.0.65 — Pale Blue Category Pills & High-Contrast Bold Black Tab Labels
+# MySms v1.0.66 — Comprehensive Stability, Security & Reliability Bug-Fix Sweep
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.65-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.66-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.65-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.66-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,7 +44,26 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.65 (versionCode 66)
+## What's New in v1.0.66 (versionCode 67)
+
+- **Data Integrity, Vault Safety & Backup/Restore Fixes:**
+  - Protected **Locked Vault** messages from OTP/Promotional auto-delete cleanup so locked conversations are never purged.
+  - Prevented `.trai` backup restore from inserting trashed messages into Android's live `Telephony.Sms` inbox, from archiving active threads on duplicate archived message hits, and from clobbering existing local snoozed/pinned/refund/needs-reply maps or importing raw cross-device numeric IDs.
+  - Hardened **Delete All Messages** to cancel all active snooze alarms, clear snooze/pin/refund/dismissed state maps, sync scheduled SMS work, and refresh widgets and Quick Settings tiles.
+- **Thread Snooze & Unified Brand View Fixes:**
+  - Excluded snoozed threads from Inbox category unread badges and bulk "Delete all in category", auto-cancelled snoozes when locking/blocking/archiving/trashing/replying, resynced snooze alarms on app startup and receiver wakeups, and guarded wake-ups against early `AlarmManager` delivery jitter or locked/blocked/archived threads.
+  - Resolved merged brand threads (`MERGED_BRAND|...`) across every thread action (Pin, Mute, Vault Lock, Block/Unblock, VIP, Nickname, Assign Category, Star, Attachments, and Reminders) with clean brand titles in the conversation header.
+- **Finance, Refund, Parcel, Digest & Automation Accuracy Fixes:**
+  - Fixed Pending Refund Tracker false positives (rejecting already-credited SMS, non-numeric order refs, and account-balance amounts; respecting manual "Mark Credited" overrides).
+  - Fixed recurring bill grouping across varying bill amounts, refund-credit classification on `"cancelled"` messages, duplicate parcel delivery matching across AWBs, failed/cancelled AutoPay mandates & multi-currency/one-time mandate totals, 1st-of-month Daily Digest spend windows & trip highlights, and balance-alert false triggers in high-value automation rules.
+  - Replaced plaintext body storage in the 60-second notification deduper with bounded SHA-256 digests.
+- **UI, Biometric Lock & Android Platform Reliability Fixes:**
+  - Eliminated PIN-fallback re-lock loops in `BiometricPrompt`, kept Money & Bills unlocked when drilling into a child thread, fixed `focusMessageId` scroll bounce-back and collapsed-duplicate jump targets across all 5 thread navigation paths, fixed Multi-Select "Select All" with collapsed duplicates, moved Compose vCard/Location staging off the main thread, and made the 4-tab Money & Bills header horizontally scrollable on compact/large-font screens.
+  - Eliminated Home Widget `PendingIntent` request-code collisions with notification IDs, added `goAsync()` timeout guards, hardened 60s OTP clipboard auto-clear on Android 10–16, fixed offline TTS initialization races, protected Reminder notifications from thread-cancel sweeps, surfaced clear toast feedback when notification Archive/Delete is tapped under App Lock, resolved device country calling codes for WhatsApp links globally, capped `DailyDigestWorker` retries, prevented `ScheduledSmsWorker` from cancelling its own active work, and made the Quiet Hours Quick Settings tile disable both manual and scheduled quiet mode in one tap.
+
+---
+
+## Previous: v1.0.65 (versionCode 66)
 
 - **Pale Blue Category Pills & Bold Black Tab Labels:**
   - Replaced the dark navy/black active category pill background in the Inbox tab bar with a crisp **pale blue** fill (`#C7E2FF` with `#60A5FA` outline border) matching the Compose FAB aesthetic.

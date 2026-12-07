@@ -7,6 +7,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 100% offline wrapper around Android's on-device [TextToSpeech] engine for reading SMS messages
@@ -21,7 +22,9 @@ class OfflineSmsTtsSpeaker(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val stateLock = Any()
     private var tts: TextToSpeech? = null
+    private var isInitializing: Boolean = false
     private var isReady: Boolean = false
+    private var deferredInitStatus: Int? = null
     @Volatile
     private var isShutdown: Boolean = false
     private var pendingMessageId: Long? = null
@@ -70,7 +73,9 @@ class OfflineSmsTtsSpeaker(
             if (isShutdown) return false
             activeMessageId = messageId
             activeText = cleaned
-            if (tts == null) {
+            if (tts == null && !isInitializing) {
+                isInitializing = true
+                deferredInitStatus = null
                 pendingMessageId = messageId
                 pendingText = cleaned
                 shouldInit = true
@@ -85,33 +90,58 @@ class OfflineSmsTtsSpeaker(
         if (shouldInit) {
             // Show pinned Stop control immediately even while cold TTS engine initializes
             notifyStateOnMain(isSpeaking = true, messageId = messageId, expectedUtteranceId = null)
-            var createdEngine: TextToSpeech? = null
+            val createdRef = AtomicReference<TextToSpeech?>(null)
+            var synchronousCallbackStatus: Int? = null
             val initOk = runCatching {
-                createdEngine = TextToSpeech(appContext) { status ->
-                    handleTtsInitCallback(createdEngine, status)
-                }
-                val alreadyShutdown = synchronized(stateLock) {
-                    if (isShutdown) {
-                        true
+                val engine = TextToSpeech(appContext) { status ->
+                    val resolved = createdRef.get()
+                    if (resolved != null) {
+                        handleTtsInitCallback(resolved, status)
                     } else {
-                        if (tts == null) tts = createdEngine
+                        synchronized(stateLock) {
+                            deferredInitStatus = status
+                        }
+                    }
+                }
+                createdRef.set(engine)
+                var duplicateEngineToShutdown: TextToSpeech? = null
+                val alreadyShutdown = synchronized(stateLock) {
+                    synchronousCallbackStatus = deferredInitStatus
+                    deferredInitStatus = null
+                    if (isShutdown) {
+                        isInitializing = false
+                        true
+                    } else if (tts == null) {
+                        tts = engine
+                        false
+                    } else {
+                        duplicateEngineToShutdown = engine
                         false
                     }
                 }
                 if (alreadyShutdown) {
-                    runCatching { createdEngine.shutdown() }
+                    runCatching { engine.shutdown() }
                     return false
+                }
+                if (duplicateEngineToShutdown != null) {
+                    runCatching { duplicateEngineToShutdown.shutdown() }
                 }
                 true
             }.getOrDefault(false)
             if (!initOk) {
                 synchronized(stateLock) {
+                    isInitializing = false
+                    isReady = false
                     pendingMessageId = null
                     pendingText = null
                 }
                 clearActiveAndNotifyStopped(expectedUtteranceId = null)
+                return false
             }
-            return initOk
+            synchronousCallbackStatus?.let { syncStatus ->
+                handleTtsInitCallback(createdRef.get(), syncStatus)
+            }
+            return true
         }
 
         if (!readyNow) {
@@ -123,10 +153,12 @@ class OfflineSmsTtsSpeaker(
 
     private fun handleTtsInitCallback(callbackEngine: TextToSpeech?, status: Int) {
         val engineToUse: TextToSpeech?
+        val failedEngineToShutdown: TextToSpeech?
         val rateToApply: Float
         val queuedId: Long?
         val queuedText: String?
         synchronized(stateLock) {
+            isInitializing = false
             if (isShutdown) {
                 engineToUse = tts ?: callbackEngine
                 tts = null
@@ -139,21 +171,28 @@ class OfflineSmsTtsSpeaker(
             if (tts == null && callbackEngine != null) {
                 tts = callbackEngine
             }
-            engineToUse = tts
             rateToApply = currentSpeechRate
             if (status == TextToSpeech.SUCCESS) {
+                engineToUse = tts
+                failedEngineToShutdown = null
                 isReady = true
                 queuedId = pendingMessageId
                 queuedText = pendingText
                 pendingMessageId = null
                 pendingText = null
             } else {
+                failedEngineToShutdown = tts ?: callbackEngine
+                tts = null
+                engineToUse = null
                 isReady = false
                 queuedId = null
                 queuedText = null
                 pendingMessageId = null
                 pendingText = null
             }
+        }
+        if (failedEngineToShutdown != null) {
+            runCatching { failedEngineToShutdown.shutdown() }
         }
         if (status == TextToSpeech.SUCCESS && engineToUse != null) {
             runCatching {

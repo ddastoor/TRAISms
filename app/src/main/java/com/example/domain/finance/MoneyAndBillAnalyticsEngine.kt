@@ -187,6 +187,9 @@ object MoneyAndBillAnalyticsEngine {
     )
     private val maskedMerchantRegex = Regex("""(?i)^(?:a/c|acct|account|card|xx\d+|\*+\d+|\d+)$""")
     private val vpaRegex = Regex("""\b[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}\b""")
+    private val hardFailedTxnGuardRegex = Regex(
+        """(?i)\b(?:declined|failed|unsuccessful|could\s+not\s+be\s+processed|insufficient\s+funds)\b"""
+    )
     private val failedTxnGuardRegex = Regex(
         """(?i)\b(?:declined|failed|unsuccessful|could\s+not\s+be\s+processed|insufficient\s+funds|cancelled)\b"""
     )
@@ -317,7 +320,9 @@ object MoneyAndBillAnalyticsEngine {
         val paymentConfirmationByKey = ArrayList<Triple<String, ParsedMoneyAmount, SmsMessageEntity>>()
 
         for (msg in eligible) {
-            if (failedTxnGuardRegex.containsMatchIn(msg.body)) continue
+            val hasCreditEarly = creditSignalRegex.containsMatchIn(msg.body)
+            val isHardFailed = hardFailedTxnGuardRegex.containsMatchIn(msg.body)
+            if (isHardFailed || (failedTxnGuardRegex.containsMatchIn(msg.body) && !hasCreditEarly)) continue
             val parsedAmount = parsePrimaryAmount(msg.body) ?: continue
             val isOtpMsg = msg.category == SmsCategory.OTP || otpOnlyGuardRegex.containsMatchIn(msg.body)
             val hasDebit = debitSignalRegex.containsMatchIn(msg.body)
@@ -438,11 +443,13 @@ object MoneyAndBillAnalyticsEngine {
                 else -> BillRadarStatus.UPCOMING
             }
 
-            val billerTitle = billChip?.calendarTitle
-                ?.removePrefix("Bill Due: ")
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() && !it.equals("Bill Due", ignoreCase = true) }
-                ?: senderDisplay
+            val billerTitle = senderDisplay.ifBlank {
+                billChip?.calendarTitle
+                    ?.removePrefix("Bill Due: ")
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() && !it.equals("Bill Due", ignoreCase = true) }
+                    ?: msg.rawAddress
+            }
 
             bills.add(
                 BillRadarItem(

@@ -744,14 +744,17 @@ fun ComposeSmsScreen(
                     .take(60)
                 val safeFile = systemSmsHelper?.sanitizeFileName("$baseVcfName.vcf", "contact.vcf")
                     ?: "$baseVcfName.vcf"
-                val staged = systemSmsHelper?.stageTextAttachment("text/x-vcard", safeFile, vCard)?.getOrNull()
-                    ?: PendingMmsAttachment(
+                scope.launch {
+                    val staged = withContext(Dispatchers.IO) {
+                        systemSmsHelper?.stageTextAttachment("text/x-vcard", safeFile, vCard)?.getOrNull()
+                    } ?: PendingMmsAttachment(
                         contentType = "text/x-vcard",
                         fileName = safeFile,
                         sizeBytes = vCard.length.toLong(),
                         textContent = vCard
                     )
-                pendingAttachments.add(staged)
+                    pendingAttachments.add(staged)
+                }
             }
         )
     }
@@ -762,14 +765,17 @@ fun ComposeSmsScreen(
             onConfirmLocation = { note ->
                 showLocationDialog = false
                 val content = "Location: $note"
-                val staged = systemSmsHelper?.stageTextAttachment("text/plain", "location.txt", content)?.getOrNull()
-                    ?: PendingMmsAttachment(
+                scope.launch {
+                    val staged = withContext(Dispatchers.IO) {
+                        systemSmsHelper?.stageTextAttachment("text/plain", "location.txt", content)?.getOrNull()
+                    } ?: PendingMmsAttachment(
                         contentType = "text/plain",
                         fileName = "location.txt",
                         sizeBytes = content.length.toLong(),
                         textContent = content
                     )
-                pendingAttachments.add(staged)
+                    pendingAttachments.add(staged)
+                }
             }
         )
     }

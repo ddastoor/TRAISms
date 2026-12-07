@@ -63,7 +63,11 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         widgetScope.launch {
             try {
-                updateWidgetsNow(context.applicationContext, appWidgetManager, appWidgetIds)
+                kotlinx.coroutines.withTimeout(8_500L) {
+                    updateWidgetsNow(context.applicationContext, appWidgetManager, appWidgetIds)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Throwable) {
                 // Keep widget updates crash-free across OEM launchers
             } finally {
@@ -84,7 +88,11 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 val pendingResult = goAsync()
                 widgetScope.launch {
                     try {
-                        updateWidgetsNow(appContext, mgr, ids)
+                        kotlinx.coroutines.withTimeout(8_500L) {
+                            updateWidgetsNow(appContext, mgr, ids)
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (_: Throwable) {
                     } finally {
                         runCatching { pendingResult.finish() }
@@ -100,7 +108,11 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 val pendingResult = goAsync()
                 widgetScope.launch {
                     try {
-                        handleCopyOtpAction(appContext, otp, msgId, threadKey)
+                        kotlinx.coroutines.withTimeout(8_500L) {
+                            handleCopyOtpAction(appContext, otp, msgId, threadKey)
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (_: Throwable) {
                     } finally {
                         runCatching { pendingResult.finish() }
@@ -113,6 +125,8 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_WIDGET_COPY_OTP = "com.traisms.app.action.WIDGET_COPY_OTP"
         const val ACTION_WIDGET_REFRESH = "com.traisms.app.action.WIDGET_REFRESH"
+        const val ACTION_WIDGET_OPEN = "com.traisms.app.action.WIDGET_OPEN"
+        private const val WIDGET_PI_BASE = 820_000_000
 
         const val EXTRA_OTP_CODE = "extra_widget_otp_code"
         const val EXTRA_OTP_MESSAGE_ID = "extra_widget_otp_message_id"
@@ -303,12 +317,12 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             // Root click opens Messages
             views.setOnClickPendingIntent(
                 R.id.widget_title,
-                buildLaunchAppPendingIntent(context, WIDGET_DEST_MESSAGES, requestCode = 7101)
+                buildLaunchAppPendingIntent(context, WIDGET_DEST_MESSAGES, requestCode = WIDGET_PI_BASE + 1)
             )
             // Personal badge opens Personal tab
             views.setOnClickPendingIntent(
                 R.id.widget_personal_badge,
-                buildLaunchAppPendingIntent(context, WIDGET_DEST_PERSONAL, requestCode = 7102)
+                buildLaunchAppPendingIntent(context, WIDGET_DEST_PERSONAL, requestCode = WIDGET_PI_BASE + 2)
             )
             // Refresh button
             val refreshIntent = Intent(context, TraiSmsHomeWidgetProvider::class.java).apply {
@@ -316,7 +330,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             }
             val refreshPi = PendingIntent.getBroadcast(
                 context,
-                7103,
+                WIDGET_PI_BASE + 3,
                 refreshIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -329,7 +343,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_copy_otp_btn, View.GONE)
                 views.setOnClickPendingIntent(
                     R.id.widget_otp_container,
-                    buildLaunchAppPendingIntent(context, WIDGET_DEST_MESSAGES, requestCode = 7104)
+                    buildLaunchAppPendingIntent(context, WIDGET_DEST_MESSAGES, requestCode = WIDGET_PI_BASE + 4)
                 )
             } else if (!snapshot.latestOtpCode.isNullOrBlank()) {
                 val otpCode = snapshot.latestOtpCode
@@ -349,20 +363,21 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 }
                 val copyPi = PendingIntent.getBroadcast(
                     context,
-                    7105,
+                    WIDGET_PI_BASE + 5,
                     copyIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 views.setOnClickPendingIntent(R.id.widget_copy_otp_btn, copyPi)
 
                 val openOtpIntent = Intent(context, MainActivity::class.java).apply {
+                    action = ACTION_WIDGET_OPEN
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     snapshot.latestOtpThreadKey?.let { putExtra(SmsNotificationHelper.EXTRA_OPEN_THREAD_KEY, it) }
                     snapshot.latestOtpMessageId?.let { putExtra(SmsNotificationHelper.EXTRA_FOCUS_MESSAGE_ID, it) }
                 }
                 val openOtpPi = PendingIntent.getActivity(
                     context,
-                    7106,
+                    WIDGET_PI_BASE + 6,
                     openOtpIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
@@ -373,7 +388,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_copy_otp_btn, View.GONE)
                 views.setOnClickPendingIntent(
                     R.id.widget_otp_container,
-                    buildLaunchAppPendingIntent(context, WIDGET_DEST_MESSAGES, requestCode = 7104)
+                    buildLaunchAppPendingIntent(context, WIDGET_DEST_MESSAGES, requestCode = WIDGET_PI_BASE + 4)
                 )
             }
 
@@ -406,7 +421,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
 
             views.setOnClickPendingIntent(
                 R.id.widget_reminder_container,
-                buildLaunchAppPendingIntent(context, WIDGET_DEST_REMINDERS, requestCode = 7107)
+                buildLaunchAppPendingIntent(context, WIDGET_DEST_REMINDERS, requestCode = WIDGET_PI_BASE + 7)
             )
 
             return views
@@ -418,6 +433,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             requestCode: Int
         ): PendingIntent {
             val intent = Intent(context, MainActivity::class.java).apply {
+                action = ACTION_WIDGET_OPEN
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(EXTRA_WIDGET_DESTINATION, destination)
             }

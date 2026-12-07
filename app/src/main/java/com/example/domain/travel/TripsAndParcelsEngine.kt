@@ -261,13 +261,15 @@ object TripsAndParcelsEngine {
             val stored = deliveryStates[active.msg.id]
             val matchedDelivered = if (stored == null) {
                 deliveredNotices.firstOrNull { del ->
-                    del.msg.timestampMillis > active.msg.timestampMillis &&
+                    del.msg.id !in consumedDeliveredIds &&
+                        del.msg.timestampMillis > active.msg.timestampMillis &&
                         del.msg.timestampMillis <= active.msg.timestampMillis + 10L * DAY_MS &&
-                        (
-                            (active.awb != null && del.awb != null && active.awb.equals(del.awb, ignoreCase = true)) ||
-                                del.msg.threadKey == active.msg.threadKey ||
+                        if (active.awb != null && del.awb != null) {
+                            active.awb.equals(del.awb, ignoreCase = true)
+                        } else {
+                            del.msg.threadKey == active.msg.threadKey ||
                                 del.courierKey == active.courierKey
-                            )
+                        }
                 }
             } else {
                 null

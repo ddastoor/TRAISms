@@ -258,6 +258,9 @@ interface SmsDao {
     @Query("SELECT * FROM mms_attachments WHERE messageId = :messageId ORDER BY partIndex ASC, id ASC")
     suspend fun getAttachmentsForMessage(messageId: Long): List<MmsAttachmentEntity>
 
+    @Query("SELECT * FROM mms_attachments WHERE messageId IN (:messageIds) ORDER BY partIndex ASC, id ASC")
+    suspend fun getAttachmentsForMessageIds(messageIds: List<Long>): List<MmsAttachmentEntity>
+
     @Query("SELECT * FROM sms_messages WHERE id = :id LIMIT 1")
     suspend fun getMessageById(id: Long): SmsMessageEntity?
 
@@ -409,7 +412,7 @@ interface SmsDao {
     )
     suspend fun getLatestIncomingMessagesInActiveCategory(category: SmsCategory): List<SmsMessageEntity>
 
-    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages)")
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages) AND threadKey NOT IN (SELECT threadKey FROM locked_threads)")
     suspend fun getExpiredActiveUnstarredIdsByCategory(category: SmsCategory, cutoffMillis: Long): List<Long>
 
     @Query("UPDATE sms_messages SET isArchived = :archived WHERE threadKey = :threadKey AND isTrashed = 0")
