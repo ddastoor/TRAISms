@@ -1,4 +1,4 @@
-# MyPhone v1.0.60 — Full Rebrand to MyPhone & New Arctic Glass App Icon
+# MyPhone v1.0.61 — Full Rebrand to MyPhone & New Arctic Glass App Icon
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MyPhone-v1.0.60-release.apk`** from the [**MyPhone Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MyPhone-v1.0.61-release.apk`** from the [**MyPhone Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MyPhone-v1.0.60-release.apk` to your Android phone and open it to install.
+2. Transfer `MyPhone-v1.0.61-release.apk` to your Android phone and open it to install.
 3. Launch **MyPhone** and tap **Set MyPhone as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,14 +44,15 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.60 (versionCode 61)
+## What's New in v1.0.61 (versionCode 62)
 
 - **Complete Rebrand from TRAISms to MyPhone (Seamless In-Place Upgrade):**
   - Rebranded the launcher app name (`MyPhone`), top Inbox bar, onboarding, Settings, App Lock prompt, notifications, Daily Digest, Home-Screen Widget (`MyPhone Quick Hub`), Quick Settings tiles, encrypted backup filenames (`MyPhone_Encrypted_Backup.trai`), and CSV/PDF/HTML/ICS export titles & filenames to **MyPhone** (while keeping India's regulatory telecom labels such as TRAI DLT / TRAI 1909 DND accurate).
-  - Rebranded the APK release filenames (`MyPhone-v1.0.60-release.apk`, `MyPhone-v1.0.60-debug.apk`), GitHub Release titles/notes, and the GitHub Pages release site (`ddastoor.github.io/TRAISms/`) to **MyPhone**.
+  - Rebranded the APK release filenames (`MyPhone-v1.0.61-release.apk`, `MyPhone-v1.0.61-debug.apk`), GitHub Release titles/notes, and the GitHub Pages release site (`ddastoor.github.io/TRAISms/`) to **MyPhone**.
   - Preserved the internal package ID (`com.traisms.app`), permanent release signing certificate (`d28e0087...`), and encrypted database/keystore identifiers so existing TRAISms phones upgrade smoothly in-place without uninstalling or losing data.
 - **New App Icon — Arctic Glass Dual Bubbles:**
   - Replaced the adaptive launcher icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`), all 10 legacy `mipmap-*` PNG rasters (`mdpi`–`xxxhdpi`), and the GitHub Pages hero icon (`docs/icon.svg`) with the new **Arctic Glass Dual Bubbles** design (sky-to-indigo gradient `#0EA5E9` → `#4338CA`, layered frosted & crisp white dual conversation bubbles, cobalt/sky lines, amber accent dot, and Material You `evenOdd` monochrome silhouette).
+  - Updated `AppLauncherIconRobolectricTest` and `test_app_launcher_icon_spec.py` to verify exact 192×192 rendered Canvas pixels and safe-zone vector geometry.
 
 ---
 

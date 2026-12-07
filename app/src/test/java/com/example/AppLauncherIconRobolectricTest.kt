@@ -113,7 +113,7 @@ class AppLauncherIconRobolectricTest {
     }
 
     @Test
-    fun `ic_launcher ic_launcher_round and monochrome layer render onto 192x192 Bitmap Canvas with expected Smart Stack pixels`() {
+    fun `ic_launcher ic_launcher_round and monochrome layer render onto 192x192 Bitmap Canvas with expected Arctic Glass pixels`() {
         for (resId in listOf(R.mipmap.ic_launcher, R.mipmap.ic_launcher_round)) {
             val adaptive = context.getDrawable(resId) as AdaptiveIconDrawable
             val bitmap = renderToBitmap(adaptive, 192)
@@ -123,13 +123,13 @@ class AppLauncherIconRobolectricTest {
             var opaqueCount = 0
             var bgCount = 0
             var whiteCount = 0
-            var goldCount = 0
+            var amberCount = 0
 
             var topLeftBgRedSum = 0L
-            var topLeftBgBlueSum = 0L
+            var topLeftBgGreenSum = 0L
             var topLeftBgCount = 0
             var bottomRightBgRedSum = 0L
-            var bottomRightBgBlueSum = 0L
+            var bottomRightBgGreenSum = 0L
             var bottomRightBgCount = 0
 
             for (y in 0 until 192) {
@@ -143,15 +143,16 @@ class AppLauncherIconRobolectricTest {
                     if (a >= 240) {
                         opaqueCount++
 
-                        if (r in 20..95 && g in 45..90 && b in 125..238 && b > r + 40 && b > g + 40) {
+                        // Sky (#0EA5E9) -> Indigo (#4338CA) diagonal background pixels
+                        if (r in 10..95 && g in 45..180 && b in 185..245 && b > r + 100) {
                             bgCount++
-                            if (x + y < 150) {
+                            if (x + y < 140) {
                                 topLeftBgRedSum += r
-                                topLeftBgBlueSum += b
+                                topLeftBgGreenSum += g
                                 topLeftBgCount++
-                            } else if (x + y > 230) {
+                            } else if (x + y > 245) {
                                 bottomRightBgRedSum += r
-                                bottomRightBgBlueSum += b
+                                bottomRightBgGreenSum += g
                                 bottomRightBgCount++
                             }
                         }
@@ -160,56 +161,56 @@ class AppLauncherIconRobolectricTest {
                             whiteCount++
                         }
 
-                        if (r >= 220 && g in 160..220 && b <= 75) {
-                            goldCount++
+                        if (r >= 220 && g in 140..185 && b <= 45) {
+                            amberCount++
                         }
                     }
                 }
             }
 
             assertTrue("Expected >= 10000 opaque pixels for $resId, got $opaqueCount", opaqueCount >= 10_000)
-            assertTrue("Expected >= 1000 Sapphire/Indigo background pixels for $resId, got $bgCount", bgCount >= 1_000)
+            assertTrue("Expected >= 1000 Sky/Indigo background pixels for $resId, got $bgCount", bgCount >= 1_000)
             assertTrue("Expected top-left background pixels for gradient check ($resId)", topLeftBgCount > 0)
             assertTrue("Expected bottom-right background pixels for gradient check ($resId)", bottomRightBgCount > 0)
 
-            val topLeftAvgBlue = topLeftBgBlueSum.toDouble() / topLeftBgCount
-            val bottomRightAvgBlue = bottomRightBgBlueSum.toDouble() / bottomRightBgCount
+            val topLeftAvgGreen = topLeftBgGreenSum.toDouble() / topLeftBgCount
+            val bottomRightAvgGreen = bottomRightBgGreenSum.toDouble() / bottomRightBgCount
             val topLeftAvgRed = topLeftBgRedSum.toDouble() / topLeftBgCount
             val bottomRightAvgRed = bottomRightBgRedSum.toDouble() / bottomRightBgCount
 
             assertTrue(
-                "Expected diagonal gradient blue increase from top-left ($topLeftAvgBlue) to bottom-right ($bottomRightAvgBlue)",
-                bottomRightAvgBlue > topLeftAvgBlue + 20.0
+                "Expected diagonal gradient green shift from sky top-left ($topLeftAvgGreen) to indigo bottom-right ($bottomRightAvgGreen)",
+                topLeftAvgGreen > bottomRightAvgGreen + 35.0
             )
             assertTrue(
-                "Expected diagonal gradient red increase from top-left ($topLeftAvgRed) to bottom-right ($bottomRightAvgRed)",
+                "Expected diagonal gradient red increase from sky top-left ($topLeftAvgRed) to indigo bottom-right ($bottomRightAvgRed)",
                 bottomRightAvgRed > topLeftAvgRed + 15.0
             )
 
-            assertTrue("Expected >= 500 white card pixels for $resId, got $whiteCount", whiteCount >= 500)
-            assertTrue("Expected >= 40 amber-gold badge pixels for $resId, got $goldCount", goldCount >= 40)
+            assertTrue("Expected >= 500 white bubble pixels for $resId, got $whiteCount", whiteCount >= 500)
+            assertTrue("Expected >= 40 amber accent dot pixels for $resId, got $amberCount", amberCount >= 40)
 
-            // Sample top card interior: adaptive dp=(54, 38) -> px=(96, 53)
-            val cardSample = bitmap.getPixel(96, 53)
-            assertTrue("Expected opaque white at top card (96, 53)", Color.alpha(cardSample) >= 240)
-            assertTrue("Expected white R at (96, 53)", Color.red(cardSample) >= 245)
-            assertTrue("Expected white G at (96, 53)", Color.green(cardSample) >= 245)
-            assertTrue("Expected white B at (96, 53)", Color.blue(cardSample) >= 245)
+            // Sample front white bubble interior: adaptive dp=(45, 38) -> px=(72, 53)
+            val cardSample = bitmap.getPixel(72, 53)
+            assertTrue("Expected opaque white at front bubble (72, 53)", Color.alpha(cardSample) >= 240)
+            assertTrue("Expected white R at (72, 53)", Color.red(cardSample) >= 245)
+            assertTrue("Expected white G at (72, 53)", Color.green(cardSample) >= 245)
+            assertTrue("Expected white B at (72, 53)", Color.blue(cardSample) >= 245)
 
-            // Sample header text bar (#1E3A8A): adaptive dp=(46, 42) -> px=(75, 64)
-            val headerSample = bitmap.getPixel(75, 64)
-            assertTrue("Expected opaque header bar at (75, 64)", Color.alpha(headerSample) >= 240)
+            // Sample cobalt primary bar (#1D4ED8): adaptive dp=(45, 43.7) -> px=(72, 68)
+            val headerSample = bitmap.getPixel(72, 68)
+            assertTrue("Expected opaque cobalt bar at (72, 68)", Color.alpha(headerSample) >= 240)
             assertTrue(
-                "Expected #1E3A8A-like RGB at (75, 64), got (${Color.red(headerSample)}, ${Color.green(headerSample)}, ${Color.blue(headerSample)})",
-                Color.red(headerSample) <= 60 && Color.green(headerSample) in 35..85 && Color.blue(headerSample) in 115..165
+                "Expected #1D4ED8-like RGB at (72, 68), got (${Color.red(headerSample)}, ${Color.green(headerSample)}, ${Color.blue(headerSample)})",
+                Color.red(headerSample) <= 60 && Color.green(headerSample) in 55..110 && Color.blue(headerSample) >= 185
             )
 
-            // Sample subtitle text bar (#6366F1): adaptive dp=(44, 46.5) -> px=(69, 76)
-            val subtitleSample = bitmap.getPixel(69, 76)
-            assertTrue("Expected opaque subtitle bar at (69, 76)", Color.alpha(subtitleSample) >= 240)
+            // Sample sky secondary bar (#38BDF8): adaptive dp=(42, 50.1) -> px=(64, 85)
+            val subtitleSample = bitmap.getPixel(64, 85)
+            assertTrue("Expected opaque sky bar at (64, 85)", Color.alpha(subtitleSample) >= 240)
             assertTrue(
-                "Expected #6366F1-like RGB at (69, 76), got (${Color.red(subtitleSample)}, ${Color.green(subtitleSample)}, ${Color.blue(subtitleSample)})",
-                Color.red(subtitleSample) in 75..125 && Color.green(subtitleSample) in 80..125 && Color.blue(subtitleSample) >= 210
+                "Expected #38BDF8-like RGB at (64, 85), got (${Color.red(subtitleSample)}, ${Color.green(subtitleSample)}, ${Color.blue(subtitleSample)})",
+                Color.red(subtitleSample) in 35..95 && Color.green(subtitleSample) in 165..220 && Color.blue(subtitleSample) >= 220
             )
         }
 
@@ -238,11 +239,14 @@ class AppLauncherIconRobolectricTest {
         assertTrue("Expected >= 500 opaque white pixels in monochrome icon, got $monoWhiteCount", monoWhiteCount >= 500)
 
         // Verify evenOdd cutouts in standalone 108dp -> 192px coordinates
-        assertEquals("Header bar cutout at (82, 75) should be transparent", 0, Color.alpha(monoBitmap.getPixel(82, 75)))
-        assertEquals("Subtitle bar cutout at (78, 83) should be transparent", 0, Color.alpha(monoBitmap.getPixel(78, 83)))
-        assertEquals("Badge cutout at (120, 72) should be transparent", 0, Color.alpha(monoBitmap.getPixel(120, 72)))
-        assertTrue("Card body at (96, 68) should be opaque white", Color.alpha(monoBitmap.getPixel(96, 68)) >= 240)
-        assertTrue("Checkmark vertex at (119, 79) should be opaque white", Color.alpha(monoBitmap.getPixel(119, 79)) >= 240)
+        assertEquals("Primary bar cutout at (80, 78) should be transparent", 0, Color.alpha(monoBitmap.getPixel(80, 78)))
+        assertEquals("Secondary bar cutout at (70, 89) should be transparent", 0, Color.alpha(monoBitmap.getPixel(70, 89)))
+        assertTrue(
+            "Amber dot cutout at (108, 83) should expose translucent back bubble rather than opaque front bubble",
+            Color.alpha(monoBitmap.getPixel(108, 83)) in 100..180
+        )
+        assertTrue("Front bubble body at (80, 68) should be opaque white", Color.alpha(monoBitmap.getPixel(80, 68)) >= 240)
+        assertTrue("Back bubble body at (110, 114) should be translucent white", Color.alpha(monoBitmap.getPixel(110, 114)) in 100..180)
     }
 
     private fun renderToBitmap(drawable: Drawable, size: Int = 192): Bitmap {
