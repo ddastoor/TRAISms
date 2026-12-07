@@ -155,4 +155,16 @@
     <string name="status_read">Read</string>
     <string name="status_failed">Failed</string>
     <string name="rcs_business_chat_banner">This is an RCS for Business chat.</string>
+
+    <!-- Quick Settings Tiles & Launcher Shortcuts -->
+    <string name="qs_tile_quiet_mode_label">TRAI Quiet</string>
+    <string name="qs_tile_copy_otp_label">Copy OTP</string>
+    <string name="shortcut_compose_short">New SMS</string>
+    <string name="shortcut_compose_long">Compose new SMS</string>
+    <string name="shortcut_money_short">Money</string>
+    <string name="shortcut_money_long">Money &amp; Bills</string>
+    <string name="shortcut_reminders_short">Reminders</string>
+    <string name="shortcut_reminders_long">SMS Reminders</string>
+    <string name="shortcut_vault_short">Vault</string>
+    <string name="shortcut_vault_long">Locked Vault</string>
 </resources>

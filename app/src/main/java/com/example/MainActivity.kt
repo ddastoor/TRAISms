@@ -194,6 +194,13 @@ data class ComposeSmsRoute(
     val sharedAttachmentsJson: String = ""
 )
 
+object TraiSmsLauncherShortcuts {
+    const val ACTION_SHORTCUT_COMPOSE = "com.traisms.app.action.SHORTCUT_COMPOSE"
+    const val ACTION_SHORTCUT_MONEY_BILLS = "com.traisms.app.action.SHORTCUT_MONEY_BILLS"
+    const val ACTION_SHORTCUT_REMINDERS = "com.traisms.app.action.SHORTCUT_REMINDERS"
+    const val ACTION_SHORTCUT_LOCKED_VAULT = "com.traisms.app.action.SHORTCUT_LOCKED_VAULT"
+}
+
 data class PendingExternalAction(
     val openThreadKey: String? = null,
     val focusMessageId: Long? = null,
@@ -203,7 +210,8 @@ data class PendingExternalAction(
     val isShareTarget: Boolean = false,
     val sharedAttachments: List<SharedAttachmentDraft> = emptyList(),
     val assignCategoryRequest: AssignCategoryRequest? = null,
-    val widgetDestination: String? = null
+    val widgetDestination: String? = null,
+    val shortcutDestination: String? = null
 )
 
 /**
@@ -540,6 +548,17 @@ class MainActivity : ComponentActivity() {
             )
         }
 
+        when (intent.action) {
+            TraiSmsLauncherShortcuts.ACTION_SHORTCUT_COMPOSE,
+            TraiSmsLauncherShortcuts.ACTION_SHORTCUT_MONEY_BILLS,
+            TraiSmsLauncherShortcuts.ACTION_SHORTCUT_REMINDERS,
+            TraiSmsLauncherShortcuts.ACTION_SHORTCUT_LOCKED_VAULT -> {
+                val shortcutAction = intent.action
+                intent.action = null
+                return PendingExternalAction(shortcutDestination = shortcutAction)
+            }
+        }
+
         val widgetDestExtra = intent.getStringExtra(TraiSmsHomeWidgetProvider.EXTRA_WIDGET_DESTINATION)?.trim()
         if (!widgetDestExtra.isNullOrEmpty()) {
             intent.removeExtra(TraiSmsHomeWidgetProvider.EXTRA_WIDGET_DESTINATION)
@@ -770,6 +789,25 @@ fun TraiSmsPrimaryApp(
         if (action.openLockedVault) {
             navController.navigate(LockedVaultRoute) {
                 launchSingleTop = true
+            }
+            onConsumeExternalAction()
+        } else if (!action.shortcutDestination.isNullOrBlank()) {
+            when (action.shortcutDestination) {
+                TraiSmsLauncherShortcuts.ACTION_SHORTCUT_COMPOSE -> {
+                    navController.navigate(ComposeSmsRoute()) { launchSingleTop = true }
+                }
+                TraiSmsLauncherShortcuts.ACTION_SHORTCUT_MONEY_BILLS -> {
+                    navController.navigate(MoneyAndBillsRoute) { launchSingleTop = true }
+                }
+                TraiSmsLauncherShortcuts.ACTION_SHORTCUT_REMINDERS -> {
+                    navController.navigate(RemindersRoute) { launchSingleTop = true }
+                }
+                TraiSmsLauncherShortcuts.ACTION_SHORTCUT_LOCKED_VAULT -> {
+                    navController.navigate(LockedVaultRoute) { launchSingleTop = true }
+                }
+                else -> {
+                    navController.navigate(MessagesRoute) { launchSingleTop = true }
+                }
             }
             onConsumeExternalAction()
         } else if (!action.openThreadKey.isNullOrBlank()) {

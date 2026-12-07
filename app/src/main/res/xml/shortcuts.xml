@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:targetApi="25">
+
+    <shortcut
+        android:shortcutId="shortcut_new_sms"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_compose"
+        android:shortcutShortLabel="@string/shortcut_compose_short"
+        android:shortcutLongLabel="@string/shortcut_compose_long">
+        <intent
+            android:action="com.traisms.app.action.SHORTCUT_COMPOSE"
+            android:targetPackage="com.traisms.app"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_money_bills"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_money"
+        android:shortcutShortLabel="@string/shortcut_money_short"
+        android:shortcutLongLabel="@string/shortcut_money_long">
+        <intent
+            android:action="com.traisms.app.action.SHORTCUT_MONEY_BILLS"
+            android:targetPackage="com.traisms.app"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_reminders"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_reminders"
+        android:shortcutShortLabel="@string/shortcut_reminders_short"
+        android:shortcutLongLabel="@string/shortcut_reminders_long">
+        <intent
+            android:action="com.traisms.app.action.SHORTCUT_REMINDERS"
+            android:targetPackage="com.traisms.app"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_locked_vault"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_vault"
+        android:shortcutShortLabel="@string/shortcut_vault_short"
+        android:shortcutLongLabel="@string/shortcut_vault_long">
+        <intent
+            android:action="com.traisms.app.action.SHORTCUT_LOCKED_VAULT"
+            android:targetPackage="com.traisms.app"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+</shortcuts>

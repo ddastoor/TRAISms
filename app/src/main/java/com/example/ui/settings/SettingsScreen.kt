@@ -84,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -100,6 +101,8 @@ import com.example.data.crypto.SmsFontSize
 import com.example.data.db.SmsCategory
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.security.PrivacyAndFocusPolicy
+import com.example.tile.AddTileRequestOutcome
+import com.example.tile.QuickSettingsTileUpdater
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.onboarding.RestrictedSettingsGuidanceCard
 import com.example.ui.theme.EmeraldTertiary
@@ -164,6 +167,7 @@ fun SettingsScreen(
     onUpdateQuietHours: (enabled: Boolean, startHour: Int, startMinute: Int, endHour: Int, endMinute: Int) -> Unit = { _, _, _, _, _ -> },
     onUpdateQuietHoursAllowOtp: (Boolean) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
@@ -1129,6 +1133,64 @@ fun SettingsScreen(
                             Icon(Icons.Outlined.Block, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Blocked ($blockedSenderCount)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    Text(
+                        text = "Android Quick Settings Tiles",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Pin 1-tap Quiet Mode and Copy Latest OTP tiles to your Android Quick Settings shade (100% offline).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                QuickSettingsTileUpdater.requestAddQuietModeTile(context) { outcome ->
+                                    val msg = when (outcome) {
+                                        AddTileRequestOutcome.ADDED -> "TRAI Quiet tile added to Quick Settings"
+                                        AddTileRequestOutcome.ALREADY_ADDED -> "TRAI Quiet tile is already in Quick Settings"
+                                        AddTileRequestOutcome.DENIED_OR_CANCELLED -> "Quick Settings tile request cancelled"
+                                        AddTileRequestOutcome.UNSUPPORTED_API -> "Pull down Quick Settings → Edit to add TRAI Quiet tile"
+                                    }
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(msg)
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_add_quiet_tile_button")
+                        ) {
+                            Text("Add Quiet Tile", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                QuickSettingsTileUpdater.requestAddCopyOtpTile(context) { outcome ->
+                                    val msg = when (outcome) {
+                                        AddTileRequestOutcome.ADDED -> "Copy OTP tile added to Quick Settings"
+                                        AddTileRequestOutcome.ALREADY_ADDED -> "Copy OTP tile is already in Quick Settings"
+                                        AddTileRequestOutcome.DENIED_OR_CANCELLED -> "Quick Settings tile request cancelled"
+                                        AddTileRequestOutcome.UNSUPPORTED_API -> "Pull down Quick Settings → Edit to add Copy OTP tile"
+                                    }
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(msg)
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_add_otp_tile_button")
+                        ) {
+                            Text("Add OTP Tile", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

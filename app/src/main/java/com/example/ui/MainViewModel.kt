@@ -1493,6 +1493,7 @@ class MainViewModel(
                     quietHoursEndMinute = endMinute.coerceIn(0, 59)
                 )
             }
+            com.example.tile.QuickSettingsTileUpdater.requestQuietModeTileUpdate(container.appContext)
         }
     }
 
@@ -1501,6 +1502,7 @@ class MainViewModel(
             settingsStore.updateSettings { current ->
                 current.copy(manualQuietModeEnabled = enabled)
             }
+            com.example.tile.QuickSettingsTileUpdater.requestQuietModeTileUpdate(container.appContext)
         }
     }
 

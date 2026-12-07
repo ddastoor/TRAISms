@@ -2213,4 +2213,91 @@ class VisualRegressionScreenshotTest {
             roborazziOptions = roborazziOptions
         )
     }
+
+    @Test
+    fun `40 unknown contact auto name suggestion light tall`() {
+        val sampleMsgs = listOf(
+            SmsMessageEntity(
+                id = 961L,
+                threadKey = "NUM_9820112233",
+                rawAddress = "+919820112233",
+                contactName = null,
+                body = "Hi, this is Rahul Sharma from Urban Company. Reaching your gate in 5 mins for the AC service.",
+                bodySha256 = "unk_961",
+                timestampMillis = fixedNowMillis - 120_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.PERSONAL
+            ),
+            SmsMessageEntity(
+                id = 962L,
+                threadKey = "NUM_9820112233",
+                rawAddress = "+919820112233",
+                contactName = null,
+                body = "Great, I'll approve gate entry right away.",
+                bodySha256 = "unk_962",
+                timestampMillis = fixedNowMillis - 60_000L,
+                isIncoming = false,
+                isRead = true,
+                category = SmsCategory.PERSONAL
+            )
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                ThreadDetailScreen(
+                    threadKey = "NUM_9820112233",
+                    messages = sampleMsgs,
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("OK")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("40_unknown_contact_suggestion_light_tall.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun `41 unknown contact auto name suggestion dark compact large font`() {
+        val sampleMsgs = listOf(
+            SmsMessageEntity(
+                id = 963L,
+                threadKey = "NUM_9820112244",
+                rawAddress = "+919820112244",
+                contactName = null,
+                body = "Your Swiggy delivery partner Arjun Kumar is arriving with your order.",
+                bodySha256 = "unk_963",
+                timestampMillis = fixedNowMillis - 90_000L,
+                isIncoming = true,
+                isRead = true,
+                category = SmsCategory.PERSONAL
+            )
+        )
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                ThreadDetailScreen(
+                    threadKey = "NUM_9820112244",
+                    messages = sampleMsgs,
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, cb -> cb(Result.success("OK")) },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = screenshotPath("41_unknown_contact_suggestion_dark_compact_largefont.png"),
+            roborazziOptions = roborazziOptions
+        )
+    }
 }

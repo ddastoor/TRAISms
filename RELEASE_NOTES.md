@@ -1,4 +1,4 @@
-# TRAISms v1.0.51 — Zero-Bug Testing & Static Analysis Stack (Detekt 2, Android Lint CI, Turbine, WorkManager Testing, Room Schemas, LeakCanary & UI Automator)
+# TRAISms v1.0.52 — Release 4: Unknown-Number Auto-Name Extractor, Quick Settings Tiles & 4 Launcher Shortcuts
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.51-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.52-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.51-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.52-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,20 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.52 (versionCode 53)
+
+- **#9 Unknown-Number Auto-Name Extractor → 1-Tap Save to Contacts (`UnknownContactNameExtractor`, `SuggestedContactNameBanner`):**
+  - Automatically scans incoming messages from unsaved numeric phone numbers 100% offline to detect self-introductions (*"Hi, this is Rahul Sharma from Urban Company"*), delivery/service partners (*"Your Swiggy delivery partner Arjun Kumar"*), titles/initials (*"Dr. R. Mehta"*), and message sign-offs (*"Regards, Ananya Rao"*), while strictly rejecting OTPs, banking alerts, URLs, stopwords, TRAI alphanumeric headers, short codes, group threads, blocked senders, and already-saved contacts.
+  - Pins a compact, dismissible **Save as [Name • Company]?** suggestion banner at the top of the conversation with **1-tap Save to Contacts** (launches Android's native Contacts insert screen pre-filled with phone, name, and company — zero `WRITE_CONTACTS` permission needed), **1-tap Use as Nickname** (offline in-app alias), and automatic contact-cache refresh on resume.
+  - Also pre-fills the extracted name and organization in the thread overflow menu's **Add to Contacts** action.
+- **#10 Android Quick Settings Tiles & 4 Launcher Shortcuts (`QuietModeTileService`, `CopyLatestOtpTileService`, `res/xml/shortcuts.xml`):**
+  - **TRAI Quiet Tile (`QuietModeTileService`):** 1-tap toggle for TRAISms Quiet Mode right from the Android Quick Settings shade (synchronized with manual and scheduled Quiet Hours in Tink-encrypted DataStore).
+  - **Copy OTP Tile (`CopyLatestOtpTileService`):** 1-tap copy of the latest active verification code from Quick Settings using Android 13+ sensitive clipboard masking (`EXTRA_IS_SENSITIVE`) and optional auto-clear; strictly redacts OTP digits when the lockscreen or Biometric App Lock is active and excludes Locked Vault & Blocked senders.
+  - **1-Tap Tile Pinning in Settings:** Added **Add Quiet Tile** and **Add OTP Tile** buttons under **Settings → Quiet Hours, VIP & Privacy Vault** using Android 13+ `StatusBarManager.requestAddTileService` (with clean instructions on Android 7–12).
+  - **4 Static Launcher Shortcuts:** Long-press the TRAISms app icon on your home screen for instant 1-tap jumps to **New SMS**, **Money & Bills**, **Reminders**, and **Locked Vault** — all strictly respecting Biometric App Lock when enabled.
 
 ---
 

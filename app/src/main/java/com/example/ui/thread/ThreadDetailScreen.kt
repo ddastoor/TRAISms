@@ -191,6 +191,7 @@ import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmartEntityKind
 import com.example.domain.classifier.ThreadInsightsAndSearchEngine
 import com.example.domain.classifier.TraiDndReporter
+import com.example.domain.classifier.UnknownContactNameExtractor
 import com.example.domain.finance.ExpensePackAndSplitEngine
 import com.example.domain.security.ScamShieldDetector
 import com.example.ui.common.CategoryBadgePill
@@ -333,6 +334,9 @@ fun ThreadDetailScreen(
     var showInfoDrawerDialog by remember { mutableStateOf(initialShowInfoDrawer) }
     var isMessageMultiSelectMode by rememberSaveable(threadKey) { mutableStateOf(initialSelectedMessageIds.isNotEmpty()) }
     var selectedMessageIds by remember(threadKey) { mutableStateOf(initialSelectedMessageIds) }
+    var dismissedContactSuggestion by rememberSaveable(threadKey) { mutableStateOf(false) }
+    var refreshContactsOnResume by rememberSaveable(threadKey) { mutableStateOf(false) }
+    var contactRefreshEpoch by rememberSaveable(threadKey) { mutableIntStateOf(0) }
 
     BackHandler {
         when {
@@ -575,7 +579,7 @@ fun ThreadDetailScreen(
     val formattedAddress = remember(rawAddress) {
         PhoneAndSenderNormalizer.formatDisplaySender(rawAddress)
     }
-    val resolvedContactName = remember(latestMessage?.contactName, rawAddress, contactCache) {
+    val resolvedContactName = remember(latestMessage?.contactName, rawAddress, contactCache, contactRefreshEpoch) {
         latestMessage?.contactName ?: contactCache?.resolveContactName(rawAddress)
     }
     val senderTitle = if (groupRecipients.size > 1) {
@@ -657,6 +661,33 @@ fun ThreadDetailScreen(
     }
     val flaggedAssessments = remember(scamAssessmentsByMessageId) {
         scamAssessmentsByMessageId.values.filter { it.isSuspicious }
+    }
+    val suggestedUnknownContact = remember(
+        rawAddress,
+        messages,
+        resolvedContactName,
+        effectiveNickname,
+        groupRecipients.size,
+        isBlockedSender
+    ) {
+        UnknownContactNameExtractor.extractSuggestion(
+            rawAddress = rawAddress,
+            messages = messages,
+            resolvedContactName = resolvedContactName,
+            customNickname = effectiveNickname,
+            isGroupThread = groupRecipients.size > 1,
+            isBlockedSender = isBlockedSender
+        )
+    }
+    val activeContactSuggestion = if (dismissedContactSuggestion) null else suggestedUnknownContact
+    LaunchedEffect(isLifecycleResumed, refreshContactsOnResume) {
+        if (isLifecycleResumed && refreshContactsOnResume) {
+            refreshContactsOnResume = false
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                contactCache?.warmCache(forceRefresh = true)
+            }
+            contactRefreshEpoch += 1
+        }
     }
     val headerItemCount = (if (flaggedAssessments.isNotEmpty()) 1 else 0) +
         (if (threadReminders.isNotEmpty()) 1 else 0) +
@@ -1306,12 +1337,15 @@ fun ThreadDetailScreen(
                                         },
                                         onClick = {
                                             moreMenuExpanded = false
-                                            if (!AppIntegrationHelper.launchInsertContact(
+                                            if (AppIntegrationHelper.launchInsertContact(
                                                     context = context,
                                                     phone = rawAddress,
-                                                    name = effectiveNickname ?: resolvedContactName
+                                                    name = effectiveNickname ?: resolvedContactName ?: suggestedUnknownContact?.displayName,
+                                                    organization = suggestedUnknownContact?.organization
                                                 )
                                             ) {
+                                                refreshContactsOnResume = true
+                                            } else {
                                                 scope.launch {
                                                     snackbarHostState.showSnackbar("No contacts app available")
                                                 }
@@ -1380,6 +1414,42 @@ fun ThreadDetailScreen(
                             isInThreadSearchOpen = false
                             inThreadSearchQuery = ""
                         }
+                    )
+                }
+                if (activeContactSuggestion != null && !isMessageMultiSelectMode) {
+                    SuggestedContactNameBanner(
+                        suggestion = activeContactSuggestion,
+                        phoneNumber = formattedAddress,
+                        onSaveToContacts = {
+                            if (AppIntegrationHelper.launchInsertContact(
+                                    context = context,
+                                    phone = rawAddress,
+                                    name = activeContactSuggestion.displayName,
+                                    organization = activeContactSuggestion.organization
+                                )
+                            ) {
+                                refreshContactsOnResume = true
+                            } else {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("No contacts app available")
+                                }
+                            }
+                        },
+                        onSetNickname = {
+                            val label = if (!activeContactSuggestion.organization.isNullOrBlank()) {
+                                "${activeContactSuggestion.displayName} (${activeContactSuggestion.organization})"
+                            } else {
+                                activeContactSuggestion.displayName
+                            }
+                            onSetSenderNickname(label)
+                            dismissedContactSuggestion = true
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar("Nickname set to $label")
+                            }
+                        },
+                        onDismiss = { dismissedContactSuggestion = true },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

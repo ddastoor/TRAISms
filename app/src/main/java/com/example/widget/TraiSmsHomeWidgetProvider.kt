@@ -408,6 +408,7 @@ object TraiSmsWidgetUpdater {
 
     fun requestUpdate(context: Context) {
         val appContext = context.applicationContext ?: context
+        com.example.tile.QuickSettingsTileUpdater.requestCopyOtpTileUpdate(appContext)
         val mgr = runCatching { AppWidgetManager.getInstance(appContext) }.getOrNull() ?: return
         val ids = runCatching {
             mgr.getAppWidgetIds(ComponentName(appContext, TraiSmsHomeWidgetProvider::class.java))

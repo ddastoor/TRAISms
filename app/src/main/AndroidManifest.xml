@@ -72,6 +72,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- Default SMS BroadcastReceiver for incoming SMS PDUs -->
@@ -166,6 +170,33 @@
                 <data android:scheme="smsto" />
                 <data android:scheme="mms" />
                 <data android:scheme="mmsto" />
+            </intent-filter>
+        </service>
+
+        <!-- 100% Offline Android Quick Settings Tile: Toggle Quiet Mode -->
+        <service
+            android:name=".tile.QuietModeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_quiet_mode"
+            android:label="@string/qs_tile_quiet_mode_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <!-- 100% Offline Android Quick Settings Tile: 1-Tap Copy Latest OTP -->
+        <service
+            android:name=".tile.CopyLatestOtpTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_copy_otp"
+            android:label="@string/qs_tile_copy_otp_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
 

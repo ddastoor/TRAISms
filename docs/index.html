@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TRAISms v1.0.51 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download TRAISms v1.0.51 (versionCode 52) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>TRAISms v1.0.52 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download TRAISms v1.0.52 (versionCode 53) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="TRAISms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.51",
-  "versionCode": 52,
-  "tag": "v1.0.51",
-  "headline": "TRAISms v1.0.51 — Zero-Bug Testing & Static Analysis Stack (Detekt 2, Android Lint CI, Turbine, WorkManager Testing, Room Schemas, LeakCanary & UI Automator)",
-  "publishedAt": "2026-12-07T05:22:35Z",
-  "commit": "5f0bf4ead436684ab79ec32a3ee810ba80b4e064",
+  "version": "1.0.52",
+  "versionCode": 53,
+  "tag": "v1.0.52",
+  "headline": "TRAISms v1.0.52 — Release 4: Unknown-Number Auto-Name Extractor, Quick Settings Tiles & 4 Launcher Shortcuts",
+  "publishedAt": "2026-12-07T06:08:40Z",
+  "commit": "14613642d51808e3eddc3be8dd9dcfb432e693d3",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,40 +972,56 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.51",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.52",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.51-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.51/TRAISms-v1.0.51-release.apk",
+      "name": "TRAISms-v1.0.52-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.52/TRAISms-v1.0.52-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.51-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.51/TRAISms-v1.0.51-debug.apk",
+      "name": "TRAISms-v1.0.52-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.52/TRAISms-v1.0.52-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.51/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.52/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Upgraded Zero-Bug Testing & Static Analysis Stack (`/testing-setup`)",
+      "heading": "#9 Unknown-Number Auto-Name Extractor → 1-Tap Save to Contacts (`UnknownContactNameExtractor`, `SuggestedContactNameBanner`)",
       "bullets": [
-        "**Static Analysis & Lint Enforced in CI:** Installed **Detekt `2.0.0-alpha.6`** + **Jetpack Compose Rules `0.6.8`** (`config/detekt/detekt.yml` + baseline) and added `:app:detekt`, `:app:lintDebug`, and all `176+` Python security/architecture/APK specs (with Python 3.12 + Pillow provisioned on CI runners) directly to `.github/workflows/release-apk.yml`.",
-        "**Hermetic Python CI Specs:** Removed a stale `.workflow/change-code-plan.md` reference from `test_bubbles_mms_read_autodelete_spec.py` so the full Python verification suite runs cleanly on fresh CI checkouts.",
-        "**Deterministic Flow & WorkManager Harnesses:** Added **Cash App Turbine `1.2.1`** and **AndroidX WorkManager Testing `2.10.0`** with `FlowAndWorkerTestingHarnessRobolectricTest` verifying reactive `StateFlow` emissions and `TrashCleanupWorker`/`OtpCleanupWorker` execution.",
-        "**Exported Room v10 Schema & UI Automator:** Enabled Room KSP schema JSON export (`app/schemas/com.example.data.db.TraiSmsDatabase/10.json`), added `androidx.room:room-testing:2.7.0`, and added **UI Automator `2.4.1`** (`SystemUiAutomatorSmokeTest`) for real OS SystemUI verification.",
-        "**Debug-Only Runtime Diagnostics:** Added **LeakCanary `2.14`** (`debugImplementation`, 0 bytes in release APK) and debug-only log-only `StrictMode` in `TraiSmsApp` (auto-disabled under Robolectric) to catch memory leaks and main-thread disk I/O during development and E2E runs."
+        "Automatically scans incoming messages from unsaved numeric phone numbers 100% offline to detect self-introductions (*\"Hi, this is Rahul Sharma from Urban Company\"*), delivery/service partners (*\"Your Swiggy delivery partner Arjun Kumar\"*), titles/initials (*\"Dr. R. Mehta\"*), and message sign-offs (*\"Regards, Ananya Rao\"*), while strictly rejecting OTPs, banking alerts, URLs, stopwords, TRAI alphanumeric headers, short codes, group threads, blocked senders, and already-saved contacts.",
+        "Pins a compact, dismissible **Save as [Name • Company]?** suggestion banner at the top of the conversation with **1-tap Save to Contacts** (launches Android's native Contacts insert screen pre-filled with phone, name, and company — zero `WRITE_CONTACTS` permission needed), **1-tap Use as Nickname** (offline in-app alias), and automatic contact-cache refresh on resume.",
+        "Also pre-fills the extracted name and organization in the thread overflow menu's **Add to Contacts** action."
+      ]
+    },
+    {
+      "heading": "#10 Android Quick Settings Tiles & 4 Launcher Shortcuts (`QuietModeTileService`, `CopyLatestOtpTileService`, `res/xml/shortcuts.xml`)",
+      "bullets": [
+        "**TRAI Quiet Tile (`QuietModeTileService`):** 1-tap toggle for TRAISms Quiet Mode right from the Android Quick Settings shade (synchronized with manual and scheduled Quiet Hours in Tink-encrypted DataStore).",
+        "**Copy OTP Tile (`CopyLatestOtpTileService`):** 1-tap copy of the latest active verification code from Quick Settings using Android 13+ sensitive clipboard masking (`EXTRA_IS_SENSITIVE`) and optional auto-clear; strictly redacts OTP digits when the lockscreen or Biometric App Lock is active and excludes Locked Vault & Blocked senders.",
+        "**1-Tap Tile Pinning in Settings:** Added **Add Quiet Tile** and **Add OTP Tile** buttons under **Settings → Quiet Hours, VIP & Privacy Vault** using Android 13+ `StatusBarManager.requestAddTileService` (with clean instructions on Android 7–12).",
+        "**4 Static Launcher Shortcuts:** Long-press the TRAISms app icon on your home screen for instant 1-tap jumps to **New SMS**, **Money & Bills**, **Reminders**, and **Locked Vault** — all strictly respecting Biometric App Lock when enabled."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.51",
+      "tag": "v1.0.51",
+      "title": "Upgraded Zero-Bug Testing & Static Analysis Stack (`/testing-setup`)",
+      "highlights": [
+        "Upgraded Zero-Bug Testing & Static Analysis Stack (`/testing-setup`)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.51"
+    },
     {
       "version": "1.0.49",
       "tag": "v1.0.49",
@@ -1047,17 +1063,6 @@
         "100% GSM-7 Safe Wire Format, Live Segment Counter & Clean Own-Bubble Display"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.45"
-    },
-    {
-      "version": "1.0.44",
-      "tag": "v1.0.44",
-      "title": "Full Releases 1–4 Live Android 16 KVM E2E Verification (`07_productivity_hubs_and_automation.yaml`)",
-      "highlights": [
-        "Full Releases 1–4 Live Android 16 KVM E2E Verification (`07_productivity_hubs_and_automation.yaml`)",
-        "12/12 Google Suite & Default-App Intent Resolution Checks (`scripts/run-e2e-regression.sh`)",
-        "Parallel-Safe Headless KVM Runner & On-Device Room SQLite Verification (`scripts/android-headless-runner.sh`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.44"
     }
   ]
 }
