@@ -416,11 +416,11 @@ class StackedPersistentNotificationsRobolectricTest {
             lockedNotif.extras.getCharSequence(NotificationCompat.EXTRA_TITLE)?.toString()
         )
         assertEquals(
-            "Unlock TRAISms to view encrypted message",
+            "Unlock MyPhone to view encrypted message",
             lockedNotif.extras.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString()
         )
         assertEquals(
-            "Unlock TRAISms to view encrypted message",
+            "Unlock MyPhone to view encrypted message",
             lockedNotif.extras.getCharSequence(NotificationCompat.EXTRA_BIG_TEXT)?.toString()
         )
         assertFalse(lockedNotif.extras.toString().contains("556677"))

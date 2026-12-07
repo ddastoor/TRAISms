@@ -702,7 +702,7 @@ object AppIntegrationHelper {
         targetPackage: String? = PACKAGE_GOOGLE_DRIVE
     ): Intent {
         val safeMime = mimeType.trim().ifEmpty { MIME_WILDCARD }
-        val title = fileName?.trim()?.takeIf { it.isNotEmpty() } ?: "TRAISms Attachment"
+        val title = fileName?.trim()?.takeIf { it.isNotEmpty() } ?: "MyPhone Attachment"
         return Intent(Intent.ACTION_SEND).apply {
             type = safeMime
             putExtra(Intent.EXTRA_STREAM, contentUri)

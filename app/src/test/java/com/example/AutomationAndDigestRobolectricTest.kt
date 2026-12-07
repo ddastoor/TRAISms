@@ -294,7 +294,7 @@ class AutomationAndDigestRobolectricTest {
 
         val (_, lockedBody) = DailyDigestEngine.formatNotificationContent(digest, redactForAppLock = true)
         assertFalse("Locked digest must never reveal rupee amounts", lockedBody.contains("2,400"))
-        assertTrue(lockedBody.contains("Unlock TRAISms"))
+        assertTrue(lockedBody.contains("Unlock MyPhone"))
     }
 
     @Test

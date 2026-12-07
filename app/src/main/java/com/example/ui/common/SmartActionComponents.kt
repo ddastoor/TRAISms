@@ -302,7 +302,7 @@ fun ScamLinkConfirmDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "TRAISms Scam Shield flagged this message as potentially fraudulent. Only open this link if you trust the sender.",
+                    text = "MyPhone Scam Shield flagged this message as potentially fraudulent. Only open this link if you trust the sender.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Surface(
@@ -480,7 +480,7 @@ fun ScheduleSmsDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "Choose when TRAISms should send this message offline via WorkManager:",
+                    text = "Choose when MyPhone should send this message offline via WorkManager:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -686,7 +686,7 @@ fun SenderNicknameDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "Save a private local alias for $senderDisplay inside TRAISms without modifying phone Contacts.",
+                    text = "Save a private local alias for $senderDisplay inside MyPhone without modifying phone Contacts.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

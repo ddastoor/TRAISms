@@ -364,7 +364,7 @@ fun SettingsScreen(
                                     text = if (isDefaultSmsApp) {
                                         "Full real-time SMS delivery, sending, and provider cleanup enabled."
                                     } else {
-                                        "Set TRAISms as Default to receive, send, and auto-clean carrier SMS."
+                                        "Set MyPhone as Default to receive, send, and auto-clean carrier SMS."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (isDefaultSmsApp) {
@@ -1252,7 +1252,7 @@ fun SettingsScreen(
                         Triple(
                             ReminderDestination.IN_APP,
                             "In-App Reminder",
-                            "Schedule an offline TRAISms alert in Reminders Center (with optional Clock alarm)."
+                            "Schedule an offline MyPhone alert in Reminders Center (with optional Clock alarm)."
                         ),
                         Triple(
                             ReminderDestination.CALENDAR,
@@ -1342,7 +1342,7 @@ fun SettingsScreen(
                         text = if (isBatteryUnrestricted) {
                             "Unrestricted battery mode is active. Incoming SMS/MMS, per-SMS Reminders, Scheduled SMS, and Daily Digest run without Doze delays."
                         } else {
-                            "Incoming SMS/MMS & per-SMS Reminders run reliably as your Default SMS App. Set TRAISms to Unrestricted in Android battery settings for exact-minute Scheduled SMS and Daily Digest on aggressive battery savers (Samsung, Xiaomi, OnePlus, Vivo)."
+                            "Incoming SMS/MMS & per-SMS Reminders run reliably as your Default SMS App. Set MyPhone to Unrestricted in Android battery settings for exact-minute Scheduled SMS and Daily Digest on aggressive battery savers (Samsung, Xiaomi, OnePlus, Vivo)."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1353,7 +1353,7 @@ fun SettingsScreen(
                             if (!opened) {
                                 scope.launch {
                                     snackbarHostState.currentSnackbarData?.dismiss()
-                                    snackbarHostState.showSnackbar("Open Android Settings → Apps → TRAISms → Battery")
+                                    snackbarHostState.showSnackbar("Open Android Settings → Apps → MyPhone → Battery")
                                 }
                             }
                         },
@@ -1431,7 +1431,7 @@ fun SettingsScreen(
                 // 8. ABOUT & APP VERSION CARD
                 SettingsGroupCard(
                     icon = Icons.Outlined.Info,
-                    title = "About TRAISms",
+                    title = "About MyPhone",
                     subtitle = "App version and offline build details"
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

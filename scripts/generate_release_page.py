@@ -125,7 +125,7 @@ def parse_release_notes(
     release_notes_text: str, version_name: str, max_recent: int = 5
 ) -> dict[str, Any]:
     """Extract headline, current version What's New groups, and recent release summaries."""
-    headline = f"TRAISms v{version_name}"
+    headline = f"MyPhone v{version_name}"
     h1_match = re.search(r"(?m)^#\s+(.+)$", release_notes_text)
     if h1_match:
         headline = h1_match.group(1).strip()
@@ -156,7 +156,7 @@ def parse_release_notes(
         if ver == version_name and not whats_new:
             whats_new = groups
         elif ver != version_name and len(recent_releases) < max_recent:
-            first_heading = groups[0]["heading"] if groups else f"TRAISms v{ver}"
+            first_heading = groups[0]["heading"] if groups else f"MyPhone v{ver}"
             summary_points = [g["heading"] for g in groups[:3]]
             recent_releases.append(
                 {
@@ -247,8 +247,8 @@ def build_release_data(
     )
     cert_colon = format_colon_fingerprint(cert_hex)
 
-    release_apk_name = f"TRAISms-v{ver}-release.apk"
-    debug_apk_name = f"TRAISms-v{ver}-debug.apk"
+    release_apk_name = f"MyPhone-v{ver}-release.apk"
+    debug_apk_name = f"MyPhone-v{ver}-debug.apk"
     checksums_name = "SHA256SUMS.txt"
 
     checksums: dict[str, str] = {}
@@ -279,7 +279,7 @@ def build_release_data(
 
     return {
         "schemaVersion": 1,
-        "appName": "TRAISms",
+        "appName": "MyPhone",
         "packageId": PACKAGE_ID,
         "version": ver,
         "versionCode": code,
@@ -351,13 +351,13 @@ def sync_html_fallback(index_html_path: pathlib.Path, data: dict[str, Any]) -> b
     safe_ver = html.escape(data["version"], quote=True)
     updated = re.sub(
         r"<title>.*?</title>",
-        f"<title>TRAISms v{safe_ver} — Latest Release &amp; Offline Android APK Download</title>",
+        f"<title>MyPhone v{safe_ver} — Latest Release &amp; Offline Android APK Download</title>",
         updated,
         count=1,
     )
     updated = re.sub(
         r'(<meta\s+name="description"\s+content=")[^"]*(")',
-        rf"\g<1>Download TRAISms v{safe_ver} (versionCode {data['versionCode']}) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.\g<2>",
+        rf"\g<1>Download MyPhone v{safe_ver} (versionCode {data['versionCode']}) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.\g<2>",
         updated,
         count=1,
     )

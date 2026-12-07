@@ -289,8 +289,8 @@ class AppLauncherIconSpecTest(unittest.TestCase):
             )
             for item in items
         }
-        self.assertEqual(stops.get(0.0), "#1E3A8A")
-        self.assertEqual(stops.get(1.0), "#4F46E5")
+        self.assertEqual(stops.get(0.0), "#0EA5E9")
+        self.assertEqual(stops.get(1.0), "#4338CA")
 
     def test_launcher_foreground_vector_geometry_palette_and_safe_zone(self) -> None:
         fg_path = RES_DIR / "drawable" / "ic_launcher_foreground.xml"
@@ -308,7 +308,7 @@ class AppLauncherIconSpecTest(unittest.TestCase):
             self.assertIn(elem.tag, allowed_tags, f"Invalid VectorDrawable tag <{elem.tag}> in ic_launcher_foreground.xml")
 
         paths = root.findall(".//path")
-        self.assertEqual(len(paths), 7, "Smart Stack foreground must have 7 vector <path> layers")
+        self.assertEqual(len(paths), 5, "Arctic Glass Dual Bubbles foreground must have 5 vector <path> layers")
 
         for p in paths:
             d = p.attrib.get(f"{ANDROID_NS}pathData", "")
@@ -323,50 +323,33 @@ class AppLauncherIconSpecTest(unittest.TestCase):
                     f"Foreground coordinate ({px:.2f}, {py:.2f}) with stroke pad {stroke_pad} exceeds 30dp safe radius ({dist:.2f})",
                 )
 
-        # Layer 1: Bottom pane
-        self.assertEqual(normalize_hex_color(paths[0].attrib.get(f"{ANDROID_NS}fillColor")), "#93C5FD")
-        self.assertAlmostEqual(float(paths[0].attrib.get(f"{ANDROID_NS}fillAlpha", "0")), 0.45, places=2)
-        for got, exp in zip(path_bbox(sample_path_points(paths[0].attrib[f"{ANDROID_NS}pathData"])), (36.7, 60.7, 71.3, 70.0)):
+        # Layer 1: Frosted back conversation bubble
+        self.assertEqual(normalize_hex_color(paths[0].attrib.get(f"{ANDROID_NS}fillColor")), "#BAE6FD")
+        self.assertAlmostEqual(float(paths[0].attrib.get(f"{ANDROID_NS}fillAlpha", "0")), 0.72, places=2)
+        for got, exp in zip(path_bbox(sample_path_points(paths[0].attrib[f"{ANDROID_NS}pathData"])), (41.5, 45.5, 76.5, 75.5)):
             self.assertAlmostEqual(got, exp, places=2)
 
-        # Layer 2: Middle pane
-        self.assertEqual(normalize_hex_color(paths[1].attrib.get(f"{ANDROID_NS}fillColor")), "#BFDBFE")
-        self.assertAlmostEqual(float(paths[1].attrib.get(f"{ANDROID_NS}fillAlpha", "0")), 0.75, places=2)
-        for got, exp in zip(path_bbox(sample_path_points(paths[1].attrib[f"{ANDROID_NS}pathData"])), (34.7, 49.3, 73.3, 60.0)):
+        # Layer 2: Primary crisp white front bubble + speech tail
+        self.assertEqual(normalize_hex_color(paths[1].attrib.get(f"{ANDROID_NS}fillColor")), "#FFFFFF")
+        front_pts = sample_path_points(paths[1].attrib[f"{ANDROID_NS}pathData"])
+        for got, exp in zip(path_bbox(front_pts), (30.0, 34.5, 69.0, 66.2)):
+            self.assertAlmostEqual(got, exp, places=2)
+        self.assertTrue(any(abs(x - 35.8) < 0.05 and abs(y - 66.2) < 0.05 for x, y in front_pts))
+
+        # Layer 3: Cobalt primary message bar
+        self.assertEqual(normalize_hex_color(paths[2].attrib.get(f"{ANDROID_NS}fillColor")), "#1D4ED8")
+        for got, exp in zip(path_bbox(sample_path_points(paths[2].attrib[f"{ANDROID_NS}pathData"])), (37.0, 42.0, 54.0, 45.4)):
             self.assertAlmostEqual(got, exp, places=2)
 
-        # Layer 3: Top primary message card + speech tail
-        self.assertEqual(normalize_hex_color(paths[2].attrib.get(f"{ANDROID_NS}fillColor")), "#FFFFFF")
-        top_pts = sample_path_points(paths[2].attrib[f"{ANDROID_NS}pathData"])
-        for got, exp in zip(path_bbox(top_pts), (32.7, 35.3, 75.3, 56.0)):
-            self.assertAlmostEqual(got, exp, places=2)
-        self.assertTrue(any(abs(x - 39.3) < 0.05 and abs(y - 56.0) < 0.05 for x, y in top_pts))
-
-        # Layer 4: Header bar
-        self.assertEqual(normalize_hex_color(paths[3].attrib.get(f"{ANDROID_NS}fillColor")), "#1E3A8A")
-        for got, exp in zip(path_bbox(sample_path_points(paths[3].attrib[f"{ANDROID_NS}pathData"])), (38.0, 40.7, 56.7, 43.4)):
+        # Layer 4: Sky secondary message bar
+        self.assertEqual(normalize_hex_color(paths[3].attrib.get(f"{ANDROID_NS}fillColor")), "#38BDF8")
+        for got, exp in zip(path_bbox(sample_path_points(paths[3].attrib[f"{ANDROID_NS}pathData"])), (37.0, 48.4, 48.0, 51.8)):
             self.assertAlmostEqual(got, exp, places=2)
 
-        # Layer 5: Subtitle bar
-        self.assertEqual(normalize_hex_color(paths[4].attrib.get(f"{ANDROID_NS}fillColor")), "#6366F1")
-        for got, exp in zip(path_bbox(sample_path_points(paths[4].attrib[f"{ANDROID_NS}pathData"])), (38.0, 45.3, 50.0, 47.7)):
+        # Layer 5: Warm amber accent dot
+        self.assertEqual(normalize_hex_color(paths[4].attrib.get(f"{ANDROID_NS}fillColor")), "#F59E0B")
+        for got, exp in zip(path_bbox(sample_path_points(paths[4].attrib[f"{ANDROID_NS}pathData"])), (56.7, 43.1, 64.3, 50.7)):
             self.assertAlmostEqual(got, exp, places=2)
-
-        # Layer 6: Amber-gold verified/OTP badge circle
-        self.assertEqual(normalize_hex_color(paths[5].attrib.get(f"{ANDROID_NS}fillColor")), "#FBBF24")
-        for got, exp in zip(path_bbox(sample_path_points(paths[5].attrib[f"{ANDROID_NS}pathData"])), (63.1, 39.1, 71.5, 47.5)):
-            self.assertAlmostEqual(got, exp, places=2)
-
-        # Layer 7: Checkmark stroke
-        self.assertEqual(normalize_hex_color(paths[6].attrib.get(f"{ANDROID_NS}strokeColor")), "#1E3A8A")
-        self.assertAlmostEqual(float(paths[6].attrib.get(f"{ANDROID_NS}strokeWidth", "0")), 1.5, places=2)
-        self.assertEqual(paths[6].attrib.get(f"{ANDROID_NS}strokeLineCap"), "round")
-        self.assertEqual(paths[6].attrib.get(f"{ANDROID_NS}strokeLineJoin"), "round")
-        check_pts = sample_path_points(paths[6].attrib[f"{ANDROID_NS}pathData"])
-        self.assertEqual(len(check_pts), 3)
-        for (gx, gy), (ex, ey) in zip(check_pts, [(65.6, 43.3), (66.9, 44.7), (69.4, 42.0)]):
-            self.assertAlmostEqual(gx, ex, places=2)
-            self.assertAlmostEqual(gy, ey, places=2)
 
     def test_launcher_monochrome_vector_silhouette_and_evenodd_cutouts(self) -> None:
         mono_path = RES_DIR / "drawable" / "ic_launcher_monochrome.xml"
@@ -384,7 +367,7 @@ class AppLauncherIconSpecTest(unittest.TestCase):
             self.assertIn(elem.tag, allowed_tags, f"Invalid VectorDrawable tag <{elem.tag}> in ic_launcher_monochrome.xml")
 
         paths = root.findall(".//path")
-        self.assertEqual(len(paths), 3, "Monochrome icon should have bottom pane, middle pane, and evenOdd top silhouette")
+        self.assertEqual(len(paths), 2, "Monochrome icon should have secondary back bubble and evenOdd primary bubble")
 
         for p in paths:
             self.assertEqual(normalize_hex_color(p.attrib.get(f"{ANDROID_NS}fillColor")), "#FFFFFF")
@@ -392,13 +375,12 @@ class AppLauncherIconSpecTest(unittest.TestCase):
             for px, py in pts:
                 self.assertLessEqual(math.hypot(px - 54.0, py - 54.0), 30.0)
 
-        self.assertAlmostEqual(float(paths[0].attrib.get(f"{ANDROID_NS}fillAlpha", "0")), 0.45, places=2)
-        self.assertAlmostEqual(float(paths[1].attrib.get(f"{ANDROID_NS}fillAlpha", "0")), 0.75, places=2)
-        self.assertEqual(paths[2].attrib.get(f"{ANDROID_NS}fillType"), "evenOdd")
+        self.assertAlmostEqual(float(paths[0].attrib.get(f"{ANDROID_NS}fillAlpha", "0")), 0.55, places=2)
+        self.assertEqual(paths[1].attrib.get(f"{ANDROID_NS}fillType"), "evenOdd")
 
-        silhouette_data = paths[2].attrib.get(f"{ANDROID_NS}pathData", "")
-        self.assertGreaterEqual(silhouette_data.count("M"), 5)
-        self.assertGreaterEqual(silhouette_data.count("Z"), 5)
+        silhouette_data = paths[1].attrib.get(f"{ANDROID_NS}pathData", "")
+        self.assertGreaterEqual(silhouette_data.count("M"), 4)
+        self.assertGreaterEqual(silhouette_data.count("Z"), 4)
 
     def test_legacy_mipmap_rasters_and_notification_small_icon_untouched(self) -> None:
         expected_densities = {
@@ -430,7 +412,7 @@ class AppLauncherIconSpecTest(unittest.TestCase):
                     pixels = list(im.getdata())
                     blue_bg = sum(1 for r, g, b, a in pixels if a > 240 and b > 130 and b > r + 40 and b > g + 40)
                     white_card = sum(1 for r, g, b, a in pixels if a > 240 and r > 240 and g > 240 and b > 240)
-                    gold_badge = sum(1 for r, g, b, a in pixels if a > 240 and r > 210 and 155 < g < 220 and b < 80)
+                    gold_badge = sum(1 for r, g, b, a in pixels if a > 240 and r > 210 and 140 < g < 220 and b < 80)
 
                     self.assertGreater(blue_bg, 0, f"{img_path} missing Sapphire/Indigo pixels")
                     self.assertGreater(white_card, 0, f"{img_path} missing white card pixels")

@@ -234,7 +234,7 @@ fun MoneyAndBillsScreen(
             onWriteExportToUri(
                 uri,
                 fmt,
-                "TRAISms Money Statement (${snapshot.period.label})",
+                "MyPhone Money Statement (${snapshot.period.label})",
                 exportablePeriodMessages
             ) { res ->
                 showNotice(
@@ -248,7 +248,7 @@ fun MoneyAndBillsScreen(
     fun buildStatementSummaryText(): String {
         val primary = snapshot.primaryCurrencySummary
         return buildString {
-            appendLine("TRAISms Offline Money & Bill Summary (${snapshot.period.label})")
+            appendLine("MyPhone Offline Money & Bill Summary (${snapshot.period.label})")
             appendLine("Spent (${primary.currencyCode}): ${MoneyAndBillAnalyticsEngine.formatMoney(primary.totalDebit, primary.currencyCode, primary.symbol)} (${primary.debitCount} debits)")
             appendLine("Received (${primary.currencyCode}): ${MoneyAndBillAnalyticsEngine.formatMoney(primary.totalCredit, primary.currencyCode, primary.symbol)} (${primary.creditCount} credits)")
             appendLine("Net (${primary.currencyCode}): ${MoneyAndBillAnalyticsEngine.formatMoney(primary.net, primary.currencyCode, primary.symbol)}")
@@ -388,8 +388,8 @@ fun MoneyAndBillsScreen(
                 onOpenGoogleSheets = {
                     val res = MessageExportEngine.launchOpenInGoogleSheets(
                         context = context,
-                        fileNamePrefix = "traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
-                        title = "TRAISms Money Statement (${snapshot.period.label})",
+                        fileNamePrefix = "myphone_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
+                        title = "MyPhone Money Statement (${snapshot.period.label})",
                         messages = exportablePeriodMessages
                     )
                     res.onFailure { err -> showNotice(err.message ?: "No transactional rows to open in Sheets") }
@@ -397,8 +397,8 @@ fun MoneyAndBillsScreen(
                 onEmailGmail = {
                     val res = MessageExportEngine.launchEmailMoneyStatementViaGmail(
                         context = context,
-                        fileNamePrefix = "traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
-                        subject = "TRAISms Money Statement — ${snapshot.period.label}",
+                        fileNamePrefix = "myphone_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
+                        subject = "MyPhone Money Statement — ${snapshot.period.label}",
                         summaryBody = buildStatementSummaryText(),
                         messages = exportablePeriodMessages
                     )
@@ -414,8 +414,8 @@ fun MoneyAndBillsScreen(
                 onBatchExportCalendar = {
                     val res = MessageExportEngine.launchOpenInGoogleCalendar(
                         context = context,
-                        fileNamePrefix = "traisms_upcoming_bills",
-                        title = "TRAISms Upcoming Bills",
+                        fileNamePrefix = "myphone_upcoming_bills",
+                        title = "MyPhone Upcoming Bills",
                         messages = exportableUnpaidBillMessages
                     )
                     res.onFailure { err -> showNotice(err.message ?: "No upcoming bill dates found for Calendar") }
@@ -423,8 +423,8 @@ fun MoneyAndBillsScreen(
                 onEmailBillsGmail = {
                     val res = MessageExportEngine.launchEmailMoneyStatementViaGmail(
                         context = context,
-                        fileNamePrefix = "traisms_bills_summary",
-                        subject = "TRAISms Upcoming Bills Summary",
+                        fileNamePrefix = "myphone_bills_summary",
+                        subject = "MyPhone Upcoming Bills Summary",
                         summaryBody = buildStatementSummaryText(),
                         messages = exportableUnpaidBillMessages
                     )
@@ -515,8 +515,8 @@ fun MoneyAndBillsScreen(
                             showExportDialog = false
                             val res = MessageExportEngine.launchOpenInGoogleSheets(
                                 context = context,
-                                fileNamePrefix = "traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
-                                title = "TRAISms Money Statement (${snapshot.period.label})",
+                                fileNamePrefix = "myphone_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
+                                title = "MyPhone Money Statement (${snapshot.period.label})",
                                 messages = exportablePeriodMessages
                             )
                             res.onFailure { err -> showNotice(err.message ?: "No transactional rows found") }
@@ -534,8 +534,8 @@ fun MoneyAndBillsScreen(
                             showExportDialog = false
                             val res = MessageExportEngine.launchEmailMoneyStatementViaGmail(
                                 context = context,
-                                fileNamePrefix = "traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
-                                subject = "TRAISms Money Statement — ${snapshot.period.label}",
+                                fileNamePrefix = "myphone_money_${snapshot.period.name.lowercase(Locale.ROOT)}",
+                                subject = "MyPhone Money Statement — ${snapshot.period.label}",
                                 summaryBody = buildStatementSummaryText(),
                                 messages = exportablePeriodMessages
                             )
@@ -554,8 +554,8 @@ fun MoneyAndBillsScreen(
                             showExportDialog = false
                             val res = MessageExportEngine.launchOpenInGoogleCalendar(
                                 context = context,
-                                fileNamePrefix = "traisms_upcoming_bills",
-                                title = "TRAISms Upcoming Bills",
+                                fileNamePrefix = "myphone_upcoming_bills",
+                                title = "MyPhone Upcoming Bills",
                                 messages = exportableUnpaidBillMessages
                             )
                             res.onFailure { err -> showNotice(err.message ?: "No upcoming bill due dates found") }
@@ -594,7 +594,7 @@ fun MoneyAndBillsScreen(
                             showExportDialog = false
                             pendingSaveFormat = ExportFormat.CSV
                             saveExportLauncher.launch(
-                                MessageExportEngine.buildSuggestedFileName("traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}", ExportFormat.CSV)
+                                MessageExportEngine.buildSuggestedFileName("myphone_money_${snapshot.period.name.lowercase(Locale.ROOT)}", ExportFormat.CSV)
                             )
                         },
                         modifier = Modifier
@@ -610,7 +610,7 @@ fun MoneyAndBillsScreen(
                             showExportDialog = false
                             pendingSaveFormat = ExportFormat.PDF
                             saveExportLauncher.launch(
-                                MessageExportEngine.buildSuggestedFileName("traisms_money_${snapshot.period.name.lowercase(Locale.ROOT)}", ExportFormat.PDF)
+                                MessageExportEngine.buildSuggestedFileName("myphone_money_${snapshot.period.name.lowercase(Locale.ROOT)}", ExportFormat.PDF)
                             )
                         },
                         modifier = Modifier
@@ -2225,7 +2225,7 @@ private fun ExpensePackAndSplitDialog(
                             val prefix = packSummary.title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "expense_pack" }
                             val res = MessageExportEngine.launchOpenInGoogleSheets(
                                 context = context,
-                                fileNamePrefix = "traisms_$prefix",
+                                fileNamePrefix = "myphone_$prefix",
                                 title = packSummary.title,
                                 messages = exportablePackMessages
                             )
@@ -2244,7 +2244,7 @@ private fun ExpensePackAndSplitDialog(
                             val prefix = packSummary.title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "expense_pack" }
                             val res = MessageExportEngine.launchEmailMoneyStatementViaGmail(
                                 context = context,
-                                fileNamePrefix = "traisms_$prefix",
+                                fileNamePrefix = "myphone_$prefix",
                                 subject = "${packSummary.title} — Expense Split",
                                 summaryBody = formattedSplitText,
                                 messages = exportablePackMessages
@@ -2266,7 +2266,7 @@ private fun ExpensePackAndSplitDialog(
                                 val staged = withContext(Dispatchers.IO) {
                                     MessageExportEngine.stageLedgerCsvForShare(
                                         context = context,
-                                        fileNamePrefix = "traisms_$prefix",
+                                        fileNamePrefix = "myphone_$prefix",
                                         messages = exportablePackMessages
                                     )
                                 }

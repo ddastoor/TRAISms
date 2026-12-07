@@ -111,7 +111,7 @@ fun StarredVaultScreen(
         val fmt = pendingSaveFormat
         pendingSaveFormat = null
         if (uri != null && fmt != null) {
-            onWriteExportToUri(uri, fmt, "TRAISms Starred Vault", exportableMessages) { res ->
+            onWriteExportToUri(uri, fmt, "MyPhone Starred Vault", exportableMessages) { res ->
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(
@@ -322,14 +322,14 @@ fun StarredVaultScreen(
                 showExportDialog = false
                 pendingSaveFormat = fmt
                 saveExportLauncher.launch(
-                    MessageExportEngine.buildSuggestedFileName("traisms_starred_vault", fmt)
+                    MessageExportEngine.buildSuggestedFileName("myphone_starred_vault", fmt)
                 )
             },
             onShareFormat = { fmt ->
                 showExportDialog = false
-                onShareExport(fmt, "traisms_starred_vault", "TRAISms Starred Vault", exportableMessages) { res ->
+                onShareExport(fmt, "myphone_starred_vault", "MyPhone Starred Vault", exportableMessages) { res ->
                     res.onSuccess { uri ->
-                        if (!MessageExportEngine.launchShareExportIntent(context, uri, fmt, "TRAISms Starred Vault")) {
+                        if (!MessageExportEngine.launchShareExportIntent(context, uri, fmt, "MyPhone Starred Vault")) {
                             scope.launch {
                                 snackbarHostState.showSnackbar("No app available to share export")
                             }
@@ -345,8 +345,8 @@ fun StarredVaultScreen(
                 showExportDialog = false
                 MessageExportEngine.launchOpenInGoogleSheets(
                     context = context,
-                    fileNamePrefix = "traisms_starred_vault_ledger",
-                    title = "TRAISms Starred Vault Ledger",
+                    fileNamePrefix = "myphone_starred_vault_ledger",
+                    title = "MyPhone Starred Vault Ledger",
                     messages = exportableMessages
                 ).onFailure { err ->
                     scope.launch {
@@ -372,8 +372,8 @@ fun StarredVaultScreen(
                 showExportDialog = false
                 MessageExportEngine.launchOpenInGoogleDocs(
                     context = context,
-                    fileNamePrefix = "traisms_starred_vault",
-                    title = "TRAISms Starred Vault",
+                    fileNamePrefix = "myphone_starred_vault",
+                    title = "MyPhone Starred Vault",
                     messages = exportableMessages
                 ).onFailure { err ->
                     scope.launch {
@@ -391,14 +391,14 @@ fun StarredVaultScreen(
                 } else {
                     val res = MessageExportEngine.launchOpenInGoogleCalendar(
                         context = context,
-                        fileNamePrefix = "traisms_starred_vault_events",
-                        title = "TRAISms Starred Vault Events",
+                        fileNamePrefix = "myphone_starred_vault_events",
+                        title = "MyPhone Starred Vault Events",
                         messages = exportableMessages
                     )
                     res.onFailure {
                         pendingSaveFormat = ExportFormat.ICS
                         saveExportLauncher.launch(
-                            MessageExportEngine.buildSuggestedFileName("traisms_starred_vault_events", ExportFormat.ICS)
+                            MessageExportEngine.buildSuggestedFileName("myphone_starred_vault_events", ExportFormat.ICS)
                         )
                     }
                 }

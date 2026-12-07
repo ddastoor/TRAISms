@@ -540,7 +540,7 @@ class SecurityHardeningNonRegressionSpecTest(unittest.TestCase):
         self.assertEqual(notif_code.count("FLAG_MUTABLE"), 1)
         self.assertIn("setPackage(appContext.packageName)", notif_code)
         self.assertIn("!redactPreviewForAppLock", notif_code)
-        self.assertIn('"Unlock TRAISms to view encrypted message"', notif_code)
+        self.assertIn('"Unlock MyPhone to view encrypted message"', notif_code)
         self.assertIn("PendingIntent.getActivity(", notif_code)
         self.assertIn("ACTION_ASSIGN_CATEGORY", notif_code)
 

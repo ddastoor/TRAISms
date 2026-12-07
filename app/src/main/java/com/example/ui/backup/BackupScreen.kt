@@ -123,7 +123,7 @@ fun BackupScreen(
                 val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 context.contentResolver.takePersistableUriPermission(uri, flags)
             }
-            val displayName = resolveDocumentDisplayName(context, uri) ?: "TRAISms_Encrypted_Backup.trai"
+            val displayName = resolveDocumentDisplayName(context, uri) ?: "MyPhone_Encrypted_Backup.trai"
             onSaveDriveDestination(uri.toString(), displayName)
             scope.launch {
                 snackbarHostState.showSnackbar("Linked backup file: $displayName")
@@ -209,7 +209,7 @@ fun BackupScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Google Drive authentication and cloud sync run inside the Android OS & Google Drive app via SAF — TRAISms keeps zero internet permissions.",
+                                text = "Google Drive authentication and cloud sync run inside the Android OS & Google Drive app via SAF — MyPhone keeps zero internet permissions.",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -255,7 +255,7 @@ fun BackupScreen(
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text(
-                                        text = "Linked File: ${settings.driveFileName.ifBlank { "TRAISms_Encrypted_Backup.trai" }}",
+                                        text = "Linked File: ${settings.driveFileName.ifBlank { "MyPhone_Encrypted_Backup.trai" }}",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
@@ -274,7 +274,7 @@ fun BackupScreen(
 
                         OutlinedButton(
                             onClick = {
-                                createBackupDocLauncher.launch("TRAISms_Encrypted_Backup.trai")
+                                createBackupDocLauncher.launch("MyPhone_Encrypted_Backup.trai")
                             },
                             modifier = Modifier
                                 .fillMaxWidth()

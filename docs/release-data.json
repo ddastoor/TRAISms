@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "appName": "TRAISms",
+  "appName": "MyPhone",
   "packageId": "com.traisms.app",
-  "version": "1.0.59",
-  "versionCode": 60,
-  "tag": "v1.0.59",
-  "headline": "TRAISms v1.0.59 — Save Any Reminder to Your Default Calendar App Instead",
-  "publishedAt": "2026-12-07T11:03:45Z",
-  "commit": "22eea212ac24191ad20d68686b7041011a7d9dca",
+  "version": "1.0.60",
+  "versionCode": 61,
+  "tag": "v1.0.60",
+  "headline": "MyPhone v1.0.60 — Full Rebrand to MyPhone & New Arctic Glass App Icon",
+  "publishedAt": "2026-12-07T11:41:25Z",
+  "commit": "2ec8ec714fcc7db4a7f83999e9405d146ab6d56e",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,44 +17,54 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.59",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.60",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.59-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.59/TRAISms-v1.0.59-release.apk",
+      "name": "MyPhone-v1.0.60-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.60/MyPhone-v1.0.60-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.59-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.59/TRAISms-v1.0.59-debug.apk",
+      "name": "MyPhone-v1.0.60-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.60/MyPhone-v1.0.60-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.59/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.60/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Default Calendar App Option Everywhere Reminders Exist (Zero Extra Permissions)",
+      "heading": "Complete Rebrand from TRAISms to MyPhone (Seamless In-Place Upgrade)",
       "bullets": [
-        "**In-App vs. Default Calendar Mode Selector (`SmsReminderDialog`):** Every interactive reminder flow across TRAISms (**SMS Thread \"Remind\" pill**, **Money & Bills → Bills**, **Money & Bills → Subscriptions**, **Trips & Parcels**, and **Reminders Center → Edit**) now features a top **\"Save reminder in\"** switcher (**In-App** vs **Calendar**). Choosing **Calendar** hides the in-app-only Clock alarm switch, switches the primary button to **Add to Calendar** (or **Move to Calendar** when editing an existing in-app reminder), and launches your default Calendar app via zero-permission `Intent.ACTION_INSERT` pre-filled with the title, contextual bill/subscription/trip note, SMS snippet, chosen date/time, 30-minute duration, and alert — without creating a duplicate in-app reminder.",
-        "**Remembered Destination Preference & Settings Mirror (`ReminderDestination`):** Your last confirmed destination (`In-App Reminder` or `Default Calendar App`) is automatically remembered in Tink-encrypted settings, backed up in `.trai` encrypted backups, and configurable directly under **Settings → Default Reminder Destination**.",
-        "**One-Tap Move to Calendar in Reminders Center:** Added a direct **Calendar** button on every card in **Reminders Center** (`RemindersScreen`) so existing in-app reminders (including ones created automatically by background Automation Rules) can be handed off to your default Calendar app in one tap — removing the in-app reminder only after Calendar launches successfully (and safely keeping it intact if no calendar app is installed)."
+        "Rebranded the launcher app name (`MyPhone`), top Inbox bar, onboarding, Settings, App Lock prompt, notifications, Daily Digest, Home-Screen Widget (`MyPhone Quick Hub`), Quick Settings tiles, encrypted backup filenames (`MyPhone_Encrypted_Backup.trai`), and CSV/PDF/HTML/ICS export titles & filenames to **MyPhone** (while keeping India's regulatory telecom labels such as TRAI DLT / TRAI 1909 DND accurate).",
+        "Rebranded the APK release filenames (`MyPhone-v1.0.60-release.apk`, `MyPhone-v1.0.60-debug.apk`), GitHub Release titles/notes, and the GitHub Pages release site (`ddastoor.github.io/TRAISms/`) to **MyPhone**.",
+        "Preserved the internal package ID (`com.traisms.app`), permanent release signing certificate (`d28e0087...`), and encrypted database/keystore identifiers so existing TRAISms phones upgrade smoothly in-place without uninstalling or losing data."
       ]
     },
     {
-      "heading": "Verification",
+      "heading": "New App Icon — Arctic Glass Dual Bubbles",
       "bullets": [
-        "Added `CalendarReminderDestinationRobolectricTest` (8 unit & Compose UI suites), updated `SmsReminderRobolectricTest` & 2 Roborazzi visual goldens (`19_sms_reminder_dialog_light_tall.png`, `20_reminders_screen_dark_compact.png`), and verified Detekt, Android Lint, all 39 Roborazzi goldens, and all 191 Python security/upgrade specs."
+        "Replaced the adaptive launcher icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`), all 10 legacy `mipmap-*` PNG rasters (`mdpi`–`xxxhdpi`), and the GitHub Pages hero icon (`docs/icon.svg`) with the new **Arctic Glass Dual Bubbles** design (sky-to-indigo gradient `#0EA5E9` → `#4338CA`, layered frosted & crisp white dual conversation bubbles, cobalt/sky lines, amber accent dot, and Material You `evenOdd` monochrome silhouette)."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.59",
+      "tag": "v1.0.59",
+      "title": "Default Calendar App Option Everywhere Reminders Exist (Zero Extra Permissions)",
+      "highlights": [
+        "Default Calendar App Option Everywhere Reminders Exist (Zero Extra Permissions)",
+        "Verification"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.59"
+    },
     {
       "version": "1.0.58",
       "tag": "v1.0.58",
@@ -96,17 +106,6 @@
         "UI State, StrictMode & Offline Domain Engine Precision"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.54"
-    },
-    {
-      "version": "1.0.53",
-      "tag": "v1.0.53",
-      "title": "Mark as Unread (Individual SMS, Entire Conversation & Whole Category Tab)",
-      "highlights": [
-        "Mark as Unread (Individual SMS, Entire Conversation & Whole Category Tab)",
-        "Fixed & Upgraded TTS \"Read Aloud\" Stop & Playback Speed Bar",
-        "Sleek Material 3 Expressive / Fintech-Clean UI Polish"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.53"
     }
   ]
 }

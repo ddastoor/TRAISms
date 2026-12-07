@@ -679,7 +679,7 @@ fun ThreadDetailScreen(
         val fmt = pendingExportFormat
         pendingExportFormat = null
         if (uri != null && fmt != null) {
-            onWriteExportToUri(uri, fmt, "TRAISms Conversation: $displayHeaderTitle", exportableThreadMessages) { res ->
+            onWriteExportToUri(uri, fmt, "MyPhone Conversation: $displayHeaderTitle", exportableThreadMessages) { res ->
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(
@@ -3701,15 +3701,15 @@ fun ThreadDetailScreen(
                 showExportDialog = false
                 pendingExportFormat = fmt
                 exportThreadLauncher.launch(
-                    MessageExportEngine.buildSuggestedFileName("traisms_$displayHeaderTitle", fmt)
+                    MessageExportEngine.buildSuggestedFileName("myphone_$displayHeaderTitle", fmt)
                 )
             },
             onShareFormat = { fmt ->
                 showExportDialog = false
                 onShareExport(
                     fmt,
-                    "traisms_$displayHeaderTitle",
-                    "TRAISms Conversation: $displayHeaderTitle",
+                    "myphone_$displayHeaderTitle",
+                    "MyPhone Conversation: $displayHeaderTitle",
                     exportableThreadMessages
                 ) { res ->
                     res.onSuccess { uri ->
@@ -3717,7 +3717,7 @@ fun ThreadDetailScreen(
                                 context,
                                 uri,
                                 fmt,
-                                "TRAISms Conversation: $displayHeaderTitle"
+                                "MyPhone Conversation: $displayHeaderTitle"
                             )
                         ) {
                             scope.launch {
@@ -3736,8 +3736,8 @@ fun ThreadDetailScreen(
                 scope.launch {
                     val res = MessageExportEngine.launchOpenInGoogleSheets(
                         context = context,
-                        fileNamePrefix = "traisms_ledger_$displayHeaderTitle",
-                        title = "TRAISms Ledger: $displayHeaderTitle",
+                        fileNamePrefix = "myphone_ledger_$displayHeaderTitle",
+                        title = "MyPhone Ledger: $displayHeaderTitle",
                         messages = exportableThreadMessages
                     )
                     res.onFailure { err ->
@@ -3764,8 +3764,8 @@ fun ThreadDetailScreen(
                 scope.launch {
                     val res = MessageExportEngine.launchOpenInGoogleDocs(
                         context = context,
-                        fileNamePrefix = "traisms_$displayHeaderTitle",
-                        title = "TRAISms Conversation: $displayHeaderTitle",
+                        fileNamePrefix = "myphone_$displayHeaderTitle",
+                        title = "MyPhone Conversation: $displayHeaderTitle",
                         messages = exportableThreadMessages
                     )
                     res.onFailure { err ->
@@ -3783,14 +3783,14 @@ fun ThreadDetailScreen(
                 } else {
                     val res = MessageExportEngine.launchOpenInGoogleCalendar(
                         context = context,
-                        fileNamePrefix = "traisms_events_$displayHeaderTitle",
-                        title = "TRAISms Events: $displayHeaderTitle",
+                        fileNamePrefix = "myphone_events_$displayHeaderTitle",
+                        title = "MyPhone Events: $displayHeaderTitle",
                         messages = exportableThreadMessages
                     )
                     res.onFailure {
                         pendingExportFormat = ExportFormat.ICS
                         exportThreadLauncher.launch(
-                            MessageExportEngine.buildSuggestedFileName("traisms_events_$displayHeaderTitle", ExportFormat.ICS)
+                            MessageExportEngine.buildSuggestedFileName("myphone_events_$displayHeaderTitle", ExportFormat.ICS)
                         )
                     }
                 }

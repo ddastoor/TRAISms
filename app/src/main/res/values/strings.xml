@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">TRAISms</string>
+    <string name="app_name">MyPhone</string>
 
     <!-- Navigation -->
     <string name="nav_messages">Messages</string>
@@ -21,8 +21,8 @@
     <!-- Onboarding -->
     <string name="onboarding_badge">100% OFFLINE • ZERO NETWORK ACCESS</string>
     <string name="onboarding_title">Private, Instant SMS Organization</string>
-    <string name="onboarding_subtitle">TRAISms encrypts your messages locally with SQLCipher, blocks internet permissions at the OS manifest level, and automatically organizes TRAI headers, OTPs, and commercial texts on-device.</string>
-    <string name="onboarding_set_default">Set TRAISms as Default SMS App</string>
+    <string name="onboarding_subtitle">MyPhone encrypts your messages locally with SQLCipher, blocks internet permissions at the OS manifest level, and automatically organizes TRAI headers, OTPs, and commercial texts on-device.</string>
+    <string name="onboarding_set_default">Set MyPhone as Default SMS App</string>
     <string name="onboarding_grant_permissions">Grant SMS &amp; Contact Permissions</string>
     <string name="onboarding_demo_seed">Preview Demo Inbox</string>
     <string name="onboarding_continue_readonly">Continue to Inbox</string>
@@ -45,7 +45,7 @@
     <string name="money_and_bills_title">Money &amp; Bills</string>
     <string name="trips_and_parcels_title">Trips &amp; Parcels</string>
     <string name="automation_and_digest_title">Automation &amp; Digest</string>
-    <string name="widget_name">TRAISms Quick Hub</string>
+    <string name="widget_name">MyPhone Quick Hub</string>
     <string name="widget_description">100% offline OTP 1-tap copy, next due SMS reminder, and unread Personal count (App Lock aware).</string>
     <string name="read_aloud_action">Read Aloud (Offline)</string>
     <string name="stop_reading_action">Stop</string>
@@ -103,14 +103,14 @@
     <string name="trash_empty_subtitle">Deleted messages and conversations appear here and can be restored before they are permanently removed.</string>
     <string name="empty_trash_action">Empty Trash</string>
     <string name="empty_trash_confirm_title">Empty Trash?</string>
-    <string name="empty_trash_confirm_body">All %1$d item(s) (%2$d message(s)) in Trash will be permanently deleted from TRAISms and your device. This action cannot be undone. Messages outside Trash will not be affected.</string>
+    <string name="empty_trash_confirm_body">All %1$d item(s) (%2$d message(s)) in Trash will be permanently deleted from MyPhone and your device. This action cannot be undone. Messages outside Trash will not be affected.</string>
     <string name="permanently_delete_action">Permanently Delete</string>
     <string name="restore_action">Restore</string>
 
     <!-- Backup -->
     <string name="backup_title">Encrypted Drive Backup</string>
     <string name="backup_step1_title">1. Google Drive Destination (SAF)</string>
-    <string name="backup_step1_helper">Tap below to open the Android system picker, choose Google Drive, switch to your preferred Google Account in the top-right corner, and save TRAISms_Encrypted_Backup.trai. Zero internet permission required in TRAISms.</string>
+    <string name="backup_step1_helper">Tap below to open the Android system picker, choose Google Drive, switch to your preferred Google Account in the top-right corner, and save MyPhone_Encrypted_Backup.trai. Zero internet permission required in MyPhone.</string>
     <string name="backup_choose_file_btn">Choose Google Account &amp; Drive Backup File</string>
     <string name="backup_step2_title">2. Backup Encryption Passphrase</string>
     <string name="backup_passphrase_hint">Enter strong encryption passphrase</string>
@@ -129,7 +129,7 @@
     <string name="settings_sms_font_preview_sample">Your OTP is 482910. Parcel arrives by 5:30 PM.</string>
     <string name="settings_otp_auto_delete_title">OTP Auto-Delete</string>
     <string name="settings_otp_auto_delete_subtitle">Strictly restricted to unarchived OTP messages. Never touches Personal, Transactional, Service, Promotional, Gov, Unknown, Other, or Archived.</string>
-    <string name="app_locked_title">TRAISms Locked</string>
+    <string name="app_locked_title">MyPhone Locked</string>
     <string name="app_locked_subtitle">Authenticate with biometrics or device PIN to view encrypted messages.</string>
     <string name="unlock_button">Unlock Inbox</string>
 
@@ -139,8 +139,8 @@
     <string name="restricted_settings_step_1">Tap Open App Info below</string>
     <string name="restricted_settings_step_2">Tap the ⋮ (three-dot) menu in the top-right corner</string>
     <string name="restricted_settings_step_3">Tap Allow restricted settings and verify with fingerprint/PIN</string>
-    <string name="restricted_settings_step_4">Return to TRAISms and tap Set TRAISms as Default SMS App</string>
-    <string name="restricted_settings_tip">Tip: On Pixel and Android 15/16, the ⋮ → Allow restricted settings menu option may only appear after tapping \"Set TRAISms as Default SMS App\" once and seeing Android\'s blocked dialog.</string>
+    <string name="restricted_settings_step_4">Return to MyPhone and tap Set MyPhone as Default SMS App</string>
+    <string name="restricted_settings_tip">Tip: On Pixel and Android 15/16, the ⋮ → Allow restricted settings menu option may only appear after tapping \"Set MyPhone as Default SMS App\" once and seeing Android\'s blocked dialog.</string>
     <string name="restricted_settings_open_app_info">Open App Info</string>
     <string name="restricted_settings_open_default_apps">Open Default Apps</string>
     <string name="restricted_settings_show_help">Blocked by Restricted Settings? Show unlock steps</string>

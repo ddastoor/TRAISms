@@ -361,7 +361,7 @@ fun MessagesScreen(
         categoryExportTarget = null
         if (uri != null && fmt != null && target != null) {
             val (cat, exportMessages) = target
-            onWriteExportToUri(uri, fmt, "TRAISms ${cat.title} Messages", exportMessages) { res ->
+            onWriteExportToUri(uri, fmt, "MyPhone ${cat.title} Messages", exportMessages) { res ->
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(
@@ -1299,7 +1299,7 @@ fun MessagesScreen(
                         }
 
                         Text(
-                            text = "Set TRAISms as Default SMS handler to import, categorize, and encrypt your messages 100% offline.",
+                            text = "Set MyPhone as Default SMS handler to import, categorize, and encrypt your messages 100% offline.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2027,7 +2027,7 @@ fun MessagesScreen(
                     pendingExportFormat = fmt
                     exportCategoryLauncher.launch(
                         MessageExportEngine.buildSuggestedFileName(
-                            "traisms_${cat.name.lowercase(Locale.ROOT)}",
+                            "myphone_${cat.name.lowercase(Locale.ROOT)}",
                             fmt
                         )
                     )
@@ -2036,8 +2036,8 @@ fun MessagesScreen(
                     categoryExportTarget = null
                     onShareExport(
                         fmt,
-                        "traisms_${cat.name.lowercase(Locale.ROOT)}",
-                        "TRAISms ${cat.title} Messages",
+                        "myphone_${cat.name.lowercase(Locale.ROOT)}",
+                        "MyPhone ${cat.title} Messages",
                         exportMessages
                     ) { res ->
                         res.onSuccess { uri ->
@@ -2045,7 +2045,7 @@ fun MessagesScreen(
                                     context,
                                     uri,
                                     fmt,
-                                    "TRAISms ${cat.title} Messages"
+                                    "MyPhone ${cat.title} Messages"
                                 )
                             ) {
                                 showReplacingSnackbar("No app available to share export")
@@ -2059,8 +2059,8 @@ fun MessagesScreen(
                     categoryExportTarget = null
                     MessageExportEngine.launchOpenInGoogleSheets(
                         context = context,
-                        fileNamePrefix = "traisms_${cat.name.lowercase(Locale.ROOT)}_ledger",
-                        title = "TRAISms ${cat.title} Ledger",
+                        fileNamePrefix = "myphone_${cat.name.lowercase(Locale.ROOT)}_ledger",
+                        title = "MyPhone ${cat.title} Ledger",
                         messages = exportMessages
                     ).onFailure { err ->
                         showReplacingSnackbar(err.message ?: "Unable to open in Google Sheets")
@@ -2082,8 +2082,8 @@ fun MessagesScreen(
                     categoryExportTarget = null
                     MessageExportEngine.launchOpenInGoogleDocs(
                         context = context,
-                        fileNamePrefix = "traisms_${cat.name.lowercase(Locale.ROOT)}",
-                        title = "TRAISms ${cat.title} Messages",
+                        fileNamePrefix = "myphone_${cat.name.lowercase(Locale.ROOT)}",
+                        title = "MyPhone ${cat.title} Messages",
                         messages = exportMessages
                     ).onFailure { err ->
                         showReplacingSnackbar(err.message ?: "Unable to open in Google Docs")
@@ -2097,8 +2097,8 @@ fun MessagesScreen(
                     } else {
                         val res = MessageExportEngine.launchOpenInGoogleCalendar(
                             context = context,
-                            fileNamePrefix = "traisms_${cat.name.lowercase(Locale.ROOT)}_events",
-                            title = "TRAISms ${cat.title} Events",
+                            fileNamePrefix = "myphone_${cat.name.lowercase(Locale.ROOT)}_events",
+                            title = "MyPhone ${cat.title} Events",
                             messages = exportMessages
                         )
                         if (res.isSuccess) {
@@ -2107,7 +2107,7 @@ fun MessagesScreen(
                             pendingExportFormat = ExportFormat.ICS
                             exportCategoryLauncher.launch(
                                 MessageExportEngine.buildSuggestedFileName(
-                                    "traisms_${cat.name.lowercase(Locale.ROOT)}_events",
+                                    "myphone_${cat.name.lowercase(Locale.ROOT)}_events",
                                     ExportFormat.ICS
                                 )
                             )

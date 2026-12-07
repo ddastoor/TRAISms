@@ -283,7 +283,7 @@ fun OnboardingScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "TRAISms is active as Default SMS Handler",
+                            text = "MyPhone is active as Default SMS Handler",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer
                         )
