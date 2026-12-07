@@ -29,6 +29,15 @@ class QuietModeTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
+        val locked = runCatching { isLocked }.getOrDefault(true)
+        if (locked) {
+            runCatching { unlockAndRun { performToggleQuietMode() } }
+        } else {
+            performToggleQuietMode()
+        }
+    }
+
+    private fun performToggleQuietMode() {
         val app = applicationContext as? TraiSmsApp ?: return
         tileScope.launch {
             runCatching {
@@ -73,7 +82,7 @@ class QuietModeTileService : TileService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 tile.stateDescription = uiState.subtitle
             }
-            tile.updateTile()
+            runCatching { tile.updateTile() }
         }
     }
 

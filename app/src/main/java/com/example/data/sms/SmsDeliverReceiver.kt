@@ -3,7 +3,9 @@ package com.example.data.sms
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Telephony
+import android.telephony.SubscriptionManager
 import com.example.TraiSmsApp
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import kotlinx.coroutines.CancellationException
@@ -11,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
  * SMS BroadcastReceiver (`android.provider.Telephony.SMS_DELIVER` and non-default fallback
@@ -34,6 +37,13 @@ class SmsDeliverReceiver : BroadcastReceiver() {
 
         val messages = runCatching { Telephony.Sms.Intents.getMessagesFromIntent(intent) }.getOrNull()
         if (messages.isNullOrEmpty()) return
+
+        val subscriptionId = intent.getIntExtra("subscription", -1).takeIf { it >= 0 }
+            ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent.getIntExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, -1)
+            } else {
+                -1
+            }
 
         // Group multipart PDU fragments by originating address
         val groupedBodies = LinkedHashMap<String, StringBuilder>()
@@ -66,14 +76,17 @@ class SmsDeliverReceiver : BroadcastReceiver() {
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                for ((sender, bodyBuilder) in groupedBodies) {
-                    val fullBody = bodyBuilder.toString()
-                    if (fullBody.isNotEmpty()) {
-                        app.container.smsRepository.handleIncomingSms(
-                            rawAddress = sender,
-                            body = fullBody,
-                            timestampMillis = groupedTimestamps[sender] ?: System.currentTimeMillis()
-                        )
+                withTimeout(8_500L) {
+                    for ((sender, bodyBuilder) in groupedBodies) {
+                        val fullBody = bodyBuilder.toString()
+                        if (fullBody.isNotEmpty()) {
+                            app.container.smsRepository.handleIncomingSms(
+                                rawAddress = sender,
+                                body = fullBody,
+                                timestampMillis = groupedTimestamps[sender] ?: System.currentTimeMillis(),
+                                subscriptionId = subscriptionId
+                            )
+                        }
                     }
                 }
             } catch (e: CancellationException) {

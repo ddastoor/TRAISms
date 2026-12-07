@@ -53,3 +53,9 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keep @kotlinx.serialization.Serializable class com.example.** { *; }
+
+# WorkManager workers instantiated via reflection
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}

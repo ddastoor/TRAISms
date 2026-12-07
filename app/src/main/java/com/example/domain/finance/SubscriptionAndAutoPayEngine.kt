@@ -85,11 +85,11 @@ object SubscriptionAndAutoPayEngine {
         "auto-debit"
     )
 
+    private val emiSipWordBoundaryRegex = Regex("\\b(?:emi|emis|sip|sips)\\b")
+
     private val emiSipKeywords = listOf(
-        "emi",
         "installment",
         "instalment",
-        "sip ",
         "systematic investment",
         "mutual fund",
         "insurance premium",
@@ -170,7 +170,7 @@ object SubscriptionAndAutoPayEngine {
             if (parsedAmount.amount <= 0.0) continue
 
             val isAutopay = autopayKeywords.any { it in lower }
-            val isEmiSip = emiSipKeywords.any { it in lower }
+            val isEmiSip = emiSipWordBoundaryRegex.containsMatchIn(lower) || emiSipKeywords.any { it in lower }
             val matchedBrand = knownSubscriptionBrands.firstOrNull { it in lower }
             val direction = MoneyAndBillAnalyticsEngine.classifyDirection(body)
 
@@ -193,12 +193,14 @@ object SubscriptionAndAutoPayEngine {
                 .ifEmpty { msg.threadKey }
 
             val dueMillis = MoneyAndBillAnalyticsEngine.extractDueDateMillis(body, msg.timestampMillis)
+            val isWithinMandateWindow = if (dueMillis != null) {
+                dueMillis >= nowMillis - DAY_MS && dueMillis <= nowMillis + 7L * DAY_MS
+            } else {
+                nowMillis - msg.timestampMillis in 0L..(3L * DAY_MS)
+            }
             val isUpcomingMandate = isAutopay &&
                 mandateUpcomingDateHintKeywords.any { it in lower } &&
-                (
-                    (dueMillis != null && dueMillis >= nowMillis - DAY_MS && dueMillis <= nowMillis + 7L * DAY_MS) ||
-                        (nowMillis - msg.timestampMillis in 0L..(3L * DAY_MS))
-                    )
+                isWithinMandateWindow
 
             candidatesByBiller.getOrPut(billerKey) { mutableListOf() }.add(
                 CandidateDebit(
@@ -314,7 +316,7 @@ object SubscriptionAndAutoPayEngine {
                     averageIntervalDays = avgInterval,
                     lastSeenMillis = latest.timestampMillis,
                     nextExpectedMillis = nextExpected,
-                    isUpcoming24hMandate = sorted.any { it.isUpcomingMandate },
+                    isUpcoming24hMandate = latest.isUpcomingMandate,
                     latestMessageId = latest.message.id,
                     latestThreadKey = latest.message.threadKey,
                     snippet = latest.message.body.replace('\n', ' ').trim().take(120),

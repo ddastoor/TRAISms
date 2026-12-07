@@ -119,11 +119,20 @@ object QuickSettingsTileController {
             )
         }
 
-        val hiddenKeys = runCatching {
+        val hiddenKeysResult = runCatching {
             val locked = database.lockedThreadDao().getAllLockedThreads().map { it.threadKey }
             val blocked = database.blockedSenderDao().getAllBlockedSenders().map { it.threadKey }
             (locked + blocked).toHashSet()
-        }.getOrDefault(emptySet())
+        }
+        if (hiddenKeysResult.isFailure) {
+            return CopyOtpTileUiState(
+                tileState = Tile.STATE_INACTIVE,
+                label = "Copy OTP",
+                subtitle = "Unlock to copy",
+                isRedacted = true
+            )
+        }
+        val hiddenKeys = hiddenKeysResult.getOrDefault(emptySet())
 
         val latestOtp = runCatching {
             database.smsDao().getLatestActiveOtpMessage()

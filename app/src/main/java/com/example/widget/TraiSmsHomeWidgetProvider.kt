@@ -95,7 +95,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 val otp = intent.getStringExtra(EXTRA_OTP_CODE)?.trim().orEmpty()
                 val msgId = intent.getLongExtra(EXTRA_OTP_MESSAGE_ID, -1L)
                 val threadKey = intent.getStringExtra(EXTRA_OTP_THREAD_KEY)?.trim().orEmpty()
-                if (otp.isEmpty()) return
+                if (otp.isEmpty() || (msgId <= 0L && threadKey.isEmpty())) return
                 val appContext = context.applicationContext
                 val pendingResult = goAsync()
                 widgetScope.launch {
@@ -132,15 +132,49 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             threadKey: String
         ) {
             val app = appContext as? TraiSmsApp ?: return
+            // Fail closed if EncryptedSettingsStore cannot be read
             val settings = runCatching { app.container.settingsStore.getSettingsSnapshot() }
-                .getOrDefault(AppSettings())
+                .getOrElse { AppSettings(appLockEnabled = true) }
             if (settings.appLockEnabled) {
                 showMainThreadToast(appContext, "Unlock TRAISms to copy OTP")
                 return
             }
+            val db = app.container.database
+            val hiddenKeys = runCatching {
+                val locked = db.lockedThreadDao().getAllLockedThreads().map { it.threadKey }
+                val blocked = db.blockedSenderDao().getAllBlockedSenders().map { it.threadKey }
+                (locked + blocked).toHashSet()
+            }.getOrElse {
+                showMainThreadToast(appContext, "Unlock TRAISms to copy OTP")
+                return
+            }
+            if (threadKey.isNotEmpty() && threadKey in hiddenKeys) {
+                showMainThreadToast(appContext, "Unlock TRAISms to copy OTP")
+                return
+            }
+            // Validate against Room when messageId or threadKey is provided so spoofed/locked OTP broadcasts are rejected
+            val verifiedOtp = if (messageId > 0L) {
+                val msg = runCatching { db.smsDao().getMessageById(messageId) }.getOrNull()
+                if (msg == null || msg.isTrashed || msg.threadKey in hiddenKeys) return
+                msg.extractedOtp?.trim()?.takeIf { it == otp } ?: return
+            } else if (threadKey.isNotEmpty()) {
+                val matchesThread = runCatching {
+                    db.smsDao().getMessagesInThreadSnapshot(threadKey)
+                        .any { !it.isTrashed && it.extractedOtp?.trim() == otp }
+                }.getOrDefault(false)
+                if (!matchesThread) return
+                otp
+            } else {
+                val latest = runCatching { db.smsDao().getLatestActiveOtpMessage() }.getOrNull()
+                if (latest != null && latest.threadKey !in hiddenKeys) {
+                    latest.extractedOtp?.trim()?.takeIf { it == otp } ?: otp
+                } else {
+                    otp
+                }
+            }
             OtpClipboardHelper.copyOtpToClipboard(
                 context = appContext,
-                otpCode = otp,
+                otpCode = verifiedOtp,
                 autoClear = settings.autoClearOtpClipboard
             )
             if (settings.markOtpReadOnCopy) {
@@ -152,7 +186,12 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                     }
                 }
             }
-            showMainThreadToast(appContext, "OTP $otp copied")
+            val toastText = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                "OTP copied"
+            } else {
+                "OTP $verifiedOtp copied"
+            }
+            showMainThreadToast(appContext, toastText)
             val mgr = AppWidgetManager.getInstance(appContext)
             val ids = mgr.getAppWidgetIds(ComponentName(appContext, TraiSmsHomeWidgetProvider::class.java))
             if (ids.isNotEmpty()) {
@@ -172,18 +211,22 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             database: TraiSmsDatabase,
             settings: AppSettings
         ): WidgetDashboardSnapshot {
-            val hiddenKeys = runCatching {
+            val hiddenKeysResult = runCatching {
                 val locked = database.lockedThreadDao().getAllLockedThreads().map { it.threadKey }
                 val blocked = database.blockedSenderDao().getAllBlockedSenders().map { it.threadKey }
                 (locked + blocked).toHashSet()
-            }.getOrDefault(emptySet())
+            }
+            if (hiddenKeysResult.isFailure) {
+                return WidgetDashboardSnapshot(appLockEnabled = true)
+            }
+            val hiddenKeys = hiddenKeysResult.getOrDefault(emptySet())
 
             val unreadPersonal = runCatching {
                 if (hiddenKeys.isEmpty()) {
                     database.smsDao().countUnreadInCategory(SmsCategory.PERSONAL)
                 } else {
                     database.smsDao().getActiveMessagesByCategory(SmsCategory.PERSONAL)
-                        .count { !it.isRead && !it.isHiddenReaction && it.threadKey !in hiddenKeys }
+                        .count { !it.isRead && it.isIncoming && !it.isHiddenReaction && it.threadKey !in hiddenKeys }
                 }
             }.getOrDefault(0)
 
@@ -235,7 +278,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
         ) {
             val app = appContext as? TraiSmsApp ?: return
             val settings = runCatching { app.container.settingsStore.getSettingsSnapshot() }
-                .getOrDefault(AppSettings())
+                .getOrElse { AppSettings(appLockEnabled = true) }
             val snapshot = loadSnapshotFromDatabase(app.container.database, settings)
             val views = buildRemoteViews(appContext, snapshot, nowMillis)
             for (id in appWidgetIds) {
@@ -313,7 +356,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_copy_otp_btn, copyPi)
 
                 val openOtpIntent = Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     snapshot.latestOtpThreadKey?.let { putExtra(SmsNotificationHelper.EXTRA_OPEN_THREAD_KEY, it) }
                     snapshot.latestOtpMessageId?.let { putExtra(SmsNotificationHelper.EXTRA_FOCUS_MESSAGE_ID, it) }
                 }
@@ -375,7 +418,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             requestCode: Int
         ): PendingIntent {
             val intent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(EXTRA_WIDGET_DESTINATION, destination)
             }
             return PendingIntent.getActivity(

@@ -307,11 +307,6 @@ fun MessagesScreen(
     var showBatchCategoryDialog by remember { mutableStateOf(false) }
     var batchCategoryAlwaysRule by remember { mutableStateOf(true) }
     var internalSearchFilter by remember { mutableStateOf(searchFilter) }
-
-    BackHandler(enabled = isInboxMultiSelectMode) {
-        isInboxMultiSelectMode = false
-        selectedThreadKeys = emptySet()
-    }
     var overflowExpanded by remember { mutableStateOf(false) }
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
     var pinContextThreadKey by remember { mutableStateOf<String?>(null) }
@@ -389,6 +384,31 @@ fun MessagesScreen(
         }
     }
 
+    var lastCategoryForMultiSelect by remember { mutableStateOf(selectedCategory) }
+    LaunchedEffect(selectedCategory) {
+        if (selectedCategory != lastCategoryForMultiSelect) {
+            lastCategoryForMultiSelect = selectedCategory
+            if (isInboxMultiSelectMode) {
+                isInboxMultiSelectMode = false
+                selectedThreadKeys = emptySet()
+            }
+        }
+    }
+
+    LaunchedEffect(powerFilteredThreads) {
+        if (selectedThreadKeys.isNotEmpty()) {
+            val visibleKeys = powerFilteredThreads.mapTo(HashSet()) { it.threadKey }
+            val pruned = selectedThreadKeys.intersect(visibleKeys)
+            if (pruned.size != selectedThreadKeys.size) {
+                selectedThreadKeys = pruned
+                if (pruned.isEmpty()) {
+                    isInboxMultiSelectMode = false
+                }
+            }
+        }
+    }
+
+    // In Compose, the last-registered enabled BackHandler wins, so Multi-Select takes priority over Search.
     BackHandler(enabled = isSearchExpanded) {
         isSearchExpanded = false
         if (searchQuery.isNotEmpty()) {
@@ -397,6 +417,11 @@ fun MessagesScreen(
         if (internalSearchFilter.hasActiveFilters()) {
             updateFilter(PowerSearchFilter())
         }
+    }
+
+    BackHandler(enabled = isInboxMultiSelectMode) {
+        isInboxMultiSelectMode = false
+        selectedThreadKeys = emptySet()
     }
 
     fun showReplacingSnackbar(

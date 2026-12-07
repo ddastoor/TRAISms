@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.io.File
 
 /**
@@ -30,47 +31,49 @@ class SmsMmsStatusReceiver : BroadcastReceiver() {
         val pendingResult: PendingResult? = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                when (action) {
-                    ACTION_SMS_SENT -> if (messageId > 0L) {
-                        app.container.smsRepository.handleSmsDeliveryStatusCallback(
-                            messageId = messageId,
-                            isDeliveryReport = false,
-                            resultCode = resultCode
-                        )
-                    }
-                    ACTION_SMS_DELIVERED -> if (messageId > 0L) {
-                        app.container.smsRepository.handleSmsDeliveryStatusCallback(
-                            messageId = messageId,
-                            isDeliveryReport = true,
-                            resultCode = resultCode
-                        )
-                    }
-                    ACTION_MMS_SENT -> if (messageId > 0L) {
-                        app.container.smsRepository.handleMmsSentResult(
-                            messageId = messageId,
-                            pduFilePath = pduFilePath,
-                            resultCode = resultCode,
-                            responsePduBytes = responseData
-                        )
-                    } else if (!pduFilePath.isNullOrBlank()) {
-                        runCatching { File(pduFilePath).delete() }
-                    }
-                    ACTION_MMS_DOWNLOADED -> if (messageId > 0L) {
-                        app.container.smsRepository.handleDownloadedMmsPdu(
-                            messageId = messageId,
-                            pduFilePath = pduFilePath.orEmpty(),
-                            resultCode = resultCode,
-                            subscriptionId = subscriptionId
-                        )
-                    } else if (!pduFilePath.isNullOrBlank()) {
-                        runCatching { File(pduFilePath).delete() }
+                withTimeout(8_500L) {
+                    when (action) {
+                        ACTION_SMS_SENT -> if (messageId > 0L) {
+                            app.container.smsRepository.handleSmsDeliveryStatusCallback(
+                                messageId = messageId,
+                                isDeliveryReport = false,
+                                resultCode = resultCode
+                            )
+                        }
+                        ACTION_SMS_DELIVERED -> if (messageId > 0L) {
+                            app.container.smsRepository.handleSmsDeliveryStatusCallback(
+                                messageId = messageId,
+                                isDeliveryReport = true,
+                                resultCode = resultCode
+                            )
+                        }
+                        ACTION_MMS_SENT -> if (messageId > 0L) {
+                            app.container.smsRepository.handleMmsSentResult(
+                                messageId = messageId,
+                                pduFilePath = pduFilePath,
+                                resultCode = resultCode,
+                                responsePduBytes = responseData
+                            )
+                        } else if (!pduFilePath.isNullOrBlank()) {
+                            runCatching { File(pduFilePath).delete() }
+                        }
+                        ACTION_MMS_DOWNLOADED -> if (messageId > 0L) {
+                            app.container.smsRepository.handleDownloadedMmsPdu(
+                                messageId = messageId,
+                                pduFilePath = pduFilePath.orEmpty(),
+                                resultCode = resultCode,
+                                subscriptionId = subscriptionId
+                            )
+                        } else if (!pduFilePath.isNullOrBlank()) {
+                            runCatching { File(pduFilePath).delete() }
+                        }
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
             } finally {
-                pendingResult?.finish()
+                runCatching { pendingResult?.finish() }
             }
         }
     }

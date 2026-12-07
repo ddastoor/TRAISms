@@ -237,12 +237,20 @@ class EncryptedSettingsStore(
         produceFile = { File(appContext.noBackupFilesDir, "traisms_secure_settings.pb") }
     )
 
+    @Volatile
+    private var cachedAppLockEnabled: Boolean? = null
+
+    fun cachedAppLockEnabledOrNull(): Boolean? = cachedAppLockEnabled
+
     val settingsFlow: Flow<AppSettings> = dataStore.data
 
-    suspend fun getSettingsSnapshot(): AppSettings = dataStore.data.first()
+    suspend fun getSettingsSnapshot(): AppSettings = dataStore.data.first().also {
+        cachedAppLockEnabled = it.appLockEnabled
+    }
 
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        dataStore.updateData(transform)
+        val updated = dataStore.updateData(transform)
+        cachedAppLockEnabled = updated.appLockEnabled
     }
 
     suspend fun setSectionAutoDeleteDays(category: SmsCategory?, days: Int): AppSettings {

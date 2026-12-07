@@ -122,11 +122,21 @@ object ExpensePackAndSplitEngine {
         val dateFmt = SimpleDateFormat("dd MMM", Locale.US)
         val currencyLabel = if (summary.primaryCurrencyCode == "INR") "Rs." else "${summary.primaryCurrencyCode} "
         val sb = StringBuilder()
+        val primaryCount = summary.items.count { it.currencyCode == summary.primaryCurrencyCode }
+        val foreignCount = summary.items.size - primaryCount
         sb.append(summary.title).append(" - Expense Split\n")
         sb.append("Total: ").append(currencyLabel).append(formatPlainAmount(summary.totalPrimaryAmount))
-        sb.append(" (").append(summary.items.size).append(" item")
-        if (summary.items.size != 1) sb.append('s')
-        sb.append(")\n")
+        if (foreignCount == 0) {
+            sb.append(" (").append(summary.items.size).append(" item")
+            if (summary.items.size != 1) sb.append('s')
+            sb.append(")\n")
+        } else {
+            sb.append(" (").append(primaryCount).append(' ').append(summary.primaryCurrencyCode).append(" item")
+            if (primaryCount != 1) sb.append('s')
+            sb.append("; ").append(foreignCount).append(" other-currency item")
+            if (foreignCount != 1) sb.append('s')
+            sb.append(" excluded from total)\n")
+        }
         if (summary.splitWays > 1) {
             sb.append("Split ").append(summary.splitWays).append(" ways: ")
             sb.append(currencyLabel).append(formatPlainAmount(summary.perPersonShare)).append(" each\n")

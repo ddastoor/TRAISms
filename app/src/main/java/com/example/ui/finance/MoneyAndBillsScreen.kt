@@ -76,6 +76,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -123,7 +124,9 @@ import com.example.domain.finance.SubscriptionKind
 import com.example.domain.finance.SubscriptionRadarSnapshot
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.theme.JetBrainsMonoFamily
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -1907,12 +1910,20 @@ private fun ExpensePackAndSplitDialog(
     onNotice: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val selectableTransactions = remember(transactions) {
         val debits = transactions.filter { it.direction == MoneyDirection.DEBIT }
         if (debits.isNotEmpty()) debits else transactions
     }
-    var selectedIds by remember(selectableTransactions) {
+    var selectedIds by remember {
         mutableStateOf(selectableTransactions.take(5).map { it.messageId }.toSet())
+    }
+    LaunchedEffect(selectableTransactions) {
+        val validIds = selectableTransactions.mapTo(HashSet()) { it.messageId }
+        val pruned = selectedIds.intersect(validIds)
+        if (pruned.size != selectedIds.size) {
+            selectedIds = pruned
+        }
     }
     var packTitle by rememberSaveable { mutableStateOf("Trip / Expense Pack") }
     var splitWays by rememberSaveable { mutableIntStateOf(2) }
@@ -2206,23 +2217,27 @@ private fun ExpensePackAndSplitDialog(
                         enabled = hasSelection,
                         onClick = {
                             val prefix = packSummary.title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "expense_pack" }
-                            val staged = MessageExportEngine.stageLedgerCsvForShare(
-                                context = context,
-                                fileNamePrefix = "traisms_$prefix",
-                                messages = exportablePackMessages
-                            )
-                            staged.fold(
-                                onSuccess = { uri ->
-                                    val launched = AppIntegrationHelper.launchSaveToGoogleDrive(
+                            scope.launch {
+                                val staged = withContext(Dispatchers.IO) {
+                                    MessageExportEngine.stageLedgerCsvForShare(
                                         context = context,
-                                        contentUri = uri,
-                                        mimeType = ExportFormat.CSV.mimeType,
-                                        fileName = "${packSummary.title}.csv"
+                                        fileNamePrefix = "traisms_$prefix",
+                                        messages = exportablePackMessages
                                     )
-                                    if (!launched) onNotice("No Google Drive app available")
-                                },
-                                onFailure = { err -> onNotice(err.message ?: "Could not stage pack CSV") }
-                            )
+                                }
+                                staged.fold(
+                                    onSuccess = { uri ->
+                                        val launched = AppIntegrationHelper.launchSaveToGoogleDrive(
+                                            context = context,
+                                            contentUri = uri,
+                                            mimeType = ExportFormat.CSV.mimeType,
+                                            fileName = "${packSummary.title}.csv"
+                                        )
+                                        if (!launched) onNotice("No Google Drive app available")
+                                    },
+                                    onFailure = { err -> onNotice(err.message ?: "Could not stage pack CSV") }
+                                )
+                            }
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.testTag("pack_save_drive_button")

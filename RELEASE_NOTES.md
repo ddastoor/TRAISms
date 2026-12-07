@@ -1,4 +1,4 @@
-# TRAISms v1.0.53 — Mark as Unread Everywhere, Pinned TTS Stop & Speed Bar, and Sleek Material 3 Expressive UI Polish
+# TRAISms v1.0.54 — Exhaustive Security, Privacy, Data Integrity & Reliability Bug-Hunt Sweep
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.53-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.54-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.53-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.54-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,23 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.54 (versionCode 55)
+
+- **Biometric App Lock, Locked Vault & Lockscreen Privacy Hardening:**
+  - **Session Re-Lock & Zero Cold-Start Flash:** `isSessionUnlocked` now automatically re-locks whenever TRAISms returns from background (no longer persisted in `rememberSaveable`), and cold start renders a neutral background until encrypted settings finish loading so inbox content never flashes when App Lock is enabled. Added Android 7–9 (`API 24–28`) `KeyguardManager.createConfirmDeviceCredentialIntent` fallback instead of fail-open unlock.
+  - **Complete Locked Vault & Blocked Sender Isolation:** Hardened `LockedVaultRoute` (`BackHandler` re-lock, route-exit re-lock, and `ThreadDetailRoute` + deep-link vault gate) and closed every leakage vector across **Trash**, **Starred**, **Reminders**, **Archive badge count**, **Category exports**, **Bulk Category actions**, **Automation Rules**, **Home Widget**, **Copy Latest OTP Quick Settings Tile**, and `getLatestActiveOtpMessage()`.
+  - **Notification, Tile & Widget Security:** Enforced fail-closed App Lock checks across `SmsNotificationActionReceiver`, `SmsReminderReceiver`, `CopyLatestOtpTileService`, `QuietModeTileService` (`unlockAndRun` when device is locked), and `TraiSmsHomeWidgetProvider` (validating OTPs against Room DB, omitting raw OTP digits from Android 13+ Toasts, and adding `VISIBILITY_PRIVATE` + public redaction to Daily Digest notifications).
+- **Database, Sync, Backup & Platform Reliability Fixes:**
+  - **Chunked SQLite Bulk Unread Operations:** Chunked `markAllActiveInCategoryAsUnread` and `markMessagesAsUnread` into 500-row batches inside a Room transaction (eliminating `SQLITE_MAX_VARIABLE_NUMBER` crashes on 1,000+ conversations).
+  - **API 24–25 Encrypted Backup Compatibility & Full Restore Resync:** Added a pure-Kotlin RFC 2898 `PBKDF2-HMAC-SHA256` fallback for Android 7.0–7.1, remapped `needsReplyDismissedMessageIds` via message fingerprints across restore, fixed `deleteSmsReminderForMessage` accidentally deleting `bill_payment_states`, preserved local metadata/Trash/attachments during MMS sync healing, added bounded `withTimeout(8_500L)` + safe `pendingResult.finish()` across all `BroadcastReceiver`s, and added R8/ProGuard keep rules for `@Serializable` models and WorkManager `ListenableWorker` subclasses.
+  - **UPI / GPay Package-Visibility Fix:** Replaced `getLaunchIntentForPackage` in `AppIntegrationHelper.launchBillUpiOrGpay` with package-targeted `Intent(ACTION_VIEW, upi://pay)` + fallback so bill payments work cleanly on Android 11–16 with zero `<queries>`.
+- **UI State, StrictMode & Offline Domain Engine Precision:**
+  - Moved contact resolution, attachment existence checks, vCard/location staging, and Expense Pack CSV staging off the main thread (`Dispatchers.IO`), fixed `OfflineSmsTtsSpeaker` thread-safety and post-shutdown callback cancellation, fixed `ThreadDetailScreen` `BackHandler` priority, contact-return refresh gating, draft clearing across thread switches, and `Flow` memoization in `MainActivity`.
+  - Fixed false positives in `UnknownContactNameExtractor` (rejecting `"Best regards"` / `"Thanks a lot"` / `"Best wishes"` while matching `"Cult.fit"`), `NeedsReplyRadarEngine` (honoring non-Personal outgoing replies), `SubscriptionAndAutoPayEngine` (word-boundary `\bemi\b`/`\bsip\b` and clearing `isUpcoming24hMandate` after actual debit), and `ExpensePackAndSplitEngine` (transparent mixed-currency split disclosures).
+- **Regression Tests:** Added `ExhaustiveBugHuntFixesRobolectricTest` (8 multi-assertion suites) and `test_exhaustive_bug_hunt_v2_spec.py` (5 static/security contracts); verified **346/346** Gradle tests (including all **43** Roborazzi golden screenshots), **0** Detekt issues, **0** Android Lint errors, and **188/188** Python specs.
 
 ---
 

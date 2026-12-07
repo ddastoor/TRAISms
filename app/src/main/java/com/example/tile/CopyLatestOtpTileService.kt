@@ -35,8 +35,9 @@ class CopyLatestOtpTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (isLocked) {
-            unlockAndRun { performCopyLatestOtp() }
+        val locked = runCatching { isLocked }.getOrDefault(true)
+        if (locked) {
+            runCatching { unlockAndRun { performCopyLatestOtp() } }
         } else {
             performCopyLatestOtp()
         }
@@ -94,14 +95,19 @@ class CopyLatestOtpTileService : TileService() {
                 }
                 TraiSmsWidgetUpdater.requestUpdate(app)
                 applyTileState(uiState)
-                showToast("OTP $otpCode copied")
+                val toastText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    "OTP copied"
+                } else {
+                    "OTP $otpCode copied"
+                }
+                showToast(toastText)
             }
         }
     }
 
     private fun refreshTile() {
         val app = applicationContext as? TraiSmsApp ?: return
-        val deviceLocked = runCatching { isLocked }.getOrDefault(false)
+        val deviceLocked = runCatching { isLocked }.getOrDefault(true)
         tileScope.launch {
             runCatching {
                 val settings = app.container.settingsStore.getSettingsSnapshot()
@@ -112,11 +118,13 @@ class CopyLatestOtpTileService : TileService() {
                 )
                 applyTileState(uiState)
             }.onFailure {
+                // Fail closed on settings/DB errors so plaintext OTPs are never exposed
                 applyTileState(
-                    QuickSettingsTileController.loadCopyOtpTileState(
-                        database = app.container.database,
-                        settings = AppSettings(),
-                        isDeviceLocked = deviceLocked
+                    CopyOtpTileUiState(
+                        tileState = android.service.quicksettings.Tile.STATE_INACTIVE,
+                        label = "Copy OTP",
+                        subtitle = "Unlock to copy",
+                        isRedacted = true
                     )
                 )
             }
@@ -134,7 +142,7 @@ class CopyLatestOtpTileService : TileService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 tile.stateDescription = uiState.subtitle
             }
-            tile.updateTile()
+            runCatching { tile.updateTile() }
         }
     }
 

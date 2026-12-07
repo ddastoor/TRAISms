@@ -545,16 +545,20 @@ class SmsNotificationHelper(private val context: Context) {
                     appContext.getString(R.string.notif_action_open_thread),
                     openPendingIntent
                 )
-                .addAction(
-                    0,
-                    appContext.getString(R.string.notif_action_snooze_15m),
-                    snoozePendingIntent
-                )
-                .addAction(
-                    0,
-                    appContext.getString(R.string.notif_action_done),
-                    donePendingIntent
-                )
+                .apply {
+                    if (!redactPreviewForAppLock) {
+                        addAction(
+                            0,
+                            appContext.getString(R.string.notif_action_snooze_15m),
+                            snoozePendingIntent
+                        )
+                        addAction(
+                            0,
+                            appContext.getString(R.string.notif_action_done),
+                            donePendingIntent
+                        )
+                    }
+                }
 
             NotificationManagerCompat.from(appContext)
                 .notify(notificationId, builder.build())
@@ -585,12 +589,21 @@ class SmsNotificationHelper(private val context: Context) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val previewLine = body.lineSequence().firstOrNull().orEmpty()
+            val publicDigestNotification = NotificationCompat.Builder(appContext, CHANNEL_DIGEST)
+                .setSmallIcon(R.drawable.ic_stat_traisms)
+                .setContentTitle(appContext.getString(R.string.app_name))
+                .setContentText("Daily SMS Digest ready")
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .build()
             val notification = NotificationCompat.Builder(appContext, CHANNEL_DIGEST)
                 .setSmallIcon(R.drawable.ic_stat_traisms)
                 .setContentTitle(title)
                 .setContentText(previewLine)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicDigestNotification)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)
                 .setContentIntent(openPendingIntent)

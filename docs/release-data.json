@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.53",
-  "versionCode": 54,
-  "tag": "v1.0.53",
-  "headline": "TRAISms v1.0.53 — Mark as Unread Everywhere, Pinned TTS Stop & Speed Bar, and Sleek Material 3 Expressive UI Polish",
-  "publishedAt": "2026-12-07T07:16:55Z",
-  "commit": "84bf10d513ca84ba9e17e341db1f12c1d4ef5fad",
+  "version": "1.0.54",
+  "versionCode": 55,
+  "tag": "v1.0.54",
+  "headline": "TRAISms v1.0.54 — Exhaustive Security, Privacy, Data Integrity & Reliability Bug-Hunt Sweep",
+  "publishedAt": "2026-12-07T08:42:36Z",
+  "commit": "2a1938ddf1d248c3a2e6355e3386339befc2e395",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,51 +17,70 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.53",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.54",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.53-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.53/TRAISms-v1.0.53-release.apk",
+      "name": "TRAISms-v1.0.54-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.54/TRAISms-v1.0.54-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.53-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.53/TRAISms-v1.0.53-debug.apk",
+      "name": "TRAISms-v1.0.54-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.54/TRAISms-v1.0.54-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.53/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.54/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Mark as Unread (Individual SMS, Entire Conversation & Whole Category Tab)",
+      "heading": "Biometric App Lock, Locked Vault & Lockscreen Privacy Hardening",
       "bullets": [
-        "**Individual SMS:** Long-press any incoming SMS → **Mark as unread** (or batch-select messages in Thread Multi-Select → **Mark unread**). Stays in the conversation, suppresses auto-re-read for the rest of that visit, and surfaces a crisp **Unread** badge right below the message.",
-        "**Entire Conversation:** Mark any conversation unread from Inbox thread long-press, Inbox multi-select batch bar, Thread overflow (**⋮ → Mark conversation as unread**, returning cleanly to Inbox), or the new configurable **Mark Read / Unread** Left/Right swipe gesture in **Settings** (strictly flips the latest incoming SMS so the thread shows badge `1` cleanly and syncs `READ=0` to Android's Telephony provider).",
-        "**Entire Category Tab:** Added **Mark all as unread in [Category]** to the Inbox **⋮** overflow menu with a confirmation dialog, strictly scoped to active (non-archived) conversations in that tab without touching other categories or Archive."
+        "**Session Re-Lock & Zero Cold-Start Flash:** `isSessionUnlocked` now automatically re-locks whenever TRAISms returns from background (no longer persisted in `rememberSaveable`), and cold start renders a neutral background until encrypted settings finish loading so inbox content never flashes when App Lock is enabled. Added Android 7–9 (`API 24–28`) `KeyguardManager.createConfirmDeviceCredentialIntent` fallback instead of fail-open unlock.",
+        "**Complete Locked Vault & Blocked Sender Isolation:** Hardened `LockedVaultRoute` (`BackHandler` re-lock, route-exit re-lock, and `ThreadDetailRoute` + deep-link vault gate) and closed every leakage vector across **Trash**, **Starred**, **Reminders**, **Archive badge count**, **Category exports**, **Bulk Category actions**, **Automation Rules**, **Home Widget**, **Copy Latest OTP Quick Settings Tile**, and `getLatestActiveOtpMessage()`.",
+        "**Notification, Tile & Widget Security:** Enforced fail-closed App Lock checks across `SmsNotificationActionReceiver`, `SmsReminderReceiver`, `CopyLatestOtpTileService`, `QuietModeTileService` (`unlockAndRun` when device is locked), and `TraiSmsHomeWidgetProvider` (validating OTPs against Room DB, omitting raw OTP digits from Android 13+ Toasts, and adding `VISIBILITY_PRIVATE` + public redaction to Daily Digest notifications)."
       ]
     },
     {
-      "heading": "Fixed & Upgraded TTS \"Read Aloud\" Stop & Playback Speed Bar",
+      "heading": "Database, Sync, Backup & Platform Reliability Fixes",
       "bullets": [
-        "Fixed the z-order and Binder-thread callback bug in `OfflineSmsTtsSpeaker` + `ThreadDetailScreen` that hid the Stop control behind the message list.",
-        "Added a sleek **pinned audio control bar** right below the thread TopAppBar displaying the message preview, 1-tap playback speed cycling (**1.0x / 1.25x / 1.5x**), and a prominent **Stop** button — plus an inline **Stop reading** chip on the message bubble being spoken."
+        "**Chunked SQLite Bulk Unread Operations:** Chunked `markAllActiveInCategoryAsUnread` and `markMessagesAsUnread` into 500-row batches inside a Room transaction (eliminating `SQLITE_MAX_VARIABLE_NUMBER` crashes on 1,000+ conversations).",
+        "**API 24–25 Encrypted Backup Compatibility & Full Restore Resync:** Added a pure-Kotlin RFC 2898 `PBKDF2-HMAC-SHA256` fallback for Android 7.0–7.1, remapped `needsReplyDismissedMessageIds` via message fingerprints across restore, fixed `deleteSmsReminderForMessage` accidentally deleting `bill_payment_states`, preserved local metadata/Trash/attachments during MMS sync healing, added bounded `withTimeout(8_500L)` + safe `pendingResult.finish()` across all `BroadcastReceiver`s, and added R8/ProGuard keep rules for `@Serializable` models and WorkManager `ListenableWorker` subclasses.",
+        "**UPI / GPay Package-Visibility Fix:** Replaced `getLaunchIntentForPackage` in `AppIntegrationHelper.launchBillUpiOrGpay` with package-targeted `Intent(ACTION_VIEW, upi://pay)` + fallback so bill payments work cleanly on Android 11–16 with zero `<queries>`."
       ]
     },
     {
-      "heading": "Sleek Material 3 Expressive / Fintech-Clean UI Polish",
+      "heading": "UI State, StrictMode & Offline Domain Engine Precision",
       "bullets": [
-        "Upgraded the shared theme canvas and card hierarchy across **Light**, **Dark**, and **True AMOLED Black** with elevated rounded conversation cards, tonal avatar rings, pill-shaped scrollable category tabs, a streamlined bordered **Show unread** card, a tidy two-tier message bubble footer with zero awkward wrapping, a pill-shaped reply composer, and a refined bottom navigation bar."
+        "Moved contact resolution, attachment existence checks, vCard/location staging, and Expense Pack CSV staging off the main thread (`Dispatchers.IO`), fixed `OfflineSmsTtsSpeaker` thread-safety and post-shutdown callback cancellation, fixed `ThreadDetailScreen` `BackHandler` priority, contact-return refresh gating, draft clearing across thread switches, and `Flow` memoization in `MainActivity`.",
+        "Fixed false positives in `UnknownContactNameExtractor` (rejecting `\"Best regards\"` / `\"Thanks a lot\"` / `\"Best wishes\"` while matching `\"Cult.fit\"`), `NeedsReplyRadarEngine` (honoring non-Personal outgoing replies), `SubscriptionAndAutoPayEngine` (word-boundary `\\bemi\\b`/`\\bsip\\b` and clearing `isUpcoming24hMandate` after actual debit), and `ExpensePackAndSplitEngine` (transparent mixed-currency split disclosures)."
+      ]
+    },
+    {
+      "heading": "Regression Tests",
+      "bullets": [
+        "Added `ExhaustiveBugHuntFixesRobolectricTest` (8 multi-assertion suites) and `test_exhaustive_bug_hunt_v2_spec.py` (5 static/security contracts); verified **346/346** Gradle tests (including all **43** Roborazzi golden screenshots), **0** Detekt issues, **0** Android Lint errors, and **188/188** Python specs."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.53",
+      "tag": "v1.0.53",
+      "title": "Mark as Unread (Individual SMS, Entire Conversation & Whole Category Tab)",
+      "highlights": [
+        "Mark as Unread (Individual SMS, Entire Conversation & Whole Category Tab)",
+        "Fixed & Upgraded TTS \"Read Aloud\" Stop & Playback Speed Bar",
+        "Sleek Material 3 Expressive / Fintech-Clean UI Polish"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.53"
+    },
     {
       "version": "1.0.52",
       "tag": "v1.0.52",
@@ -101,17 +120,6 @@
         "#6 Expense / Trip Pack & Bill Split Builder (`ExpensePackAndSplitEngine`, `ExpensePackAndSplitDialog`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.48"
-    },
-    {
-      "version": "1.0.46",
-      "tag": "v1.0.46",
-      "title": "#1 Locked \"Ghost Vault\" Folder (`LockedVaultScreen`, `locked_threads`, `MIGRATION_9_10`)",
-      "highlights": [
-        "#1 Locked \"Ghost Vault\" Folder (`LockedVaultScreen`, `locked_threads`, `MIGRATION_9_10`)",
-        "#2 Dedicated Sender Blocklist & Batch TRAI `1909` Queue (`BlockedAndSpamScreen`, `blocked_senders`)",
-        "#3 VIP Bypass, Per-VIP Custom Tones & Scheduled Quiet Hours (`PrivacyAndFocusPolicy`, `vip_senders`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.46"
     }
   ]
 }

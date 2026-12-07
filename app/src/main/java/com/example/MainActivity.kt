@@ -76,7 +76,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -225,6 +224,7 @@ class MainActivity : ComponentActivity() {
     private var pendingExternalAction by mutableStateOf<PendingExternalAction?>(null)
     private var isRequestingDefaultSmsRole = false
     private var isRequestingCompanionPermissions = false
+    private var isRequestingDeviceCredential = false
     private var hasEnteredStopped = false
     private var promptedDefaultSmsThisForeground by mutableStateOf(false)
     private var promptedCompanionPermsThisSession by mutableStateOf(false)
@@ -232,6 +232,7 @@ class MainActivity : ComponentActivity() {
     private var onDefaultSmsRoleReturned: (() -> Unit)? = null
     private var onCompanionPermissionsReturned: (() -> Unit)? = null
     private var onEnsureObserverRegistered: (() -> Unit)? = null
+    private var pendingDeviceCredentialCallback: ((Boolean) -> Unit)? = null
 
     private val defaultSmsRoleLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -247,6 +248,40 @@ class MainActivity : ComponentActivity() {
         onCompanionPermissionsReturned?.invoke()
     }
 
+    private val deviceCredentialLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        isRequestingDeviceCredential = false
+        val callback = pendingDeviceCredentialCallback
+        pendingDeviceCredentialCallback = null
+        callback?.invoke(result.resultCode == RESULT_OK)
+    }
+
+    internal fun launchLegacyDeviceCredentialConfirm(
+        title: String,
+        subtitle: String,
+        onResult: (Boolean) -> Unit
+    ) {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        @Suppress("DEPRECATION")
+        val confirmIntent = runCatching {
+            keyguard?.createConfirmDeviceCredentialIntent(title, subtitle)
+        }.getOrNull()
+        if (confirmIntent == null) {
+            onResult(false)
+            return
+        }
+        isRequestingDeviceCredential = true
+        pendingDeviceCredentialCallback = onResult
+        try {
+            deviceCredentialLauncher.launch(confirmIntent)
+        } catch (_: Throwable) {
+            isRequestingDeviceCredential = false
+            pendingDeviceCredentialCallback = null
+            onResult(false)
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         if (hasEnteredStopped) {
@@ -258,7 +293,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isRequestingCompanionPermissions) {
+        if (!isRequestingCompanionPermissions && !isRequestingDeviceCredential) {
             if (!isChangingConfigurations && !isRequestingDefaultSmsRole) {
                 hasEnteredStopped = true
             }
@@ -720,15 +755,18 @@ fun TraiSmsPrimaryApp(
     val pendingAssignCategory by viewModel.pendingAssignCategory.collectAsStateWithLifecycle()
     val mmsStatusMessage by viewModel.mmsStatusMessage.collectAsStateWithLifecycle()
 
-    var isSessionUnlocked by rememberSaveable { mutableStateOf(false) }
+    var isSessionUnlocked by remember { mutableStateOf(false) }
     var isVaultUnlocked by remember { mutableStateOf(false) }
     LaunchedEffect(foregroundEpoch) {
         if (foregroundEpoch > 0) {
             isVaultUnlocked = false
+            isSessionUnlocked = false
         }
     }
 
-    LaunchedEffect(pendingExternalAction) {
+    LaunchedEffect(pendingExternalAction, isSettingsReady, settings.appLockEnabled, isSessionUnlocked) {
+        if (!isSettingsReady) return@LaunchedEffect
+        if (settings.appLockEnabled && !isSessionUnlocked) return@LaunchedEffect
         val assignReq = pendingExternalAction?.assignCategoryRequest ?: return@LaunchedEffect
         viewModel.requestAssignCategory(assignReq)
         if (
@@ -742,7 +780,8 @@ fun TraiSmsPrimaryApp(
         }
     }
 
-    LaunchedEffect(settings.appLockEnabled) {
+    LaunchedEffect(isSettingsReady, settings.appLockEnabled, foregroundEpoch) {
+        if (!isSettingsReady) return@LaunchedEffect
         if (settings.appLockEnabled && !isSessionUnlocked) {
             launchNativeBiometricUnlock(activity) { unlocked ->
                 isSessionUnlocked = unlocked
@@ -766,6 +805,15 @@ fun TraiSmsPrimaryApp(
         }
     }
 
+    if (!isSettingsReady) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        )
+        return
+    }
+
     if (settings.appLockEnabled && !isSessionUnlocked) {
         AppLockGateScreen(
             onUnlockRequested = {
@@ -780,6 +828,28 @@ fun TraiSmsPrimaryApp(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+
+    val navigateTopLevel: (Any) -> Unit = { targetRoute ->
+        navController.navigate(targetRoute) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    LaunchedEffect(navBackStackEntry, lockedThreadKeys) {
+        if (!isVaultUnlocked) return@LaunchedEffect
+        val dest = navBackStackEntry?.destination ?: return@LaunchedEffect
+        val stayingInVault = dest.hasRoute<LockedVaultRoute>() || (
+            dest.hasRoute<ThreadDetailRoute>() &&
+                runCatching { navBackStackEntry?.toRoute<ThreadDetailRoute>()?.threadKey }.getOrNull() in lockedThreadKeys
+            )
+        if (!stayingInVault) {
+            isVaultUnlocked = false
+        }
+    }
 
     LaunchedEffect(pendingExternalAction, isSettingsReady, settings.appLockEnabled, isSessionUnlocked) {
         if (!isSettingsReady) return@LaunchedEffect
@@ -807,14 +877,21 @@ fun TraiSmsPrimaryApp(
                     navController.navigate(LockedVaultRoute) { launchSingleTop = true }
                 }
                 else -> {
-                    navController.navigate(MessagesRoute) { launchSingleTop = true }
+                    navigateTopLevel(MessagesRoute)
                 }
             }
             onConsumeExternalAction()
         } else if (!action.openThreadKey.isNullOrBlank()) {
-            pendingFocusMessage = action.focusMessageId?.let { action.openThreadKey to it }
-            navController.navigate(ThreadDetailRoute(action.openThreadKey)) {
-                launchSingleTop = true
+            if (action.openThreadKey in lockedThreadKeys && !isVaultUnlocked) {
+                pendingFocusMessage = null
+                navController.navigate(LockedVaultRoute) {
+                    launchSingleTop = true
+                }
+            } else {
+                pendingFocusMessage = action.focusMessageId?.let { action.openThreadKey to it }
+                navController.navigate(ThreadDetailRoute(action.openThreadKey)) {
+                    launchSingleTop = true
+                }
             }
             onConsumeExternalAction()
         } else if (!action.widgetDestination.isNullOrBlank()) {
@@ -824,10 +901,10 @@ fun TraiSmsPrimaryApp(
                 }
                 TraiSmsHomeWidgetProvider.WIDGET_DEST_PERSONAL -> {
                     viewModel.selectCategory(SmsCategory.PERSONAL)
-                    navController.navigate(MessagesRoute) { launchSingleTop = true }
+                    navigateTopLevel(MessagesRoute)
                 }
                 else -> {
-                    navController.navigate(MessagesRoute) { launchSingleTop = true }
+                    navigateTopLevel(MessagesRoute)
                 }
             }
             onConsumeExternalAction()
@@ -881,16 +958,6 @@ fun TraiSmsPrimaryApp(
             }
         }
 
-        val navigateTopLevel: (Any) -> Unit = { targetRoute ->
-            navController.navigate(targetRoute) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
-            }
-        }
-
         val navHostComposable: @Composable (Modifier) -> Unit = { hostModifier ->
             NavHost(
                 navController = navController,
@@ -915,6 +982,7 @@ fun TraiSmsPrimaryApp(
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         onOpenThread = { key ->
                             if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                pendingFocusMessage = null
                                 navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
                             }
                         },
@@ -1007,6 +1075,7 @@ fun TraiSmsPrimaryApp(
                         archivedThreads = archivedThreads,
                         onOpenThread = { key ->
                             if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                pendingFocusMessage = null
                                 navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
                             }
                         },
@@ -1139,6 +1208,7 @@ fun TraiSmsPrimaryApp(
                         onBack = safePopBackStack,
                         onOpenThread = { key ->
                             if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                pendingFocusMessage = null
                                 navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
                             }
                         },
@@ -1268,6 +1338,10 @@ fun TraiSmsPrimaryApp(
                         val km = activity.getSystemService(KeyguardManager::class.java)
                         km?.isDeviceSecure == true
                     }
+                    BackHandler {
+                        isVaultUnlocked = false
+                        safePopBackStack()
+                    }
                     LockedVaultScreen(
                         lockedThreads = lockedThreads,
                         isUnlocked = isVaultUnlocked,
@@ -1281,6 +1355,7 @@ fun TraiSmsPrimaryApp(
                         },
                         onOpenThread = { key ->
                             if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                pendingFocusMessage = null
                                 navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
                             }
                         },
@@ -1302,6 +1377,7 @@ fun TraiSmsPrimaryApp(
                         onUnblockSender = { key -> viewModel.unblockSender(key) },
                         onOpenThread = { key ->
                             if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                pendingFocusMessage = null
                                 navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
                             }
                         },
@@ -1313,14 +1389,43 @@ fun TraiSmsPrimaryApp(
 
                 composable<ThreadDetailRoute> { entry ->
                     val route = entry.toRoute<ThreadDetailRoute>()
-                    val threadMessagesWithAttachments by viewModel
-                        .observeThreadMessagesWithAttachments(route.threadKey)
+                    if (route.threadKey in lockedThreadKeys && !isVaultUnlocked) {
+                        val deviceSecure = remember(foregroundEpoch) {
+                            val km = activity.getSystemService(KeyguardManager::class.java)
+                            km?.isDeviceSecure == true
+                        }
+                        BackHandler { safePopBackStack() }
+                        LockedVaultScreen(
+                            lockedThreads = emptyList(),
+                            isUnlocked = false,
+                            isDeviceSecure = deviceSecure,
+                            onRequestUnlock = {
+                                if (deviceSecure) {
+                                    launchLockedVaultBiometricUnlock(activity) { unlocked ->
+                                        isVaultUnlocked = unlocked
+                                    }
+                                }
+                            },
+                            onOpenThread = {},
+                            onUnlockThread = {},
+                            onBack = safePopBackStack
+                        )
+                        return@composable
+                    }
+                    val threadMessagesFlow = remember(route.threadKey) {
+                        viewModel.observeThreadMessagesWithAttachments(route.threadKey)
+                    }
+                    val pendingScheduledFlow = remember(route.threadKey) {
+                        viewModel.observePendingScheduledForThread(route.threadKey)
+                    }
+                    val threadRemindersFlow = remember(route.threadKey) {
+                        viewModel.observeThreadReminders(route.threadKey)
+                    }
+                    val threadMessagesWithAttachments by threadMessagesFlow
                         .collectAsStateWithLifecycle(initialValue = emptyList())
-                    val pendingScheduledMessages by viewModel
-                        .observePendingScheduledForThread(route.threadKey)
+                    val pendingScheduledMessages by pendingScheduledFlow
                         .collectAsStateWithLifecycle(initialValue = emptyList())
-                    val threadReminders by viewModel
-                        .observeThreadReminders(route.threadKey)
+                    val threadReminders by threadRemindersFlow
                         .collectAsStateWithLifecycle(initialValue = emptyList())
                     val threadMessages = remember(threadMessagesWithAttachments) {
                         threadMessagesWithAttachments.map { it.message }
@@ -1391,6 +1496,11 @@ fun TraiSmsPrimaryApp(
                         onNotifyTransientMessage = viewModel::postTransientNotice,
                         threadReminders = threadReminders,
                         focusMessageId = pendingFocusMessage?.takeIf { it.first == route.threadKey }?.second,
+                        onFocusMessageConsumed = {
+                            if (pendingFocusMessage?.first == route.threadKey) {
+                                pendingFocusMessage = null
+                            }
+                        },
                         onSetSmsReminder = viewModel::setSmsReminder,
                         onSnoozeSmsReminder = { remId, mins -> viewModel.snoozeSmsReminder(remId, mins) },
                         onCompleteSmsReminder = { remId -> viewModel.completeSmsReminder(remId) },
@@ -1836,52 +1946,69 @@ private fun launchNativeBiometricUnlock(
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
         if (biometricManager?.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            onResult(true)
+            onResult(false)
             return
         }
 
-        val prompt = BiometricPrompt.Builder(activity)
-            .setTitle("Unlock TRAISms")
-            .setSubtitle("Verify identity to access encrypted SMS vault")
-            .setAllowedAuthenticators(authenticators)
-            .build()
+        runCatching {
+            val prompt = BiometricPrompt.Builder(activity)
+                .setTitle("Unlock TRAISms")
+                .setSubtitle("Verify identity to access encrypted SMS vault")
+                .setAllowedAuthenticators(authenticators)
+                .build()
 
-        prompt.authenticate(
-            CancellationSignal(),
-            ContextCompat.getMainExecutor(activity),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                    onResult(true)
-                }
+            prompt.authenticate(
+                CancellationSignal(),
+                ContextCompat.getMainExecutor(activity),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        onResult(true)
+                    }
 
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                    onResult(false)
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        onResult(false)
+                    }
                 }
-            }
-        )
+            )
+        }.onFailure {
+            onResult(false)
+        }
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        @Suppress("DEPRECATION")
-        val prompt = BiometricPrompt.Builder(activity)
-            .setTitle("Unlock TRAISms")
-            .setSubtitle("Verify identity to access encrypted SMS vault")
-            .setDeviceCredentialAllowed(true)
-            .build()
+        runCatching {
+            @Suppress("DEPRECATION")
+            val prompt = BiometricPrompt.Builder(activity)
+                .setTitle("Unlock TRAISms")
+                .setSubtitle("Verify identity to access encrypted SMS vault")
+                .setDeviceCredentialAllowed(true)
+                .build()
 
-        prompt.authenticate(
-            CancellationSignal(),
-            ContextCompat.getMainExecutor(activity),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                    onResult(true)
-                }
+            prompt.authenticate(
+                CancellationSignal(),
+                ContextCompat.getMainExecutor(activity),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        onResult(true)
+                    }
 
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                    onResult(false)
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        onResult(false)
+                    }
                 }
-            }
-        )
+            )
+        }.onFailure {
+            onResult(false)
+        }
     } else {
-        onResult(true)
+        val host = activity as? MainActivity
+        if (host != null) {
+            host.launchLegacyDeviceCredentialConfirm(
+                title = "Unlock TRAISms",
+                subtitle = "Verify identity to access encrypted SMS vault",
+                onResult = onResult
+            )
+        } else {
+            onResult(false)
+        }
     }
 }
 
@@ -1905,48 +2032,65 @@ private fun launchLockedVaultBiometricUnlock(
             return
         }
 
-        val prompt = BiometricPrompt.Builder(activity)
-            .setTitle("Unlock Locked Vault")
-            .setSubtitle("Verify identity to view hidden SMS conversations")
-            .setAllowedAuthenticators(authenticators)
-            .build()
+        runCatching {
+            val prompt = BiometricPrompt.Builder(activity)
+                .setTitle("Unlock Locked Vault")
+                .setSubtitle("Verify identity to view hidden SMS conversations")
+                .setAllowedAuthenticators(authenticators)
+                .build()
 
-        prompt.authenticate(
-            CancellationSignal(),
-            ContextCompat.getMainExecutor(activity),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                    onResult(true)
-                }
+            prompt.authenticate(
+                CancellationSignal(),
+                ContextCompat.getMainExecutor(activity),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        onResult(true)
+                    }
 
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                    onResult(false)
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        onResult(false)
+                    }
                 }
-            }
-        )
+            )
+        }.onFailure {
+            onResult(false)
+        }
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        @Suppress("DEPRECATION")
-        val prompt = BiometricPrompt.Builder(activity)
-            .setTitle("Unlock Locked Vault")
-            .setSubtitle("Verify identity to view hidden SMS conversations")
-            .setDeviceCredentialAllowed(true)
-            .build()
+        runCatching {
+            @Suppress("DEPRECATION")
+            val prompt = BiometricPrompt.Builder(activity)
+                .setTitle("Unlock Locked Vault")
+                .setSubtitle("Verify identity to view hidden SMS conversations")
+                .setDeviceCredentialAllowed(true)
+                .build()
 
-        prompt.authenticate(
-            CancellationSignal(),
-            ContextCompat.getMainExecutor(activity),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                    onResult(true)
-                }
+            prompt.authenticate(
+                CancellationSignal(),
+                ContextCompat.getMainExecutor(activity),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        onResult(true)
+                    }
 
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                    onResult(false)
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        onResult(false)
+                    }
                 }
-            }
-        )
+            )
+        }.onFailure {
+            onResult(false)
+        }
     } else {
-        onResult(true)
+        val host = activity as? MainActivity
+        if (host != null) {
+            host.launchLegacyDeviceCredentialConfirm(
+                title = "Unlock Locked Vault",
+                subtitle = "Verify identity to view hidden SMS conversations",
+                onResult = onResult
+            )
+        } else {
+            onResult(false)
+        }
     }
 }
 

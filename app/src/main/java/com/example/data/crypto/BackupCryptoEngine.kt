@@ -6,10 +6,12 @@ import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.security.NoSuchAlgorithmException
 import java.security.SecureRandom
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.crypto.Cipher
+import javax.crypto.Mac
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -166,7 +168,8 @@ data class BackupSettingsSnapshot(
     val quietHoursEndMinute: Int = 0,
     val manualQuietModeEnabled: Boolean = false,
     val quietHoursAllowOtp: Boolean = true,
-    val needsReplyDismissedMessageIds: List<Long> = emptyList()
+    val needsReplyDismissedMessageIds: List<Long> = emptyList(),
+    val needsReplyDismissedFingerprints: List<String> = emptyList()
 )
 
 @Serializable
@@ -345,13 +348,61 @@ object BackupCryptoEngine {
         val spec = PBEKeySpec(chars, salt, PBKDF2_ITERATIONS, KEY_LENGTH_BITS)
         var keyBytes: ByteArray? = null
         return try {
-            val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            keyBytes = factory.generateSecret(spec).encoded
+            keyBytes = try {
+                val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                factory.generateSecret(spec).encoded
+            } catch (_: NoSuchAlgorithmException) {
+                // Android 7.0-7.1 (API 24-25) lacks PBKDF2WithHmacSHA256 in platform JCA;
+                // derive byte-identical RFC 2898 key via HmacSHA256 (available since API 1).
+                derivePbkdf2HmacSha256Fallback(
+                    passphraseBytes = passphrase.toByteArray(Charsets.UTF_8),
+                    salt = salt,
+                    iterations = PBKDF2_ITERATIONS,
+                    keyLengthBytes = KEY_LENGTH_BITS / 8
+                )
+            }
             SecretKeySpec(keyBytes, "AES")
         } finally {
             keyBytes?.fill(0)
             spec.clearPassword()
             chars.fill('\u0000')
         }
+    }
+
+    /**
+     * Pure-Kotlin RFC 2898 PBKDF2-HMAC-SHA256 fallback for API 24-25 compatibility.
+     */
+    internal fun derivePbkdf2HmacSha256Fallback(
+        passphraseBytes: ByteArray,
+        salt: ByteArray,
+        iterations: Int,
+        keyLengthBytes: Int
+    ): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(passphraseBytes, "HmacSHA256"))
+        val hashLen = mac.macLength
+        val blockCount = (keyLengthBytes + hashLen - 1) / hashLen
+        val derived = ByteArray(blockCount * hashLen)
+        val blockIndex = ByteArray(4)
+
+        for (i in 1..blockCount) {
+            blockIndex[0] = (i ushr 24).toByte()
+            blockIndex[1] = (i ushr 16).toByte()
+            blockIndex[2] = (i ushr 8).toByte()
+            blockIndex[3] = i.toByte()
+
+            mac.update(salt)
+            mac.update(blockIndex)
+            var u = mac.doFinal()
+            val t = u.copyOf()
+            for (iter in 2..iterations) {
+                u = mac.doFinal(u)
+                for (b in t.indices) {
+                    t[b] = (t[b].toInt() xor u[b].toInt()).toByte()
+                }
+            }
+            System.arraycopy(t, 0, derived, (i - 1) * hashLen, hashLen)
+        }
+        return derived.copyOf(keyLengthBytes)
     }
 }

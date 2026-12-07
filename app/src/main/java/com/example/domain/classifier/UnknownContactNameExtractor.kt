@@ -43,7 +43,7 @@ object UnknownContactNameExtractor {
             "(?:this\\s+is|i\\s*['’]?m|i\\s+am|my\\s+name\\s+is|myself)\\s+" +
             "([A-Za-z][A-Za-z.'\\-]+(?:\\s+[A-Za-z][A-Za-z.'\\-]+){0,2}?)\\s+" +
             "(?:from|at|with|representing)\\s+" +
-            "([A-Za-z0-9][A-Za-z0-9&'\\-]*(?:\\s+[A-Za-z0-9][A-Za-z0-9&'\\-]*){0,2}?)" +
+            "([A-Za-z0-9][A-Za-z0-9&'.\\-]*(?:\\s+[A-Za-z0-9][A-Za-z0-9&'.\\-]*){0,2}?)" +
             "(?=$|[.!?,;\\n]|\\s+(?:calling|texting|messaging|regarding|about|here|to|for|and|your|is|has|will|arriving|reached|reaching)\\b)",
         option = RegexOption.IGNORE_CASE
     )
@@ -89,10 +89,10 @@ object UnknownContactNameExtractor {
 
     // Sign-off / signature patterns at end of SMS:
     // "Thanks,\nAnanya Rao", "Regards, K. Subramanian", "- Rohan"
+    // Case-insensitive ONLY on the sign-off keyword so the captured name must be properly capitalized.
     private val signOffRegex = Regex(
-        pattern = "(?:^|[.!?;\\n]\\s*)(?:regards|best\\s+regards|warm\\s+regards|thanks\\s*&\\s*regards|thanks|thank\\s+you|best|sincerely|cheers|from)[,:\\-\\s\\n]+" +
-            "([A-Z][a-zA-Z.'\\-]+(?:\\s+[A-Z][a-zA-Z.'\\-]+){0,2})\\s*$",
-        option = RegexOption.IGNORE_CASE
+        pattern = "(?:^|[.!?;\\n]\\s*)(?i:regards|best\\s+regards|warm\\s+regards|thanks\\s*&\\s*regards|thanks|thank\\s+you|best|sincerely|cheers|from)[,:\\-\\s\\n]+" +
+            "([A-Z][a-zA-Z.'\\-]+(?:\\s+[A-Z][a-zA-Z.'\\-]+){0,2})\\s*$"
     )
 
     private val dashSignatureRegex = Regex(
@@ -125,7 +125,9 @@ object UnknownContactNameExtractor {
         "been", "being", "will", "would", "can", "could", "should", "may", "might", "must",
         "someone", "anyone", "everyone", "nobody", "nothing", "something", "everything",
         "driver", "partner", "executive", "agent", "technician", "engineer", "valet", "rider",
-        "captain", "plumber", "electrician", "carpenter", "guard", "security", "reception"
+        "captain", "plumber", "electrician", "carpenter", "guard", "security", "reception",
+        "regards", "wishes", "again", "lot", "noted", "got", "it", "airport", "station",
+        "hotel", "mall", "hospital", "clinic", "school", "college"
     )
 
     private val invalidOrgTokens = setOf(

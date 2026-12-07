@@ -3,6 +3,7 @@ package com.example.data.sms
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Telephony
 import android.telephony.SubscriptionManager
 import com.example.TraiSmsApp
@@ -11,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.util.Locale
 
 /**
@@ -45,22 +47,29 @@ class MmsWapPushReceiver : BroadcastReceiver() {
 
         val pduBytes = intent.getByteArrayExtra("data")
         val subscriptionId = intent.getIntExtra("subscription", -1).takeIf { it >= 0 }
-            ?: intent.getIntExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, -1)
+            ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent.getIntExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, -1)
+            } else {
+                -1
+            }
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                if (pduBytes != null && pduBytes.isNotEmpty()) {
-                    app.container.smsRepository.handleIncomingMmsWapPush(
-                        pduBytes = pduBytes,
-                        subscriptionId = subscriptionId,
-                        timestampMillis = System.currentTimeMillis()
-                    )
-                } else {
-                    app.container.smsRepository.handleIncomingSms(
-                        rawAddress = "MMS-GATEWAY",
-                        body = "[Incoming Multimedia Message (MMS) notification received. Carrier data fetch is disabled in 100% Offline Mode.]",
-                        timestampMillis = System.currentTimeMillis()
-                    )
+                withTimeout(8_500L) {
+                    if (pduBytes != null && pduBytes.isNotEmpty()) {
+                        app.container.smsRepository.handleIncomingMmsWapPush(
+                            pduBytes = pduBytes,
+                            subscriptionId = subscriptionId,
+                            timestampMillis = System.currentTimeMillis()
+                        )
+                    } else {
+                        app.container.smsRepository.handleIncomingSms(
+                            rawAddress = "MMS-GATEWAY",
+                            body = "[Incoming Multimedia Message (MMS) notification received. Carrier data fetch is disabled in 100% Offline Mode.]",
+                            timestampMillis = System.currentTimeMillis(),
+                            subscriptionId = subscriptionId
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

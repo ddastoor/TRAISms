@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -75,13 +76,14 @@ fun BlockedAndSpamScreen(
     blockedMessages: List<SmsMessageEntity>,
     spam1909Candidates: List<SmsMessageEntity>,
     initialTabIndex: Int = 0,
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long? = null,
     onUnblockSender: (String) -> Unit,
     onOpenThread: (String) -> Unit,
     onDeleteBlockedThread: (String) -> Unit,
     onReportBatchTo1909: (List<String>, (sentCount: Int, failedCount: Int) -> Unit) -> Unit,
     onBack: () -> Unit
 ) {
+    val effectiveNowMillis = nowMillis ?: remember { System.currentTimeMillis() }
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 1)) }
     val selectedFor1909Ids = remember { mutableStateListOf<Long>() }
     var showBatchConfirmDialog by remember { mutableStateOf(false) }
@@ -91,8 +93,12 @@ fun BlockedAndSpamScreen(
     val blockedCountByThread = remember(blockedMessages) {
         blockedMessages.groupingBy { it.threadKey }.eachCount()
     }
-    val eligibleCandidates = remember(spam1909Candidates, nowMillis) {
-        spam1909Candidates.filter { PrivacyAndFocusPolicy.isEligibleForTrai1909(it.timestampMillis, nowMillis) }
+    val eligibleCandidates = remember(spam1909Candidates, effectiveNowMillis) {
+        spam1909Candidates.filter { PrivacyAndFocusPolicy.isEligibleForTrai1909(it.timestampMillis, effectiveNowMillis) }
+    }
+    LaunchedEffect(eligibleCandidates) {
+        val validIds = eligibleCandidates.mapTo(HashSet()) { it.id }
+        selectedFor1909Ids.retainAll { it in validIds }
     }
 
     Scaffold(
@@ -353,8 +359,8 @@ fun BlockedAndSpamScreen(
                                 .testTag("batch_1909_list")
                         ) {
                             items(spam1909Candidates, key = { it.id }) { msg ->
-                                val eligible = PrivacyAndFocusPolicy.isEligibleForTrai1909(msg.timestampMillis, nowMillis)
-                                val hoursLeft = PrivacyAndFocusPolicy.remainingTraiWindowHours(msg.timestampMillis, nowMillis)
+                                val eligible = PrivacyAndFocusPolicy.isEligibleForTrai1909(msg.timestampMillis, effectiveNowMillis)
+                                val hoursLeft = PrivacyAndFocusPolicy.remainingTraiWindowHours(msg.timestampMillis, effectiveNowMillis)
                                 val checked = msg.id in selectedFor1909Ids
                                 val senderLabel = PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
                                 Surface(

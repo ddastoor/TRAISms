@@ -19,8 +19,10 @@ class OfflineSmsTtsSpeaker(
 ) {
     private val appContext = context.applicationContext ?: context
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val stateLock = Any()
     private var tts: TextToSpeech? = null
     private var isReady: Boolean = false
+    @Volatile
     private var isShutdown: Boolean = false
     private var pendingMessageId: Long? = null
     private var pendingText: String? = null
@@ -30,22 +32,30 @@ class OfflineSmsTtsSpeaker(
     private var activeUtteranceId: String? = null
     private var currentSpeechRate: Float = DEFAULT_SPEECH_RATE
 
-    fun getSpeechRate(): Float = currentSpeechRate
+    fun getSpeechRate(): Float = synchronized(stateLock) { currentSpeechRate }
 
     fun setSpeechRate(rate: Float): Float {
         val safeRate = SUPPORTED_SPEECH_RATES.minByOrNull { kotlin.math.abs(it - rate) } ?: DEFAULT_SPEECH_RATE
-        currentSpeechRate = safeRate
-        runCatching { tts?.setSpeechRate(safeRate) }
-        val activeId = activeMessageId
-        val activeBody = activeText
-        if (activeId != null && !activeBody.isNullOrBlank() && isReady && !isShutdown) {
+        var activeId: Long? = null
+        var activeBody: String? = null
+        var ready = false
+        var engine: TextToSpeech? = null
+        synchronized(stateLock) {
+            currentSpeechRate = safeRate
+            activeId = activeMessageId
+            activeBody = activeText
+            ready = isReady && !isShutdown
+            engine = tts
+        }
+        runCatching { engine?.setSpeechRate(safeRate) }
+        if (activeId != null && !activeBody.isNullOrBlank() && ready) {
             speakNow(activeId, activeBody)
         }
         return safeRate
     }
 
     fun cycleSpeechRate(): Float {
-        val next = nextSpeechRate(currentSpeechRate)
+        val next = nextSpeechRate(getSpeechRate())
         return setSpeechRate(next)
     }
 
@@ -54,99 +64,176 @@ class OfflineSmsTtsSpeaker(
         val cleaned = sanitizeTextForSpeech(rawText)
         if (cleaned.isEmpty()) return false
 
-        activeMessageId = messageId
-        activeText = cleaned
+        var shouldInit = false
+        var readyNow = false
+        synchronized(stateLock) {
+            if (isShutdown) return false
+            activeMessageId = messageId
+            activeText = cleaned
+            if (tts == null) {
+                pendingMessageId = messageId
+                pendingText = cleaned
+                shouldInit = true
+            } else if (!isReady) {
+                pendingMessageId = messageId
+                pendingText = cleaned
+            } else {
+                readyNow = true
+            }
+        }
 
-        if (tts == null) {
-            pendingMessageId = messageId
-            pendingText = cleaned
+        if (shouldInit) {
             // Show pinned Stop control immediately even while cold TTS engine initializes
-            notifyStateOnMain(true, messageId)
+            notifyStateOnMain(isSpeaking = true, messageId = messageId, expectedUtteranceId = null)
+            var createdEngine: TextToSpeech? = null
             val initOk = runCatching {
-                tts = TextToSpeech(appContext) { status ->
+                createdEngine = TextToSpeech(appContext) { status ->
+                    handleTtsInitCallback(createdEngine, status)
+                }
+                val alreadyShutdown = synchronized(stateLock) {
                     if (isShutdown) {
-                        runCatching { tts?.shutdown() }
-                        tts = null
-                        return@TextToSpeech
-                    }
-                    if (status == TextToSpeech.SUCCESS) {
-                        isReady = true
-                        runCatching {
-                            tts?.language = Locale.getDefault()
-                            tts?.setSpeechRate(currentSpeechRate)
-                            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                                override fun onStart(utteranceId: String?) {
-                                    if (utteranceId != null && utteranceId == activeUtteranceId) {
-                                        notifyStateOnMain(true, activeMessageId)
-                                    }
-                                }
-
-                                override fun onDone(utteranceId: String?) {
-                                    if (utteranceId == null || utteranceId == activeUtteranceId) {
-                                        clearActiveAndNotifyStopped()
-                                    }
-                                }
-
-                                @Deprecated("Deprecated in Java")
-                                override fun onError(utteranceId: String?) {
-                                    if (utteranceId == null || utteranceId == activeUtteranceId) {
-                                        clearActiveAndNotifyStopped()
-                                    }
-                                }
-
-                                override fun onError(utteranceId: String?, errorCode: Int) {
-                                    if (utteranceId == null || utteranceId == activeUtteranceId) {
-                                        clearActiveAndNotifyStopped()
-                                    }
-                                }
-                            })
-                        }
-                        val queuedId = pendingMessageId
-                        val queuedText = pendingText
-                        pendingMessageId = null
-                        pendingText = null
-                        if (queuedId != null && !queuedText.isNullOrBlank()) {
-                            speakNow(queuedId, queuedText)
-                        }
+                        true
                     } else {
-                        pendingMessageId = null
-                        pendingText = null
-                        clearActiveAndNotifyStopped()
+                        if (tts == null) tts = createdEngine
+                        false
                     }
+                }
+                if (alreadyShutdown) {
+                    runCatching { createdEngine.shutdown() }
+                    return false
                 }
                 true
             }.getOrDefault(false)
             if (!initOk) {
-                pendingMessageId = null
-                pendingText = null
-                clearActiveAndNotifyStopped()
+                synchronized(stateLock) {
+                    pendingMessageId = null
+                    pendingText = null
+                }
+                clearActiveAndNotifyStopped(expectedUtteranceId = null)
             }
             return initOk
         }
 
-        if (!isReady) {
-            pendingMessageId = messageId
-            pendingText = cleaned
-            notifyStateOnMain(true, messageId)
+        if (!readyNow) {
+            notifyStateOnMain(isSpeaking = true, messageId = messageId, expectedUtteranceId = null)
             return true
         }
         return speakNow(messageId, cleaned)
     }
 
+    private fun handleTtsInitCallback(callbackEngine: TextToSpeech?, status: Int) {
+        val engineToUse: TextToSpeech?
+        val rateToApply: Float
+        val queuedId: Long?
+        val queuedText: String?
+        synchronized(stateLock) {
+            if (isShutdown) {
+                engineToUse = tts ?: callbackEngine
+                tts = null
+                isReady = false
+                pendingMessageId = null
+                pendingText = null
+                runCatching { engineToUse?.shutdown() }
+                return
+            }
+            if (tts == null && callbackEngine != null) {
+                tts = callbackEngine
+            }
+            engineToUse = tts
+            rateToApply = currentSpeechRate
+            if (status == TextToSpeech.SUCCESS) {
+                isReady = true
+                queuedId = pendingMessageId
+                queuedText = pendingText
+                pendingMessageId = null
+                pendingText = null
+            } else {
+                isReady = false
+                queuedId = null
+                queuedText = null
+                pendingMessageId = null
+                pendingText = null
+            }
+        }
+        if (status == TextToSpeech.SUCCESS && engineToUse != null) {
+            runCatching {
+                engineToUse.language = Locale.getDefault()
+                engineToUse.setSpeechRate(rateToApply)
+                engineToUse.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        if (utteranceId == null) return
+                        val matchedMsgId = synchronized(stateLock) {
+                            if (!isShutdown && utteranceId == activeUtteranceId) activeMessageId else null
+                        }
+                        if (matchedMsgId != null) {
+                            notifyStateOnMain(
+                                isSpeaking = true,
+                                messageId = matchedMsgId,
+                                expectedUtteranceId = utteranceId
+                            )
+                        }
+                    }
+
+                    override fun onDone(utteranceId: String?) {
+                        handleUtteranceTerminal(utteranceId)
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        handleUtteranceTerminal(utteranceId)
+                    }
+
+                    override fun onError(utteranceId: String?, errorCode: Int) {
+                        handleUtteranceTerminal(utteranceId)
+                    }
+                })
+            }
+            if (queuedId != null && !queuedText.isNullOrBlank()) {
+                speakNow(queuedId, queuedText)
+            }
+        } else {
+            clearActiveAndNotifyStopped(expectedUtteranceId = null)
+        }
+    }
+
+    private fun handleUtteranceTerminal(utteranceId: String?) {
+        val matchesActive = synchronized(stateLock) {
+            if (isShutdown) return
+            val current = activeUtteranceId
+            if (utteranceId == null) {
+                current == null
+            } else {
+                utteranceId == current
+            }
+        }
+        if (matchesActive) {
+            clearActiveAndNotifyStopped(expectedUtteranceId = utteranceId)
+        }
+    }
+
     private fun speakNow(messageId: Long, cleanedText: String): Boolean {
-        val engine = tts ?: return false
-        activeMessageId = messageId
-        activeText = cleanedText
-        val utteranceId = "traisms_tts_${messageId}_${UUID.randomUUID()}"
-        activeUtteranceId = utteranceId
-        notifyStateOnMain(true, messageId)
+        val engine: TextToSpeech
+        val utteranceId: String
+        val rateToApply: Float
+        synchronized(stateLock) {
+            if (isShutdown) return false
+            engine = tts ?: return false
+            activeMessageId = messageId
+            activeText = cleanedText
+            utteranceId = "traisms_tts_${messageId}_${UUID.randomUUID()}"
+            activeUtteranceId = utteranceId
+            rateToApply = currentSpeechRate
+        }
+        mainHandler.removeCallbacksAndMessages(null)
+        notifyStateOnMain(isSpeaking = true, messageId = messageId, expectedUtteranceId = utteranceId)
         val res = runCatching {
-            engine.setSpeechRate(currentSpeechRate)
+            engine.setSpeechRate(rateToApply)
             engine.speak(cleanedText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         }.getOrDefault(TextToSpeech.ERROR)
         if (res != TextToSpeech.SUCCESS) {
-            if (activeUtteranceId == utteranceId) {
-                clearActiveAndNotifyStopped()
+            val stillSame = synchronized(stateLock) { activeUtteranceId == utteranceId }
+            if (stillSame) {
+                clearActiveAndNotifyStopped(expectedUtteranceId = utteranceId)
             }
             return false
         }
@@ -154,44 +241,74 @@ class OfflineSmsTtsSpeaker(
     }
 
     fun stop() {
-        pendingMessageId = null
-        pendingText = null
-        activeUtteranceId = null
-        activeMessageId = null
-        activeText = null
-        runCatching { tts?.stop() }
-        notifyStateOnMain(false, null)
+        val engine = synchronized(stateLock) {
+            pendingMessageId = null
+            pendingText = null
+            activeUtteranceId = null
+            activeMessageId = null
+            activeText = null
+            tts
+        }
+        mainHandler.removeCallbacksAndMessages(null)
+        runCatching { engine?.stop() }
+        if (!isShutdown) {
+            notifyStateOnMain(isSpeaking = false, messageId = null, expectedUtteranceId = null)
+        }
     }
 
     fun shutdown() {
-        isShutdown = true
-        isReady = false
-        pendingMessageId = null
-        pendingText = null
-        activeUtteranceId = null
-        activeMessageId = null
-        activeText = null
-        runCatching {
-            tts?.stop()
-            tts?.shutdown()
+        val engine = synchronized(stateLock) {
+            isShutdown = true
+            isReady = false
+            pendingMessageId = null
+            pendingText = null
+            activeUtteranceId = null
+            activeMessageId = null
+            activeText = null
+            val current = tts
+            tts = null
+            current
         }
-        tts = null
+        mainHandler.removeCallbacksAndMessages(null)
+        runCatching {
+            engine?.stop()
+            engine?.shutdown()
+        }
     }
 
-    private fun clearActiveAndNotifyStopped() {
-        activeUtteranceId = null
-        activeMessageId = null
-        activeText = null
-        notifyStateOnMain(false, null)
+    private fun clearActiveAndNotifyStopped(expectedUtteranceId: String?) {
+        synchronized(stateLock) {
+            if (expectedUtteranceId != null && activeUtteranceId != expectedUtteranceId) {
+                return
+            }
+            activeUtteranceId = null
+            activeMessageId = null
+            activeText = null
+        }
+        if (!isShutdown) {
+            notifyStateOnMain(isSpeaking = false, messageId = null, expectedUtteranceId = null)
+        }
     }
 
-    private fun notifyStateOnMain(isSpeaking: Boolean, messageId: Long?) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            onSpeakingStateChanged(isSpeaking, messageId)
-        } else {
-            mainHandler.post {
+    private fun notifyStateOnMain(isSpeaking: Boolean, messageId: Long?, expectedUtteranceId: String?) {
+        val deliver = {
+            val shouldDeliver = synchronized(stateLock) {
+                if (isShutdown) {
+                    false
+                } else if (expectedUtteranceId != null) {
+                    activeUtteranceId == expectedUtteranceId
+                } else {
+                    true
+                }
+            }
+            if (shouldDeliver) {
                 onSpeakingStateChanged(isSpeaking, messageId)
             }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            deliver()
+        } else {
+            mainHandler.post(deliver)
         }
     }
 

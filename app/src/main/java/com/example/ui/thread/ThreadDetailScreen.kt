@@ -137,6 +137,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -308,6 +309,7 @@ fun ThreadDetailScreen(
     onNotifyTransientMessage: ((String) -> Unit)? = null,
     threadReminders: List<SmsReminderEntity> = emptyList(),
     focusMessageId: Long? = null,
+    onFocusMessageConsumed: () -> Unit = {},
     onSetSmsReminder: (message: SmsMessageEntity, senderDisplay: String, noteText: String, remindAtMillis: Long, onComplete: (Result<SmsReminderEntity>) -> Unit) -> Unit = { _, _, _, _, cb ->
         cb(Result.failure(UnsupportedOperationException("Reminders unavailable")))
     },
@@ -344,28 +346,19 @@ fun ThreadDetailScreen(
     var suppressAutoMarkRead by rememberSaveable(threadKey) { mutableStateOf(false) }
     var dismissedContactSuggestion by rememberSaveable(threadKey) { mutableStateOf(false) }
     var refreshContactsOnResume by rememberSaveable(threadKey) { mutableStateOf(false) }
+    var sawPauseForContactRefresh by rememberSaveable(threadKey) { mutableStateOf(false) }
     var contactRefreshEpoch by rememberSaveable(threadKey) { mutableIntStateOf(0) }
 
-    BackHandler {
-        when {
-            isMessageMultiSelectMode -> {
-                isMessageMultiSelectMode = false
-                selectedMessageIds = emptySet()
-            }
-            isInThreadSearchOpen -> {
-                isInThreadSearchOpen = false
-                inThreadSearchQuery = ""
-            }
-            else -> onBack()
-        }
-    }
     val lifecycleOwner = LocalLifecycleOwner.current
     val keyguardManager = remember(context) { context.getSystemService(KeyguardManager::class.java) }
     var isLifecycleResumed by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, _ ->
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE && refreshContactsOnResume) {
+                sawPauseForContactRefresh = true
+            }
             isLifecycleResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -386,6 +379,7 @@ fun ThreadDetailScreen(
     var replyText by rememberSaveable { mutableStateOf("") }
     var mmsSubject by rememberSaveable { mutableStateOf("") }
     var showSubjectInput by rememberSaveable { mutableStateOf(false) }
+    var draftThreadKey by rememberSaveable { mutableStateOf(threadKey) }
     var replyTargetId by rememberSaveable(threadKey) { mutableStateOf<Long?>(null) }
     var replyQuoteDialogTargetId by rememberSaveable(threadKey) { mutableStateOf<Long?>(null) }
     var activeReplyQuoteModeName by rememberSaveable(threadKey) { mutableStateOf(defaultReplyQuoteMode.name) }
@@ -435,6 +429,11 @@ fun ThreadDetailScreen(
         }
     }
 
+    // In Compose, the last-registered enabled BackHandler takes highest priority:
+    // Multi-Select > In-Thread Search > Emoji/Reply > Back navigation.
+    BackHandler {
+        onBack()
+    }
     BackHandler(enabled = replyTarget != null || activeEmojiBarMessageId != null) {
         if (activeEmojiBarMessageId != null) {
             activeEmojiBarMessageId = null
@@ -442,21 +441,15 @@ fun ThreadDetailScreen(
             dismissReplyTarget()
         }
     }
-
-    LaunchedEffect(threadKey) {
-        activeEmojiBarMessageId = null
+    BackHandler(enabled = isInThreadSearchOpen) {
+        isInThreadSearchOpen = false
+        inThreadSearchQuery = ""
+    }
+    BackHandler(enabled = isMessageMultiSelectMode) {
+        isMessageMultiSelectMode = false
+        selectedMessageIds = emptySet()
     }
 
-    LaunchedEffect(messages) {
-        val currentTargetId = replyTargetId
-        if (currentTargetId != null && messages.none { it.id == currentTargetId }) {
-            replyTargetId = null
-        }
-        val currentDialogId = replyQuoteDialogTargetId
-        if (currentDialogId != null && messages.none { it.id == currentDialogId }) {
-            replyQuoteDialogTargetId = null
-        }
-    }
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var sendToCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var isReadingAloud by remember(threadKey) { mutableStateOf(initialReadingMessageId != null) }
@@ -481,6 +474,44 @@ fun ThreadDetailScreen(
             ttsSpeaker.shutdown()
         }
     }
+
+    LaunchedEffect(threadKey) {
+        activeEmojiBarMessageId = null
+        if (draftThreadKey != threadKey) {
+            draftThreadKey = threadKey
+            replyText = ""
+            mmsSubject = ""
+            showSubjectInput = false
+        }
+        if (initialReadingMessageId == null) {
+            ttsSpeaker.stop()
+        }
+    }
+
+    LaunchedEffect(messages) {
+        val currentIds = messages.mapTo(HashSet()) { it.id }
+        val currentTargetId = replyTargetId
+        if (currentTargetId != null && currentTargetId !in currentIds) {
+            replyTargetId = null
+        }
+        val currentDialogId = replyQuoteDialogTargetId
+        if (currentDialogId != null && currentDialogId !in currentIds) {
+            replyQuoteDialogTargetId = null
+        }
+        if (selectedMessageIds.isNotEmpty()) {
+            val pruned = selectedMessageIds.intersect(currentIds)
+            if (pruned.size != selectedMessageIds.size) {
+                selectedMessageIds = pruned
+                if (pruned.isEmpty()) {
+                    isMessageMultiSelectMode = false
+                }
+            }
+        }
+        val speakingId = readingMessageId
+        if (speakingId != null && speakingId !in currentIds) {
+            ttsSpeaker.stop()
+        }
+    }
     var remindCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     val remindersByMessageId = remember(threadReminders) {
         threadReminders.associateBy { it.messageId }
@@ -498,7 +529,7 @@ fun ThreadDetailScreen(
     var pendingScamLinkUrl by remember { mutableStateOf<String?>(null) }
     var pendingScamChipAction by remember { mutableStateOf<SmartActionChip?>(null) }
     var pendingSaveAttachment by remember { mutableStateOf<MmsAttachmentEntity?>(null) }
-    val pendingAttachments = remember { mutableStateListOf<PendingMmsAttachment>() }
+    val pendingAttachments = remember(threadKey) { mutableStateListOf<PendingMmsAttachment>() }
 
     val carrierMmsStatus = remember(systemSmsHelper, selectedSubscriptionId, activeSimSlots) {
         systemSmsHelper?.checkCarrierMmsSupport(selectedSubscriptionId)
@@ -598,8 +629,21 @@ fun ThreadDetailScreen(
     val formattedAddress = remember(rawAddress) {
         PhoneAndSenderNormalizer.formatDisplaySender(rawAddress)
     }
-    val resolvedContactName = remember(latestMessage?.contactName, rawAddress, contactCache, contactRefreshEpoch) {
-        latestMessage?.contactName ?: contactCache?.resolveContactName(rawAddress)
+    val resolvedContactName by produceState<String?>(
+        initialValue = latestMessage?.contactName,
+        latestMessage?.contactName,
+        rawAddress,
+        contactCache,
+        contactRefreshEpoch
+    ) {
+        val known = latestMessage?.contactName
+        value = if (!known.isNullOrBlank()) {
+            known
+        } else {
+            withContext(Dispatchers.IO) {
+                contactCache?.resolveContactName(rawAddress)
+            }
+        }
     }
     val senderTitle = if (groupRecipients.size > 1) {
         latestMessage?.contactName ?: groupRecipients.joinToString(", ")
@@ -699,10 +743,11 @@ fun ThreadDetailScreen(
         )
     }
     val activeContactSuggestion = if (dismissedContactSuggestion) null else suggestedUnknownContact
-    LaunchedEffect(isLifecycleResumed, refreshContactsOnResume) {
-        if (isLifecycleResumed && refreshContactsOnResume) {
+    LaunchedEffect(isLifecycleResumed, refreshContactsOnResume, sawPauseForContactRefresh) {
+        if (isLifecycleResumed && refreshContactsOnResume && sawPauseForContactRefresh) {
             refreshContactsOnResume = false
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            sawPauseForContactRefresh = false
+            withContext(Dispatchers.IO) {
                 contactCache?.warmCache(forceRefresh = true)
             }
             contactRefreshEpoch += 1
@@ -724,11 +769,20 @@ fun ThreadDetailScreen(
     val activeSearchMatchedMessageId = inThreadSearchMatchIndices.getOrNull(clampedSearchCursor)
         ?.let { idx -> messages.getOrNull(idx)?.id }
 
+    var lastSearchedQuery by rememberSaveable(threadKey) { mutableStateOf(initialInThreadSearchQuery) }
     LaunchedEffect(inThreadSearchQuery, inThreadSearchMatchIndices) {
+        val queryChanged = inThreadSearchQuery != lastSearchedQuery
+        lastSearchedQuery = inThreadSearchQuery
         if (inThreadSearchMatchIndices.isNotEmpty()) {
-            val latestCursor = inThreadSearchMatchIndices.lastIndex
-            activeSearchMatchCursor = latestCursor
-            listState.animateScrollToItem(headerItemCount + inThreadSearchMatchIndices[latestCursor])
+            val targetCursor = if (queryChanged) {
+                inThreadSearchMatchIndices.lastIndex
+            } else {
+                activeSearchMatchCursor.coerceIn(0, inThreadSearchMatchIndices.lastIndex)
+            }
+            activeSearchMatchCursor = targetCursor
+            if (queryChanged) {
+                listState.animateScrollToItem(headerItemCount + inThreadSearchMatchIndices[targetCursor])
+            }
         } else {
             activeSearchMatchCursor = 0
         }
@@ -759,6 +813,8 @@ fun ThreadDetailScreen(
     var hadNonEmptyMessages by remember(threadKey) { mutableStateOf(false) }
     var didInvokeBack by remember(threadKey) { mutableStateOf(false) }
     var didScrollToFocus by remember(threadKey, focusMessageId) { mutableStateOf(false) }
+    var lastObservedMessageId by remember(threadKey) { mutableStateOf<Long?>(null) }
+    val latestOnFocusMessageConsumed by rememberUpdatedState(onFocusMessageConsumed)
 
     LaunchedEffect(threadKey, messages.size, isLifecycleResumed, suppressAutoMarkRead) {
         if (!suppressAutoMarkRead && isLifecycleResumed && keyguardManager?.isKeyguardLocked != true) {
@@ -776,15 +832,20 @@ fun ThreadDetailScreen(
 
     LaunchedEffect(threadKey, messages.size, messages.lastOrNull()?.id, focusMessageId) {
         if (messages.isEmpty()) return@LaunchedEffect
+        val latestId = messages.lastOrNull()?.id
+        val newMessageArrived = lastObservedMessageId != null && latestId != lastObservedMessageId
         if (focusMessageId != null && !didScrollToFocus) {
             val targetIdx = messages.indexOfFirst { it.id == focusMessageId }
             if (targetIdx >= 0) {
                 didScrollToFocus = true
+                lastObservedMessageId = latestId
                 listState.animateScrollToItem(headerItemCount + targetIdx)
+                latestOnFocusMessageConsumed()
                 return@LaunchedEffect
             }
         }
-        if (focusMessageId == null || !didScrollToFocus) {
+        if (focusMessageId == null || !didScrollToFocus || newMessageArrived) {
+            lastObservedMessageId = latestId
             listState.animateScrollToItem(headerItemCount + messages.lastIndex)
         }
     }
@@ -920,6 +981,9 @@ fun ThreadDetailScreen(
                                         selectedMessageIds = emptySet()
                                         if (onMarkMessagesUnread != null) {
                                             onMarkMessagesUnread(selectedIncomingIds) { count ->
+                                                if (count <= 0 && messages.none { it.isIncoming && !it.isRead }) {
+                                                    suppressAutoMarkRead = false
+                                                }
                                                 scope.launch {
                                                     snackbarHostState.currentSnackbarData?.dismiss()
                                                     snackbarHostState.showSnackbar(
@@ -1124,6 +1188,7 @@ fun ThreadDetailScreen(
                     actions = {
                         IconButton(
                             onClick = {
+                                suppressAutoMarkRead = false
                                 onMarkThreadRead(threadKey)
                                 scope.launch {
                                     snackbarHostState.currentSnackbarData?.dismiss()
@@ -1214,6 +1279,9 @@ fun ThreadDetailScreen(
                                                     onNotifyTransientMessage?.invoke("Conversation marked as unread")
                                                     onBack()
                                                 } else {
+                                                    if (messages.none { it.isIncoming && !it.isRead }) {
+                                                        suppressAutoMarkRead = false
+                                                    }
                                                     scope.launch {
                                                         snackbarHostState.currentSnackbarData?.dismiss()
                                                         snackbarHostState.showSnackbar("No incoming messages to mark unread")
@@ -3189,6 +3257,9 @@ fun ThreadDetailScreen(
                                 if (shouldMarkUnread) {
                                     suppressAutoMarkRead = true
                                     onMarkMessageUnread?.invoke(selectedMsg.id) { marked ->
+                                        if (!marked && messages.none { it.isIncoming && !it.isRead }) {
+                                            suppressAutoMarkRead = false
+                                        }
                                         scope.launch {
                                             snackbarHostState.currentSnackbarData?.dismiss()
                                             snackbarHostState.showSnackbar(
@@ -3199,6 +3270,9 @@ fun ThreadDetailScreen(
                                     }
                                 } else {
                                     onMarkMessageRead(selectedMsg.id)
+                                    if (messages.none { it.id != selectedMsg.id && it.isIncoming && !it.isRead }) {
+                                        suppressAutoMarkRead = false
+                                    }
                                     scope.launch {
                                         snackbarHostState.currentSnackbarData?.dismiss()
                                         snackbarHostState.showSnackbar("Message marked as read")
@@ -3293,26 +3367,31 @@ fun ThreadDetailScreen(
                     msg = candidate,
                     senderDisplay = displayHeaderTitle
                 )
-                val firstAttachment = attachmentsByMessageId[candidate.id]?.firstOrNull { att ->
-                    !att.localFilePath.isNullOrBlank() && java.io.File(att.localFilePath).exists()
-                }
-                val attachmentUri = if (destination == SendToDestination.GMAIL && firstAttachment != null && systemSmsHelper != null) {
-                    runCatching {
-                        systemSmsHelper.buildExternalShareUri(java.io.File(firstAttachment.localFilePath!!))
-                    }.getOrNull()
-                } else {
-                    null
-                }
-                if (!AppIntegrationHelper.launchSendToDestination(
-                        context = context,
-                        destination = destination,
-                        subjectTitle = subjectTitle,
-                        bodyText = bodyText,
-                        attachmentUri = attachmentUri,
-                        attachmentMimeType = firstAttachment?.contentType
-                    )
-                ) {
-                    scope.launch {
+                val candidateAttachments = attachmentsByMessageId[candidate.id].orEmpty()
+                scope.launch {
+                    val resolvedAttachment = withContext(Dispatchers.IO) {
+                        val firstAttachment = candidateAttachments.firstOrNull { att ->
+                            !att.localFilePath.isNullOrBlank() && File(att.localFilePath).exists()
+                        }
+                        val uri = if (destination == SendToDestination.GMAIL && firstAttachment != null && systemSmsHelper != null) {
+                            runCatching {
+                                systemSmsHelper.buildExternalShareUri(File(firstAttachment.localFilePath!!))
+                            }.getOrNull()
+                        } else {
+                            null
+                        }
+                        firstAttachment to uri
+                    }
+                    val (firstAttachment, attachmentUri) = resolvedAttachment
+                    if (!AppIntegrationHelper.launchSendToDestination(
+                            context = context,
+                            destination = destination,
+                            subjectTitle = subjectTitle,
+                            bodyText = bodyText,
+                            attachmentUri = attachmentUri,
+                            attachmentMimeType = firstAttachment?.contentType
+                        )
+                    ) {
                         snackbarHostState.showSnackbar("No compatible app available")
                     }
                 }
@@ -3374,14 +3453,17 @@ fun ThreadDetailScreen(
                     .take(60)
                 val safeFile = systemSmsHelper?.sanitizeFileName("$baseVcfName.vcf", "contact.vcf")
                     ?: "$baseVcfName.vcf"
-                val staged = systemSmsHelper?.stageTextAttachment("text/x-vcard", safeFile, vCard)?.getOrNull()
-                    ?: PendingMmsAttachment(
+                scope.launch {
+                    val staged = withContext(Dispatchers.IO) {
+                        systemSmsHelper?.stageTextAttachment("text/x-vcard", safeFile, vCard)?.getOrNull()
+                    } ?: PendingMmsAttachment(
                         contentType = "text/x-vcard",
                         fileName = safeFile,
                         sizeBytes = vCard.length.toLong(),
                         textContent = vCard
                     )
-                pendingAttachments.add(staged)
+                    pendingAttachments.add(staged)
+                }
             }
         )
     }
@@ -3392,14 +3474,17 @@ fun ThreadDetailScreen(
             onConfirmLocation = { note ->
                 showLocationDialog = false
                 val content = "Location: $note"
-                val staged = systemSmsHelper?.stageTextAttachment("text/plain", "location.txt", content)?.getOrNull()
-                    ?: PendingMmsAttachment(
+                scope.launch {
+                    val staged = withContext(Dispatchers.IO) {
+                        systemSmsHelper?.stageTextAttachment("text/plain", "location.txt", content)?.getOrNull()
+                    } ?: PendingMmsAttachment(
                         contentType = "text/plain",
                         fileName = "location.txt",
                         sizeBytes = content.length.toLong(),
                         textContent = content
                     )
-                pendingAttachments.add(staged)
+                    pendingAttachments.add(staged)
+                }
             }
         )
     }

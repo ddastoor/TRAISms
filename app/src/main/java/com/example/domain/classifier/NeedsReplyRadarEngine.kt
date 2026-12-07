@@ -73,20 +73,21 @@ object NeedsReplyRadarEngine {
         nowMillis: Long = System.currentTimeMillis(),
         maxAgeMillis: Long = DEFAULT_MAX_AGE_MILLIS
     ): List<NeedsReplyCandidate> {
-        val personalByThread = messages
+        val activeByThread = messages
             .asSequence()
-            .filter { !it.isTrashed && !it.isArchived && !it.isHiddenReaction && it.category == SmsCategory.PERSONAL }
+            .filter { !it.isTrashed && !it.isArchived && !it.isHiddenReaction }
             .groupBy { it.threadKey }
 
         val results = mutableListOf<NeedsReplyCandidate>()
 
-        for ((threadKey, threadMsgs) in personalByThread) {
+        for ((threadKey, threadMsgs) in activeByThread) {
             val latest = threadMsgs.maxWithOrNull(
                 compareBy<SmsMessageEntity> { it.timestampMillis }.thenBy { it.id }
             ) ?: continue
 
-            // User already replied after the last incoming SMS
+            // User already replied after the last incoming SMS (regardless of reply category)
             if (!latest.isIncoming) continue
+            if (latest.category != SmsCategory.PERSONAL) continue
             if (latest.id in dismissedMessageIds) continue
             if (latest.extractedOtp != null) continue
             if (nowMillis - latest.timestampMillis > maxAgeMillis) continue

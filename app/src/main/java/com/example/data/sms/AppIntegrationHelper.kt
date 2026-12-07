@@ -396,22 +396,16 @@ object AppIntegrationHelper {
         if (!upiPayUri.isNullOrBlank()) {
             return launchUpiPay(context, upiPayUri)
         }
-        val gpayLaunch = runCatching {
-            context.packageManager.getLaunchIntentForPackage(PACKAGE_GPAY_INDIA)
-        }.getOrNull()
-        if (gpayLaunch != null) {
-            applyNewTaskIfNeeded(context, gpayLaunch)
-            if (runCatching { context.startActivity(gpayLaunch); true }.getOrDefault(false)) {
-                return true
-            }
-        }
-        val genericUpi = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay")).apply {
+        val gpayUpiIntent = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay")).apply {
+            setPackage(PACKAGE_GPAY_INDIA)
             applyNewTaskIfNeeded(context, this)
         }
-        return runCatching {
-            context.startActivity(genericUpi)
-            true
-        }.getOrDefault(false)
+        return launchWithChooserFallback(
+            context = context,
+            targetedIntent = gpayUpiIntent,
+            chooserTitle = "Pay with UPI",
+            useChooserOnFallback = false
+        )
     }
 
     fun buildEmailStatementIntent(

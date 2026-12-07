@@ -2,6 +2,7 @@ package com.example.data.sms
 
 import android.app.Service
 import android.content.Intent
+import android.os.Build
 import android.os.IBinder
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
@@ -50,10 +51,14 @@ class HeadlessSmsSendService : Service() {
             ?: uriBody)
             ?.trim()
             .orEmpty()
-        val subscriptionId = intent.getIntExtra(
-            SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX,
+        val subscriptionId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            intent.getIntExtra(
+                SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX,
+                intent.getIntExtra("subscription", -1)
+            )
+        } else {
             intent.getIntExtra("subscription", -1)
-        )
+        }
 
         val app = applicationContext as? TraiSmsApp
         if (recipients.isEmpty() || messageText.isEmpty() || app == null) {
