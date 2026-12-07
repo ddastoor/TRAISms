@@ -1,4 +1,4 @@
-name: Build & Publish MyPhone APK Release
+name: Build & Publish MySms APK Release
 
 on:
   push:
@@ -303,8 +303,8 @@ jobs:
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
           mkdir -p release-dist
-          RELEASE_NAME="MyPhone-v${VERSION_NAME}-release.apk"
-          DEBUG_NAME="MyPhone-v${VERSION_NAME}-debug.apk"
+          RELEASE_NAME="MySms-v${VERSION_NAME}-release.apk"
+          DEBUG_NAME="MySms-v${VERSION_NAME}-debug.apk"
           cp app/build/outputs/apk/release/app-release.apk "release-dist/${RELEASE_NAME}"
           cp app/build/outputs/apk/debug/app-debug.apk "release-dist/${DEBUG_NAME}"
           cd release-dist
@@ -314,7 +314,7 @@ jobs:
       - name: Upload APK Workflow Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: MyPhone-v${{ steps.version.outputs.version_name }}-APKs
+          name: MySms-v${{ steps.version.outputs.version_name }}-APKs
           path: release-dist/*
 
       - name: Publish GitHub Release Page with Versioned APK Assets
@@ -325,10 +325,10 @@ jobs:
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
-          RELEASE_APK="release-dist/MyPhone-v${VERSION_NAME}-release.apk"
-          DEBUG_APK="release-dist/MyPhone-v${VERSION_NAME}-debug.apk"
+          RELEASE_APK="release-dist/MySms-v${VERSION_NAME}-release.apk"
+          DEBUG_APK="release-dist/MySms-v${VERSION_NAME}-debug.apk"
           CHECKSUMS="release-dist/SHA256SUMS.txt"
-          RELEASE_TITLE="MyPhone ${TAG_NAME} — 100% Offline Security-Hardened Android SMS"
+          RELEASE_TITLE="MySms ${TAG_NAME} — 100% Offline Security-Hardened Android SMS"
 
           {
             cat RELEASE_NOTES.md
@@ -344,8 +344,8 @@ jobs:
             echo "| **Package ID** | \`com.traisms.app\` |"
             echo "| **Release Cert SHA-256** | \`${EXPECTED_RELEASE_CERT_SHA256}\` |"
             echo "| **Commit** | \`${GITHUB_SHA}\` |"
-            echo "| **Release APK** | \`MyPhone-v${VERSION_NAME}-release.apk\` |"
-            echo "| **Debug APK** | \`MyPhone-v${VERSION_NAME}-debug.apk\` |"
+            echo "| **Release APK** | \`MySms-v${VERSION_NAME}-release.apk\` |"
+            echo "| **Debug APK** | \`MySms-v${VERSION_NAME}-debug.apk\` |"
             echo ""
             echo "### SHA-256 Checksums"
             echo '```text'
@@ -384,8 +384,8 @@ jobs:
             --version-name "${VERSION_NAME}" \
             --version-code "${VERSION_CODE}" \
             --checksums "release-dist/SHA256SUMS.txt" \
-            --release-apk "release-dist/MyPhone-v${VERSION_NAME}-release.apk" \
-            --debug-apk "release-dist/MyPhone-v${VERSION_NAME}-debug.apk" \
+            --release-apk "release-dist/MySms-v${VERSION_NAME}-release.apk" \
+            --debug-apk "release-dist/MySms-v${VERSION_NAME}-debug.apk" \
             --commit "${GITHUB_SHA}"
 
       - name: Upload GitHub Pages Release Site Artifact

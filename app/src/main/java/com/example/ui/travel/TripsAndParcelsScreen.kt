@@ -212,7 +212,7 @@ fun TripsAndParcelsScreen(
         onWriteExportToUri(
             uri,
             format,
-            "MyPhone Trips & Parcels Dossier",
+            "MySms Trips & Parcels Dossier",
             exportableDossierMessages
         ) { result ->
             result.onSuccess { count ->
@@ -230,8 +230,8 @@ fun TripsAndParcelsScreen(
         }
         val res = MessageExportEngine.launchOpenInGoogleCalendar(
             context = context,
-            fileNamePrefix = "myphone_trips_calendar",
-            title = "MyPhone Trips & Tickets",
+            fileNamePrefix = "mysms_trips_calendar",
+            title = "MySms Trips & Tickets",
             messages = exportableUpcomingTripMessages
         )
         res.onSuccess {
@@ -248,8 +248,8 @@ fun TripsAndParcelsScreen(
         }
         val res = MessageExportEngine.launchOpenInGoogleDocs(
             context = context,
-            fileNamePrefix = "myphone_trips_dossier",
-            title = "MyPhone Trips & Parcels Dossier",
+            fileNamePrefix = "mysms_trips_dossier",
+            title = "MySms Trips & Parcels Dossier",
             messages = exportableDossierMessages
         )
         res.onSuccess {
@@ -266,7 +266,7 @@ fun TripsAndParcelsScreen(
         }
         val dateFmt = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
         val summaryBody = buildString {
-            appendLine("MyPhone Offline Trips, Parcels & Tickets Summary")
+            appendLine("MySms Offline Trips, Parcels & Tickets Summary")
             appendLine("Active Parcels: ${snapshot.stripSummary.activeParcelCount} (${snapshot.stripSummary.outForDeliveryCount} out for delivery)")
             appendLine("Upcoming Trips & Tickets: ${snapshot.stripSummary.upcomingTripCount}")
             if (snapshot.parcels.isNotEmpty()) {
@@ -293,13 +293,13 @@ fun TripsAndParcelsScreen(
         val stagedHtmlUri = MessageExportEngine.stageExportForShare(
             context = context,
             format = ExportFormat.HTML,
-            fileNamePrefix = "myphone_trips_dossier",
-            title = "MyPhone Trips & Parcels Dossier",
+            fileNamePrefix = "mysms_trips_dossier",
+            title = "MySms Trips & Parcels Dossier",
             messages = exportableDossierMessages
         ).getOrNull()
         val launched = AppIntegrationHelper.launchEmailStatementViaGmail(
             context = context,
-            subject = "MyPhone Trips & Parcels Dossier",
+            subject = "MySms Trips & Parcels Dossier",
             bodyText = summaryBody,
             attachmentUri = stagedHtmlUri,
             attachmentMimeType = ExportFormat.HTML.mimeType
@@ -662,7 +662,7 @@ fun TripsAndParcelsScreen(
                                     pendingSaveFormat = ExportFormat.PDF
                                     saveExportLauncher.launch(
                                         MessageExportEngine.buildSuggestedFileName(
-                                            "myphone_trips_dossier",
+                                            "mysms_trips_dossier",
                                             ExportFormat.PDF
                                         )
                                     )
@@ -683,7 +683,7 @@ fun TripsAndParcelsScreen(
                                     pendingSaveFormat = ExportFormat.HTML
                                     saveExportLauncher.launch(
                                         MessageExportEngine.buildSuggestedFileName(
-                                            "myphone_trips_dossier",
+                                            "mysms_trips_dossier",
                                             ExportFormat.HTML
                                         )
                                     )

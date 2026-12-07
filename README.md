@@ -1,24 +1,24 @@
-# MyPhone (`com.traisms.app`)
+# MySms (`com.traisms.app`)
 
 **Production-grade, security-hardened, 100% offline Android SMS organizer** *(formerly TRAISms — same internal package ID `com.traisms.app` and permanent signing key for seamless in-place upgrades)* built with Kotlin, Jetpack Compose, Material Design 3, SQLCipher, Google Tink, Jetpack DataStore, LiteRT, and WorkManager.
 
-> **Latest Release & APK Download (`v1.0.61`):** Visit the [**MyPhone Latest Release Page**](https://ddastoor.github.io/TRAISms/) (GitHub Pages) or [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) to download `MyPhone-v1.0.61-release.apk` (pattern: `MyPhone-v<version>-release.apk`) and `SHA256SUMS.txt`.
+> **Latest Release & APK Download (`v1.0.62`):** Visit the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) (GitHub Pages) or [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) to download `MySms-v1.0.62-release.apk` (pattern: `MySms-v<version>-release.apk`) and `SHA256SUMS.txt`.
 >
 > **Permanent Release Signing Certificate SHA-256:**
 > - Hex: `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`
 > - Colon-formatted: `D2:8E:00:87:A0:A1:B0:8F:1E:5E:4C:E9:EB:39:F6:B8:89:44:68:C5:BA:21:CB:8B:DA:DC:1A:A0:2B:64:84:E6`
 >
 > **One-Time Migration from `<= v1.0.10` (Fixing `"App not installed"` / `"Something went wrong"`):** Earlier CI builds (`<= v1.0.10`) lacked persistent repository signing secrets and generated an ephemeral release certificate per run (`v1.0.9`: `a3ddbe39...`, `v1.0.10`: `e8bf038b...`), causing Android to reject in-place upgrades (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Note also that `-debug.apk` and `-release.apk` use separate signing certificates and cannot upgrade over one another. If you are currently on an older ephemeral-signed build (`<= v1.0.10`):
-> 1. Open MyPhone (or TRAISms) → **Backup & Restore** and export an encrypted `.trai` backup (remember your passphrase).
+> 1. Open MySms (or TRAISms) → **Backup & Restore** and export an encrypted `.trai` backup (remember your passphrase).
 > 2. Uninstall the old `<= v1.0.10` APK once.
-> 3. Install the permanent-signed `MyPhone-v<version>-release.apk` (and optionally verify its cert SHA-256 above).
-> 4. Set MyPhone as Default SMS App (following the Android 15/16 Restricted Settings steps below if prompted) and import your `.trai` backup in **Backup & Restore**.
-> All `MyPhone-v*-release.apk` (and prior `TRAISms-v*-release.apk` `>= v1.0.11`) releases share this permanent certificate and upgrade directly in-place without uninstalling or data loss.
+> 3. Install the permanent-signed `MySms-v<version>-release.apk` (and optionally verify its cert SHA-256 above).
+> 4. Set MySms as Default SMS App (following the Android 15/16 Restricted Settings steps below if prompted) and import your `.trai` backup in **Backup & Restore**.
+> All `MySms-v*-release.apk` (and prior `TRAISms-v*-release.apk` `>= v1.0.11`) releases share this permanent certificate and upgrade directly in-place without uninstalling or data loss.
 >
 > **Android 15+ / Pixel Sideloading Note:** Android 15/16's *Enhanced Confirmation Mode* blocks sideloaded APKs from becoming the Default SMS App until you allow restricted settings. If Android denies the request:
-> 1. Tap **Open App Info** in MyPhone (or open **Settings → Apps → MyPhone**).
-> 2. Tap the **⋮** menu (top-right) → **Allow restricted settings** and verify with your PIN or fingerprint *(note: on Android 13–16, the **⋮** menu often appears only after tapping **Set MyPhone as Default SMS App** once and seeing Android's blocked dialog)*.
-> 3. Return to **MyPhone** and tap **Set MyPhone as Default SMS App** again (or select MyPhone under **Settings → Apps → Default apps → SMS app**).
+> 1. Tap **Open App Info** in MySms (or open **Settings → Apps → MySms**).
+> 2. Tap the **⋮** menu (top-right) → **Allow restricted settings** and verify with your PIN or fingerprint *(note: on Android 13–16, the **⋮** menu often appears only after tapping **Set MySms as Default SMS App** once and seeing Android's blocked dialog)*.
+> 3. Return to **MySms** and tap **Set MySms as Default SMS App** again (or select MySms under **Settings → Apps → Default apps → SMS app**).
 
 ---
 

@@ -2027,7 +2027,7 @@ private fun launchNativeBiometricUnlock(
 
         runCatching {
             val prompt = BiometricPrompt.Builder(activity)
-                .setTitle("Unlock MyPhone")
+                .setTitle("Unlock MySms")
                 .setSubtitle("Verify identity to access encrypted SMS vault")
                 .setAllowedAuthenticators(authenticators)
                 .build()
@@ -2052,7 +2052,7 @@ private fun launchNativeBiometricUnlock(
         runCatching {
             @Suppress("DEPRECATION")
             val prompt = BiometricPrompt.Builder(activity)
-                .setTitle("Unlock MyPhone")
+                .setTitle("Unlock MySms")
                 .setSubtitle("Verify identity to access encrypted SMS vault")
                 .setDeviceCredentialAllowed(true)
                 .build()
@@ -2077,7 +2077,7 @@ private fun launchNativeBiometricUnlock(
         val host = activity as? MainActivity
         if (host != null) {
             host.launchLegacyDeviceCredentialConfirm(
-                title = "Unlock MyPhone",
+                title = "Unlock MySms",
                 subtitle = "Verify identity to access encrypted SMS vault",
                 onResult = onResult
             )

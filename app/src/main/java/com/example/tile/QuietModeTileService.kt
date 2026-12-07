@@ -45,9 +45,9 @@ class QuietModeTileService : TileService() {
                 val uiState = QuickSettingsTileController.computeQuietModeState(updated)
                 applyTileState(uiState)
                 val toastText = if (PrivacyAndFocusPolicy.isQuietModeActive(updated)) {
-                    "MyPhone Quiet Mode ON (VIP & Gov bypass)"
+                    "MySms Quiet Mode ON (VIP & Gov bypass)"
                 } else {
-                    "MyPhone Quiet Mode OFF"
+                    "MySms Quiet Mode OFF"
                 }
                 showToast(toastText)
             }

@@ -978,10 +978,10 @@ class InboxUiRefinementsRobolectricTest {
         assertEquals("", formatInboxAppVersion("v"))
         assertEquals("", formatInboxAppVersion("V"))
 
-        assertEquals("MyPhone (1.0.14)", formatInboxAppTitleText("MyPhone", "1.0.14"))
-        assertEquals("MyPhone (1.0.14)", formatInboxAppTitleText("MyPhone", "v1.0.14"))
-        assertEquals("MyPhone", formatInboxAppTitleText("MyPhone", ""))
-        assertEquals("MyPhone", formatInboxAppTitleText("MyPhone", "v"))
+        assertEquals("MySms (1.0.14)", formatInboxAppTitleText("MySms", "1.0.14"))
+        assertEquals("MySms (1.0.14)", formatInboxAppTitleText("MySms", "v1.0.14"))
+        assertEquals("MySms", formatInboxAppTitleText("MySms", ""))
+        assertEquals("MySms", formatInboxAppTitleText("MySms", "v"))
 
         data class VersionTestCase(
             val rawVersion: String?,
@@ -993,17 +993,17 @@ class InboxUiRefinementsRobolectricTest {
         )
 
         val defaultExpectedVersion = formatInboxAppVersion(BuildConfig.VERSION_NAME)
-        val defaultExpectedTitle = if (defaultExpectedVersion.isEmpty()) "MyPhone" else "MyPhone ($defaultExpectedVersion)"
+        val defaultExpectedTitle = if (defaultExpectedVersion.isEmpty()) "MySms" else "MySms ($defaultExpectedVersion)"
 
         val cases = listOf(
             VersionTestCase(null, defaultExpectedTitle, defaultExpectedVersion.isNotEmpty(), 1.0f, false, true),
-            VersionTestCase("1.0.14", "MyPhone (1.0.14)", true, 1.0f, false, true),
-            VersionTestCase("v1.0.14", "MyPhone (1.0.14)", true, 1.0f, false, true),
-            VersionTestCase("2.0.0-beta.12", "MyPhone (2.0.0-beta.12)", true, 1.3f, false, true),
-            VersionTestCase("2.0.0-beta.1234567890-nightly.build99", "MyPhone (2.0.0-beta.1234567890-nightly.build99)", true, 1.3f, false, false),
-            VersionTestCase("", "MyPhone", false, 1.0f, false, true),
-            VersionTestCase("v", "MyPhone", false, 1.0f, false, true),
-            VersionTestCase("1.0.14", "MyPhone (1.0.14)", true, 1.0f, true, true)
+            VersionTestCase("1.0.14", "MySms (1.0.14)", true, 1.0f, false, true),
+            VersionTestCase("v1.0.14", "MySms (1.0.14)", true, 1.0f, false, true),
+            VersionTestCase("2.0.0-beta.12", "MySms (2.0.0-beta.12)", true, 1.3f, false, true),
+            VersionTestCase("2.0.0-beta.1234567890-nightly.build99", "MySms (2.0.0-beta.1234567890-nightly.build99)", true, 1.3f, false, false),
+            VersionTestCase("", "MySms", false, 1.0f, false, true),
+            VersionTestCase("v", "MySms", false, 1.0f, false, true),
+            VersionTestCase("1.0.14", "MySms (1.0.14)", true, 1.0f, true, true)
         )
 
         withHostActivity { host ->
@@ -1107,12 +1107,12 @@ class InboxUiRefinementsRobolectricTest {
                     assertFalse("Expected no visual overflow for '${tc.expectedText}'", titleLayout.hasVisualOverflow)
                 }
 
-                val boldSpan = annotated.spanStyles.firstOrNull { it.start == 0 && it.end == "MyPhone".length }
-                assertTrue("Expected bold SpanStyle covering 'MyPhone'", boldSpan != null && boldSpan.item.fontWeight == FontWeight.Bold)
+                val boldSpan = annotated.spanStyles.firstOrNull { it.start == 0 && it.end == "MySms".length }
+                assertTrue("Expected bold SpanStyle covering 'MySms'", boldSpan != null && boldSpan.item.fontWeight == FontWeight.Bold)
 
                 if (tc.expectVersionSpan) {
                     val versionSpan = annotated.spanStyles.firstOrNull {
-                        it.start == "MyPhone".length && it.end == annotated.text.length
+                        it.start == "MySms".length && it.end == annotated.text.length
                     }
                     assertTrue(
                         "Expected FontWeight.Normal SpanStyle covering version suffix",
@@ -1183,7 +1183,7 @@ class InboxUiRefinementsRobolectricTest {
 
                 // Verify top bar, FAB, and zero region/auto-delete bars on real MainActivity
                 val expectedVersion = formatInboxAppVersion(BuildConfig.VERSION_NAME)
-                val expectedTitle = if (expectedVersion.isEmpty()) "MyPhone" else "MyPhone ($expectedVersion)"
+                val expectedTitle = if (expectedVersion.isEmpty()) "MySms" else "MySms ($expectedVersion)"
                 assertEquals(expectedTitle, fetchTextLayoutResult("inbox_app_title").layoutInput.text.text)
                 composeTestRule.onAllNodesWithTag("inbox_region_badge").assertCountEquals(0)
                 composeTestRule.onAllNodesWithTag("inbox_auto_delete_bar").assertCountEquals(0)

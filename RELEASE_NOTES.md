@@ -1,4 +1,4 @@
-# MyPhone v1.0.61 — Full Rebrand to MyPhone & New Arctic Glass App Icon
+# MySms v1.0.62 — Official Rebrand to MySms & Arctic Glass App Icon
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,14 +8,14 @@
 
 ## Download & Install
 
-Download **`MyPhone-v1.0.61-release.apk`** from the [**MyPhone Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.62-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MyPhone-v1.0.61-release.apk` to your Android phone and open it to install.
-3. Launch **MyPhone** and tap **Set MyPhone as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
+2. Transfer `MySms-v1.0.62-release.apk` to your Android phone and open it to install.
+3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
 
@@ -24,31 +24,42 @@ Download **`MyPhone-v1.0.61-release.apk`** from the [**MyPhone Latest Release Pa
   - `D2:8E:00:87:A0:A1:B0:8F:1E:5E:4C:E9:EB:39:F6:B8:89:44:68:C5:BA:21:CB:8B:DA:DC:1A:A0:2B:64:84:E6`
 - **Why earlier builds (`<= v1.0.10`) showed `"App not installed"` / `"Something went wrong"`:** Earlier CI runs lacked persistent signing secrets and generated an ephemeral signing certificate on every build (`v1.0.9`: `a3ddbe39...`, `v1.0.10`: `e8bf038b...`), triggering Android `INSTALL_FAILED_UPDATE_INCOMPATIBLE` rejections on update. Separately, `-debug.apk` and `-release.apk` use different signing certificates and cannot be installed over one another.
 - **One-Time Migration (only if upgrading off an older `<= v1.0.10` build):**
-  1. Open MyPhone (or TRAISms) → **Backup & Restore** and export an encrypted `.trai` backup (remembering your passphrase).
+  1. Open MySms (or TRAISms) → **Backup & Restore** and export an encrypted `.trai` backup (remembering your passphrase).
   2. Uninstall the old ephemeral-signed `<= v1.0.10` build once.
-  3. Install the permanent-signed `MyPhone-v<version>-release.apk` (verify the cert SHA-256 above if desired).
-  4. Set MyPhone as Default SMS App (following Android 15/16 Restricted Settings instructions below if prompted) and import your `.trai` backup under **Backup & Restore**.
-  5. All `MyPhone-v*-release.apk` (and prior `TRAISms-v*-release.apk` `>= v1.0.11`) releases share the permanent signing certificate and internal package ID (`com.traisms.app`) and upgrade directly in-place without uninstalling or losing data.
+  3. Install the permanent-signed `MySms-v<version>-release.apk` (verify the cert SHA-256 above if desired).
+  4. Set MySms as Default SMS App (following Android 15/16 Restricted Settings instructions below if prompted) and import your `.trai` backup under **Backup & Restore**.
+  5. All `MySms-v*-release.apk` (and prior `TRAISms-v*-release.apk` `>= v1.0.11`) releases share the permanent signing certificate and internal package ID (`com.traisms.app`) and upgrade directly in-place without uninstalling or losing data.
 
 ### Installing on Android 15 / 16 (Google Pixel & Sideloaded APKs)
 
-On Android 15 and 16 (including Google Pixel devices), Android's **Enhanced Confirmation Mode** restricts APKs sideloaded outside the Play Store from becoming the Default SMS App, displaying *"App was denied access to be default SMS app ... restricted permissions"*. This is an OS sideloading safeguard — MyPhone meets all Android 14–16 `ROLE_SMS` requirements while maintaining zero network permissions.
+On Android 15 and 16 (including Google Pixel devices), Android's **Enhanced Confirmation Mode** restricts APKs sideloaded outside the Play Store from becoming the Default SMS App, displaying *"App was denied access to be default SMS app ... restricted permissions"*. This is an OS sideloading safeguard — MySms meets all Android 14–16 `ROLE_SMS` requirements while maintaining zero network permissions.
 
 To unlock Default SMS access in 3 steps:
 
-1. **Open MyPhone App info** — Tap **Open App Info** inside MyPhone (or go to **Settings → Apps → MyPhone**).
+1. **Open MySms App info** — Tap **Open App Info** inside MySms (or go to **Settings → Apps → MySms**).
 2. **Allow restricted settings** — Tap the **⋮** (top-right) menu → **Allow restricted settings**, then verify with your PIN, pattern, or fingerprint.
-3. **Set MyPhone as Default SMS App** — Return to **MyPhone** and tap **Set MyPhone as Default SMS App** (or choose **MyPhone** under **Settings → Apps → Default apps → SMS app**).
+3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
-> **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MyPhone as Default SMS App** once and dismiss Android's blocked dialog.
+> **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.62 (versionCode 63)
+
+- **Official Rebrand to MySms (Seamless In-Place Upgrade):**
+  - Updated all user-facing branding from `MyPhone` / `TRAISms` to **`MySms`** across the Android launcher app name (`MySms`), Inbox top bar, onboarding, Settings, App Lock prompt, notifications, Daily Digest, Home-Screen Widget (`MySms Quick Hub`), Quick Settings tiles, encrypted backup filenames (`MySms_Encrypted_Backup.trai`), and CSV/PDF/HTML/ICS export titles & filenames (`mysms_*`), while keeping India's regulatory telecom labels (`TRAI DLT`, `TRAI 1909 DND`) accurate.
+  - Updated APK release filenames (`MySms-v1.0.62-release.apk`, `MySms-v1.0.62-debug.apk`), GitHub Release titles/notes, and the GitHub Pages release site (`ddastoor.github.io/TRAISms/`) to **`MySms`** (keeping the GitHub repository URL unchanged).
+  - Preserved the internal package ID (`com.traisms.app`), permanent release signing certificate (`d28e0087...`), and encrypted database/keystore identifiers so existing phones upgrade smoothly in-place without uninstalling or losing data.
+- **Arctic Glass Dual Bubbles App Icon Retained:**
+  - Keeps the new **Arctic Glass Dual Bubbles** adaptive launcher icon (`#0EA5E9` → `#4338CA` sky-to-indigo gradient, layered frosted & white dual conversation bubbles, cobalt/sky lines, amber accent dot, Material You `evenOdd` monochrome silhouette, and legacy `mipmap-*` rasters).
 
 ---
 
 ## What's New in v1.0.61 (versionCode 62)
 
-- **Complete Rebrand from TRAISms to MyPhone (Seamless In-Place Upgrade):**
-  - Rebranded the launcher app name (`MyPhone`), top Inbox bar, onboarding, Settings, App Lock prompt, notifications, Daily Digest, Home-Screen Widget (`MyPhone Quick Hub`), Quick Settings tiles, encrypted backup filenames (`MyPhone_Encrypted_Backup.trai`), and CSV/PDF/HTML/ICS export titles & filenames to **MyPhone** (while keeping India's regulatory telecom labels such as TRAI DLT / TRAI 1909 DND accurate).
-  - Rebranded the APK release filenames (`MyPhone-v1.0.61-release.apk`, `MyPhone-v1.0.61-debug.apk`), GitHub Release titles/notes, and the GitHub Pages release site (`ddastoor.github.io/TRAISms/`) to **MyPhone**.
+- **Complete Rebrand from TRAISms to MySms (Seamless In-Place Upgrade):**
+  - Rebranded the launcher app name (`MySms`), top Inbox bar, onboarding, Settings, App Lock prompt, notifications, Daily Digest, Home-Screen Widget (`MySms Quick Hub`), Quick Settings tiles, encrypted backup filenames (`MySms_Encrypted_Backup.trai`), and CSV/PDF/HTML/ICS export titles & filenames to **MySms** (while keeping India's regulatory telecom labels such as TRAI DLT / TRAI 1909 DND accurate).
+  - Rebranded the APK release filenames (`MySms-v1.0.61-release.apk`, `MySms-v1.0.61-debug.apk`), GitHub Release titles/notes, and the GitHub Pages release site (`ddastoor.github.io/TRAISms/`) to **MySms**.
   - Preserved the internal package ID (`com.traisms.app`), permanent release signing certificate (`d28e0087...`), and encrypted database/keystore identifiers so existing TRAISms phones upgrade smoothly in-place without uninstalling or losing data.
 - **New App Icon — Arctic Glass Dual Bubbles:**
   - Replaced the adaptive launcher icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`), all 10 legacy `mipmap-*` PNG rasters (`mdpi`–`xxxhdpi`), and the GitHub Pages hero icon (`docs/icon.svg`) with the new **Arctic Glass Dual Bubbles** design (sky-to-indigo gradient `#0EA5E9` → `#4338CA`, layered frosted & crisp white dual conversation bubbles, cobalt/sky lines, amber accent dot, and Material You `evenOdd` monochrome silhouette).

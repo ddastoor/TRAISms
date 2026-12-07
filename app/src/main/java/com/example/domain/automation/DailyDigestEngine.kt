@@ -96,7 +96,7 @@ object DailyDigestEngine {
         redactForAppLock: Boolean
     ): Pair<String, String> {
         if (redactForAppLock) {
-            return "MyPhone Daily Digest" to "Your offline daily summary is ready. Unlock MyPhone to view spend, bills, parcels, and reminders."
+            return "MySms Daily Digest" to "Your offline daily summary is ready. Unlock MySms to view spend, bills, parcels, and reminders."
         }
         val lines = ArrayList<String>()
         if (digest.todayDebitCount > 0) {
@@ -122,6 +122,6 @@ object DailyDigestEngine {
         } else {
             lines.joinToString("\n")
         }
-        return "MyPhone Daily Digest" to body
+        return "MySms Daily Digest" to body
     }
 }

@@ -294,7 +294,7 @@ class SmsNotificationHelper(private val context: Context) {
 
             val displayBody = when {
                 redactForLockedVault -> "Locked Vault message — unlock to view"
-                redactPreviewForAppLock -> "Unlock MyPhone to view encrypted message"
+                redactPreviewForAppLock -> "Unlock MySms to view encrypted message"
                 else -> body
             }
 
@@ -485,7 +485,7 @@ class SmsNotificationHelper(private val context: Context) {
             }
 
             val combinedBody = if (redactPreviewForAppLock) {
-                "Unlock MyPhone to view your scheduled SMS reminder"
+                "Unlock MySms to view your scheduled SMS reminder"
             } else {
                 buildString {
                     val trimmedNote = noteText.trim()

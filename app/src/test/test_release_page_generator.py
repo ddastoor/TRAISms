@@ -16,7 +16,7 @@ class ReleasePageGeneratorTest(unittest.TestCase):
     """Spec-anchored tests for scripts/generate_release_page.py and docs/ release page."""
 
     def test_parse_release_notes_extracts_current_and_recent_releases(self) -> None:
-        sample = """# MyPhone v1.0.99 — Sample Release
+        sample = """# MySms v1.0.99 — Sample Release
 
 ## What's New in v1.0.99 (versionCode 100)
 
@@ -41,7 +41,7 @@ class ReleasePageGeneratorTest(unittest.TestCase):
   - Added Sheets and Docs integrations.
 """
         parsed = gen.parse_release_notes(sample, "1.0.99")
-        self.assertEqual(parsed["headline"], "MyPhone v1.0.99 — Sample Release")
+        self.assertEqual(parsed["headline"], "MySms v1.0.99 — Sample Release")
         self.assertEqual(len(parsed["whatsNew"]), 2)
         self.assertEqual(
             parsed["whatsNew"][0]["heading"],
@@ -66,13 +66,13 @@ class ReleasePageGeneratorTest(unittest.TestCase):
             rel_hash = "a" * 64
             dbg_hash = "b" * 64
             sums.write_text(
-                f"{rel_hash}  MyPhone-v1.0.99-release.apk\n"
-                f"{dbg_hash}  MyPhone-v1.0.99-debug.apk\n",
+                f"{rel_hash}  MySms-v1.0.99-release.apk\n"
+                f"{dbg_hash}  MySms-v1.0.99-debug.apk\n",
                 encoding="utf-8",
             )
             parsed = gen.parse_checksums_file(sums)
-            self.assertEqual(parsed["MyPhone-v1.0.99-release.apk"], rel_hash)
-            self.assertEqual(parsed["MyPhone-v1.0.99-debug.apk"], dbg_hash)
+            self.assertEqual(parsed["MySms-v1.0.99-release.apk"], rel_hash)
+            self.assertEqual(parsed["MySms-v1.0.99-debug.apk"], dbg_hash)
 
     def test_sync_html_fallback_escapes_script_closing_sequences(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -96,7 +96,7 @@ class ReleasePageGeneratorTest(unittest.TestCase):
             changed = gen.sync_html_fallback(html_path, data)
             self.assertTrue(changed)
             updated = html_path.read_text(encoding="utf-8")
-            self.assertIn("MyPhone v1.0.99", updated)
+            self.assertIn("MySms v1.0.99", updated)
             self.assertNotIn("</script><script>alert(1)", updated)
             self.assertIn("<\\/script>", updated)
 
@@ -120,14 +120,14 @@ class ReleasePageGeneratorTest(unittest.TestCase):
         self.assertEqual(data["signingCertSha256Hex"], gen.DEFAULT_PINNED_CERT_SHA256)
         self.assertTrue(data["whatsNew"], "whatsNew must not be empty")
         self.assertEqual(
-            data["assets"]["releaseApk"]["name"], f"MyPhone-v{ver}-release.apk"
+            data["assets"]["releaseApk"]["name"], f"MySms-v{ver}-release.apk"
         )
         self.assertEqual(
-            data["assets"]["debugApk"]["name"], f"MyPhone-v{ver}-debug.apk"
+            data["assets"]["debugApk"]["name"], f"MySms-v{ver}-debug.apk"
         )
 
         html_text = index_path.read_text(encoding="utf-8")
-        self.assertIn(f"MyPhone v{ver}", html_text)
+        self.assertIn(f"MySms v{ver}", html_text)
         self.assertIn(gen.FALLBACK_START_MARKER, html_text)
         self.assertIn(gen.FALLBACK_END_MARKER, html_text)
         self.assertIn("https://api.github.com/repos/ddastoor/TRAISms/releases/latest", html_text)

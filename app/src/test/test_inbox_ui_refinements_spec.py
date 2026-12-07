@@ -240,7 +240,7 @@ class InboxUiRefinementsSpecTest(unittest.TestCase):
         strings_root = ET.parse(MAIN_DIR / "res" / "values" / "strings.xml").getroot()
         strings_map = {el.attrib.get("name"): (el.text or "") for el in strings_root.findall("string")}
 
-        self.assertEqual("MyPhone", strings_map.get("app_name"))
+        self.assertEqual("MySms", strings_map.get("app_name"))
         self.assertIn("import com.example.BuildConfig", messages_code)
         self.assertIn("appVersion: String = BuildConfig.VERSION_NAME", messages_code)
         self.assertIn("internal fun formatInboxAppVersion(rawVersion: String)", messages_code)

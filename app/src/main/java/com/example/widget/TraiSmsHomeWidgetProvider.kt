@@ -136,7 +136,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             val settings = runCatching { app.container.settingsStore.getSettingsSnapshot() }
                 .getOrElse { AppSettings(appLockEnabled = true) }
             if (settings.appLockEnabled) {
-                showMainThreadToast(appContext, "Unlock MyPhone to copy OTP")
+                showMainThreadToast(appContext, "Unlock MySms to copy OTP")
                 return
             }
             val db = app.container.database
@@ -145,11 +145,11 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 val blocked = db.blockedSenderDao().getAllBlockedSenders().map { it.threadKey }
                 (locked + blocked).toHashSet()
             }.getOrElse {
-                showMainThreadToast(appContext, "Unlock MyPhone to copy OTP")
+                showMainThreadToast(appContext, "Unlock MySms to copy OTP")
                 return
             }
             if (threadKey.isNotEmpty() && threadKey in hiddenKeys) {
-                showMainThreadToast(appContext, "Unlock MyPhone to copy OTP")
+                showMainThreadToast(appContext, "Unlock MySms to copy OTP")
                 return
             }
             // Validate against Room when messageId or threadKey is provided so spoofed/locked OTP broadcasts are rejected
@@ -325,7 +325,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             // OTP tile
             if (snapshot.appLockEnabled) {
                 views.setTextViewText(R.id.widget_otp_code, "•••••• (App Lock)")
-                views.setTextViewText(R.id.widget_otp_meta, "Unlock MyPhone to view or copy OTPs")
+                views.setTextViewText(R.id.widget_otp_meta, "Unlock MySms to view or copy OTPs")
                 views.setViewVisibility(R.id.widget_copy_otp_btn, View.GONE)
                 views.setOnClickPendingIntent(
                     R.id.widget_otp_container,
@@ -385,7 +385,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                     "Reminders"
                 }
                 views.setTextViewText(R.id.widget_reminder_title, countLabel)
-                views.setTextViewText(R.id.widget_reminder_body, "Unlock MyPhone to view reminder details")
+                views.setTextViewText(R.id.widget_reminder_body, "Unlock MySms to view reminder details")
             } else if (snapshot.nextReminderAtMillis != null) {
                 val dueLabel = SmsReminderScheduler.formatCompactPillTime(snapshot.nextReminderAtMillis, nowMillis)
                 val titleText = if (snapshot.pendingReminderCount > 1) {

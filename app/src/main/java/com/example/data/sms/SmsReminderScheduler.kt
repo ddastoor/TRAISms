@@ -35,7 +35,7 @@ data class DueSmsReminderEvent(
 
 /**
  * 100% offline AlarmManager scheduler, multi-OEM Clock/Calendar launcher, and foreground due-event
- * broadcaster for per-SMS reminders. Mirrors MyPhone's proven multi-tier AlarmManager strategy
+ * broadcaster for per-SMS reminders. Mirrors MySms's proven multi-tier AlarmManager strategy
  * while strictly using FLAG_IMMUTABLE PendingIntents and zero network access.
  */
 object SmsReminderScheduler {

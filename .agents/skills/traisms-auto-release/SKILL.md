@@ -27,7 +27,7 @@ export PATH="$HOME/.maestro/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-to
    - Update:
      - `version.properties`: `VERSION_NAME` and `VERSION_CODE`.
      - `README.md`: update `v<old>` latest release reference and APK filename example to `v<new>`.
-     - `RELEASE_NOTES.md`: update header + `MyPhone-v<new>-release.apk` download link, add `## What's New in v<new>`, and roll the previous release highlights under `### Previous Highlights`.
+     - `RELEASE_NOTES.md`: update header + `MySms-v<new>-release.apk` download link, add `## What's New in v<new>`, and roll the previous release highlights under `### Previous Highlights`.
 
 2. **Build Signed APKs First, Then Run Verification Suites (Full Regression Discretionary)**
    - Always assemble APKs **before** running Python tests so `test_apk_upgrade_compatibility_spec.py` validates the newly built signed release APK against `version.properties`.
@@ -67,7 +67,7 @@ export PATH="$HOME/.maestro/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-to
      gh release view "v<VERSION_NAME>" --json url,assets
      ```
      Expected assets:
-     - `MyPhone-v<VERSION_NAME>-release.apk`
-     - `MyPhone-v<VERSION_NAME>-debug.apk`
+     - `MySms-v<VERSION_NAME>-release.apk`
+     - `MySms-v<VERSION_NAME>-debug.apk`
      - `SHA256SUMS.txt`
    - Report the commit SHA, observed test counts, and GitHub Release URLs in the final response.

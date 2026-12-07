@@ -625,7 +625,7 @@ private fun DailyDigestTabContent(
 
                     if (appLockEnabled) {
                         Text(
-                            text = "App Lock is active — notification text will stay redacted until you unlock MyPhone.",
+                            text = "App Lock is active — notification text will stay redacted until you unlock MySms.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.tertiary
                         )

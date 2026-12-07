@@ -339,7 +339,7 @@ fun OfflineLocationTextDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "MyPhone uses zero location or internet permissions. Enter an address, landmark, or meeting spot to share.",
+                    text = "MySms uses zero location or internet permissions. Enter an address, landmark, or meeting spot to share.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

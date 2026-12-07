@@ -112,7 +112,7 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
                             if (hasNotificationId || !threadKey.isNullOrEmpty()) {
                                 SmsNotificationHelper.cancelNotification(context, notificationId)
                             }
-                            postToastOnMain(context, "Unlock MyPhone to reply")
+                            postToastOnMain(context, "Unlock MySms to reply")
                             return@withTimeout
                         }
                         val sendResult = app.container.smsRepository.sendOutgoingSms(
@@ -133,7 +133,7 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
                             if (hasNotificationId || !threadKey.isNullOrEmpty()) {
                                 SmsNotificationHelper.cancelNotification(context, notificationId)
                             }
-                            postToastOnMain(context, "Reply failed — open MyPhone to retry")
+                            postToastOnMain(context, "Reply failed — open MySms to retry")
                         }
                     }
                 } catch (e: CancellationException) {

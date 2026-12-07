@@ -70,7 +70,7 @@ class StackedPersistentNotificationsSpecTest(unittest.TestCase):
             "applyStandardActions(newBaseBuilder())",
             "runCatching {",
             "!redactPreviewForAppLock",
-            '"Unlock MyPhone to view encrypted message"',
+            '"Unlock MySms to view encrypted message"',
             "PendingIntent.getActivity(",
             "ACTION_ASSIGN_CATEGORY",
         )

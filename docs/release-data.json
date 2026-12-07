@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "appName": "MyPhone",
+  "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.61",
-  "versionCode": 62,
-  "tag": "v1.0.61",
-  "headline": "MyPhone v1.0.61 — Full Rebrand to MyPhone & New Arctic Glass App Icon",
-  "publishedAt": "2026-12-07T11:58:36Z",
-  "commit": "aefef14ef9ef916c1210d2e711ccddda370458e2",
+  "version": "1.0.62",
+  "versionCode": 63,
+  "tag": "v1.0.62",
+  "headline": "MySms v1.0.62 — Official Rebrand to MySms & Arctic Glass App Icon",
+  "publishedAt": "2026-12-07T12:32:46Z",
+  "commit": "3410bc11b38765790944845c65d5613033c8a05f",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,45 +17,54 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.61",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.62",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MyPhone-v1.0.61-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.61/MyPhone-v1.0.61-release.apk",
+      "name": "MySms-v1.0.62-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.62/MySms-v1.0.62-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MyPhone-v1.0.61-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.61/MyPhone-v1.0.61-debug.apk",
+      "name": "MySms-v1.0.62-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.62/MySms-v1.0.62-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.61/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.62/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Complete Rebrand from TRAISms to MyPhone (Seamless In-Place Upgrade)",
+      "heading": "Official Rebrand to MySms (Seamless In-Place Upgrade)",
       "bullets": [
-        "Rebranded the launcher app name (`MyPhone`), top Inbox bar, onboarding, Settings, App Lock prompt, notifications, Daily Digest, Home-Screen Widget (`MyPhone Quick Hub`), Quick Settings tiles, encrypted backup filenames (`MyPhone_Encrypted_Backup.trai`), and CSV/PDF/HTML/ICS export titles & filenames to **MyPhone** (while keeping India's regulatory telecom labels such as TRAI DLT / TRAI 1909 DND accurate).",
-        "Rebranded the APK release filenames (`MyPhone-v1.0.61-release.apk`, `MyPhone-v1.0.61-debug.apk`), GitHub Release titles/notes, and the GitHub Pages release site (`ddastoor.github.io/TRAISms/`) to **MyPhone**.",
-        "Preserved the internal package ID (`com.traisms.app`), permanent release signing certificate (`d28e0087...`), and encrypted database/keystore identifiers so existing TRAISms phones upgrade smoothly in-place without uninstalling or losing data."
+        "Updated all user-facing branding from `MyPhone` / `TRAISms` to **`MySms`** across the Android launcher app name (`MySms`), Inbox top bar, onboarding, Settings, App Lock prompt, notifications, Daily Digest, Home-Screen Widget (`MySms Quick Hub`), Quick Settings tiles, encrypted backup filenames (`MySms_Encrypted_Backup.trai`), and CSV/PDF/HTML/ICS export titles & filenames (`mysms_*`), while keeping India's regulatory telecom labels (`TRAI DLT`, `TRAI 1909 DND`) accurate.",
+        "Updated APK release filenames (`MySms-v1.0.62-release.apk`, `MySms-v1.0.62-debug.apk`), GitHub Release titles/notes, and the GitHub Pages release site (`ddastoor.github.io/TRAISms/`) to **`MySms`** (keeping the GitHub repository URL unchanged).",
+        "Preserved the internal package ID (`com.traisms.app`), permanent release signing certificate (`d28e0087...`), and encrypted database/keystore identifiers so existing phones upgrade smoothly in-place without uninstalling or losing data."
       ]
     },
     {
-      "heading": "New App Icon — Arctic Glass Dual Bubbles",
+      "heading": "Arctic Glass Dual Bubbles App Icon Retained",
       "bullets": [
-        "Replaced the adaptive launcher icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`), all 10 legacy `mipmap-*` PNG rasters (`mdpi`–`xxxhdpi`), and the GitHub Pages hero icon (`docs/icon.svg`) with the new **Arctic Glass Dual Bubbles** design (sky-to-indigo gradient `#0EA5E9` → `#4338CA`, layered frosted & crisp white dual conversation bubbles, cobalt/sky lines, amber accent dot, and Material You `evenOdd` monochrome silhouette).",
-        "Updated `AppLauncherIconRobolectricTest` and `test_app_launcher_icon_spec.py` to verify exact 192×192 rendered Canvas pixels and safe-zone vector geometry."
+        "Keeps the new **Arctic Glass Dual Bubbles** adaptive launcher icon (`#0EA5E9` → `#4338CA` sky-to-indigo gradient, layered frosted & white dual conversation bubbles, cobalt/sky lines, amber accent dot, Material You `evenOdd` monochrome silhouette, and legacy `mipmap-*` rasters)."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.61",
+      "tag": "v1.0.61",
+      "title": "Complete Rebrand from TRAISms to MySms (Seamless In-Place Upgrade)",
+      "highlights": [
+        "Complete Rebrand from TRAISms to MySms (Seamless In-Place Upgrade)",
+        "New App Icon — Arctic Glass Dual Bubbles"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.61"
+    },
     {
       "version": "1.0.59",
       "tag": "v1.0.59",
@@ -96,17 +105,6 @@
         "Tests"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.56"
-    },
-    {
-      "version": "1.0.54",
-      "tag": "v1.0.54",
-      "title": "Biometric App Lock, Locked Vault & Lockscreen Privacy Hardening",
-      "highlights": [
-        "Biometric App Lock, Locked Vault & Lockscreen Privacy Hardening",
-        "Database, Sync, Backup & Platform Reliability Fixes",
-        "UI State, StrictMode & Offline Domain Engine Precision"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.54"
     }
   ]
 }

@@ -105,7 +105,7 @@ object MessageExportEngine {
         val safePrefix = prefix
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
             .trim('_')
-            .ifEmpty { "myphone_export" }
+            .ifEmpty { "mysms_export" }
             .take(48)
         val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date(nowMillis))
         return "${safePrefix}_$ts.${format.extension}"
@@ -327,7 +327,7 @@ object MessageExportEngine {
      */
     private fun buildStandardsCompliantPdfBytes(lines: List<String>): ByteArray {
         val linesPerPage = 48
-        val pageChunks = lines.chunked(linesPerPage).ifEmpty { listOf(listOf("MyPhone Export")) }
+        val pageChunks = lines.chunked(linesPerPage).ifEmpty { listOf(listOf("MySms Export")) }
         val pageCount = pageChunks.size
 
         // Object layout:
@@ -668,7 +668,7 @@ object MessageExportEngine {
         if (rows.isEmpty()) return 0
         val tsv = formatLedgerTsv(rows, includeHeader = includeHeader)
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("MyPhone Ledger TSV", tsv))
+        clipboard?.setPrimaryClip(ClipData.newPlainText("MySms Ledger TSV", tsv))
         return rows.size
     }
 
@@ -807,7 +807,7 @@ object MessageExportEngine {
                 runCatching { old.delete() }
             }
         }
-        val targetFile = File(exportDir, buildSuggestedFileName("myphone_note", ExportFormat.HTML))
+        val targetFile = File(exportDir, buildSuggestedFileName("mysms_note", ExportFormat.HTML))
         val escapedTitle = escapeHtml(title)
         val escapedBody = escapeHtml(bodyText).replace("\r\n", "\n").replace("\n", "<br/>")
         val html = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\" />\n" +
@@ -911,7 +911,7 @@ object MessageExportEngine {
         val writer = outputStream.bufferedWriter(Charsets.UTF_8)
         writer.write("BEGIN:VCALENDAR\r\n")
         writer.write("VERSION:2.0\r\n")
-        writer.write("PRODID:-//MyPhone//Offline Calendar Export//EN\r\n")
+        writer.write("PRODID:-//MySms//Offline Calendar Export//EN\r\n")
         writer.write("CALSCALE:GREGORIAN\r\n")
         writer.write("METHOD:PUBLISH\r\n")
         writer.write("X-WR-CALNAME:${escapeIcsText(title)}\r\n")

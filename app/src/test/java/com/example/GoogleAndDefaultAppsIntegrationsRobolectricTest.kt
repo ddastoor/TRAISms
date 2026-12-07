@@ -669,7 +669,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 composeTestRule.onNodeWithTag("export_save_html_button").performScrollTo().performClick()
             }
             waitForCondition { nextSafFile.exists() && nextSafFile.length() > 0L }
-            assertTrue(nextSafFile.readText(Charsets.UTF_8).contains("MyPhone Txn Messages"))
+            assertTrue(nextSafFile.readText(Charsets.UTF_8).contains("MySms Txn Messages"))
         } finally {
             vmStore.clear()
         }

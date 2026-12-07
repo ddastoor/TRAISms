@@ -470,7 +470,7 @@ fun BlockedAndSpamScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "MyPhone will send ${complaints.size} standard TRAI UCC complaint SMS directly to 1909 from your SIM:",
+                        text = "MySms will send ${complaints.size} standard TRAI UCC complaint SMS directly to 1909 from your SIM:",
                         style = MaterialTheme.typography.bodySmall
                     )
                     complaints.take(3).forEach { line ->

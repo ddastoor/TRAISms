@@ -61,7 +61,7 @@ class CopyLatestOtpTileService : TileService() {
                             isDeviceLocked = false
                         )
                     )
-                    showToast("Unlock MyPhone to copy OTP")
+                    showToast("Unlock MySms to copy OTP")
                     return@launch
                 }
 
