@@ -19,6 +19,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChatBubble
@@ -59,7 +61,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -68,6 +72,8 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -76,6 +82,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -87,6 +94,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -757,9 +765,14 @@ fun TraiSmsPrimaryApp(
 
     var isSessionUnlocked by remember { mutableStateOf(false) }
     var isVaultUnlocked by remember { mutableStateOf(false) }
+    var isMoneyBillsUnlocked by remember { mutableStateOf(false) }
+    val isDeviceSecure = remember(foregroundEpoch) {
+        activity.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+    }
     LaunchedEffect(foregroundEpoch) {
         if (foregroundEpoch > 0) {
             isVaultUnlocked = false
+            isMoneyBillsUnlocked = false
             isSessionUnlocked = false
         }
     }
@@ -848,6 +861,14 @@ fun TraiSmsPrimaryApp(
             )
         if (!stayingInVault) {
             isVaultUnlocked = false
+        }
+    }
+
+    LaunchedEffect(navBackStackEntry) {
+        if (!isMoneyBillsUnlocked) return@LaunchedEffect
+        val dest = navBackStackEntry?.destination ?: return@LaunchedEffect
+        if (!dest.hasRoute<MoneyAndBillsRoute>()) {
+            isMoneyBillsUnlocked = false
         }
     }
 
@@ -1025,6 +1046,7 @@ fun TraiSmsPrimaryApp(
                             }
                         },
                         txnMoneyStrip = txnMoneyStrip,
+                        isMoneyBillsLocked = settings.moneyBillsLockEnabled && isDeviceSecure,
                         onOpenTripsAndParcels = {
                             if (currentDestination?.hasRoute<TripsAndParcelsRoute>() != true) {
                                 navController.navigate(TripsAndParcelsRoute) { launchSingleTop = true }
@@ -1141,6 +1163,24 @@ fun TraiSmsPrimaryApp(
                                 }
                             } else {
                                 viewModel.updateAppLockEnabled(false)
+                            }
+                        },
+                        onToggleMoneyBillsLock = { enable ->
+                            if (!enable && isDeviceSecure) {
+                                launchMoneyBillsBiometricUnlock(
+                                    activity = activity,
+                                    title = "Disable Money & Bills Lock",
+                                    subtitle = "Verify identity to turn off Money & Bills biometric protection"
+                                ) { verified ->
+                                    if (verified) {
+                                        viewModel.updateMoneyBillsLockEnabled(false)
+                                    }
+                                }
+                            } else {
+                                if (enable) {
+                                    isMoneyBillsUnlocked = false
+                                }
+                                viewModel.updateMoneyBillsLockEnabled(enable)
                             }
                         },
                         onRerunCategorization = viewModel::rerunCategorizationOnAll,
@@ -1260,32 +1300,58 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<MoneyAndBillsRoute> {
-                    MoneyAndBillsScreen(
-                        snapshot = moneyRadarSnapshot,
-                        subscriptionSnapshot = subscriptionRadarSnapshot,
-                        nicknamesBySender = senderNicknames,
-                        onBack = safePopBackStack,
-                        onSelectPeriod = viewModel::selectMoneyPeriod,
-                        onSelectAccount = viewModel::selectMoneyAccount,
-                        onOpenThreadMessage = { key, msgId ->
-                            pendingFocusMessage = key to msgId
-                            navController.navigate(ThreadDetailRoute(key)) {
-                                launchSingleTop = true
+                    val requiresMoneyBillsLock = settings.moneyBillsLockEnabled && isDeviceSecure
+                    if (requiresMoneyBillsLock && !isMoneyBillsUnlocked) {
+                        BackHandler {
+                            isMoneyBillsUnlocked = false
+                            safePopBackStack()
+                        }
+                        MoneyBillsLockGateScreen(
+                            onUnlockRequested = {
+                                launchMoneyBillsBiometricUnlock(activity) { unlocked ->
+                                    isMoneyBillsUnlocked = unlocked
+                                }
+                            },
+                            onBack = {
+                                isMoneyBillsUnlocked = false
+                                safePopBackStack()
                             }
-                        },
-                        onMarkBillPaid = viewModel::markBillPaid,
-                        onMarkBillUnpaid = viewModel::markBillUnpaid,
-                        onClearBillOverride = viewModel::clearBillPaymentOverride,
-                        onShareSplitSms = { splitBody ->
-                            if (currentDestination?.hasRoute<ComposeSmsRoute>() != true) {
-                                navController.navigate(ComposeSmsRoute(initialBody = splitBody)) {
+                        )
+                    } else {
+                        BackHandler {
+                            isMoneyBillsUnlocked = false
+                            safePopBackStack()
+                        }
+                        MoneyAndBillsScreen(
+                            snapshot = moneyRadarSnapshot,
+                            subscriptionSnapshot = subscriptionRadarSnapshot,
+                            nicknamesBySender = senderNicknames,
+                            onBack = {
+                                isMoneyBillsUnlocked = false
+                                safePopBackStack()
+                            },
+                            onSelectPeriod = viewModel::selectMoneyPeriod,
+                            onSelectAccount = viewModel::selectMoneyAccount,
+                            onOpenThreadMessage = { key, msgId ->
+                                pendingFocusMessage = key to msgId
+                                navController.navigate(ThreadDetailRoute(key)) {
                                     launchSingleTop = true
                                 }
-                            }
-                        },
-                        onSetSmsReminder = viewModel::setSmsReminder,
-                        onWriteExportToUri = viewModel::writeExportToUri
-                    )
+                            },
+                            onMarkBillPaid = viewModel::markBillPaid,
+                            onMarkBillUnpaid = viewModel::markBillUnpaid,
+                            onClearBillOverride = viewModel::clearBillPaymentOverride,
+                            onShareSplitSms = { splitBody ->
+                                if (currentDestination?.hasRoute<ComposeSmsRoute>() != true) {
+                                    navController.navigate(ComposeSmsRoute(initialBody = splitBody)) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                            onSetSmsReminder = viewModel::setSmsReminder,
+                            onWriteExportToUri = viewModel::writeExportToUri
+                        )
+                    }
                 }
 
                 composable<TripsAndParcelsRoute> {
@@ -2097,4 +2163,195 @@ private fun launchLockedVaultBiometricUnlock(
 @Composable
 fun Greeting(name: String, modifier: Modifier = Modifier) {
     Text(text = "Hello $name!", modifier = modifier)
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun MoneyBillsLockGateScreen(
+    onUnlockRequested: () -> Unit,
+    onBack: () -> Unit
+) {
+    val currentOnUnlockRequested by rememberUpdatedState(onUnlockRequested)
+    LaunchedEffect(Unit) {
+        currentOnUnlockRequested()
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = "Money & Bills",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Biometric or device PIN required",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("money_bills_lock_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        modifier = Modifier
+            .fillMaxSize()
+            .semantics { testTagsAsResourceId = true }
+            .testTag("money_bills_lock_gate")
+    ) { innerPadding ->
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp)
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.widthIn(max = 420.dp)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Fingerprint,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    Text(
+                        text = "Money & Bills Locked",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Verify with fingerprint, face, or device PIN to view spend insights, bills, and subscriptions.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = onUnlockRequested,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("unlock_money_bills_button")
+                    ) {
+                        Text("Unlock Money & Bills")
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun launchMoneyBillsBiometricUnlock(
+    activity: ComponentActivity,
+    title: String = "Unlock Money & Bills",
+    subtitle: String = "Verify identity to view financial insights & bills",
+    onResult: (Boolean) -> Unit
+) {
+    val km = activity.getSystemService(KeyguardManager::class.java)
+    if (km?.isDeviceSecure != true) {
+        onResult(false)
+        return
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val biometricManager = activity.getSystemService(BiometricManager::class.java)
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+
+        if (biometricManager?.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            onResult(false)
+            return
+        }
+
+        runCatching {
+            val prompt = BiometricPrompt.Builder(activity)
+                .setTitle(title)
+                .setSubtitle(subtitle)
+                .setAllowedAuthenticators(authenticators)
+                .build()
+
+            prompt.authenticate(
+                CancellationSignal(),
+                ContextCompat.getMainExecutor(activity),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        onResult(true)
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        onResult(false)
+                    }
+                }
+            )
+        }.onFailure {
+            onResult(false)
+        }
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        runCatching {
+            @Suppress("DEPRECATION")
+            val prompt = BiometricPrompt.Builder(activity)
+                .setTitle(title)
+                .setSubtitle(subtitle)
+                .setDeviceCredentialAllowed(true)
+                .build()
+
+            prompt.authenticate(
+                CancellationSignal(),
+                ContextCompat.getMainExecutor(activity),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        onResult(true)
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        onResult(false)
+                    }
+                }
+            )
+        }.onFailure {
+            onResult(false)
+        }
+    } else {
+        val host = activity as? MainActivity
+        if (host != null) {
+            host.launchLegacyDeviceCredentialConfirm(
+                title = title,
+                subtitle = subtitle,
+                onResult = onResult
+            )
+        } else {
+            onResult(false)
+        }
+    }
 }

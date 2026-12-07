@@ -1,6 +1,7 @@
 package com.example.ui.settings
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -133,6 +134,7 @@ fun SettingsScreen(
     onUpdateBackupSchedule: (BackupSchedule, Int) -> Unit,
     onNavigateToBackupTab: () -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
+    onToggleMoneyBillsLock: (Boolean) -> Unit = {},
     onToggleBlockScreenshots: (Boolean) -> Unit = {},
     onRerunCategorization: ((Int) -> Unit) -> Unit,
     onDeleteAllMessagesInApp: () -> Unit,
@@ -190,8 +192,12 @@ fun SettingsScreen(
     var batteryOptStatus by remember(context) {
         mutableStateOf(BatteryOptimizationHelper.getStatus(context))
     }
+    var isDeviceSecure by remember(context) {
+        mutableStateOf(context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true)
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         batteryOptStatus = BatteryOptimizationHelper.getStatus(context)
+        isDeviceSecure = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
     }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
@@ -909,6 +915,19 @@ fun SettingsScreen(
                         onCheckedChange = onToggleAppLock,
                         testTag = "app_lock_switch",
                         leadingIcon = Icons.Outlined.Fingerprint
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsToggleRow(
+                        title = "Money & Bills Biometric Lock",
+                        subtitle = if (isDeviceSecure) {
+                            "Require fingerprint, face, or device PIN before opening Money & Bills and hide totals on the Txn banner."
+                        } else {
+                            "Require biometrics before opening Money & Bills. Set a device PIN or biometric lock in Android Settings to activate."
+                        },
+                        checked = settings.moneyBillsLockEnabled,
+                        onCheckedChange = onToggleMoneyBillsLock,
+                        testTag = "money_bills_lock_switch",
+                        leadingIcon = Icons.Outlined.Lock
                     )
                 }
 

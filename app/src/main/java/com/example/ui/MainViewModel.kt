@@ -1241,6 +1241,12 @@ class MainViewModel(
         }
     }
 
+    fun updateMoneyBillsLockEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(moneyBillsLockEnabled = enabled) }
+        }
+    }
+
     fun upsertAutomationRule(rule: AutomationRuleEntity) {
         viewModelScope.launch {
             repository.upsertAutomationRule(rule)

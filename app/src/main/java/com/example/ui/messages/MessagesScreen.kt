@@ -221,6 +221,7 @@ fun MessagesScreen(
     activeReminderCount: Int = 0,
     onOpenMoneyAndBills: () -> Unit = {},
     txnMoneyStrip: MoneyStripSummary? = null,
+    isMoneyBillsLocked: Boolean = false,
     onOpenTripsAndParcels: () -> Unit = {},
     svcHubStrip: TripsParcelsStripSummary? = null,
     onOpenAutomationAndDigest: () -> Unit = {},
@@ -1413,47 +1414,68 @@ fun MessagesScreen(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.AccountBalanceWallet,
+                            imageVector = if (isMoneyBillsLocked) {
+                                Icons.Outlined.Lock
+                            } else {
+                                Icons.Outlined.AccountBalanceWallet
+                            },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            val spendFormatted = MoneyAndBillAnalyticsEngine.formatMoney(
-                                txnMoneyStrip.thisMonthDebit,
-                                txnMoneyStrip.primaryCurrencyCode,
-                                txnMoneyStrip.primaryCurrencySymbol
-                            )
-                            Text(
-                                text = "Money & Bills • This month: $spendFormatted",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val subParts = buildList {
-                                if (txnMoneyStrip.overdueBillCount > 0) {
-                                    add("${txnMoneyStrip.overdueBillCount} overdue")
-                                }
-                                if (txnMoneyStrip.unpaidBillCount > 0) {
-                                    add("${txnMoneyStrip.unpaidBillCount} unpaid bill${if (txnMoneyStrip.unpaidBillCount == 1) "" else "s"}")
-                                }
-                                if (txnMoneyStrip.thisMonthDebitCount > 0) {
-                                    add("${txnMoneyStrip.thisMonthDebitCount} debit${if (txnMoneyStrip.thisMonthDebitCount == 1) "" else "s"}")
-                                }
-                                if (txnMoneyStrip.foreignCurrencyCount > 0) {
-                                    add("+${txnMoneyStrip.foreignCurrencyCount} foreign currency")
-                                }
-                            }
-                            if (subParts.isNotEmpty()) {
+                            if (isMoneyBillsLocked) {
                                 Text(
-                                    text = subParts.joinToString(" • "),
+                                    text = "Money & Bills • Protected",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Tap to unlock with biometrics",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            } else {
+                                val spendFormatted = MoneyAndBillAnalyticsEngine.formatMoney(
+                                    txnMoneyStrip.thisMonthDebit,
+                                    txnMoneyStrip.primaryCurrencyCode,
+                                    txnMoneyStrip.primaryCurrencySymbol
+                                )
+                                Text(
+                                    text = "Money & Bills • This month: $spendFormatted",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val subParts = buildList {
+                                    if (txnMoneyStrip.overdueBillCount > 0) {
+                                        add("${txnMoneyStrip.overdueBillCount} overdue")
+                                    }
+                                    if (txnMoneyStrip.unpaidBillCount > 0) {
+                                        add("${txnMoneyStrip.unpaidBillCount} unpaid bill${if (txnMoneyStrip.unpaidBillCount == 1) "" else "s"}")
+                                    }
+                                    if (txnMoneyStrip.thisMonthDebitCount > 0) {
+                                        add("${txnMoneyStrip.thisMonthDebitCount} debit${if (txnMoneyStrip.thisMonthDebitCount == 1) "" else "s"}")
+                                    }
+                                    if (txnMoneyStrip.foreignCurrencyCount > 0) {
+                                        add("+${txnMoneyStrip.foreignCurrencyCount} foreign currency")
+                                    }
+                                }
+                                if (subParts.isNotEmpty()) {
+                                    Text(
+                                        text = subParts.joinToString(" • "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                         Icon(

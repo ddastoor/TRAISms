@@ -1,4 +1,4 @@
-# TRAISms v1.0.57 — Send Any SMS to WhatsApp with Per-Send Format Choice
+# TRAISms v1.0.58 — Biometric Protection for Money & Bills
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.57-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.58-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.57-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.58-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,17 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.58 (versionCode 59)
+
+- **Biometric Protection for Money & Bills (ON by Default):**
+  - **Every-Visit Biometric / Device PIN Gate (`MoneyBillsLockGateScreen`):** Opening **Money & Bills** from any entry point (`Txn` tab banner, Inbox overflow `⋮ → Money & Bills`, Automation & Digest shortcut, or the `Money & Bills` launcher shortcut) now immediately prompts fingerprint, face, or device PIN authentication (`BiometricPrompt` on API 29+, `KeyguardManager` device-credential fallback on API 24–28).
+  - **Automatic Re-Lock on Exit & Background:** Leaving Money & Bills (back button or navigating to another screen) or backgrounding TRAISms immediately re-locks Money & Bills for the next visit — independently of full-app App Lock.
+  - **Masked `Txn` Summary Strip:** While Money & Bills biometric lock is active, the `Txn` tab banner hides monthly spend amounts and debit/bill counts behind a lock badge (**`Money & Bills • Protected`** • **`Tap to unlock with biometrics`**).
+  - **Settings Control & Graceful Fallback:** Added **Money & Bills Biometric Lock** under **Settings → Security Hardening** (ON by default, backed up in encrypted `.trai` backups). Turning the lock OFF requires biometric/device PIN verification first, and devices with no system screen lock configured fall back cleanly until a PIN or biometric is set.
+- **Verification:** Added `MoneyBillsBiometricLockRobolectricTest` & `MoneyBillsBiometricGateActivityRobolectricTest` (6 unit, Compose UI & full-Activity integration tests) and verified Detekt, Android Lint, Roborazzi visual goldens, and Python security/upgrade specs.
 
 ---
 

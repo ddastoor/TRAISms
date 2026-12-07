@@ -74,6 +74,7 @@ data class AppSettings(
     val lastBackupStatus: String = "No backup created yet",
     val lastBackupCount: Int = 0,
     val appLockEnabled: Boolean = false, // OFF by default
+    val moneyBillsLockEnabled: Boolean = true, // ON by default when device has PIN/biometric lock
     val initialSyncCompleted: Boolean = false,
     val onboardingDismissed: Boolean = false,
     val smsFontSize: SmsFontSize = SmsFontSize.DEFAULT,
