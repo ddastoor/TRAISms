@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import com.example.data.crypto.AppSettings
 import com.example.data.crypto.BackupSchedule
 import com.example.data.db.SmsCategory
+import com.example.data.sms.ScheduledSmsAlarmScheduler
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -110,6 +111,7 @@ class WorkScheduler(context: Context) {
 
     companion object {
         fun cancelScheduledSms(context: Context) {
+            ScheduledSmsAlarmScheduler.cancelScheduledAlarm(context)
             val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
             workManager.cancelUniqueWork(ScheduledSmsWorker.UNIQUE_WORK_NAME)
         }
@@ -153,6 +155,9 @@ class WorkScheduler(context: Context) {
         }
 
         fun scheduleScheduledSms(context: Context, triggerAtMillis: Long) {
+            // Primary Doze-proof exact wake-up via AlarmManager
+            ScheduledSmsAlarmScheduler.scheduleNextAlarm(context, triggerAtMillis)
+            // Secondary WorkManager safety net (offline-only, survives process death)
             val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
             val delayMillis = (triggerAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
             val constraints = Constraints.Builder()

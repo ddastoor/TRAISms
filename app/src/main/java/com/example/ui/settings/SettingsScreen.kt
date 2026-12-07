@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -88,10 +89,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.R
 import com.example.data.crypto.AppSettings
 import com.example.data.crypto.AppThemeMode
@@ -99,6 +103,8 @@ import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.SmsFontSize
 import com.example.data.db.SmsCategory
+import com.example.data.sms.BatteryOptimizationHelper
+import com.example.data.sms.BatteryOptimizationStatus
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.tile.AddTileRequestOutcome
@@ -180,6 +186,12 @@ fun SettingsScreen(
 
     var showRestrictedSettingsGuide by rememberSaveable {
         mutableStateOf(systemSmsHelper.isSmsRoleRestricted())
+    }
+    var batteryOptStatus by remember(context) {
+        mutableStateOf(BatteryOptimizationHelper.getStatus(context))
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        batteryOptStatus = BatteryOptimizationHelper.getStatus(context)
     }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
@@ -1204,6 +1216,82 @@ fun SettingsScreen(
                         ) {
                             Text("Add OTP Tile", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
+                }
+
+                // 6B. BACKGROUND RELIABILITY & BATTERY OPTIMIZATION CARD
+                val isBatteryUnrestricted = batteryOptStatus == BatteryOptimizationStatus.UNRESTRICTED
+                SettingsGroupCard(
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    title = "Background Reliability & Battery",
+                    subtitle = "Doze-proof Scheduled SMS, Reminders & Daily Digest",
+                    modifier = Modifier.testTag("settings_battery_optimization_card")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Battery Usage Mode",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            color = if (isBatteryUnrestricted) EmeraldTertiaryContainer
+                            else MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = if (isBatteryUnrestricted) EmeraldTertiary
+                            else MaterialTheme.colorScheme.onSecondaryContainer,
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .semantics(mergeDescendants = true) {}
+                                .testTag("settings_battery_optimization_status_badge")
+                        ) {
+                            Text(
+                                text = when (batteryOptStatus) {
+                                    BatteryOptimizationStatus.UNRESTRICTED -> "Unrestricted"
+                                    BatteryOptimizationStatus.OPTIMIZED_OR_RESTRICTED -> "Optimized / Restricted"
+                                    BatteryOptimizationStatus.UNKNOWN -> "System Managed"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (isBatteryUnrestricted) {
+                            "Unrestricted battery mode is active. Incoming SMS/MMS, per-SMS Reminders, Scheduled SMS, and Daily Digest run without Doze delays."
+                        } else {
+                            "Incoming SMS/MMS & per-SMS Reminders run reliably as your Default SMS App. Set TRAISms to Unrestricted in Android battery settings for exact-minute Scheduled SMS and Daily Digest on aggressive battery savers (Samsung, Xiaomi, OnePlus, Vivo)."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val opened = BatteryOptimizationHelper.openBatteryOptimizationSettings(context)
+                            if (!opened) {
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar("Open Android Settings → Apps → TRAISms → Battery")
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_open_battery_optimization_button")
+                    ) {
+                        Icon(Icons.Outlined.BatteryChargingFull, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isBatteryUnrestricted) "Review Battery Settings" else "Open Battery Settings",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 

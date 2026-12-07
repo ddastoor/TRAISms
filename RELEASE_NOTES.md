@@ -1,4 +1,4 @@
-# TRAISms v1.0.54 — Exhaustive Security, Privacy, Data Integrity & Reliability Bug-Hunt Sweep
+# TRAISms v1.0.55 — Doze-Proof Scheduled SMS Alarms & Settings Battery Optimization Guidance
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.54-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.55-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.54-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.55-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.55 (versionCode 56)
+
+- **Doze-Proof Exact Scheduled SMS (Send Later) Wake-Up (`ScheduledSmsAlarmScheduler` + `ScheduledSmsAlarmReceiver`):**
+  - Added a dedicated non-exported `AlarmManager` wake-up receiver (`setExactAndAllowWhileIdle` with graceful `setAndAllowWhileIdle` fallback) alongside the existing offline WorkManager safety net so Scheduled SMS messages dispatch on the exact minute even while the phone is in deep Doze.
+  - Added `dispatchMutex` concurrency serialization in `ScheduledSmsWorker.dispatchDueMessages(...)` to guarantee zero duplicate sends if both the exact alarm and WorkManager fire near the same timestamp.
+  - Wired `SmsReminderBootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`, `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`) to automatically re-arm pending Scheduled SMS alarms across reboots and app upgrades.
+- **Background Reliability & Battery Status Card in Settings (`BatteryOptimizationHelper` + `SettingsScreen`):**
+  - Added a live **Background Reliability & Battery** card in **Settings** that checks `PowerManager.isIgnoringBatteryOptimizations` (**zero extra permissions**, no `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), updates automatically on `ON_RESUME`, displays an **Unrestricted** or **Optimized / Restricted** status badge, and provides a 1-tap **Open Battery Settings** button with multi-OEM fallback (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` → `ACTION_APPLICATION_DETAILS_SETTINGS`).
+- **Tests:** Added `ScheduledSmsAlarmAndBatteryOptimizationRobolectricTest` (5 suites) and `test_scheduled_sms_alarm_and_battery_spec.py` (3 static/security contracts).
 
 ---
 

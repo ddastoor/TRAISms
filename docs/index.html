@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TRAISms v1.0.54 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download TRAISms v1.0.54 (versionCode 55) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>TRAISms v1.0.55 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download TRAISms v1.0.55 (versionCode 56) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="TRAISms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.54",
-  "versionCode": 55,
-  "tag": "v1.0.54",
-  "headline": "TRAISms v1.0.54 — Exhaustive Security, Privacy, Data Integrity & Reliability Bug-Hunt Sweep",
-  "publishedAt": "2026-12-07T08:42:36Z",
-  "commit": "2a1938ddf1d248c3a2e6355e3386339befc2e395",
+  "version": "1.0.55",
+  "versionCode": 56,
+  "tag": "v1.0.55",
+  "headline": "TRAISms v1.0.55 — Doze-Proof Scheduled SMS Alarms & Settings Battery Optimization Guidance",
+  "publishedAt": "2026-12-07T09:20:07Z",
+  "commit": "73bc67d039db0bbab9f2f441687ef1863d251b0e",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,59 +972,61 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.54",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.55",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.54-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.54/TRAISms-v1.0.54-release.apk",
+      "name": "TRAISms-v1.0.55-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.55/TRAISms-v1.0.55-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.54-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.54/TRAISms-v1.0.54-debug.apk",
+      "name": "TRAISms-v1.0.55-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.55/TRAISms-v1.0.55-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.54/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.55/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Biometric App Lock, Locked Vault & Lockscreen Privacy Hardening",
+      "heading": "Doze-Proof Exact Scheduled SMS (Send Later) Wake-Up (`ScheduledSmsAlarmScheduler` + `ScheduledSmsAlarmReceiver`)",
       "bullets": [
-        "**Session Re-Lock & Zero Cold-Start Flash:** `isSessionUnlocked` now automatically re-locks whenever TRAISms returns from background (no longer persisted in `rememberSaveable`), and cold start renders a neutral background until encrypted settings finish loading so inbox content never flashes when App Lock is enabled. Added Android 7–9 (`API 24–28`) `KeyguardManager.createConfirmDeviceCredentialIntent` fallback instead of fail-open unlock.",
-        "**Complete Locked Vault & Blocked Sender Isolation:** Hardened `LockedVaultRoute` (`BackHandler` re-lock, route-exit re-lock, and `ThreadDetailRoute` + deep-link vault gate) and closed every leakage vector across **Trash**, **Starred**, **Reminders**, **Archive badge count**, **Category exports**, **Bulk Category actions**, **Automation Rules**, **Home Widget**, **Copy Latest OTP Quick Settings Tile**, and `getLatestActiveOtpMessage()`.",
-        "**Notification, Tile & Widget Security:** Enforced fail-closed App Lock checks across `SmsNotificationActionReceiver`, `SmsReminderReceiver`, `CopyLatestOtpTileService`, `QuietModeTileService` (`unlockAndRun` when device is locked), and `TraiSmsHomeWidgetProvider` (validating OTPs against Room DB, omitting raw OTP digits from Android 13+ Toasts, and adding `VISIBILITY_PRIVATE` + public redaction to Daily Digest notifications)."
+        "Added a dedicated non-exported `AlarmManager` wake-up receiver (`setExactAndAllowWhileIdle` with graceful `setAndAllowWhileIdle` fallback) alongside the existing offline WorkManager safety net so Scheduled SMS messages dispatch on the exact minute even while the phone is in deep Doze.",
+        "Added `dispatchMutex` concurrency serialization in `ScheduledSmsWorker.dispatchDueMessages(...)` to guarantee zero duplicate sends if both the exact alarm and WorkManager fire near the same timestamp.",
+        "Wired `SmsReminderBootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`, `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`) to automatically re-arm pending Scheduled SMS alarms across reboots and app upgrades."
       ]
     },
     {
-      "heading": "Database, Sync, Backup & Platform Reliability Fixes",
+      "heading": "Background Reliability & Battery Status Card in Settings (`BatteryOptimizationHelper` + `SettingsScreen`)",
       "bullets": [
-        "**Chunked SQLite Bulk Unread Operations:** Chunked `markAllActiveInCategoryAsUnread` and `markMessagesAsUnread` into 500-row batches inside a Room transaction (eliminating `SQLITE_MAX_VARIABLE_NUMBER` crashes on 1,000+ conversations).",
-        "**API 24–25 Encrypted Backup Compatibility & Full Restore Resync:** Added a pure-Kotlin RFC 2898 `PBKDF2-HMAC-SHA256` fallback for Android 7.0–7.1, remapped `needsReplyDismissedMessageIds` via message fingerprints across restore, fixed `deleteSmsReminderForMessage` accidentally deleting `bill_payment_states`, preserved local metadata/Trash/attachments during MMS sync healing, added bounded `withTimeout(8_500L)` + safe `pendingResult.finish()` across all `BroadcastReceiver`s, and added R8/ProGuard keep rules for `@Serializable` models and WorkManager `ListenableWorker` subclasses.",
-        "**UPI / GPay Package-Visibility Fix:** Replaced `getLaunchIntentForPackage` in `AppIntegrationHelper.launchBillUpiOrGpay` with package-targeted `Intent(ACTION_VIEW, upi://pay)` + fallback so bill payments work cleanly on Android 11–16 with zero `<queries>`."
+        "Added a live **Background Reliability & Battery** card in **Settings** that checks `PowerManager.isIgnoringBatteryOptimizations` (**zero extra permissions**, no `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), updates automatically on `ON_RESUME`, displays an **Unrestricted** or **Optimized / Restricted** status badge, and provides a 1-tap **Open Battery Settings** button with multi-OEM fallback (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` → `ACTION_APPLICATION_DETAILS_SETTINGS`)."
       ]
     },
     {
-      "heading": "UI State, StrictMode & Offline Domain Engine Precision",
+      "heading": "Tests",
       "bullets": [
-        "Moved contact resolution, attachment existence checks, vCard/location staging, and Expense Pack CSV staging off the main thread (`Dispatchers.IO`), fixed `OfflineSmsTtsSpeaker` thread-safety and post-shutdown callback cancellation, fixed `ThreadDetailScreen` `BackHandler` priority, contact-return refresh gating, draft clearing across thread switches, and `Flow` memoization in `MainActivity`.",
-        "Fixed false positives in `UnknownContactNameExtractor` (rejecting `\"Best regards\"` / `\"Thanks a lot\"` / `\"Best wishes\"` while matching `\"Cult.fit\"`), `NeedsReplyRadarEngine` (honoring non-Personal outgoing replies), `SubscriptionAndAutoPayEngine` (word-boundary `\\bemi\\b`/`\\bsip\\b` and clearing `isUpcoming24hMandate` after actual debit), and `ExpensePackAndSplitEngine` (transparent mixed-currency split disclosures)."
-      ]
-    },
-    {
-      "heading": "Regression Tests",
-      "bullets": [
-        "Added `ExhaustiveBugHuntFixesRobolectricTest` (8 multi-assertion suites) and `test_exhaustive_bug_hunt_v2_spec.py` (5 static/security contracts); verified **346/346** Gradle tests (including all **43** Roborazzi golden screenshots), **0** Detekt issues, **0** Android Lint errors, and **188/188** Python specs."
+        "Added `ScheduledSmsAlarmAndBatteryOptimizationRobolectricTest` (5 suites) and `test_scheduled_sms_alarm_and_battery_spec.py` (3 static/security contracts)."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.54",
+      "tag": "v1.0.54",
+      "title": "Biometric App Lock, Locked Vault & Lockscreen Privacy Hardening",
+      "highlights": [
+        "Biometric App Lock, Locked Vault & Lockscreen Privacy Hardening",
+        "Database, Sync, Backup & Platform Reliability Fixes",
+        "UI State, StrictMode & Offline Domain Engine Precision"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.54"
+    },
     {
       "version": "1.0.53",
       "tag": "v1.0.53",
@@ -1064,17 +1066,6 @@
         "#8 Multi-Select Batch Actions in Inbox & Threads (`MessagesScreen`, `ThreadDetailScreen`, `ThreadRowItem`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.49"
-    },
-    {
-      "version": "1.0.48",
-      "tag": "v1.0.48",
-      "title": "#4 Subscriptions, EMIs & RBI UPI AutoPay / e-Mandate Radar (`SubscriptionAndAutoPayEngine`, `MoneyAndBillsScreen` → `Subs` tab)",
-      "highlights": [
-        "#4 Subscriptions, EMIs & RBI UPI AutoPay / e-Mandate Radar (`SubscriptionAndAutoPayEngine`, `MoneyAndBillsScreen` → `Subs` tab)",
-        "#5 \"Needs Reply\" Follow-Up Radar (`NeedsReplyRadarEngine`, `MessagesScreen` Personal Tab)",
-        "#6 Expense / Trip Pack & Bill Split Builder (`ExpensePackAndSplitEngine`, `ExpensePackAndSplitDialog`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.48"
     }
   ]
 }

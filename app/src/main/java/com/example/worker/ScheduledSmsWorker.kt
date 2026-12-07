@@ -6,6 +6,8 @@ import androidx.work.WorkerParameters
 import com.example.TraiSmsApp
 import com.example.data.db.ScheduledSmsStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -35,8 +37,9 @@ class ScheduledSmsWorker(
     companion object {
         const val UNIQUE_WORK_NAME = "trai_scheduled_sms_dispatch"
         private val workerJson = Json { ignoreUnknownKeys = true }
+        private val dispatchMutex = Mutex()
 
-        internal suspend fun dispatchDueMessages(app: TraiSmsApp): Int {
+        internal suspend fun dispatchDueMessages(app: TraiSmsApp): Int = dispatchMutex.withLock {
             val scheduledDao = app.container.database.scheduledSmsDao()
             val repository = app.container.smsRepository
             val nowMillis = System.currentTimeMillis()
@@ -95,8 +98,10 @@ class ScheduledSmsWorker(
             val nextScheduledAt = scheduledDao.getNextPendingScheduledAtMillis()
             if (nextScheduledAt != null) {
                 app.container.workScheduler.scheduleScheduledSms(nextScheduledAt)
+            } else {
+                app.container.workScheduler.cancelScheduledSms()
             }
-            return sentCount
+            sentCount
         }
     }
 }
