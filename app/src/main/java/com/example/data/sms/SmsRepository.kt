@@ -700,8 +700,8 @@ class SmsRepository(
         if (locked) {
             dao.lockThread(LockedThreadEntity(threadKey = threadKey, lockedAtMillis = System.currentTimeMillis()))
             database.pinnedThreadDao().unpinThread(threadKey)
-            cancelSnoozesForThreadKeys(listOf(threadKey))
             SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
+            cancelSnoozesForThreadKeys(listOf(threadKey))
             val msgIds = smsDao.getMessageIdsForThread(threadKey)
             pauseRemindersForMessageIds(msgIds)
         } else {
@@ -773,10 +773,10 @@ class SmsRepository(
         )
         database.pinnedThreadDao().unpinThread(threadKey)
         database.vipSenderDao().removeVip(threadKey)
-        cancelSnoozesForThreadKeys(listOf(threadKey))
         notificationHelper.deleteVipNotificationChannel(threadKey)
         smsDao.markThreadRead(threadKey)
         SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
+        cancelSnoozesForThreadKeys(listOf(threadKey))
         val msgIds = smsDao.getMessageIdsForThread(threadKey)
         pauseRemindersForMessageIds(msgIds)
         TraiSmsWidgetUpdater.requestUpdate(appContext)
@@ -3667,8 +3667,8 @@ class SmsRepository(
             smsDao.moveThreadToTrash(threadKey, nowMillis, groupId)
         }
         if (moved > 0) {
-            cancelSnoozesForThreadKeys(listOf(threadKey))
             SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey, activeIds)
+            cancelSnoozesForThreadKeys(listOf(threadKey))
             pauseRemindersForMessageIds(activeIds)
             TraiSmsWidgetUpdater.requestUpdate(appContext)
         }

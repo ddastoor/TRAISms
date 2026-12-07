@@ -1,4 +1,4 @@
-# MySms v1.0.66 — Comprehensive Stability, Security & Reliability Bug-Fix Sweep
+# MySms v1.0.67 — Comprehensive Stability, Security & Reliability Bug-Fix Sweep
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.66-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.67-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.66-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.67-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,7 +44,7 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.66 (versionCode 67)
+## What's New in v1.0.67 (versionCode 68)
 
 - **Data Integrity, Vault Safety & Backup/Restore Fixes:**
   - Protected **Locked Vault** messages from OTP/Promotional auto-delete cleanup so locked conversations are never purged.
