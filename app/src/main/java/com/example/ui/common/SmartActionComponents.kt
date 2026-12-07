@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
@@ -1017,6 +1018,7 @@ fun SendMessageToDialog(
                 }
                 destinations.forEach { destination ->
                     val icon = when (destination) {
+                        SendToDestination.WHATSAPP -> Icons.AutoMirrored.Outlined.Chat
                         SendToDestination.GOOGLE_TASKS -> Icons.Outlined.TaskAlt
                         SendToDestination.GOOGLE_KEEP -> Icons.Outlined.Edit
                         SendToDestination.GOOGLE_DOCS -> Icons.Outlined.Description
@@ -1067,5 +1069,109 @@ fun SendMessageToDialog(
             .padding(horizontal = 24.dp)
             .semantics { testTagsAsResourceId = true }
             .testTag("send_to_dialog")
+    )
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun WhatsAppFormatChoiceDialog(
+    textOnlyPreview: String,
+    withSenderPreview: String,
+    onDismiss: () -> Unit,
+    onSelectFormat: (includeSenderHeader: Boolean) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        icon = { Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = null) },
+        title = { Text("Send to WhatsApp") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = "Choose how to pre-fill the message before selecting a WhatsApp contact:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    onClick = { onSelectFormat(false) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("whatsapp_option_text_only")
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = "Message text only",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (textOnlyPreview.isNotBlank()) {
+                            Text(
+                                text = textOnlyPreview,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    onClick = { onSelectFormat(true) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("whatsapp_option_with_sender")
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = "Include sender name",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (withSenderPreview.isNotBlank()) {
+                            Text(
+                                text = withSenderPreview,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("whatsapp_format_cancel_button")
+            ) {
+                Text("Cancel")
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .semantics { testTagsAsResourceId = true }
+            .testTag("whatsapp_format_choice_dialog")
     )
 }

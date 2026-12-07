@@ -212,6 +212,7 @@ import com.example.ui.common.SimSelectorPill
 import com.example.ui.common.SmartActionChipPill
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.common.ThreadActiveRemindersBanner
+import com.example.ui.common.WhatsAppFormatChoiceDialog
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.executeSmartActionChip
@@ -452,6 +453,7 @@ fun ThreadDetailScreen(
 
     var actionMenuMessage by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var sendToCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    var whatsAppCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
     var isReadingAloud by remember(threadKey) { mutableStateOf(initialReadingMessageId != null) }
     var readingMessageId by remember(threadKey) { mutableStateOf(initialReadingMessageId) }
     var readingPreviewText by remember(threadKey) {
@@ -3363,36 +3365,40 @@ fun ThreadDetailScreen(
             onDismiss = { sendToCandidate = null },
             onSelectDestination = { destination ->
                 sendToCandidate = null
-                val (subjectTitle, bodyText) = AppIntegrationHelper.buildTaskTitleAndBody(
-                    msg = candidate,
-                    senderDisplay = displayHeaderTitle
-                )
-                val candidateAttachments = attachmentsByMessageId[candidate.id].orEmpty()
-                scope.launch {
-                    val resolvedAttachment = withContext(Dispatchers.IO) {
-                        val firstAttachment = candidateAttachments.firstOrNull { att ->
-                            !att.localFilePath.isNullOrBlank() && File(att.localFilePath).exists()
+                if (destination == SendToDestination.WHATSAPP) {
+                    whatsAppCandidate = candidate
+                } else {
+                    val (subjectTitle, bodyText) = AppIntegrationHelper.buildTaskTitleAndBody(
+                        msg = candidate,
+                        senderDisplay = displayHeaderTitle
+                    )
+                    val candidateAttachments = attachmentsByMessageId[candidate.id].orEmpty()
+                    scope.launch {
+                        val resolvedAttachment = withContext(Dispatchers.IO) {
+                            val firstAttachment = candidateAttachments.firstOrNull { att ->
+                                !att.localFilePath.isNullOrBlank() && File(att.localFilePath).exists()
+                            }
+                            val uri = if (destination == SendToDestination.GMAIL && firstAttachment != null && systemSmsHelper != null) {
+                                runCatching {
+                                    systemSmsHelper.buildExternalShareUri(File(firstAttachment.localFilePath!!))
+                                }.getOrNull()
+                            } else {
+                                null
+                            }
+                            firstAttachment to uri
                         }
-                        val uri = if (destination == SendToDestination.GMAIL && firstAttachment != null && systemSmsHelper != null) {
-                            runCatching {
-                                systemSmsHelper.buildExternalShareUri(File(firstAttachment.localFilePath!!))
-                            }.getOrNull()
-                        } else {
-                            null
+                        val (firstAttachment, attachmentUri) = resolvedAttachment
+                        if (!AppIntegrationHelper.launchSendToDestination(
+                                context = context,
+                                destination = destination,
+                                subjectTitle = subjectTitle,
+                                bodyText = bodyText,
+                                attachmentUri = attachmentUri,
+                                attachmentMimeType = firstAttachment?.contentType
+                            )
+                        ) {
+                            snackbarHostState.showSnackbar("No compatible app available")
                         }
-                        firstAttachment to uri
-                    }
-                    val (firstAttachment, attachmentUri) = resolvedAttachment
-                    if (!AppIntegrationHelper.launchSendToDestination(
-                            context = context,
-                            destination = destination,
-                            subjectTitle = subjectTitle,
-                            bodyText = bodyText,
-                            attachmentUri = attachmentUri,
-                            attachmentMimeType = firstAttachment?.contentType
-                        )
-                    ) {
-                        snackbarHostState.showSnackbar("No compatible app available")
                     }
                 }
             },
@@ -3404,6 +3410,58 @@ fun ThreadDetailScreen(
                     readingPreviewText = ""
                     scope.launch {
                         snackbarHostState.showSnackbar("Text-to-Speech unavailable on this device")
+                    }
+                }
+            }
+        )
+    }
+
+    whatsAppCandidate?.let { candidate ->
+        val textOnlyBody = remember(candidate.id, candidate.body, candidate.mmsSubject) {
+            AppIntegrationHelper.buildWhatsAppShareText(
+                msg = candidate,
+                senderDisplay = displayHeaderTitle,
+                includeSenderHeader = false
+            )
+        }
+        val withSenderBody = remember(candidate.id, candidate.body, candidate.mmsSubject, displayHeaderTitle) {
+            AppIntegrationHelper.buildWhatsAppShareText(
+                msg = candidate,
+                senderDisplay = displayHeaderTitle,
+                includeSenderHeader = true
+            )
+        }
+        WhatsAppFormatChoiceDialog(
+            textOnlyPreview = textOnlyBody,
+            withSenderPreview = withSenderBody,
+            onDismiss = { whatsAppCandidate = null },
+            onSelectFormat = { includeSenderHeader ->
+                whatsAppCandidate = null
+                val chosenBody = if (includeSenderHeader) withSenderBody else textOnlyBody
+                val candidateAttachments = attachmentsByMessageId[candidate.id].orEmpty()
+                scope.launch {
+                    val resolvedAttachment = withContext(Dispatchers.IO) {
+                        val firstAttachment = candidateAttachments.firstOrNull { att ->
+                            !att.localFilePath.isNullOrBlank() && File(att.localFilePath).exists()
+                        }
+                        val uri = if (firstAttachment != null && systemSmsHelper != null) {
+                            runCatching {
+                                systemSmsHelper.buildExternalShareUri(File(firstAttachment.localFilePath!!))
+                            }.getOrNull()
+                        } else {
+                            null
+                        }
+                        firstAttachment to uri
+                    }
+                    val (firstAttachment, attachmentUri) = resolvedAttachment
+                    if (!AppIntegrationHelper.launchWhatsAppSend(
+                            context = context,
+                            bodyText = chosenBody,
+                            attachmentUri = attachmentUri,
+                            attachmentMimeType = firstAttachment?.contentType
+                        )
+                    ) {
+                        snackbarHostState.showSnackbar("No compatible app available")
                     }
                 }
             }

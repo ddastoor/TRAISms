@@ -17,6 +17,11 @@ enum class SendToDestination(
     val label: String,
     val targetPackage: String?
 ) {
+    WHATSAPP(
+        id = "whatsapp",
+        label = "WhatsApp",
+        targetPackage = AppIntegrationHelper.PACKAGE_WHATSAPP
+    ),
     GOOGLE_TASKS(
         id = "tasks",
         label = "Google Tasks",
@@ -66,6 +71,8 @@ object AppIntegrationHelper {
     const val PACKAGE_GOOGLE_TRANSLATE = "com.google.android.apps.translate"
     const val PACKAGE_GOOGLE_DRIVE = "com.google.android.apps.docs"
     const val PACKAGE_GOOGLE_PHOTOS = "com.google.android.apps.photos"
+    const val PACKAGE_WHATSAPP = "com.whatsapp"
+    const val PACKAGE_WHATSAPP_BUSINESS = "com.whatsapp.w4b"
     private const val MIME_WILDCARD = "*" + "/" + "*"
 
     private val nonDigitOrPlusRegex = Regex("[^0-9+]")
@@ -210,6 +217,82 @@ object AppIntegrationHelper {
         return launchWithChooserFallback(context, keepIntent, "Save to Tasks or Keep", useChooserOnFallback = true)
     }
 
+    fun buildWhatsAppShareText(
+        msg: SmsMessageEntity,
+        senderDisplay: String,
+        includeSenderHeader: Boolean
+    ): String {
+        if (includeSenderHeader) {
+            return buildTaskTitleAndBody(msg, senderDisplay).second
+        }
+        return msg.body.trim().ifEmpty { msg.mmsSubject?.trim().orEmpty() }
+    }
+
+    fun buildWhatsAppSendIntent(
+        context: Context,
+        bodyText: String,
+        attachmentUri: Uri? = null,
+        attachmentMimeType: String? = null,
+        targetPackage: String? = PACKAGE_WHATSAPP
+    ): Intent {
+        return Intent(Intent.ACTION_SEND).apply {
+            if (attachmentUri != null) {
+                type = attachmentMimeType?.takeIf { it.isNotBlank() } ?: MIME_WILDCARD
+                putExtra(Intent.EXTRA_STREAM, attachmentUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = runCatching {
+                    ClipData.newUri(context.contentResolver, "WhatsApp Attachment", attachmentUri)
+                }.getOrElse {
+                    ClipData.newRawUri("WhatsApp Attachment", attachmentUri)
+                }
+            } else {
+                type = "text/plain"
+            }
+            putExtra(Intent.EXTRA_TEXT, bodyText)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage)
+            }
+            applyNewTaskIfNeeded(context, this)
+        }
+    }
+
+    fun launchWhatsAppSend(
+        context: Context,
+        bodyText: String,
+        attachmentUri: Uri? = null,
+        attachmentMimeType: String? = null
+    ): Boolean {
+        val primary = buildWhatsAppSendIntent(
+            context = context,
+            bodyText = bodyText,
+            attachmentUri = attachmentUri,
+            attachmentMimeType = attachmentMimeType,
+            targetPackage = PACKAGE_WHATSAPP
+        )
+        try {
+            context.startActivity(primary)
+            return true
+        } catch (_: ActivityNotFoundException) {
+            // Fall through to WhatsApp Business, then system share chooser
+        } catch (_: Throwable) {
+            return false
+        }
+
+        val business = buildWhatsAppSendIntent(
+            context = context,
+            bodyText = bodyText,
+            attachmentUri = attachmentUri,
+            attachmentMimeType = attachmentMimeType,
+            targetPackage = PACKAGE_WHATSAPP_BUSINESS
+        )
+        return launchWithChooserFallback(
+            context = context,
+            targetedIntent = business,
+            chooserTitle = "Send via WhatsApp",
+            useChooserOnFallback = true
+        )
+    }
+
     fun launchSendToDestination(
         context: Context,
         destination: SendToDestination,
@@ -218,6 +301,14 @@ object AppIntegrationHelper {
         attachmentUri: Uri? = null,
         attachmentMimeType: String? = null
     ): Boolean {
+        if (destination == SendToDestination.WHATSAPP) {
+            return launchWhatsAppSend(
+                context = context,
+                bodyText = bodyText,
+                attachmentUri = attachmentUri,
+                attachmentMimeType = attachmentMimeType
+            )
+        }
         if (destination == SendToDestination.GMAIL) {
             return launchEmailStatementViaGmail(
                 context = context,

@@ -1,4 +1,4 @@
-# TRAISms v1.0.56 — Doze-Proof Scheduled SMS Alarms & Settings Battery Optimization Guidance
+# TRAISms v1.0.57 — Send Any SMS to WhatsApp with Per-Send Format Choice
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`TRAISms-v1.0.56-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`TRAISms-v1.0.57-release.apk`** from the [**TRAISms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `TRAISms-v1.0.56-release.apk` to your Android phone and open it to install.
+2. Transfer `TRAISms-v1.0.57-release.apk` to your Android phone and open it to install.
 3. Launch **TRAISms** and tap **Set TRAISms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set TRAISms as Default SMS App** — Return to **TRAISms** and tap **Set TRAISms as Default SMS App** (or choose **TRAISms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set TRAISms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.57 (versionCode 58)
+
+- **Send Individual SMS to WhatsApp (Zero Accessibility / Zero Extra Permissions):**
+  - Added **WhatsApp** to the **Send to** pill under every individual SMS in conversations (`SendToDestination.WHATSAPP`).
+  - **Per-Send Format Choice Prompt:** Every time you tap **WhatsApp**, TRAISms presents two previewed options before launching WhatsApp's native contact & group picker with the message pre-filled:
+    1. **Message text only** — clean SMS body with no `"From:"` header.
+    2. **Include sender name** — `From: <Sender>\n<Message text>`.
+  - **Multi-App Fallback & MMS Media Support:** Targets `com.whatsapp` first, falls back cleanly to **WhatsApp Business** (`com.whatsapp.w4b`) and then the Android share sheet via `ActivityNotFoundException` (keeping `0` `<queries>` and `0` network/accessibility permissions), and automatically attaches local MMS media when present.
+- **Tests & Visual Golden:** Added `WhatsAppSendToRobolectricTest` (5 unit & Compose UI end-to-end suites) and refreshed `06_send_to_dialog_light_tall.png`.
 
 ---
 

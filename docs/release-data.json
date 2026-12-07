@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "TRAISms",
   "packageId": "com.traisms.app",
-  "version": "1.0.56",
-  "versionCode": 57,
-  "tag": "v1.0.56",
-  "headline": "TRAISms v1.0.56 — Doze-Proof Scheduled SMS Alarms & Settings Battery Optimization Guidance",
-  "publishedAt": "2026-12-07T09:35:07Z",
-  "commit": "a3f64db184262f1095fc1adb3947850951f2442e",
+  "version": "1.0.57",
+  "versionCode": 58,
+  "tag": "v1.0.57",
+  "headline": "TRAISms v1.0.57 — Send Any SMS to WhatsApp with Per-Send Format Choice",
+  "publishedAt": "2026-12-07T09:57:24Z",
+  "commit": "b7f3b09314600d62c88e054589285954faba150e",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,50 +17,57 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.56",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.57",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "TRAISms-v1.0.56-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.56/TRAISms-v1.0.56-release.apk",
+      "name": "TRAISms-v1.0.57-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.57/TRAISms-v1.0.57-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "TRAISms-v1.0.56-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.56/TRAISms-v1.0.56-debug.apk",
+      "name": "TRAISms-v1.0.57-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.57/TRAISms-v1.0.57-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.56/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.57/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Doze-Proof Exact Scheduled SMS (Send Later) Wake-Up (`ScheduledSmsAlarmScheduler` + `ScheduledSmsAlarmReceiver`)",
+      "heading": "Send Individual SMS to WhatsApp (Zero Accessibility / Zero Extra Permissions)",
       "bullets": [
-        "Added a dedicated non-exported `AlarmManager` wake-up receiver (`setExactAndAllowWhileIdle` with graceful `setAndAllowWhileIdle` fallback) alongside the existing offline WorkManager safety net so Scheduled SMS messages dispatch on the exact minute even while the phone is in deep Doze.",
-        "Added `dispatchMutex` concurrency serialization in `ScheduledSmsWorker.dispatchDueMessages(...)` to guarantee zero duplicate sends if both the exact alarm and WorkManager fire near the same timestamp.",
-        "Wired `SmsReminderBootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`, `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`) to automatically re-arm pending Scheduled SMS alarms across reboots and app upgrades."
+        "Added **WhatsApp** to the **Send to** pill under every individual SMS in conversations (`SendToDestination.WHATSAPP`).",
+        "**Per-Send Format Choice Prompt:** Every time you tap **WhatsApp**, TRAISms presents two previewed options before launching WhatsApp's native contact & group picker with the message pre-filled:",
+        "**Message text only** — clean SMS body with no `\"From:\"` header.",
+        "**Include sender name** — `From: <Sender>\\n<Message text>`.",
+        "**Multi-App Fallback & MMS Media Support:** Targets `com.whatsapp` first, falls back cleanly to **WhatsApp Business** (`com.whatsapp.w4b`) and then the Android share sheet via `ActivityNotFoundException` (keeping `0` `<queries>` and `0` network/accessibility permissions), and automatically attaches local MMS media when present."
       ]
     },
     {
-      "heading": "Background Reliability & Battery Status Card in Settings (`BatteryOptimizationHelper` + `SettingsScreen`)",
+      "heading": "Tests & Visual Golden",
       "bullets": [
-        "Added a live **Background Reliability & Battery** card in **Settings** that checks `PowerManager.isIgnoringBatteryOptimizations` (**zero extra permissions**, no `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), updates automatically on `ON_RESUME`, displays an **Unrestricted** or **Optimized / Restricted** status badge, and provides a 1-tap **Open Battery Settings** button with multi-OEM fallback (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` → `ACTION_APPLICATION_DETAILS_SETTINGS`)."
-      ]
-    },
-    {
-      "heading": "Tests",
-      "bullets": [
-        "Added `ScheduledSmsAlarmAndBatteryOptimizationRobolectricTest` (5 suites) and `test_scheduled_sms_alarm_and_battery_spec.py` (3 static/security contracts)."
+        "Added `WhatsAppSendToRobolectricTest` (5 unit & Compose UI end-to-end suites) and refreshed `06_send_to_dialog_light_tall.png`."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.56",
+      "tag": "v1.0.56",
+      "title": "Doze-Proof Exact Scheduled SMS (Send Later) Wake-Up (`ScheduledSmsAlarmScheduler` + `ScheduledSmsAlarmReceiver`)",
+      "highlights": [
+        "Doze-Proof Exact Scheduled SMS (Send Later) Wake-Up (`ScheduledSmsAlarmScheduler` + `ScheduledSmsAlarmReceiver`)",
+        "Background Reliability & Battery Status Card in Settings (`BatteryOptimizationHelper` + `SettingsScreen`)",
+        "Tests"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.56"
+    },
     {
       "version": "1.0.54",
       "tag": "v1.0.54",
@@ -101,16 +108,6 @@
         "Upgraded Zero-Bug Testing & Static Analysis Stack (`/testing-setup`)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.51"
-    },
-    {
-      "version": "1.0.49",
-      "tag": "v1.0.49",
-      "title": "#7 In-Thread Search, Jump-to-Date & Thread Info / Media Drawer (`ThreadInsightsAndSearchEngine`, `ThreadSearchAndInfoComponents`)",
-      "highlights": [
-        "#7 In-Thread Search, Jump-to-Date & Thread Info / Media Drawer (`ThreadInsightsAndSearchEngine`, `ThreadSearchAndInfoComponents`)",
-        "#8 Multi-Select Batch Actions in Inbox & Threads (`MessagesScreen`, `ThreadDetailScreen`, `ThreadRowItem`)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.49"
     }
   ]
 }
