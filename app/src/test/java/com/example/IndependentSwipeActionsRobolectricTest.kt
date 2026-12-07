@@ -129,7 +129,8 @@ class IndependentSwipeActionsRobolectricTest {
                 LeftSwipeAction.ARCHIVE,
                 LeftSwipeAction.DELETE,
                 LeftSwipeAction.ASSIGN_CATEGORY,
-                LeftSwipeAction.MARK_UNREAD
+                LeftSwipeAction.MARK_UNREAD,
+                LeftSwipeAction.SNOOZE
             ),
             LeftSwipeAction.entries
         )
@@ -137,6 +138,7 @@ class IndependentSwipeActionsRobolectricTest {
         assertEquals("Delete", LeftSwipeAction.DELETE.label)
         assertEquals("Assign Category", LeftSwipeAction.ASSIGN_CATEGORY.label)
         assertEquals("Mark Read / Unread", LeftSwipeAction.MARK_UNREAD.label)
+        assertEquals("Snooze", LeftSwipeAction.SNOOZE.label)
 
         val aliasedAssignAction: SwipeAction = SwipeAction.ASSIGN_CATEGORY
         assertEquals(LeftSwipeAction.ASSIGN_CATEGORY, aliasedAssignAction)
@@ -145,12 +147,12 @@ class IndependentSwipeActionsRobolectricTest {
         assertEquals(LeftSwipeAction.ARCHIVE, defaultSettings.leftSwipeAction)
         assertEquals(LeftSwipeAction.ASSIGN_CATEGORY, defaultSettings.rightSwipeAction)
 
-        // 2. Exercise all 4 x 4 = 16 (leftSwipeAction, rightSwipeAction) combinations via EncryptedSettingsStore + cold reload
+        // 2. Exercise all 5 x 5 = 25 (leftSwipeAction, rightSwipeAction) combinations via EncryptedSettingsStore + cold reload
         val allNinePairs: List<Pair<LeftSwipeAction, LeftSwipeAction>> =
             LeftSwipeAction.entries.flatMap { left ->
                 LeftSwipeAction.entries.map { right -> left to right }
             }
-        assertEquals(16, allNinePairs.size)
+        assertEquals(25, allNinePairs.size)
         assertTrue((LeftSwipeAction.ASSIGN_CATEGORY to LeftSwipeAction.ARCHIVE) in allNinePairs)
         assertTrue((LeftSwipeAction.DELETE to LeftSwipeAction.ARCHIVE) in allNinePairs)
         assertTrue((LeftSwipeAction.DELETE to LeftSwipeAction.DELETE) in allNinePairs)

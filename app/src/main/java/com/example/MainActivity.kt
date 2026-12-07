@@ -121,6 +121,7 @@ import com.example.data.sms.SharedAttachmentDraft
 import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SmsReminderScheduler
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.classifier.BrandThreadMerger
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.TraiDndReporter
@@ -727,6 +728,8 @@ fun TraiSmsPrimaryApp(
     val activeReminders by viewModel.activeReminders.collectAsStateWithLifecycle()
     val moneyRadarSnapshot by viewModel.moneyRadarSnapshot.collectAsStateWithLifecycle()
     val subscriptionRadarSnapshot by viewModel.subscriptionRadarSnapshot.collectAsStateWithLifecycle()
+    val pendingRefundSnapshot by viewModel.pendingRefundSnapshot.collectAsStateWithLifecycle()
+    val snoozedThreadEntries by viewModel.snoozedThreadEntries.collectAsStateWithLifecycle()
     val needsReplyCandidates by viewModel.needsReplyCandidates.collectAsStateWithLifecycle()
     val txnMoneyStrip by viewModel.txnMoneyStrip.collectAsStateWithLifecycle()
     val tripsAndParcelsSnapshot by viewModel.tripsAndParcelsSnapshot.collectAsStateWithLifecycle()
@@ -770,6 +773,7 @@ fun TraiSmsPrimaryApp(
         activity.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
     }
     LaunchedEffect(foregroundEpoch) {
+        viewModel.wakeUpDueSnoozedThreads()
         if (foregroundEpoch > 0) {
             isVaultUnlocked = false
             isMoneyBillsUnlocked = false
@@ -1088,7 +1092,10 @@ fun TraiSmsPrimaryApp(
                         onBatchAssignCategory = viewModel::assignSendersCategory,
                         onMarkThreadUnread = viewModel::markThreadUnread,
                         onBatchMarkThreadsUnread = viewModel::markThreadsUnread,
-                        onMarkAllUnreadInCurrentTab = viewModel::markAllUnreadInCategory
+                        onMarkAllUnreadInCurrentTab = viewModel::markAllUnreadInCategory,
+                        snoozedThreadEntries = snoozedThreadEntries,
+                        onSnoozeThread = viewModel::snoozeThread,
+                        onUnsnoozeThread = viewModel::unsnoozeThread
                     )
                 }
 
@@ -1192,6 +1199,9 @@ fun TraiSmsPrimaryApp(
                         onUpdateRcsChatsEnabled = viewModel::updateRcsChatsEnabled,
                         onUpdateAutoDownloadMms = viewModel::updateAutoDownloadMms,
                         onUpdateSendReadReceipts = viewModel::updateSendReadReceipts,
+                        onUpdateMergeBrandThreads = viewModel::updateMergeBrandThreadsEnabled,
+                        onUpdateSenderBuzzCooldown = viewModel::updateSenderBuzzCooldownEnabled,
+                        onUpdateDuplicateSmsCollapse = viewModel::updateDuplicateSmsCollapseEnabled,
                         themeMode = settings.themeMode,
                         onUpdateThemeMode = viewModel::updateThemeMode,
                         onUpdateSectionAutoDelete = viewModel::setSectionAutoDeleteDays,
@@ -1328,6 +1338,7 @@ fun TraiSmsPrimaryApp(
                         MoneyAndBillsScreen(
                             snapshot = moneyRadarSnapshot,
                             subscriptionSnapshot = subscriptionRadarSnapshot,
+                            refundSnapshot = pendingRefundSnapshot,
                             nicknamesBySender = senderNicknames,
                             onBack = {
                                 isMoneyBillsUnlocked = false
@@ -1354,7 +1365,9 @@ fun TraiSmsPrimaryApp(
                             onSetSmsReminder = viewModel::setSmsReminder,
                             onWriteExportToUri = viewModel::writeExportToUri,
                             reminderDestination = settings.reminderDestination,
-                            onUpdateReminderDestination = viewModel::updateReminderDestination
+                            onUpdateReminderDestination = viewModel::updateReminderDestination,
+                            onMarkRefundCredited = viewModel::markRefundCredited,
+                            onDismissRefund = viewModel::dismissRefund
                         )
                     }
                 }
@@ -1628,7 +1641,11 @@ fun TraiSmsPrimaryApp(
                             }
                         },
                         onDeleteMultipleMessages = viewModel::deleteSingleMessages,
-                        onStarMultipleMessages = { ids -> viewModel.starMessages(ids, route.threadKey) }
+                        onStarMultipleMessages = { ids -> viewModel.starMessages(ids, route.threadKey) },
+                        isMergedBrandThread = BrandThreadMerger.isMergedBrandThreadKey(route.threadKey),
+                        duplicateSmsCollapseEnabled = settings.duplicateSmsCollapseEnabled,
+                        pinnedMessageIds = settings.pinnedMessagesByThread[route.threadKey].orEmpty(),
+                        onTogglePinMessage = { msgId -> viewModel.togglePinMessageInThread(route.threadKey, msgId) }
                     )
                 }
 

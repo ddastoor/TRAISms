@@ -39,8 +39,10 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Event
@@ -118,6 +120,10 @@ import com.example.domain.finance.MoneyDirection
 import com.example.domain.finance.MoneyPeriod
 import com.example.domain.finance.MoneyRadarSnapshot
 import com.example.domain.finance.MoneyTransactionItem
+import com.example.domain.finance.PendingRefundItem
+import com.example.domain.finance.PendingRefundSnapshot
+import com.example.domain.finance.PendingRefundStatus
+import com.example.domain.finance.PendingRefundTrackerEngine
 import com.example.domain.finance.RecurringSubscriptionSummary
 import com.example.domain.finance.SubscriptionAndAutoPayEngine
 import com.example.domain.finance.SubscriptionKind
@@ -141,6 +147,7 @@ import java.util.Locale
 fun MoneyAndBillsScreen(
     snapshot: MoneyRadarSnapshot,
     subscriptionSnapshot: SubscriptionRadarSnapshot = SubscriptionAndAutoPayEngine.analyze(emptyList()),
+    refundSnapshot: PendingRefundSnapshot = PendingRefundTrackerEngine.analyze(emptyList()),
     nicknamesBySender: Map<String, String> = emptyMap(),
     initialTabIndex: Int = 0,
     initialShowPackDialog: Boolean = false,
@@ -163,7 +170,9 @@ fun MoneyAndBillsScreen(
         cb(Result.failure(UnsupportedOperationException("Export unavailable")))
     },
     reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
-    onUpdateReminderDestination: (ReminderDestination) -> Unit = {}
+    onUpdateReminderDestination: (ReminderDestination) -> Unit = {},
+    onMarkRefundCredited: (messageId: Long) -> Unit = {},
+    onDismissRefund: (messageId: Long) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -171,12 +180,13 @@ fun MoneyAndBillsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 2)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 3)) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showPackSplitDialog by remember { mutableStateOf(initialShowPackDialog) }
     var pendingSaveFormat by remember { mutableStateOf<ExportFormat?>(null) }
     var remindBillTarget by remember { mutableStateOf<BillRadarItem?>(null) }
     var remindSubscriptionTarget by remember { mutableStateOf<DetectedSubscriptionItem?>(null) }
+    var remindRefundTarget by remember { mutableStateOf<PendingRefundItem?>(null) }
 
     fun showNotice(message: String) {
         scope.launch {
@@ -371,6 +381,22 @@ fun MoneyAndBillsScreen(
                         },
                         modifier = Modifier.testTag("money_tab_subscriptions")
                     )
+                    Tab(
+                        selected = selectedTab == 3,
+                        onClick = { selectedTab = 3 },
+                        text = {
+                            Text(
+                                text = if (refundSnapshot.activeCount > 0) {
+                                    "Refunds (${refundSnapshot.activeCount})"
+                                } else {
+                                    "Refunds"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.testTag("money_tab_refunds")
+                    )
                 }
             }
         },
@@ -381,6 +407,8 @@ fun MoneyAndBillsScreen(
         when (selectedTab) {
             0 -> MoneyOverviewTab(
                 snapshot = snapshot,
+                refundSnapshot = refundSnapshot,
+                onOpenRefundsTab = { selectedTab = 3 },
                 onSelectPeriod = onSelectPeriod,
                 onSelectAccount = onSelectAccount,
                 onOpenThreadMessage = onOpenThreadMessage,
@@ -469,7 +497,7 @@ fun MoneyAndBillsScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             )
-            else -> MoneySubscriptionsTab(
+            2 -> MoneySubscriptionsTab(
                 snapshot = subscriptionSnapshot,
                 onRemindSub = { sub -> remindSubscriptionTarget = sub },
                 onAddSubToCalendar = { sub ->
@@ -485,6 +513,22 @@ fun MoneyAndBillsScreen(
                     if (!launched) {
                         showNotice("No calendar app available")
                     }
+                },
+                onOpenSms = onOpenThreadMessage,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+            else -> MoneyRefundsTab(
+                snapshot = refundSnapshot,
+                onMarkCredited = { item ->
+                    onMarkRefundCredited(item.sourceMessage.id)
+                    showNotice("Marked ${item.merchantTitle} refund as credited")
+                },
+                onRemindRefund = { item -> remindRefundTarget = item },
+                onDismissRefund = { item ->
+                    onDismissRefund(item.sourceMessage.id)
+                    showNotice("Dismissed ${item.merchantTitle} refund")
                 },
                 onOpenSms = onOpenThreadMessage,
                 modifier = Modifier
@@ -744,12 +788,74 @@ fun MoneyAndBillsScreen(
             }
         )
     }
+
+    remindRefundTarget?.let { refund ->
+        val amtStr = MoneyAndBillAnalyticsEngine.formatMoney(
+            refund.amount,
+            refund.currencyCode,
+            refund.currencySymbol
+        )
+        val defaultRefundNote = "Check refund of $amtStr from ${refund.merchantTitle}"
+        SmsReminderDialog(
+            senderDisplay = refund.merchantTitle,
+            messagePreview = refund.sourceMessage.body,
+            existingReminder = null,
+            defaultNote = defaultRefundNote,
+            initialDestination = reminderDestination,
+            onDestinationChanged = onUpdateReminderDestination,
+            onDismiss = { remindRefundTarget = null },
+            onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
+                remindRefundTarget = null
+                val finalNote = noteText.ifBlank { defaultRefundNote }
+                onSetSmsReminder(refund.sourceMessage, refund.merchantTitle, finalNote, remindAtMillis) { result ->
+                    if (result.isSuccess && alsoSetClockAlarm) {
+                        val label = SmsReminderScheduler.buildReminderSummaryLabel(
+                            refund.merchantTitle,
+                            refund.sourceMessage.body,
+                            finalNote
+                        )
+                        SmsReminderScheduler.launchSystemClockAlarm(context, remindAtMillis, label)
+                    }
+                    showNotice(
+                        if (result.isSuccess) "Refund reminder set for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}"
+                        else result.exceptionOrNull()?.message ?: "Could not save reminder"
+                    )
+                }
+            },
+            onAddToCalendar = { remindAtMillis, noteText ->
+                val finalNote = noteText.ifBlank { defaultRefundNote }
+                val title = SmsReminderScheduler.buildReminderSummaryLabel(
+                    refund.merchantTitle,
+                    refund.sourceMessage.body,
+                    finalNote
+                )
+                val desc = SmsReminderScheduler.buildCalendarDescription(
+                    refund.merchantTitle,
+                    refund.sourceMessage.body,
+                    finalNote
+                )
+                val launched = SmsReminderScheduler.launchAddReminderToCalendar(
+                    context = context,
+                    title = title,
+                    description = desc,
+                    startMillis = remindAtMillis
+                )
+                if (launched) {
+                    remindRefundTarget = null
+                    showNotice("Opening Calendar for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}")
+                }
+                launched
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoneyOverviewTab(
     snapshot: MoneyRadarSnapshot,
+    refundSnapshot: PendingRefundSnapshot,
+    onOpenRefundsTab: () -> Unit,
     onSelectPeriod: (MoneyPeriod) -> Unit,
     onSelectAccount: (String?) -> Unit,
     onOpenThreadMessage: (threadKey: String, messageId: Long) -> Unit,
@@ -787,6 +893,60 @@ private fun MoneyOverviewTab(
                 periodLabel = snapshot.period.label,
                 selectedAccount = snapshot.selectedAccountLast4
             )
+        }
+
+        if (refundSnapshot.activeCount > 0) {
+            item(key = "overview_refunds_summary") {
+                val hasOverdue = refundSnapshot.overdueCount > 0
+                Surface(
+                    onClick = onOpenRefundsTab,
+                    color = if (hasOverdue) {
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+                    } else {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f)
+                    },
+                    contentColor = if (hasOverdue) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("overview_refunds_summary_pill")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CurrencyExchange,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (hasOverdue) {
+                                    "${refundSnapshot.activeCount} pending refund${if (refundSnapshot.activeCount == 1) "" else "s"} (${refundSnapshot.overdueCount} overdue >7d)"
+                                } else {
+                                    "${refundSnapshot.activeCount} pending refund${if (refundSnapshot.activeCount == 1) "" else "s"} tracked"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (refundSnapshot.totalPendingInr > 0.0) {
+                                Text(
+                                    text = "Expected: ${MoneyAndBillAnalyticsEngine.formatMoney(refundSnapshot.totalPendingInr, "INR", "₹")} • Tap to review",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (snapshot.foreignCurrencySummaries.isNotEmpty()) {
@@ -2309,4 +2469,339 @@ private fun ExpensePackAndSplitDialog(
             .padding(horizontal = 16.dp, vertical = 16.dp)
             .testTag("expense_pack_split_dialog")
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoneyRefundsTab(
+    snapshot: PendingRefundSnapshot,
+    onMarkCredited: (PendingRefundItem) -> Unit,
+    onRemindRefund: (PendingRefundItem) -> Unit,
+    onDismissRefund: (PendingRefundItem) -> Unit,
+    onOpenSms: (threadKey: String, messageId: Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 84.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("money_refunds_list")
+    ) {
+        item(key = "refunds_summary_header") {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("refunds_summary_card")
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CurrencyExchange,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Pending Refund Tracker",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = "100% offline • Auto-matches bank/card credits within 14 days and flags unmatched refunds older than 7 days.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = "Pending: ${snapshot.pendingCount}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Surface(
+                            color = if (snapshot.overdueCount > 0) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            contentColor = if (snapshot.overdueCount > 0) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = "Overdue (>7d): ${snapshot.overdueCount}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = "Credited: ${snapshot.creditedCount}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (snapshot.items.isEmpty()) {
+            item(key = "refunds_empty_state") {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("refunds_empty_state")
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CurrencyExchange,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Text(
+                            text = "No refund SMS detected yet",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "When a merchant or bank sends a \"refund initiated\" SMS, it appears here automatically and marks itself Credited when the matching bank credit arrives.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        } else {
+            items(
+                items = snapshot.items,
+                key = { it.id }
+            ) { item ->
+                val msgId = item.sourceMessage.id
+                val statusContainerColor = when (item.status) {
+                    PendingRefundStatus.OVERDUE -> MaterialTheme.colorScheme.errorContainer
+                    PendingRefundStatus.PENDING -> MaterialTheme.colorScheme.primaryContainer
+                    PendingRefundStatus.CREDITED -> MaterialTheme.colorScheme.tertiaryContainer
+                }
+                val statusContentColor = when (item.status) {
+                    PendingRefundStatus.OVERDUE -> MaterialTheme.colorScheme.onErrorContainer
+                    PendingRefundStatus.PENDING -> MaterialTheme.colorScheme.onPrimaryContainer
+                    PendingRefundStatus.CREDITED -> MaterialTheme.colorScheme.onTertiaryContainer
+                }
+                val amtStr = MoneyAndBillAnalyticsEngine.formatMoney(
+                    item.amount,
+                    item.currencyCode,
+                    item.currencySymbol
+                )
+
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (item.status == PendingRefundStatus.OVERDUE) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                        }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("refund_card_$msgId")
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(14.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.merchantTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = buildString {
+                                        append("Initiated ")
+                                        append(dateFormat.format(Date(item.initiatedAtMillis)))
+                                        append(" • ")
+                                        append(if (item.daysElapsed == 0) "Today" else "${item.daysElapsed}d ago")
+                                        if (!item.orderRef.isNullOrBlank()) {
+                                            append(" • Ref ${item.orderRef}")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = amtStr,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                                Surface(
+                                    color = statusContainerColor,
+                                    contentColor = statusContentColor,
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier.testTag("refund_status_$msgId")
+                                ) {
+                                    Text(
+                                        text = if (item.status == PendingRefundStatus.CREDITED) {
+                                            "Credited ✓"
+                                        } else {
+                                            item.status.label
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = item.sourceMessage.body,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        item.matchedCreditMessage?.let { creditMsg ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("refund_matched_credit_$msgId")
+                            ) {
+                                Text(
+                                    text = "Auto-matched credit (${dateFormat.format(Date(creditMsg.timestampMillis))}): ${creditMsg.body.take(100)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (item.status != PendingRefundStatus.CREDITED) {
+                                OutlinedButton(
+                                    onClick = { onMarkCredited(item) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.testTag("refund_mark_credited_$msgId")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Mark Credited")
+                                }
+                                OutlinedButton(
+                                    onClick = { onRemindRefund(item) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.testTag("refund_remind_$msgId")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.NotificationsActive,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Remind")
+                                }
+                            }
+                            TextButton(
+                                onClick = { onOpenSms(item.sourceMessage.threadKey, msgId) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag("refund_open_$msgId")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Open SMS")
+                            }
+                            TextButton(
+                                onClick = { onDismissRefund(item) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag("refund_dismiss_$msgId")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Dismiss")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

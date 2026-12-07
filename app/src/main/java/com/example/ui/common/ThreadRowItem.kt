@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -138,6 +139,12 @@ private fun resolveSwipeActionVisualSpec(
             tint = MaterialTheme.colorScheme.primary
         )
     }
+    LeftSwipeAction.SNOOZE -> SwipeActionVisualSpec(
+        bgColor = MaterialTheme.colorScheme.tertiaryContainer,
+        label = "Snooze",
+        icon = Icons.Outlined.Snooze,
+        tint = MaterialTheme.colorScheme.onTertiaryContainer
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)

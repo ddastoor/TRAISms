@@ -69,6 +69,7 @@ import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
@@ -145,6 +146,7 @@ import com.example.data.sms.MessageExportEngine
 import com.example.data.sms.OtpClipboardHelper
 import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
+import com.example.data.sms.ThreadSnoozeScheduler
 import com.example.domain.classifier.NeedsReplyCandidate
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
@@ -157,7 +159,10 @@ import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.SenderNicknameDialog
+import com.example.ui.common.SnoozedThreadEntry
+import com.example.ui.common.SnoozedThreadsDialog
 import com.example.ui.common.ThreadRowItem
+import com.example.ui.common.ThreadSnoozeDialog
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.visualStyle
 import com.example.ui.theme.ComposeFabDarkBlueFg
@@ -257,7 +262,10 @@ fun MessagesScreen(
     onMarkThreadUnread: ((String, (Boolean) -> Unit) -> Unit)? = null,
     onBatchMarkThreadsUnread: ((List<String>, (Int) -> Unit) -> Unit)? = null,
     onMarkAllUnreadInCurrentTab: ((SmsCategory, (Int) -> Unit) -> Unit)? = null,
-    initialSelectedThreadKeys: Set<String> = emptySet()
+    initialSelectedThreadKeys: Set<String> = emptySet(),
+    snoozedThreadEntries: List<SnoozedThreadEntry> = emptyList(),
+    onSnoozeThread: (threadKey: String, wakeUpMillis: Long) -> Unit = { _, _ -> },
+    onUnsnoozeThread: (threadKey: String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -312,6 +320,8 @@ fun MessagesScreen(
     var moveSheetTarget by remember { mutableStateOf<ThreadSummary?>(null) }
     var pinContextThreadKey by remember { mutableStateOf<String?>(null) }
     var nicknameTargetThread by remember { mutableStateOf<ThreadSummary?>(null) }
+    var snoozeTargetThread by remember { mutableStateOf<ThreadSummary?>(null) }
+    var showSnoozedThreadsDialog by remember { mutableStateOf(false) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
     var confirmMarkAllUnreadCategory by remember { mutableStateOf<SmsCategory?>(null) }
     var categoryExportTarget by remember { mutableStateOf<Pair<SmsCategory, List<ExportableMessage>>?>(null) }
@@ -489,6 +499,9 @@ fun MessagesScreen(
                         }
                     }
                 }
+            }
+            LeftSwipeAction.SNOOZE -> {
+                snoozeTargetThread = swiped
             }
         }
     }
@@ -749,6 +762,25 @@ fun MessagesScreen(
                                         onOpenReminders()
                                     },
                                     modifier = Modifier.testTag("menu_reminders")
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (snoozedThreadEntries.isNotEmpty()) {
+                                                "Snoozed (${snoozedThreadEntries.size})"
+                                            } else {
+                                                "Snoozed"
+                                            }
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Snooze, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        showSnoozedThreadsDialog = true
+                                    },
+                                    modifier = Modifier.testTag("menu_snoozed_threads")
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.money_and_bills_title)) },
@@ -1201,6 +1233,48 @@ fun MessagesScreen(
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
+            if (snoozedThreadEntries.isNotEmpty() && searchQuery.isBlank() && !isPowerFilterActive) {
+                Surface(
+                    onClick = { showSnoozedThreadsDialog = true },
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("inbox_snoozed_banner")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Snooze,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Snoozed (${snoozedThreadEntries.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "View / Unsnooze",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
             if (isManualQuietModeActive) {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -1775,6 +1849,7 @@ fun MessagesScreen(
                                 onTogglePinThread = onTogglePinThread,
                                 onEditNickname = { nicknameTargetThread = it },
                                 onToggleMuteThread = onToggleMuteThread,
+                                onSnoozeConversation = { snoozeTargetThread = it },
                                 onDeleteConversation = { target ->
                                     onDeleteThread(target.threadKey)
                                     showReplacingSnackbar(
@@ -1919,6 +1994,7 @@ fun MessagesScreen(
                             onTogglePinThread = onTogglePinThread,
                             onEditNickname = { nicknameTargetThread = it },
                             onToggleMuteThread = onToggleMuteThread,
+                            onSnoozeConversation = { snoozeTargetThread = it },
                             onDeleteConversation = { target ->
                                 onDeleteThread(target.threadKey)
                                 showReplacingSnackbar(
@@ -2254,6 +2330,42 @@ fun MessagesScreen(
                 .testTag("confirm_mark_all_unread_dialog")
         )
     }
+
+    snoozeTargetThread?.let { target ->
+        val senderTitle = formatConversationSenderTitle(target)
+        ThreadSnoozeDialog(
+            senderTitle = senderTitle,
+            onDismiss = { snoozeTargetThread = null },
+            onConfirmWakeUp = { wakeUpMillis ->
+                snoozeTargetThread = null
+                onSnoozeThread(target.threadKey, wakeUpMillis)
+                showReplacingSnackbar(
+                    message = "Snoozed $senderTitle until ${ThreadSnoozeScheduler.formatWakeUpLabel(wakeUpMillis)}",
+                    actionLabel = "Unsnooze",
+                    duration = SnackbarDuration.Short,
+                    onAction = { onUnsnoozeThread(target.threadKey) }
+                )
+            }
+        )
+    }
+
+    if (showSnoozedThreadsDialog) {
+        SnoozedThreadsDialog(
+            entries = snoozedThreadEntries,
+            onUnsnooze = { threadKey ->
+                onUnsnoozeThread(threadKey)
+                showReplacingSnackbar(
+                    message = "Unsnoozed conversation",
+                    duration = SnackbarDuration.Short
+                )
+            },
+            onOpenThread = { threadKey ->
+                showSnoozedThreadsDialog = false
+                onOpenThread(threadKey)
+            },
+            onDismiss = { showSnoozedThreadsDialog = false }
+        )
+    }
 }
 
 @Composable
@@ -2377,6 +2489,7 @@ private fun MessagesThreadItemRow(
     onTogglePinThread: (String) -> Unit,
     onEditNickname: (ThreadSummary) -> Unit,
     onToggleMuteThread: (String) -> Unit,
+    onSnoozeConversation: (ThreadSummary) -> Unit = {},
     onDeleteConversation: (ThreadSummary) -> Unit = {},
     onSwipeLeftAction: (ThreadSummary) -> Unit,
     onSwipeRightAction: (ThreadSummary) -> Unit,
@@ -2508,6 +2621,20 @@ private fun MessagesThreadItemRow(
                     onToggleMuteThread(thread.threadKey)
                 },
                 modifier = Modifier.testTag("mute_thread_action")
+            )
+            DropdownMenuItem(
+                text = { Text("Snooze conversation") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Snooze,
+                        contentDescription = null
+                    )
+                },
+                onClick = {
+                    onDismissContextMenu()
+                    onSnoozeConversation(thread)
+                },
+                modifier = Modifier.testTag("snooze_thread_action")
             )
             if (AppIntegrationHelper.isCallableSender(thread.rawAddress)) {
                 DropdownMenuItem(

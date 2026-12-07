@@ -730,4 +730,82 @@ object AppIntegrationHelper {
             useChooserOnFallback = true
         )
     }
+
+    /**
+     * Returns true ONLY when [rawAddress] represents a real dialable numeric phone number (7–15 digits)
+     * — never alphanumeric bank/brand headers, RBM agents, placeholders, or group threads.
+     */
+    fun isNumericPhoneAddress(rawAddress: String, threadKey: String = rawAddress): Boolean {
+        if (threadKey.startsWith("GRP_") || threadKey.startsWith("MERGED_BRAND|")) return false
+        val trimmed = rawAddress.trim()
+        if (trimmed.isEmpty()) return false
+        if (trimmed.any { it.isLetter() }) return false
+        val digits = trimmed.filter { it.isDigit() }
+        return digits.length in 7..15
+    }
+
+    /**
+     * Normalizes a phone address into a dialable `tel:` string (preserving leading `+`).
+     */
+    fun normalizeDialablePhone(rawAddress: String): String {
+        val trimmed = rawAddress.trim()
+        val digits = trimmed.filter { it.isDigit() }
+        if (digits.isEmpty()) return ""
+        return if (trimmed.startsWith("+")) "+$digits" else digits
+    }
+
+    /**
+     * Normalizes a phone address for `https://wa.me/<digits>` (E.164 digits without `+`; defaults
+     * 10-digit Indian mobile numbers to `91<digits>` when no country code is present).
+     */
+    fun normalizeWhatsAppPhoneDigits(rawAddress: String, defaultCountryCode: String = "91"): String {
+        val trimmed = rawAddress.trim()
+        val digits = trimmed.filter { it.isDigit() }
+        if (digits.length < 7) return ""
+        return when {
+            trimmed.startsWith("+") -> digits
+            digits.startsWith("00") && digits.length > 9 -> digits.drop(2)
+            digits.length == 11 && digits.startsWith("0") -> defaultCountryCode + digits.drop(1)
+            digits.length == 10 -> defaultCountryCode + digits
+            else -> digits
+        }
+    }
+
+    /**
+     * Opens Android's standard dialer (`ACTION_DIAL`) pre-filled with the number — zero `CALL_PHONE`
+     * permission and never initiates a call automatically.
+     */
+    fun launchDirectPhoneDialer(context: Context, rawAddress: String): Boolean {
+        val dialable = normalizeDialablePhone(rawAddress)
+        if (dialable.isEmpty()) return false
+        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialable")).apply {
+            applyNewTaskIfNeeded(context, this)
+        }
+        return runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Opens a WhatsApp chat directly with [rawAddress] using standard `ACTION_VIEW` on
+     * `https://wa.me/<digits>` — tries WhatsApp (`com.whatsapp`), then WhatsApp Business
+     * (`com.whatsapp.w4b`), then generic `ACTION_VIEW`. Zero accessibility permissions, zero
+     * `<queries>`, and never starts a call automatically.
+     */
+    fun launchDirectWhatsAppChat(context: Context, rawAddress: String): Boolean {
+        val waDigits = normalizeWhatsAppPhoneDigits(rawAddress)
+        if (waDigits.isEmpty()) return false
+        val waUri = Uri.parse("https://wa.me/$waDigits")
+        for (pkg in listOf(PACKAGE_WHATSAPP, PACKAGE_WHATSAPP_BUSINESS, null)) {
+            val intent = Intent(Intent.ACTION_VIEW, waUri).apply {
+                if (pkg != null) setPackage(pkg)
+                applyNewTaskIfNeeded(context, this)
+            }
+            if (runCatching { context.startActivity(intent); true }.getOrDefault(false)) {
+                return true
+            }
+        }
+        return false
+    }
 }

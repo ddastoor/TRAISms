@@ -123,7 +123,8 @@ class SmsNotificationHelper(private val context: Context) {
         timestampMillis: Long = System.currentTimeMillis(),
         subscriptionId: Int = -1,
         isVip: Boolean = false,
-        redactForLockedVault: Boolean = false
+        redactForLockedVault: Boolean = false,
+        silentAlert: Boolean = false
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -328,6 +329,7 @@ class SmsNotificationHelper(private val context: Context) {
                     .setGroup(groupKey)
                     .setGroupSummary(false)
                     .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
+                    .setSilent(silentAlert)
                     .setWhen(timestampMillis)
                     .setShowWhen(true)
                     .addExtras(
@@ -640,6 +642,7 @@ class SmsNotificationHelper(private val context: Context) {
         const val ACTION_REMINDER_TRIGGER = "com.traisms.app.action.SMS_REMINDER_TRIGGER"
         const val ACTION_REMINDER_SNOOZE = "com.traisms.app.action.SMS_REMINDER_SNOOZE"
         const val ACTION_REMINDER_DONE = "com.traisms.app.action.SMS_REMINDER_DONE"
+        const val ACTION_THREAD_SNOOZE_WAKEUP = "com.traisms.app.action.THREAD_SNOOZE_WAKEUP"
 
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
         const val EXTRA_MESSAGE_ID = "extra_message_id"

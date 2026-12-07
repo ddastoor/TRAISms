@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.62",
-  "versionCode": 63,
-  "tag": "v1.0.62",
-  "headline": "MySms v1.0.62 — Official Rebrand to MySms & Arctic Glass App Icon",
-  "publishedAt": "2026-12-07T12:32:46Z",
-  "commit": "3410bc11b38765790944845c65d5613033c8a05f",
+  "version": "1.0.63",
+  "versionCode": 64,
+  "tag": "v1.0.63",
+  "headline": "MySms v1.0.63 — 10-Feature Quality-of-Life Pack (Snooze, Unified Brands, Refunds, WhatsApp/Call, Big Screen & More)",
+  "publishedAt": "2026-12-07T13:58:06Z",
+  "commit": "825e7a8219f79617cb1041d32e2b7dbc26a9f67e",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,40 +17,87 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.62",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.63",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.62-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.62/MySms-v1.0.62-release.apk",
+      "name": "MySms-v1.0.63-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.63/MySms-v1.0.63-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.62-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.62/MySms-v1.0.62-debug.apk",
+      "name": "MySms-v1.0.63-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.63/MySms-v1.0.63-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.62/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.63/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Official Rebrand to MySms (Seamless In-Place Upgrade)",
+      "heading": "1. Optional Unified Brand View (Category-Strict Sender Merging)",
       "bullets": [
-        "Updated all user-facing branding from `MyPhone` / `TRAISms` to **`MySms`** across the Android launcher app name (`MySms`), Inbox top bar, onboarding, Settings, App Lock prompt, notifications, Daily Digest, Home-Screen Widget (`MySms Quick Hub`), Quick Settings tiles, encrypted backup filenames (`MySms_Encrypted_Backup.trai`), and CSV/PDF/HTML/ICS export titles & filenames (`mysms_*`), while keeping India's regulatory telecom labels (`TRAI DLT`, `TRAI 1909 DND`) accurate.",
-        "Updated APK release filenames (`MySms-v1.0.62-release.apk`, `MySms-v1.0.62-debug.apk`), GitHub Release titles/notes, and the GitHub Pages release site (`ddastoor.github.io/TRAISms/`) to **`MySms`** (keeping the GitHub repository URL unchanged).",
-        "Preserved the internal package ID (`com.traisms.app`), permanent release signing certificate (`d28e0087...`), and encrypted database/keystore identifiers so existing phones upgrade smoothly in-place without uninstalling or losing data."
+        "Opt-in toggle (OFF by default) in **Settings → Smart Inbox & Noise Control** groups fragmented bank/brand alphanumeric headers (e.g., `AD-HDFCBK-T`, `VM-HDFCBK`, `JX-HDFCBK`) strictly **within the same category tab** — never crosses categories and never merges numeric phone numbers or saved contacts. Displays subtle raw sender-ID tags on each bubble inside merged views."
       ]
     },
     {
-      "heading": "Arctic Glass Dual Bubbles App Icon Retained",
+      "heading": "2. Per-Sender Rapid-Fire Buzz Cooldown (2 min)",
       "bullets": [
-        "Keeps the new **Arctic Glass Dual Bubbles** adaptive launcher icon (`#0EA5E9` → `#4338CA` sky-to-indigo gradient, layered frosted & white dual conversation bubbles, cobalt/sky lines, amber accent dot, Material You `evenOdd` monochrome silhouette, and legacy `mipmap-*` rasters)."
+        "ON by default (toggle in Settings): the first incoming SMS from a sender chimes normally while rapid follow-ups within 2 minutes stack silently. **OTP** and **Government** categories are always exempt so follow-up OTPs always chime."
+      ]
+    },
+    {
+      "heading": "3. 1-Tap \"Snooze Thread\" with Early Unsnooze",
+      "bullets": [
+        "Snooze any conversation via long-press context menu or configurable Left/Right Swipe Action (`Snooze`) with presets (`Later today +3h`, `Tonight 7:00 PM`, `Tomorrow 9:00 AM`, `Next Monday 9:00 AM`, or `Custom date & time`).",
+        "View and **unsnooze early anytime** from the compact **`Snoozed (N)`** Inbox bar or Inbox `⋮ → Snoozed` menu. Automatically resurfaces as unread at wake-up time (via offline `AlarmManager`) and auto-unsnoozes immediately if a new SMS/MMS arrives in that thread."
+      ]
+    },
+    {
+      "heading": "4. Duplicate SMS Auto-Collapse (60s)",
+      "bullets": [
+        "ON by default (toggle in Settings): identical back-to-back SMS from the same sender within 60 seconds suppress duplicate alert buzzes and collapse in the conversation timeline with a clickable **`×N identical`** badge to expand/collapse duplicates."
+      ]
+    },
+    {
+      "heading": "5. Selectable \"Copy Partial Text\" Sheet",
+      "bullets": [
+        "Long-press any message → **Select partial text** opens a clean `SelectionContainer` dialog so you can highlight and copy just an account number, tracking ID, address, or phone number without copying the entire SMS."
+      ]
+    },
+    {
+      "heading": "6. 1-Tap \"Big Screen / Show Mode\"",
+      "bullets": [
+        "Long-press any message → **Show large (Big Screen)** displays extracted OTPs/codes in giant monospace (`36sp`) plus adjustable large body text (`18–42sp`) for effortless reading at security gates, check-in counters, or delivery handoffs."
+      ]
+    },
+    {
+      "heading": "7. Direct Call & WhatsApp Chat Buttons in Thread Header",
+      "bullets": [
+        "Numeric phone-number conversations (unknown numbers and saved contacts; hidden for alphanumeric bank headers, RBM agents, and groups) show instant **Call** (`ACTION_DIAL`, zero `CALL_PHONE` permission) and **WhatsApp Chat** (`https://wa.me/<digits>`, zero accessibility settings, never auto-calls) buttons in the top bar."
+      ]
+    },
+    {
+      "heading": "8. WhatsApp-Style \"Pin Message\" Inside Any Conversation",
+      "bullets": [
+        "Long-press any message → **Pin message / Unpin message** pins up to 2 key messages per thread in a slim collapsible top banner (tap to jump straight to the message; persisted in encrypted `.trai` backups)."
+      ]
+    },
+    {
+      "heading": "9. Swipe-to-Quote-Reply (Partial/Full Picker) & Double-Tap-to-Star",
+      "bullets": [
+        "Swiping right on a message bubble opens the quote picker with **Partial Quote** and **Full Quote** options (omitting the no-quote option), while keeping the existing reply arrow button untouched with all 3 options. Double-tapping any bubble toggles **Star / Unstar**."
+      ]
+    },
+    {
+      "heading": "10. Pending Refund Tracker Inside Money & Bills",
+      "bullets": [
+        "New 4th **`Refunds`** tab inside **Money & Bills** (plus a clickable summary banner on **Overview**) detects refund-initiated SMS offline, auto-matches subsequent bank/card credits (±1% or ≤ ₹2 within 14 days) as **`Credited ✓`**, flags unmatched refunds older than 7 days as **`Overdue (>7d)`**, and supports 1-tap **Mark Credited**, **Remind** (In-App or Calendar), **Open SMS**, and **Dismiss**."
       ]
     }
   ],

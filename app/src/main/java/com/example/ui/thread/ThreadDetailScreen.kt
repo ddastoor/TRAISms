@@ -55,6 +55,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PushPin
@@ -76,6 +77,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -176,6 +178,7 @@ import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.MessageExportEngine
+import com.example.data.sms.NotificationCooldownAndDeduper
 import com.example.data.sms.OfflineSmsTtsSpeaker
 import com.example.data.sms.OtpClipboardHelper
 import com.example.data.sms.ParsedRbmPayload
@@ -199,10 +202,13 @@ import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.classifier.UnknownContactNameExtractor
 import com.example.domain.finance.ExpensePackAndSplitEngine
 import com.example.domain.security.ScamShieldDetector
+import com.example.ui.common.BigScreenShowDialog
 import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.Dnd1909ConfirmDialog
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.common.PartialTextSelectDialog
+import com.example.ui.common.PinnedMessagesBanner
 import com.example.ui.common.ScamLinkConfirmDialog
 import com.example.ui.common.ScamShieldBanner
 import com.example.ui.common.ScheduleSmsDialog
@@ -337,7 +343,11 @@ fun ThreadDetailScreen(
     initialShowInfoDrawer: Boolean = false,
     initialInfoDrawerTab: Int = 0,
     initialSelectedMessageIds: Set<Long> = emptySet(),
-    initialReadingMessageId: Long? = null
+    initialReadingMessageId: Long? = null,
+    isMergedBrandThread: Boolean = false,
+    duplicateSmsCollapseEnabled: Boolean = true,
+    pinnedMessageIds: List<Long> = emptyList(),
+    onTogglePinMessage: (Long) -> Unit = {}
 ) {
     val context = LocalContext.current
     var isInThreadSearchOpen by rememberSaveable(threadKey) { mutableStateOf(initialInThreadSearchQuery.isNotEmpty()) }
@@ -386,6 +396,10 @@ fun ThreadDetailScreen(
     var draftThreadKey by rememberSaveable { mutableStateOf(threadKey) }
     var replyTargetId by rememberSaveable(threadKey) { mutableStateOf<Long?>(null) }
     var replyQuoteDialogTargetId by rememberSaveable(threadKey) { mutableStateOf<Long?>(null) }
+    var quoteDialogIncludeNoQuote by rememberSaveable(threadKey) { mutableStateOf(true) }
+    var partialTextSelectCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    var bigScreenShowCandidate by remember { mutableStateOf<SmsMessageEntity?>(null) }
+    var expandedDuplicatePrimaryIds by remember(threadKey) { mutableStateOf<Set<Long>>(emptySet()) }
     var activeReplyQuoteModeName by rememberSaveable(threadKey) { mutableStateOf(defaultReplyQuoteMode.name) }
     val activeReplyQuoteMode = remember(activeReplyQuoteModeName, defaultReplyQuoteMode) {
         ReplyQuoteMode.entries.firstOrNull { it.name == activeReplyQuoteModeName } ?: defaultReplyQuoteMode
@@ -702,10 +716,56 @@ fun ThreadDetailScreen(
                     })
             }
     }
-    val canReply = remember(rawAddress, groupRecipients) {
-        groupRecipients.size > 1 ||
-            isSyntheticThreadKey ||
-            PhoneAndSenderNormalizer.classifySenderType(rawAddress) != SenderAddressType.ALPHANUMERIC_HEADER
+    val canReply = remember(rawAddress, groupRecipients, isMergedBrandThread) {
+        !isMergedBrandThread && (
+            groupRecipients.size > 1 ||
+                isSyntheticThreadKey ||
+                PhoneAndSenderNormalizer.classifySenderType(rawAddress) != SenderAddressType.ALPHANUMERIC_HEADER
+            )
+    }
+    val isNumericDirectThread = remember(
+        rawAddress,
+        threadKey,
+        groupRecipients.size,
+        isRcsBusinessThread,
+        isMergedBrandThread
+    ) {
+        !isMergedBrandThread &&
+            !isRcsBusinessThread &&
+            groupRecipients.size <= 1 &&
+            AppIntegrationHelper.isNumericPhoneAddress(rawAddress, threadKey)
+    }
+    val pinnedMessages = remember(messages, pinnedMessageIds) {
+        pinnedMessageIds.mapNotNull { pid -> messages.firstOrNull { it.id == pid } }
+    }
+    val collapsedEntries = remember(messages, duplicateSmsCollapseEnabled, attachmentsByMessageId) {
+        val attachmentMessageIds = attachmentsByMessageId
+            .filterValues { it.isNotEmpty() }
+            .keys
+        NotificationCooldownAndDeduper.collapseDuplicateMessages(
+            messages = messages,
+            enabled = duplicateSmsCollapseEnabled,
+            attachmentMessageIds = attachmentMessageIds
+        )
+    }
+    val displayedMessageRows = remember(collapsedEntries, expandedDuplicatePrimaryIds) {
+        buildList<Pair<SmsMessageEntity, NotificationCooldownAndDeduper.CollapsedMessageItem?>> {
+            for (entry in collapsedEntries) {
+                add(entry.primary to entry)
+                if (entry.hasDuplicates && entry.primary.id in expandedDuplicatePrimaryIds) {
+                    for (dup in entry.duplicateMessages) {
+                        add(dup to null)
+                    }
+                }
+            }
+        }
+    }
+    fun findDisplayIndexForMessageId(targetMessageId: Long): Int {
+        val directIdx = displayedMessageRows.indexOfFirst { it.first.id == targetMessageId }
+        if (directIdx >= 0) return directIdx
+        return displayedMessageRows.indexOfFirst { (_, group) ->
+            group != null && group.duplicateMessages.any { it.id == targetMessageId }
+        }
     }
 
     val scamAssessmentsByMessageId = remember(messages) {
@@ -840,7 +900,7 @@ fun ThreadDetailScreen(
         val latestId = messages.lastOrNull()?.id
         val newMessageArrived = lastObservedMessageId != null && latestId != lastObservedMessageId
         if (focusMessageId != null && !didScrollToFocus) {
-            val targetIdx = messages.indexOfFirst { it.id == focusMessageId }
+            val targetIdx = findDisplayIndexForMessageId(focusMessageId)
             if (targetIdx >= 0) {
                 didScrollToFocus = true
                 lastObservedMessageId = latestId
@@ -851,7 +911,7 @@ fun ThreadDetailScreen(
         }
         if (focusMessageId == null || !didScrollToFocus || newMessageArrived) {
             lastObservedMessageId = latestId
-            listState.animateScrollToItem(headerItemCount + messages.lastIndex)
+            listState.animateScrollToItem(headerItemCount + displayedMessageRows.lastIndex.coerceAtLeast(0))
         }
     }
 
@@ -1191,6 +1251,46 @@ fun ThreadDetailScreen(
                         }
                     },
                     actions = {
+                        if (isNumericDirectThread) {
+                            IconButton(
+                                onClick = {
+                                    if (!AppIntegrationHelper.launchDirectPhoneDialer(context, rawAddress)) {
+                                        scope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar("No dialer app available")
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_header_call_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Call,
+                                    contentDescription = "Call sender",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    if (!AppIntegrationHelper.launchDirectWhatsAppChat(context, rawAddress)) {
+                                        scope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar("WhatsApp is not installed")
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_header_whatsapp_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Chat,
+                                    contentDescription = "Open in WhatsApp",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = {
                                 suppressAutoMarkRead = false
@@ -1695,6 +1795,27 @@ fun ThreadDetailScreen(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
+                if (pinnedMessages.isNotEmpty() && !isMessageMultiSelectMode) {
+                    PinnedMessagesBanner(
+                        pinnedMessages = pinnedMessages,
+                        onJumpToMessage = { targetMsgId ->
+                            val idx = findDisplayIndexForMessageId(targetMsgId)
+                            if (idx >= 0) {
+                                scope.launch {
+                                    listState.animateScrollToItem(headerItemCount + idx)
+                                }
+                            }
+                        },
+                        onUnpinMessage = { targetMsgId ->
+                            onTogglePinMessage(targetMsgId)
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar("Message unpinned")
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         },
@@ -1751,7 +1872,10 @@ fun ThreadDetailScreen(
                                             ),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
-                                                .clickable { replyQuoteDialogTargetId = target.id }
+                                                .clickable {
+                                                    quoteDialogIncludeNoQuote = true
+                                                    replyQuoteDialogTargetId = target.id
+                                                }
                                                 .testTag("reply_quote_mode_chip")
                                         ) {
                                             Text(
@@ -2227,9 +2351,9 @@ fun ThreadDetailScreen(
                 }
             }
             items(
-                items = messages,
-                key = { it.id }
-            ) { msg ->
+                items = displayedMessageRows,
+                key = { it.first.id }
+            ) { (msg, collapsedGroup) ->
                 val isIncoming = msg.isIncoming
                 val attachments = attachmentsByMessageId[msg.id].orEmpty()
                 val inlineRbmPayload = remember(attachments) {
@@ -2362,24 +2486,6 @@ fun ThreadDetailScreen(
                         modifier = Modifier
                             .widthIn(max = bubbleMaxWidth)
                             .clip(bubbleShape)
-                            .pointerInput(msg.id, canReply, isMessageMultiSelectMode, density) {
-                                if (!canReply || isMessageMultiSelectMode) return@pointerInput
-                                val swipeThresholdPx = with(density) { 72.dp.toPx() }
-                                var totalDrag = 0f
-                                detectHorizontalDragGestures(
-                                    onDragStart = { totalDrag = 0f },
-                                    onDragCancel = { totalDrag = 0f },
-                                    onDragEnd = {
-                                        if (totalDrag >= swipeThresholdPx) {
-                                            activateReplyTarget(msg, defaultReplyQuoteMode)
-                                        }
-                                        totalDrag = 0f
-                                    },
-                                    onHorizontalDrag = { _, dragAmount ->
-                                        totalDrag = (totalDrag + dragAmount).coerceAtLeast(0f)
-                                    }
-                                )
-                            }
                             .combinedClickable(
                                 onClick = {
                                     if (isMessageMultiSelectMode) {
@@ -2388,6 +2494,12 @@ fun ThreadDetailScreen(
                                         } else {
                                             selectedMessageIds + msg.id
                                         }
+                                    }
+                                },
+                                onDoubleClick = {
+                                    if (!isMessageMultiSelectMode) {
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onToggleStarMessage(msg.id)
                                     }
                                 },
                                 onLongClick = {
@@ -2399,6 +2511,29 @@ fun ThreadDetailScreen(
                                     }
                                 }
                             )
+                            .pointerInput(msg.id, canReply, isMessageMultiSelectMode, density) {
+                                if (!canReply || isMessageMultiSelectMode) return@pointerInput
+                                val swipeThresholdPx = with(density) { 72.dp.toPx() }
+                                var totalDrag = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { totalDrag = 0f },
+                                    onDragCancel = { totalDrag = 0f },
+                                    onDragEnd = {
+                                        if (totalDrag >= swipeThresholdPx) {
+                                            if (ReplyQuoteFormatter.hasQuotableText(msg.body)) {
+                                                quoteDialogIncludeNoQuote = false
+                                                replyQuoteDialogTargetId = msg.id
+                                            } else {
+                                                activateReplyTarget(msg, ReplyQuoteMode.NONE)
+                                            }
+                                        }
+                                        totalDrag = 0f
+                                    },
+                                    onHorizontalDrag = { _, dragAmount ->
+                                        totalDrag = (totalDrag + dragAmount).coerceAtLeast(0f)
+                                    }
+                                )
+                            }
                             .testTag("thread_message_bubble_${msg.id}")
                     ) {
                         Box(modifier = Modifier.testTag("msg_bubble_${msg.id}")) {
@@ -2410,6 +2545,25 @@ fun ThreadDetailScreen(
                             ) {
                                 CompositionLocalProvider(LocalContentColor provides IphoneBubbleTextBlack) {
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            if (isMergedBrandThread && isIncoming) {
+                                Surface(
+                                    color = IphoneBubbleSubCardBg,
+                                    contentColor = IphoneBubbleMetadataDark,
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier
+                                        .padding(bottom = 4.dp)
+                                        .testTag("merged_sender_tag_${msg.id}")
+                                ) {
+                                    Text(
+                                        text = msg.rawAddress,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             if (isSelectedInMultiSelect) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -2860,6 +3014,7 @@ fun ThreadDetailScreen(
                                     if (isSelectedReplyTarget) {
                                         dismissReplyTarget()
                                     } else {
+                                        quoteDialogIncludeNoQuote = true
                                         replyQuoteDialogTargetId = msg.id
                                     }
                                 },
@@ -3078,6 +3233,38 @@ fun ThreadDetailScreen(
                                 )
                             }
                         }
+                        if (collapsedGroup != null && collapsedGroup.hasDuplicates) {
+                            val isExpanded = msg.id in expandedDuplicatePrimaryIds
+                            Surface(
+                                onClick = {
+                                    expandedDuplicatePrimaryIds = if (isExpanded) {
+                                        expandedDuplicatePrimaryIds - msg.id
+                                    } else {
+                                        expandedDuplicatePrimaryIds + msg.id
+                                    }
+                                },
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("duplicate_collapse_badge_${msg.id}")
+                            ) {
+                                Text(
+                                    text = if (isExpanded) {
+                                        val dupCount = collapsedGroup.duplicateMessages.size
+                                        "Hide $dupCount duplicate${if (dupCount == 1) "" else "s"}"
+                                    } else {
+                                        "×${collapsedGroup.totalCount} identical"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = {
                                 val idToDelete = msg.id
@@ -3196,6 +3383,142 @@ fun ThreadDetailScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = stringResource(R.string.message_action_copy),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = optionShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(optionShape)
+                        .clickable {
+                            actionMenuMessage = null
+                            partialTextSelectCandidate = selectedMsg
+                        }
+                        .testTag("message_action_select_text")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.SelectAll,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Select partial text",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = optionShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(optionShape)
+                        .clickable {
+                            actionMenuMessage = null
+                            bigScreenShowCandidate = selectedMsg
+                        }
+                        .testTag("message_action_show_large")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Fullscreen,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Show large (Big Screen)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                val isSelectedMsgPinned = selectedMsg.id in pinnedMessageIds
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = optionShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(optionShape)
+                        .clickable {
+                            actionMenuMessage = null
+                            onTogglePinMessage(selectedMsg.id)
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(
+                                    if (isSelectedMsgPinned) "Message unpinned" else "Message pinned to conversation"
+                                )
+                            }
+                        }
+                        .testTag("message_action_pin_toggle")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.tertiaryContainer)
+                        ) {
+                            Icon(
+                                imageVector = if (isSelectedMsgPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (isSelectedMsgPinned) "Unpin message" else "Pin message",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -3634,8 +3957,10 @@ fun ThreadDetailScreen(
             originalMessageBody = dialogTarget.body,
             initialMode = initialDialogMode,
             currentReplyDraft = replyText,
+            includeNoQuoteOption = quoteDialogIncludeNoQuote,
             onConfirm = { chosenMode ->
                 replyQuoteDialogTargetId = null
+                quoteDialogIncludeNoQuote = true
                 if (ReplyQuoteFormatter.hasQuotableText(dialogTarget.body)) {
                     onUpdateReplyQuoteMode(chosenMode)
                 }
@@ -3643,7 +3968,43 @@ fun ThreadDetailScreen(
             },
             onDismiss = {
                 replyQuoteDialogTargetId = null
+                quoteDialogIncludeNoQuote = true
             }
+        )
+    }
+
+    partialTextSelectCandidate?.let { candidate ->
+        val candidateText = resolveActionableMessageText(candidate)
+        PartialTextSelectDialog(
+            senderTitle = if (candidate.isIncoming) {
+                candidate.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(candidate.rawAddress)
+            } else {
+                "You"
+            },
+            messageText = candidateText,
+            onCopyAll = {
+                copyPlainTextToClipboard(context, "SMS", candidateText)
+                partialTextSelectCandidate = null
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar("Copied message text")
+                }
+            },
+            onDismiss = { partialTextSelectCandidate = null }
+        )
+    }
+
+    bigScreenShowCandidate?.let { candidate ->
+        val candidateText = resolveActionableMessageText(candidate)
+        BigScreenShowDialog(
+            senderTitle = if (candidate.isIncoming) {
+                candidate.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(candidate.rawAddress)
+            } else {
+                "You"
+            },
+            messageText = candidateText,
+            highlightedCode = candidate.extractedOtp,
+            onDismiss = { bigScreenShowCandidate = null }
         )
     }
 

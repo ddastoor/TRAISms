@@ -169,6 +169,9 @@ fun ArchiveScreen(
                     }
                 }
             }
+            LeftSwipeAction.SNOOZE -> {
+                showReplacingSnackbar("Unarchive conversation first to snooze it")
+            }
         }
     }
 

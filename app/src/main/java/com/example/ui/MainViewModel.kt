@@ -36,18 +36,23 @@ import com.example.data.sms.SimSubscriptionHelper
 import com.example.data.sms.SyncProgressState
 import com.example.domain.automation.DailyDigestEngine
 import com.example.domain.automation.DailyDigestSummary
+import com.example.domain.classifier.BrandThreadMerger
 import com.example.domain.classifier.NeedsReplyCandidate
 import com.example.domain.classifier.NeedsReplyRadarEngine
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyPeriod
 import com.example.domain.finance.MoneyRadarSnapshot
 import com.example.domain.finance.MoneyStripSummary
+import com.example.domain.finance.PendingRefundSnapshot
+import com.example.domain.finance.PendingRefundTrackerEngine
 import com.example.domain.finance.SubscriptionAndAutoPayEngine
 import com.example.domain.finance.SubscriptionRadarSnapshot
 import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.domain.travel.TripsAndParcelsSnapshot
 import com.example.domain.travel.TripsParcelsStripSummary
+import com.example.ui.common.SnoozedThreadEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -240,17 +245,41 @@ class MainViewModel(
         initialValue = true
     )
 
+    private data class ActiveThreadsQueryKey(
+        val category: SmsCategory,
+        val query: String,
+        val unreadOnly: Boolean,
+        val mergeBrandThreads: Boolean,
+        val snoozedThreads: Map<String, Long>
+    )
+
     val activeThreads: StateFlow<List<ThreadSummary>> = combine(
         _selectedCategory,
         _searchQuery,
         settings,
         _pendingUnreadOverrides
     ) { cat, query, appSettings, overrides ->
-        Triple(cat, query.trim(), effectiveUnreadOnly(cat, appSettings, overrides))
-    }.distinctUntilChanged().flatMapLatest { (cat, query, unreadOnly) ->
+        ActiveThreadsQueryKey(
+            category = cat,
+            query = query.trim(),
+            unreadOnly = effectiveUnreadOnly(cat, appSettings, overrides),
+            mergeBrandThreads = appSettings.mergeBrandThreadsEnabled,
+            snoozedThreads = appSettings.snoozedThreads
+        )
+    }.distinctUntilChanged().flatMapLatest { (cat, query, unreadOnly, mergeBrandThreads, snoozedThreads) ->
         if (query.isEmpty()) {
             repository.observeCategoryThreads(cat, unreadOnly = unreadOnly)
                 .map { list -> list.filter { it.category == cat && (!unreadOnly || it.unreadCount > 0) } }
+                .map { list ->
+                    val now = System.currentTimeMillis()
+                    val unsnoozed = list.filter { thread ->
+                        snoozedThreads[thread.threadKey]?.let { it <= now } ?: true
+                    }
+                    BrandThreadMerger.mergeThreadsWithinCategory(
+                        threads = unsnoozed,
+                        enabled = mergeBrandThreads
+                    )
+                }
         } else {
             repository.searchActiveThreads(query)
         }
@@ -283,6 +312,40 @@ class MainViewModel(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList()
         )
+
+    val snoozedThreadEntries: StateFlow<List<SnoozedThreadEntry>> = combine(
+        allActiveThreads,
+        settings.map { it.snoozedThreads }.distinctUntilChanged(),
+        senderNicknames
+    ) { threads, snoozedMap, nicknames ->
+        if (snoozedMap.isEmpty()) {
+            emptyList()
+        } else {
+            val now = System.currentTimeMillis()
+            val threadByKey = threads.associateBy { it.threadKey }
+            snoozedMap.entries
+                .filter { it.value > now }
+                .sortedBy { it.value }
+                .mapNotNull { (key, wakeAt) ->
+                    val summary = threadByKey[key] ?: return@mapNotNull null
+                    val nick = summary.customNickname?.takeIf { it.isNotBlank() }
+                        ?: nicknames[com.example.domain.classifier.PowerSearchMatcher.canonicalKey(key)]
+                    val title = nick
+                        ?: summary.contactName?.takeIf { it.isNotBlank() }
+                        ?: PhoneAndSenderNormalizer.formatDisplaySender(summary.rawAddress)
+                    SnoozedThreadEntry(
+                        threadKey = key,
+                        displayTitle = title,
+                        previewSnippet = summary.latestBody,
+                        wakeUpMillis = wakeAt
+                    )
+                }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
 
     val archivedThreads: StateFlow<List<ThreadSummary>> = repository.observeArchivedThreads()
         .stateIn(
@@ -386,6 +449,24 @@ class MainViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SubscriptionAndAutoPayEngine.analyze(emptyList())
+    )
+
+    val pendingRefundSnapshot: StateFlow<PendingRefundSnapshot> = combine(
+        repository.observeNonTrashedMessagesForMoneyRadar(),
+        settings.map { it.refundStatusOverrides }.distinctUntilChanged(),
+        senderNicknames
+    ) { messages, overrides, nicknames ->
+        withContext(Dispatchers.Default) {
+            PendingRefundTrackerEngine.analyze(
+                messages = messages,
+                overridesByMessageId = overrides,
+                nicknamesBySender = nicknames
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = PendingRefundTrackerEngine.analyze(emptyList())
     )
 
     val needsReplyCandidates: StateFlow<List<NeedsReplyCandidate>> = combine(
@@ -558,6 +639,7 @@ class MainViewModel(
         viewModelScope.launch {
             try {
                 val currentSettings = settingsStore.getSettingsSnapshot()
+                repository.wakeUpDueSnoozedThreads()
                 repository.purgeExpiredTrashedMessages(currentSettings.effectiveTrashAutoDeleteDays())
                 if (forceContactRefresh && systemSmsHelper.hasContactsPermission()) {
                     repository.refreshMissingContactNames()
@@ -639,17 +721,39 @@ class MainViewModel(
         }
     }
 
+    private fun resolveActionThreadKeys(threadKey: String): List<String> =
+        if (BrandThreadMerger.isMergedBrandThreadKey(threadKey)) {
+            BrandThreadMerger.resolveMemberThreadKeys(allActiveThreads.value, threadKey)
+        } else {
+            listOf(threadKey)
+        }
+
     fun toggleMuteThread(threadKey: String) {
         viewModelScope.launch {
-            repository.toggleMuteThread(threadKey)
+            for (key in resolveActionThreadKeys(threadKey)) {
+                repository.toggleMuteThread(key)
+            }
         }
     }
 
     fun observeThreadMessages(threadKey: String): Flow<List<SmsMessageEntity>> =
-        repository.observeThreadMessages(threadKey)
+        if (BrandThreadMerger.isMergedBrandThreadKey(threadKey)) {
+            repository.observeNonTrashedMessagesForMoneyRadar().map { all ->
+                BrandThreadMerger.filterMessagesForMergedBrand(all, threadKey)
+            }
+        } else {
+            repository.observeThreadMessages(threadKey)
+        }
 
     fun observeThreadMessagesWithAttachments(threadKey: String): Flow<List<SmsMessageWithAttachments>> =
-        repository.observeThreadMessagesWithAttachments(threadKey)
+        if (BrandThreadMerger.isMergedBrandThreadKey(threadKey)) {
+            repository.observeNonTrashedMessagesForMoneyRadar().map { all ->
+                BrandThreadMerger.filterMessagesForMergedBrand(all, threadKey)
+                    .map { SmsMessageWithAttachments(message = it, attachments = emptyList()) }
+            }
+        } else {
+            repository.observeThreadMessagesWithAttachments(threadKey)
+        }
 
     fun observePendingScheduledForThread(threadKey: String): Flow<List<ScheduledSmsEntity>> =
         repository.observePendingScheduledForThread(threadKey)
@@ -670,7 +774,9 @@ class MainViewModel(
 
     fun togglePinThread(threadKey: String) {
         viewModelScope.launch {
-            repository.togglePinThread(threadKey)
+            for (key in resolveActionThreadKeys(threadKey)) {
+                repository.togglePinThread(key)
+            }
         }
     }
 
@@ -729,14 +835,16 @@ class MainViewModel(
 
     fun markThreadRead(threadKey: String) {
         viewModelScope.launch {
-            repository.markThreadAsRead(threadKey)
+            for (key in resolveActionThreadKeys(threadKey)) {
+                repository.markThreadAsRead(key)
+            }
         }
     }
 
     fun markThreadsRead(threadKeys: List<String>) {
         if (threadKeys.isEmpty()) return
         viewModelScope.launch {
-            for (key in threadKeys.distinct()) {
+            for (key in threadKeys.flatMap { resolveActionThreadKeys(it) }.distinct()) {
                 repository.markThreadAsRead(key)
             }
         }
@@ -764,7 +872,8 @@ class MainViewModel(
 
     fun markThreadUnread(threadKey: String, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            val marked = repository.markThreadAsUnread(threadKey)
+            val keys = resolveActionThreadKeys(threadKey)
+            val marked = repository.markThreadsAsUnread(keys) > 0
             onDone(marked)
         }
     }
@@ -775,7 +884,8 @@ class MainViewModel(
             return
         }
         viewModelScope.launch {
-            val marked = repository.markThreadsAsUnread(threadKeys)
+            val resolved = threadKeys.flatMap { resolveActionThreadKeys(it) }.distinct()
+            val marked = repository.markThreadsAsUnread(resolved)
             onDone(marked)
         }
     }
@@ -793,13 +903,19 @@ class MainViewModel(
 
     fun setThreadArchived(threadKey: String, archived: Boolean) {
         viewModelScope.launch {
-            repository.setThreadArchived(threadKey, archived)
+            val keys = resolveActionThreadKeys(threadKey)
+            if (keys.size == 1) {
+                repository.setThreadArchived(keys.first(), archived)
+            } else {
+                repository.setThreadsArchived(keys, archived)
+            }
         }
     }
 
     fun setThreadsArchived(threadKeys: List<String>, archived: Boolean) {
         viewModelScope.launch {
-            repository.setThreadsArchived(threadKeys, archived)
+            val resolved = threadKeys.flatMap { resolveActionThreadKeys(it) }.distinct()
+            repository.setThreadsArchived(resolved, archived)
         }
     }
 
@@ -962,13 +1078,19 @@ class MainViewModel(
 
     fun deleteThread(threadKey: String) {
         viewModelScope.launch {
-            repository.moveThreadToTrash(threadKey)
+            val keys = resolveActionThreadKeys(threadKey)
+            if (keys.size == 1) {
+                repository.moveThreadToTrash(keys.first())
+            } else {
+                repository.moveThreadsToTrash(keys)
+            }
         }
     }
 
     fun deleteThreads(threadKeys: List<String>) {
         viewModelScope.launch {
-            repository.moveThreadsToTrash(threadKeys)
+            val resolved = threadKeys.flatMap { resolveActionThreadKeys(it) }.distinct()
+            repository.moveThreadsToTrash(resolved)
         }
     }
 
@@ -1124,6 +1246,65 @@ class MainViewModel(
     fun updateSendReadReceipts(enabled: Boolean) {
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(sendReadReceipts = enabled) }
+        }
+    }
+
+    fun updateMergeBrandThreadsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(mergeBrandThreadsEnabled = enabled) }
+        }
+    }
+
+    fun updateSenderBuzzCooldownEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(senderBuzzCooldownEnabled = enabled) }
+        }
+    }
+
+    fun updateDuplicateSmsCollapseEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(duplicateSmsCollapseEnabled = enabled) }
+        }
+    }
+
+    fun snoozeThread(threadKey: String, wakeUpMillis: Long) {
+        viewModelScope.launch {
+            val keys = resolveActionThreadKeys(threadKey)
+            repository.snoozeThreads(keys, wakeUpMillis)
+        }
+    }
+
+    fun unsnoozeThread(threadKey: String) {
+        viewModelScope.launch {
+            val keys = resolveActionThreadKeys(threadKey)
+            for (k in keys) {
+                repository.unsnoozeThread(k)
+            }
+        }
+    }
+
+    fun wakeUpDueSnoozedThreads() {
+        viewModelScope.launch {
+            repository.wakeUpDueSnoozedThreads()
+            repository.syncPendingSnoozedThreads()
+        }
+    }
+
+    fun togglePinMessageInThread(threadKey: String, messageId: Long) {
+        viewModelScope.launch {
+            repository.togglePinMessageInThread(threadKey, messageId)
+        }
+    }
+
+    fun markRefundCredited(messageId: Long) {
+        viewModelScope.launch {
+            repository.setRefundStatusOverride(messageId, PendingRefundTrackerEngine.OVERRIDE_CREDITED)
+        }
+    }
+
+    fun dismissRefund(messageId: Long) {
+        viewModelScope.launch {
+            repository.setRefundStatusOverride(messageId, PendingRefundTrackerEngine.OVERRIDE_DISMISSED)
         }
     }
 

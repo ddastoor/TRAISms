@@ -325,11 +325,15 @@ class QuotedReplyBehaviorRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("reply_context_banner", useUnmergedTree = true).assertCountEquals(0)
 
-        // Intentional >= 72.dp right swipe on the bubble triggers reply mode cleanly
+        // Intentional >= 72.dp right swipe on the bubble opens the quote-mode popup (Partial/Full only, no NONE option)
         composeRule.onNodeWithTag("thread_message_bubble_101").performTouchInput {
             val deltaPx = with(this) { 96.dp.toPx() }
             swipeRight(startX = left + 8f, endX = left + 8f + deltaPx, durationMillis = 200L)
         }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_quote_mode_dialog", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onAllNodesWithTag("reply_quote_option_NONE", useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertIsDisplayed()
     }

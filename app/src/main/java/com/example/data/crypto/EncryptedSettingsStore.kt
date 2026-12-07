@@ -21,7 +21,8 @@ enum class LeftSwipeAction(val label: String) {
     ARCHIVE("Archive"),
     DELETE("Delete"),
     ASSIGN_CATEGORY("Assign Category"),
-    MARK_UNREAD("Mark Read / Unread")
+    MARK_UNREAD("Mark Read / Unread"),
+    SNOOZE("Snooze")
 }
 
 typealias SwipeAction = LeftSwipeAction
@@ -109,6 +110,12 @@ data class AppSettings(
     val quietHoursEndMinute: Int = 0,
     val manualQuietModeEnabled: Boolean = false,
     val quietHoursAllowOtp: Boolean = true,
+    val mergeBrandThreadsEnabled: Boolean = false,
+    val senderBuzzCooldownEnabled: Boolean = true,
+    val duplicateSmsCollapseEnabled: Boolean = true,
+    val snoozedThreads: Map<String, Long> = emptyMap(),
+    val pinnedMessagesByThread: Map<String, List<Long>> = emptyMap(),
+    val refundStatusOverrides: Map<Long, String> = emptyMap(),
     val needsReplyDismissedMessageIds: List<Long> = emptyList()
 ) {
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =

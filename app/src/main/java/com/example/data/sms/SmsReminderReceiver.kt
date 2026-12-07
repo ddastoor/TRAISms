@@ -20,8 +20,9 @@ class SmsReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
+        val isSnoozeWakeup = action == SmsNotificationHelper.ACTION_THREAD_SNOOZE_WAKEUP
         val reminderId = intent.getLongExtra(SmsNotificationHelper.EXTRA_REMINDER_ID, -1L)
-        if (reminderId <= 0L) return
+        if (!isSnoozeWakeup && reminderId <= 0L) return
 
         val app = context.applicationContext as? TraiSmsApp ?: return
         val pendingResult: PendingResult? = goAsync()
@@ -30,6 +31,10 @@ class SmsReminderReceiver : BroadcastReceiver() {
                 withTimeout(8_500L) {
                     val container = app.container
                     val repo = container.smsRepository
+                    if (isSnoozeWakeup) {
+                        repo.wakeUpDueSnoozedThreads()
+                        return@withTimeout
+                    }
                     val appLockEnabled = runCatching {
                         container.settingsStore.getSettingsSnapshot().appLockEnabled
                     }.getOrDefault(true)

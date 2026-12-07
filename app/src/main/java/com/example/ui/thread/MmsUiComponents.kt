@@ -1390,6 +1390,7 @@ fun ReplyQuoteModeDialog(
     originalMessageBody: String?,
     initialMode: ReplyQuoteMode,
     currentReplyDraft: String = "",
+    includeNoQuoteOption: Boolean = true,
     onConfirm: (ReplyQuoteMode) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1399,8 +1400,15 @@ fun ReplyQuoteModeDialog(
     val isShortForPartial = remember(originalMessageBody) {
         ReplyQuoteFormatter.isShortMessageForPartial(originalMessageBody)
     }
-    var selectedMode by remember(originalMessageBody, initialMode, hasQuotableText) {
-        mutableStateOf(if (hasQuotableText) initialMode else ReplyQuoteMode.NONE)
+    val resolvedInitialMode = remember(initialMode, hasQuotableText, includeNoQuoteOption) {
+        when {
+            !hasQuotableText -> ReplyQuoteMode.NONE
+            !includeNoQuoteOption && initialMode == ReplyQuoteMode.NONE -> ReplyQuoteMode.PARTIAL
+            else -> initialMode
+        }
+    }
+    var selectedMode by remember(originalMessageBody, resolvedInitialMode) {
+        mutableStateOf(resolvedInitialMode)
     }
 
     val previewText = remember(originalMessageBody, selectedMode, currentReplyDraft) {
@@ -1437,7 +1445,7 @@ fun ReplyQuoteModeDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                val options = listOf(
+                val allOptions = listOf(
                     Triple(
                         ReplyQuoteMode.NONE,
                         "Don't quote original message",
@@ -1462,6 +1470,11 @@ fun ReplyQuoteModeDialog(
                         }
                     )
                 )
+                val options = if (includeNoQuoteOption) {
+                    allOptions
+                } else {
+                    allOptions.filter { it.first != ReplyQuoteMode.NONE }
+                }
 
                 options.forEach { (mode, title, subtitle) ->
                     val enabled = mode == ReplyQuoteMode.NONE || hasQuotableText

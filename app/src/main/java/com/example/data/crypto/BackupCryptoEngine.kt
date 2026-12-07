@@ -170,6 +170,14 @@ data class BackupSettingsSnapshot(
     val quietHoursAllowOtp: Boolean = true,
     val moneyBillsLockEnabled: Boolean = true,
     val reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
+    val mergeBrandThreadsEnabled: Boolean = false,
+    val senderBuzzCooldownEnabled: Boolean = true,
+    val duplicateSmsCollapseEnabled: Boolean = true,
+    val snoozedThreads: Map<String, Long> = emptyMap(),
+    val pinnedMessagesByThread: Map<String, List<Long>> = emptyMap(),
+    val pinnedMessageFingerprintsByThread: Map<String, List<String>> = emptyMap(),
+    val refundStatusOverrides: Map<Long, String> = emptyMap(),
+    val refundStatusOverrideFingerprints: Map<String, String> = emptyMap(),
     val needsReplyDismissedMessageIds: List<Long> = emptyList(),
     val needsReplyDismissedFingerprints: List<String> = emptyList()
 )

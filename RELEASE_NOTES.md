@@ -1,4 +1,4 @@
-# MySms v1.0.62 — Official Rebrand to MySms & Arctic Glass App Icon
+# MySms v1.0.63 — 10-Feature Quality-of-Life Pack (Snooze, Unified Brands, Refunds, WhatsApp/Call, Big Screen & More)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.62-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.63-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.62-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.63-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,7 +44,33 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.62 (versionCode 63)
+## What's New in v1.0.63 (versionCode 64)
+
+- **1. Optional Unified Brand View (Category-Strict Sender Merging):**
+  - Opt-in toggle (OFF by default) in **Settings → Smart Inbox & Noise Control** groups fragmented bank/brand alphanumeric headers (e.g., `AD-HDFCBK-T`, `VM-HDFCBK`, `JX-HDFCBK`) strictly **within the same category tab** — never crosses categories and never merges numeric phone numbers or saved contacts. Displays subtle raw sender-ID tags on each bubble inside merged views.
+- **2. Per-Sender Rapid-Fire Buzz Cooldown (2 min):**
+  - ON by default (toggle in Settings): the first incoming SMS from a sender chimes normally while rapid follow-ups within 2 minutes stack silently. **OTP** and **Government** categories are always exempt so follow-up OTPs always chime.
+- **3. 1-Tap "Snooze Thread" with Early Unsnooze:**
+  - Snooze any conversation via long-press context menu or configurable Left/Right Swipe Action (`Snooze`) with presets (`Later today +3h`, `Tonight 7:00 PM`, `Tomorrow 9:00 AM`, `Next Monday 9:00 AM`, or `Custom date & time`).
+  - View and **unsnooze early anytime** from the compact **`Snoozed (N)`** Inbox bar or Inbox `⋮ → Snoozed` menu. Automatically resurfaces as unread at wake-up time (via offline `AlarmManager`) and auto-unsnoozes immediately if a new SMS/MMS arrives in that thread.
+- **4. Duplicate SMS Auto-Collapse (60s):**
+  - ON by default (toggle in Settings): identical back-to-back SMS from the same sender within 60 seconds suppress duplicate alert buzzes and collapse in the conversation timeline with a clickable **`×N identical`** badge to expand/collapse duplicates.
+- **5. Selectable "Copy Partial Text" Sheet:**
+  - Long-press any message → **Select partial text** opens a clean `SelectionContainer` dialog so you can highlight and copy just an account number, tracking ID, address, or phone number without copying the entire SMS.
+- **6. 1-Tap "Big Screen / Show Mode":**
+  - Long-press any message → **Show large (Big Screen)** displays extracted OTPs/codes in giant monospace (`36sp`) plus adjustable large body text (`18–42sp`) for effortless reading at security gates, check-in counters, or delivery handoffs.
+- **7. Direct Call & WhatsApp Chat Buttons in Thread Header:**
+  - Numeric phone-number conversations (unknown numbers and saved contacts; hidden for alphanumeric bank headers, RBM agents, and groups) show instant **Call** (`ACTION_DIAL`, zero `CALL_PHONE` permission) and **WhatsApp Chat** (`https://wa.me/<digits>`, zero accessibility settings, never auto-calls) buttons in the top bar.
+- **8. WhatsApp-Style "Pin Message" Inside Any Conversation:**
+  - Long-press any message → **Pin message / Unpin message** pins up to 2 key messages per thread in a slim collapsible top banner (tap to jump straight to the message; persisted in encrypted `.trai` backups).
+- **9. Swipe-to-Quote-Reply (Partial/Full Picker) & Double-Tap-to-Star:**
+  - Swiping right on a message bubble opens the quote picker with **Partial Quote** and **Full Quote** options (omitting the no-quote option), while keeping the existing reply arrow button untouched with all 3 options. Double-tapping any bubble toggles **Star / Unstar**.
+- **10. Pending Refund Tracker Inside Money & Bills:**
+  - New 4th **`Refunds`** tab inside **Money & Bills** (plus a clickable summary banner on **Overview**) detects refund-initiated SMS offline, auto-matches subsequent bank/card credits (±1% or ≤ ₹2 within 14 days) as **`Credited ✓`**, flags unmatched refunds older than 7 days as **`Overdue (>7d)`**, and supports 1-tap **Mark Credited**, **Remind** (In-App or Calendar), **Open SMS**, and **Dismiss**.
+
+---
+
+## Previous: v1.0.62 (versionCode 63)
 
 - **Official Rebrand to MySms (Seamless In-Place Upgrade):**
   - Updated all user-facing branding from `MyPhone` / `TRAISms` to **`MySms`** across the Android launcher app name (`MySms`), Inbox top bar, onboarding, Settings, App Lock prompt, notifications, Daily Digest, Home-Screen Widget (`MySms Quick Hub`), Quick Settings tiles, encrypted backup filenames (`MySms_Encrypted_Backup.trai`), and CSV/PDF/HTML/ICS export titles & filenames (`mysms_*`), while keeping India's regulatory telecom labels (`TRAI DLT`, `TRAI 1909 DND`) accurate.

@@ -54,6 +54,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Swipe
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -147,6 +148,9 @@ fun SettingsScreen(
     onUpdateRcsChatsEnabled: (Boolean) -> Unit = {},
     onUpdateAutoDownloadMms: (Boolean) -> Unit = {},
     onUpdateSendReadReceipts: (Boolean) -> Unit = {},
+    onUpdateMergeBrandThreads: (Boolean) -> Unit = {},
+    onUpdateSenderBuzzCooldown: (Boolean) -> Unit = {},
+    onUpdateDuplicateSmsCollapse: (Boolean) -> Unit = {},
     themeMode: AppThemeMode = settings.themeMode,
     onUpdateThemeMode: (AppThemeMode) -> Unit = {},
     onUpdateSectionAutoDelete: (SmsCategory?, Int) -> Unit = { category, days ->
@@ -768,6 +772,12 @@ fun SettingsScreen(
                             label = { Text("Mark Read / Unread") },
                             modifier = Modifier.testTag("swipe_left_mark_unread_chip")
                         )
+                        FilterChip(
+                            selected = settings.leftSwipeAction == LeftSwipeAction.SNOOZE,
+                            onClick = { onUpdateLeftSwipeAction(LeftSwipeAction.SNOOZE) },
+                            label = { Text("Snooze") },
+                            modifier = Modifier.testTag("swipe_left_snooze_chip")
+                        )
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -804,6 +814,12 @@ fun SettingsScreen(
                             label = { Text("Mark Read / Unread") },
                             modifier = Modifier.testTag("swipe_right_mark_unread_chip")
                         )
+                        FilterChip(
+                            selected = settings.rightSwipeAction == LeftSwipeAction.SNOOZE,
+                            onClick = { onUpdateRightSwipeAction(LeftSwipeAction.SNOOZE) },
+                            label = { Text("Snooze") },
+                            modifier = Modifier.testTag("swipe_right_snooze_chip")
+                        )
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -814,6 +830,41 @@ fun SettingsScreen(
                         checked = settings.unarchiveOnNewSms,
                         onCheckedChange = onUpdateUnarchiveOnNewSms,
                         testTag = "unarchive_on_new_sms_switch"
+                    )
+                }
+
+                // 3B. SMART INBOX & NOISE CONTROL CARD
+                SettingsGroupCard(
+                    icon = Icons.Outlined.Tune,
+                    title = "Smart Inbox & Noise Control",
+                    subtitle = "100% offline decluttering for fragmented brand sender IDs, rapid-fire notifications, and duplicate SMS."
+                ) {
+                    SettingsToggleRow(
+                        title = "Unified Brand View (Merge sender IDs)",
+                        subtitle = "Group fragmented bank/brand headers (e.g., AD-HDFCBK, VM-HDFCBK) strictly inside the same category tab. Never crosses categories or merges phone numbers.",
+                        checked = settings.mergeBrandThreadsEnabled,
+                        onCheckedChange = onUpdateMergeBrandThreads,
+                        testTag = "merge_brand_threads_switch"
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    SettingsToggleRow(
+                        title = "Rapid-fire sender buzz cooldown (2 min)",
+                        subtitle = "Chime on the first message from a sender and deliver follow-ups within 2 minutes silently. OTP & Government alerts always chime.",
+                        checked = settings.senderBuzzCooldownEnabled,
+                        onCheckedChange = onUpdateSenderBuzzCooldown,
+                        testTag = "sender_buzz_cooldown_switch"
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    SettingsToggleRow(
+                        title = "Auto-collapse duplicate SMS",
+                        subtitle = "Suppress duplicate alert buzzes and collapse identical back-to-back SMS from the same sender within 60 seconds into an expandable badge.",
+                        checked = settings.duplicateSmsCollapseEnabled,
+                        onCheckedChange = onUpdateDuplicateSmsCollapse,
+                        testTag = "duplicate_sms_collapse_switch"
                     )
                 }
 

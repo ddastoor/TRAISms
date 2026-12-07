@@ -1738,6 +1738,14 @@ class SmsRepository(
                             contactName = syncedMatch.contactName
                         )
                         try {
+                            val silentAlert = NotificationCooldownAndDeduper.shouldSilenceIncomingAlert(
+                                senderKey = syncedMatch.threadKey,
+                                body = syncedMatch.body,
+                                category = syncedMatch.category,
+                                nowMillis = syncedMatch.timestampMillis,
+                                buzzCooldownEnabled = settings.senderBuzzCooldownEnabled,
+                                duplicateCollapseEnabled = settings.duplicateSmsCollapseEnabled
+                            )
                             notificationHelper.postIncomingSmsNotification(
                                 messageId = syncedMatch.id,
                                 threadKey = syncedMatch.threadKey,
@@ -1750,7 +1758,8 @@ class SmsRepository(
                                 timestampMillis = syncedMatch.timestampMillis,
                                 subscriptionId = subscriptionId,
                                 isVip = notifDecision == IncomingNotificationDecision.POST_VIP,
-                                redactForLockedVault = notifDecision == IncomingNotificationDecision.POST_LOCKED_REDACTED
+                                redactForLockedVault = notifDecision == IncomingNotificationDecision.POST_LOCKED_REDACTED,
+                                silentAlert = silentAlert
                             )
                         } catch (e: CancellationException) {
                             throw e
@@ -1903,6 +1912,11 @@ class SmsRepository(
             }
         }
 
+        // Auto-unsnooze thread if a brand-new incoming SMS arrives before wake-up time
+        if (threadKey in settings.snoozedThreads) {
+            runCatching { unsnoozeThread(threadKey, markLatestUnread = false) }
+        }
+
         if (shouldNotify) {
             val notifSenderTitle = resolveNotificationSenderTitle(
                 threadKey = threadKey,
@@ -1910,6 +1924,14 @@ class SmsRepository(
                 contactName = contactName
             )
             try {
+                val silentAlert = NotificationCooldownAndDeduper.shouldSilenceIncomingAlert(
+                    senderKey = threadKey,
+                    body = displayBody,
+                    category = effectiveCategory,
+                    nowMillis = safeTimestamp,
+                    buzzCooldownEnabled = settings.senderBuzzCooldownEnabled,
+                    duplicateCollapseEnabled = settings.duplicateSmsCollapseEnabled
+                )
                 notificationHelper.postIncomingSmsNotification(
                     messageId = insertedMessageId,
                     threadKey = threadKey,
@@ -1922,7 +1944,8 @@ class SmsRepository(
                     timestampMillis = safeTimestamp,
                     subscriptionId = subscriptionId,
                     isVip = notifDecision == IncomingNotificationDecision.POST_VIP,
-                    redactForLockedVault = notifDecision == IncomingNotificationDecision.POST_LOCKED_REDACTED
+                    redactForLockedVault = notifDecision == IncomingNotificationDecision.POST_LOCKED_REDACTED,
+                    silentAlert = silentAlert
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -2151,6 +2174,14 @@ class SmsRepository(
                         contactName = contactName
                     )
                     try {
+                        val silentAlert = NotificationCooldownAndDeduper.shouldSilenceIncomingAlert(
+                            senderKey = threadKey,
+                            body = placeholderBody,
+                            category = outcome.category,
+                            nowMillis = safeFallbackTimestamp,
+                            buzzCooldownEnabled = settings.senderBuzzCooldownEnabled,
+                            duplicateCollapseEnabled = settings.duplicateSmsCollapseEnabled
+                        )
                         notificationHelper.postIncomingSmsNotification(
                             messageId = pendingId,
                             threadKey = threadKey,
@@ -2163,7 +2194,8 @@ class SmsRepository(
                             timestampMillis = safeFallbackTimestamp,
                             subscriptionId = subscriptionId,
                             isVip = mmsPendingDecision == IncomingNotificationDecision.POST_VIP,
-                            redactForLockedVault = mmsPendingDecision == IncomingNotificationDecision.POST_LOCKED_REDACTED
+                            redactForLockedVault = mmsPendingDecision == IncomingNotificationDecision.POST_LOCKED_REDACTED,
+                            silentAlert = silentAlert
                         )
                     } catch (e: CancellationException) {
                         throw e
@@ -2523,6 +2555,9 @@ class SmsRepository(
             }
         }
 
+        if (threadKey in settings.snoozedThreads) {
+            runCatching { unsnoozeThread(threadKey, markLatestUnread = false) }
+        }
         if (!keepArchived && !folded) {
             val canNotifyRetrieved = mmsRetrievedDecision != IncomingNotificationDecision.SUPPRESS_BLOCKED &&
                 mmsRetrievedDecision != IncomingNotificationDecision.SUPPRESS_MUTED &&
@@ -2534,6 +2569,14 @@ class SmsRepository(
                     contactName = contactName
                 )
                 try {
+                    val silentAlert = NotificationCooldownAndDeduper.shouldSilenceIncomingAlert(
+                        senderKey = threadKey,
+                        body = bodyText,
+                        category = outcome.category,
+                        nowMillis = timestampMillis,
+                        buzzCooldownEnabled = settings.senderBuzzCooldownEnabled,
+                        duplicateCollapseEnabled = settings.duplicateSmsCollapseEnabled
+                    )
                     notificationHelper.postIncomingSmsNotification(
                         messageId = targetId,
                         threadKey = threadKey,
@@ -2546,7 +2589,8 @@ class SmsRepository(
                         timestampMillis = timestampMillis,
                         subscriptionId = subscriptionId,
                         isVip = mmsRetrievedDecision == IncomingNotificationDecision.POST_VIP,
-                        redactForLockedVault = mmsRetrievedDecision == IncomingNotificationDecision.POST_LOCKED_REDACTED
+                        redactForLockedVault = mmsRetrievedDecision == IncomingNotificationDecision.POST_LOCKED_REDACTED,
+                        silentAlert = silentAlert
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -4458,6 +4502,18 @@ class SmsRepository(
                     val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
                     "${msg.threadKey}|${msg.timestampMillis}|$hash"
                 }.distinct().takeLast(200)
+                val pinnedFingerprintsByThread = s.pinnedMessagesByThread.mapValues { (_, ids) ->
+                    ids.mapNotNull { msgId ->
+                        val msg = entityById[msgId] ?: return@mapNotNull null
+                        val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
+                        "${msg.threadKey}|${msg.timestampMillis}|$hash"
+                    }.distinct().take(2)
+                }.filterValues { it.isNotEmpty() }
+                val refundOverrideFingerprints = s.refundStatusOverrides.mapNotNull { (msgId, status) ->
+                    val msg = entityById[msgId] ?: return@mapNotNull null
+                    val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
+                    "${msg.threadKey}|${msg.timestampMillis}|$hash" to status
+                }.toMap()
                 BackupSettingsSnapshot(
                     promoAutoDeleteDays = s.promoAutoDeleteDays,
                     otpAutoDeleteDays = s.otpAutoDeleteDays,
@@ -4491,6 +4547,14 @@ class SmsRepository(
                     quietHoursAllowOtp = s.quietHoursAllowOtp,
                     moneyBillsLockEnabled = s.moneyBillsLockEnabled,
                     reminderDestination = s.reminderDestination,
+                    mergeBrandThreadsEnabled = s.mergeBrandThreadsEnabled,
+                    senderBuzzCooldownEnabled = s.senderBuzzCooldownEnabled,
+                    duplicateSmsCollapseEnabled = s.duplicateSmsCollapseEnabled,
+                    snoozedThreads = s.snoozedThreads,
+                    pinnedMessagesByThread = s.pinnedMessagesByThread,
+                    pinnedMessageFingerprintsByThread = pinnedFingerprintsByThread,
+                    refundStatusOverrides = s.refundStatusOverrides,
+                    refundStatusOverrideFingerprints = refundOverrideFingerprints,
                     needsReplyDismissedMessageIds = s.needsReplyDismissedMessageIds,
                     needsReplyDismissedFingerprints = dismissedFingerprints
                 )
@@ -4938,6 +5002,32 @@ class SmsRepository(
             var updatedSettingsSnapshot: AppSettings? = null
             payload.settingsSnapshot?.let { snap ->
                 runCatching {
+                    val fingerprintToNewId: Map<String, Long> = if (
+                        snap.pinnedMessageFingerprintsByThread.isNotEmpty() ||
+                        snap.refundStatusOverrideFingerprints.isNotEmpty()
+                    ) {
+                        smsDao.getAllMessagesSnapshot().associate { msg ->
+                            val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
+                            "${msg.threadKey}|${msg.timestampMillis}|$hash" to msg.id
+                        }
+                    } else {
+                        emptyMap()
+                    }
+                    val resolvedPinnedByThread = if (snap.pinnedMessageFingerprintsByThread.isNotEmpty()) {
+                        snap.pinnedMessageFingerprintsByThread.mapValues { (_, fps) ->
+                            fps.mapNotNull { fingerprintToNewId[it] }.distinct().take(2)
+                        }.filterValues { it.isNotEmpty() }
+                    } else {
+                        snap.pinnedMessagesByThread
+                    }
+                    val resolvedRefundOverrides = if (snap.refundStatusOverrideFingerprints.isNotEmpty()) {
+                        snap.refundStatusOverrideFingerprints.mapNotNull { (fp, status) ->
+                            val newId = fingerprintToNewId[fp] ?: return@mapNotNull null
+                            newId to status
+                        }.toMap()
+                    } else {
+                        snap.refundStatusOverrides
+                    }
                     settingsStore.updateSettings { current ->
                         val resolvedDismissed = remappedDismissedIds
                             ?: snap.needsReplyDismissedMessageIds.distinct().takeLast(200)
@@ -4974,6 +5064,12 @@ class SmsRepository(
                             quietHoursAllowOtp = snap.quietHoursAllowOtp,
                             moneyBillsLockEnabled = snap.moneyBillsLockEnabled,
                             reminderDestination = snap.reminderDestination,
+                            mergeBrandThreadsEnabled = snap.mergeBrandThreadsEnabled,
+                            senderBuzzCooldownEnabled = snap.senderBuzzCooldownEnabled,
+                            duplicateSmsCollapseEnabled = snap.duplicateSmsCollapseEnabled,
+                            snoozedThreads = snap.snoozedThreads,
+                            pinnedMessagesByThread = resolvedPinnedByThread,
+                            refundStatusOverrides = resolvedRefundOverrides,
                             needsReplyDismissedMessageIds = resolvedDismissed
                         ).also { updatedSettingsSnapshot = it }
                     }
@@ -4982,6 +5078,7 @@ class SmsRepository(
             // Re-sync offline schedulers, widgets, and Quick Settings tiles AFTER restore commits
             runCatching { syncPendingScheduledSmsWork() }
             runCatching { syncPendingReminders() }
+            runCatching { syncPendingSnoozedThreads() }
             updatedSettingsSnapshot?.let { restoredSettings ->
                 runCatching {
                     WorkScheduler.syncDailyDigestSchedule(
@@ -5006,6 +5103,94 @@ class SmsRepository(
             throw e
         } catch (err: Throwable) {
             Result.failure(err)
+        }
+    }
+
+    // --- Thread Snooze (Feature #3), In-Thread Pinned Messages (Feature #8) & Refund Overrides (Feature #10) ---
+
+    suspend fun snoozeThreads(threadKeys: List<String>, wakeUpMillis: Long) = withContext(Dispatchers.IO) {
+        val cleanKeys = threadKeys.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanKeys.isEmpty()) return@withContext
+        val safeWakeUp = maxOf(wakeUpMillis, System.currentTimeMillis() + 60_000L)
+        settingsStore.updateSettings { current ->
+            val updated = current.snoozedThreads.toMutableMap()
+            cleanKeys.forEach { key -> updated[key] = safeWakeUp }
+            current.copy(snoozedThreads = updated)
+        }
+        cleanKeys.forEach { key ->
+            ThreadSnoozeScheduler.scheduleSnoozeWakeUp(appContext, key, safeWakeUp)
+        }
+    }
+
+    suspend fun unsnoozeThread(threadKey: String, markLatestUnread: Boolean = false) = withContext(Dispatchers.IO) {
+        val cleanKey = threadKey.trim()
+        if (cleanKey.isEmpty()) return@withContext
+        settingsStore.updateSettings { current ->
+            if (cleanKey !in current.snoozedThreads) current
+            else current.copy(snoozedThreads = current.snoozedThreads - cleanKey)
+        }
+        ThreadSnoozeScheduler.cancelSnoozeWakeUp(appContext, cleanKey)
+        if (markLatestUnread) {
+            markThreadAsUnread(cleanKey)
+        }
+    }
+
+    suspend fun wakeUpDueSnoozedThreads(nowMillis: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
+        val currentMap = runCatching { settingsStore.getSettingsSnapshot().snoozedThreads }.getOrDefault(emptyMap())
+        val dueKeys = currentMap.filterValues { wakeUp -> wakeUp <= nowMillis }.keys.toList()
+        if (dueKeys.isEmpty()) return@withContext 0
+        settingsStore.updateSettings { current ->
+            current.copy(snoozedThreads = current.snoozedThreads - dueKeys.toSet())
+        }
+        dueKeys.forEach { key ->
+            ThreadSnoozeScheduler.cancelSnoozeWakeUp(appContext, key)
+            runCatching { markThreadAsUnread(key) }
+        }
+        dueKeys.size
+    }
+
+    suspend fun syncPendingSnoozedThreads(nowMillis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        wakeUpDueSnoozedThreads(nowMillis)
+        val remaining = runCatching { settingsStore.getSettingsSnapshot().snoozedThreads }.getOrDefault(emptyMap())
+        remaining.forEach { (key, wakeUp) ->
+            if (wakeUp > nowMillis) {
+                ThreadSnoozeScheduler.scheduleSnoozeWakeUp(appContext, key, wakeUp)
+            }
+        }
+    }
+
+    suspend fun togglePinMessageInThread(threadKey: String, messageId: Long): Boolean = withContext(Dispatchers.IO) {
+        var nowPinned = false
+        settingsStore.updateSettings { current ->
+            val existing = current.pinnedMessagesByThread[threadKey].orEmpty()
+            val updatedList = if (messageId in existing) {
+                nowPinned = false
+                existing.filterNot { it == messageId }
+            } else {
+                nowPinned = true
+                // Keep at most 2 pinned messages per thread (most recent pins kept)
+                (listOf(messageId) + existing).distinct().take(2)
+            }
+            val updatedMap = current.pinnedMessagesByThread.toMutableMap()
+            if (updatedList.isEmpty()) {
+                updatedMap.remove(threadKey)
+            } else {
+                updatedMap[threadKey] = updatedList
+            }
+            current.copy(pinnedMessagesByThread = updatedMap)
+        }
+        nowPinned
+    }
+
+    suspend fun setRefundStatusOverride(messageId: Long, status: String?) = withContext(Dispatchers.IO) {
+        settingsStore.updateSettings { current ->
+            val updated = current.refundStatusOverrides.toMutableMap()
+            if (status.isNullOrBlank()) {
+                updated.remove(messageId)
+            } else {
+                updated[messageId] = status
+            }
+            current.copy(refundStatusOverrides = updated)
         }
     }
 
