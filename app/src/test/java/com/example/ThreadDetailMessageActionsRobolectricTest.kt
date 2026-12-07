@@ -189,17 +189,15 @@ class ThreadDetailMessageActionsRobolectricTest {
 
         val promptNode = composeTestRule.onNodeWithTag("message_actions_prompt").fetchSemanticsNode()
         val actionOptionNodes = collectClickableTextNodes(promptNode)
-        assertEquals(2, actionOptionNodes.size)
-        assertTrue(
-            actionOptionNodes[0].config.getOrNull(SemanticsProperties.Text)
-                .orEmpty()
-                .any { it.text == "Copy" }
-        )
-        assertTrue(
-            actionOptionNodes[1].config.getOrNull(SemanticsProperties.Text)
-                .orEmpty()
-                .any { it.text == "Forward" }
-        )
+        assertEquals(5, actionOptionNodes.size)
+        val optionLabels = actionOptionNodes.flatMap { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        }
+        assertTrue(optionLabels.contains("Copy"))
+        assertTrue(optionLabels.contains("Select partial text"))
+        assertTrue(optionLabels.contains("Show large (Big Screen)"))
+        assertTrue(optionLabels.contains("Pin message"))
+        assertTrue(optionLabels.contains("Forward"))
 
         composeTestRule.onNodeWithTag("message_action_copy").performClick()
 

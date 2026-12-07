@@ -449,7 +449,7 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
                 }
             }
 
-            // Long press message bubble must retain strictly Copy & Forward options
+            // Long press message bubble displays Copy, Select partial text, Show large, Pin message & Forward
             composeTestRule.onNodeWithTag("thread_messages_list")
                 .performScrollToNode(hasTestTag("thread_message_bubble_$outgoingId"))
             composeTestRule.waitForIdle()
@@ -459,7 +459,7 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
                 composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
             }
             val actionNodes = collectClickableTextNodes(composeTestRule.onNodeWithTag("message_actions_prompt").fetchSemanticsNode())
-            assertEquals(2, actionNodes.size)
+            assertEquals(5, actionNodes.size)
             composeTestRule.onNodeWithTag("message_action_copy").performClick()
             composeTestRule.waitForIdle()
         }

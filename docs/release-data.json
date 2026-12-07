@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.63",
-  "versionCode": 64,
-  "tag": "v1.0.63",
-  "headline": "MySms v1.0.63 — 10-Feature Quality-of-Life Pack (Snooze, Unified Brands, Refunds, WhatsApp/Call, Big Screen & More)",
-  "publishedAt": "2026-12-07T13:58:06Z",
-  "commit": "825e7a8219f79617cb1041d32e2b7dbc26a9f67e",
+  "version": "1.0.64",
+  "versionCode": 65,
+  "tag": "v1.0.64",
+  "headline": "MySms v1.0.64 — 10-Feature Quality-of-Life Pack (Snooze, Unified Brands, Refunds, WhatsApp/Call, Big Screen & More)",
+  "publishedAt": "2026-12-07T14:10:20Z",
+  "commit": "69d2785dcf83694315cba0d18e85cde227261641",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,25 +17,25 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.63",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.64",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.63-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.63/MySms-v1.0.63-release.apk",
+      "name": "MySms-v1.0.64-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.64/MySms-v1.0.64-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.63-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.63/MySms-v1.0.63-debug.apk",
+      "name": "MySms-v1.0.64-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.64/MySms-v1.0.64-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.63/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.64/SHA256SUMS.txt"
     }
   },
   "whatsNew": [

@@ -2496,8 +2496,8 @@ fun ThreadDetailScreen(
                                         }
                                     }
                                 },
-                                onDoubleClick = {
-                                    if (!isMessageMultiSelectMode) {
+                                onDoubleClick = if (isMessageMultiSelectMode) null else {
+                                    {
                                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                         onToggleStarMessage(msg.id)
                                     }

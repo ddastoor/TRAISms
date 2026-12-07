@@ -1,4 +1,4 @@
-# MySms v1.0.63 — 10-Feature Quality-of-Life Pack (Snooze, Unified Brands, Refunds, WhatsApp/Call, Big Screen & More)
+# MySms v1.0.64 — 10-Feature Quality-of-Life Pack (Snooze, Unified Brands, Refunds, WhatsApp/Call, Big Screen & More)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.63-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.64-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.63-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.64-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,7 +44,7 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.63 (versionCode 64)
+## What's New in v1.0.64 (versionCode 65)
 
 - **1. Optional Unified Brand View (Category-Strict Sender Merging):**
   - Opt-in toggle (OFF by default) in **Settings → Smart Inbox & Noise Control** groups fragmented bank/brand alphanumeric headers (e.g., `AD-HDFCBK-T`, `VM-HDFCBK`, `JX-HDFCBK`) strictly **within the same category tab** — never crosses categories and never merges numeric phone numbers or saved contacts. Displays subtle raw sender-ID tags on each bubble inside merged views.
