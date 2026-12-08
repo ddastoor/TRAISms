@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Undo
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -71,6 +72,7 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -172,7 +174,9 @@ fun MoneyAndBillsScreen(
     reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
     onUpdateReminderDestination: (ReminderDestination) -> Unit = {},
     onMarkRefundCredited: (messageId: Long) -> Unit = {},
-    onDismissRefund: (messageId: Long) -> Unit = {}
+    onDismissRefund: (messageId: Long) -> Unit = {},
+    onExcludeTransaction: ((messageId: Long) -> Unit)? = null,
+    onRestoreExcludedTransaction: ((messageId: Long) -> Unit)? = null
 ) {
     BackHandler(onBack = onBack)
 
@@ -183,6 +187,7 @@ fun MoneyAndBillsScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 3)) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showPackSplitDialog by remember { mutableStateOf(initialShowPackDialog) }
+    var showExcludedDialog by remember { mutableStateOf(false) }
     var pendingSaveFormat by remember { mutableStateOf<ExportFormat?>(null) }
     var remindBillTarget by remember { mutableStateOf<BillRadarItem?>(null) }
     var remindSubscriptionTarget by remember { mutableStateOf<DetectedSubscriptionItem?>(null) }
@@ -434,6 +439,26 @@ fun MoneyAndBillsScreen(
                         messages = exportablePeriodMessages
                     )
                     res.onFailure { err -> showNotice(err.message ?: "No email app available") }
+                },
+                onExcludeTransaction = onExcludeTransaction?.let { excludeHandler ->
+                    { tx ->
+                        excludeHandler(tx.messageId)
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            val res = snackbarHostState.showSnackbar(
+                                message = "Excluded \"${tx.merchant}\" from Spend",
+                                actionLabel = if (onRestoreExcludedTransaction != null) "Undo" else null
+                            )
+                            if (res == SnackbarResult.ActionPerformed) {
+                                onRestoreExcludedTransaction?.invoke(tx.messageId)
+                            }
+                        }
+                    }
+                },
+                onOpenExcludedDialog = if (snapshot.excludedTransactions.isNotEmpty() && onRestoreExcludedTransaction != null) {
+                    { showExcludedDialog = true }
+                } else {
+                    null
                 },
                 modifier = Modifier
                     .fillMaxSize()
@@ -851,6 +876,87 @@ fun MoneyAndBillsScreen(
             }
         )
     }
+
+    if (showExcludedDialog && onRestoreExcludedTransaction != null) {
+        AlertDialog(
+            onDismissRequest = { showExcludedDialog = false },
+            title = {
+                Text(
+                    text = "Excluded Transactions (${snapshot.excludedTransactions.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                if (snapshot.excludedTransactions.isEmpty()) {
+                    Text(
+                        text = "No excluded transactions.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        snapshot.excludedTransactions.forEach { ex ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.padding(10.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = ex.merchant,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = MoneyAndBillAnalyticsEngine.formatMoney(
+                                                ex.amount,
+                                                ex.currencyCode,
+                                                ex.currencySymbol
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            onRestoreExcludedTransaction(ex.messageId)
+                                            showNotice("Restored \"${ex.merchant}\"")
+                                        },
+                                        modifier = Modifier.testTag("money_tx_restore_${ex.messageId}")
+                                    ) {
+                                        Text("Restore")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showExcludedDialog = false },
+                    modifier = Modifier.testTag("money_excluded_dialog_close")
+                ) {
+                    Text("Close")
+                }
+            },
+            modifier = Modifier.testTag("money_excluded_dialog")
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -865,6 +971,8 @@ private fun MoneyOverviewTab(
     onOpenPackSplit: () -> Unit,
     onOpenGoogleSheets: () -> Unit,
     onEmailGmail: () -> Unit,
+    onExcludeTransaction: ((MoneyTransactionItem) -> Unit)? = null,
+    onOpenExcludedDialog: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -1070,21 +1178,50 @@ private fun MoneyOverviewTab(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
+                    if (onOpenExcludedDialog != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = onOpenExcludedDialog,
+                            modifier = Modifier.testTag("money_excluded_chip")
+                        ) {
+                            Text("Excluded (${snapshot.excludedTransactions.size})")
+                        }
+                    }
                 }
             }
         } else {
             item(key = "tx_header") {
-                Text(
-                    text = "Transactions (${snapshot.transactions.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                ) {
+                    Text(
+                        text = "Transactions (${snapshot.transactions.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (onOpenExcludedDialog != null) {
+                        TextButton(
+                            onClick = onOpenExcludedDialog,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag("money_excluded_chip")
+                        ) {
+                            Text(
+                                text = "Excluded (${snapshot.excludedTransactions.size})",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
             }
             items(snapshot.transactions, key = { "tx_${it.messageId}" }) { tx ->
                 TransactionRowCard(
                     tx = tx,
-                    onClick = { onOpenThreadMessage(tx.threadKey, tx.messageId) }
+                    onClick = { onOpenThreadMessage(tx.threadKey, tx.messageId) },
+                    onExclude = onExcludeTransaction?.let { handler -> { handler(tx) } }
                 )
             }
         }
@@ -1291,7 +1428,8 @@ private fun TopMerchantsCard(merchants: List<MerchantSpendSummary>) {
 @Composable
 private fun TransactionRowCard(
     tx: MoneyTransactionItem,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onExclude: (() -> Unit)? = null
 ) {
     val dateStr = remember(tx.timestampMillis) {
         SimpleDateFormat("dd MMM, h:mm a", Locale.getDefault()).format(Date(tx.timestampMillis))
@@ -1341,6 +1479,22 @@ private fun TransactionRowCard(
                 fontWeight = FontWeight.Bold,
                 color = amtColor
             )
+            if (onExclude != null) {
+                Spacer(modifier = Modifier.width(4.dp))
+                IconButton(
+                    onClick = onExclude,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .testTag("money_tx_exclude_${tx.messageId}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.VisibilityOff,
+                        contentDescription = "Exclude from Spend",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
         }
     }
 }

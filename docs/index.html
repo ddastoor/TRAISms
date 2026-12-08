@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.68 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.68 (versionCode 69) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.69 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.69 (versionCode 70) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.68",
-  "versionCode": 69,
-  "tag": "v1.0.68",
-  "headline": "MySms v1.0.68 — Single-Conversation Biometric / PIN Lock & Grouping Isolation",
-  "publishedAt": "2026-12-08T18:59:22Z",
-  "commit": "1625e25f89a4c36fdbabc33afb3f10daed42786a",
+  "version": "1.0.69",
+  "versionCode": 70,
+  "tag": "v1.0.69",
+  "headline": "MySms v1.0.69 — Money & Bills Exit Biometric Fix, Tense-Aware Financial Parser & Spend Exclude Override",
+  "publishedAt": "2026-12-08T19:29:11Z",
+  "commit": "bc018403b5dfc584e43c985b76975bf81fc6467b",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,55 +972,45 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.68",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.69",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.68-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.68/MySms-v1.0.68-release.apk",
+      "name": "MySms-v1.0.69-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.69/MySms-v1.0.69-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.68-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.68/MySms-v1.0.68-debug.apk",
+      "name": "MySms-v1.0.69-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.69/MySms-v1.0.69-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.68/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.69/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Single-Conversation Lock (Two Per-Conversation Modes)",
+      "heading": "Fixed Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
       "bullets": [
-        "**Lock in Inbox:** Keep a locked conversation visible in its category tab with a lock indicator and `\"Locked conversation\"` placeholder (hiding SMS text preview, OTP chips, smart chips, and attachments, and disabling unauthenticated swipes/multi-select). Tapping it prompts Biometric or PIN right away.",
-        "**Hide in Vault:** Classic hidden **Locked Vault** mode (completely invisible in Inbox, viewable under `⋮ → Locked Vault` or Settings).",
-        "Lock, switch modes, or **permanently remove a lock** (making a conversation 100% normal again) from the **Inbox long-press menu** (authenticated), inside the unlocked conversation's **`⋮` menu**, or from **Locked Vault** (which now manages both modes cleanly)."
+        "Pressing Back to exit **Money & Bills** (or **Locked Vault**) no longer triggers a biometric prompt mid-transition, while still re-locking cleanly after leaving so the next entry prompts as expected."
       ]
     },
     {
-      "heading": "Optional Custom 4–6 Digit Conversation Lock PIN",
+      "heading": "Smart Deterministic Tense & Semantic Financial SMS Parser",
       "bullets": [
-        "Defaults to Android **Biometric + OS Device PIN/Pattern** with zero setup.",
-        "Optionally configure a separate **4–6 digit Custom Lock PIN** under **Settings → Security & Privacy → Conversation Lock PIN** (stored as a salted PBKDF2-HMAC-SHA256 hash inside Tink-encrypted DataStore, with an optional Biometric shortcut and offline reset via Android Device Screen Lock)."
+        "Distinguishes **completed debits/credits** from **future/scheduled pre-debit alerts** (such as *\"SIP Installment amount of Rs. 75000.0 for 10 SIP(s) will be debited on 10-12-2026. Pls ensure sufficient fund in Ac X2001.\"*), future credit notices, and mandate creation alerts.",
+        "Future pre-debit alerts are **never counted in Spent**; instead they appear under **Bills** (with their parsed due date such as `10-12-2026`, account last-4 like `2001`, Remind, and Add to Calendar actions) and **Subs & AutoPay** (under upcoming SIP/EMI/AutoPay mandates)."
       ]
     },
     {
-      "heading": "Immediate Per-Conversation Auto-Relock",
+      "heading": "1-Tap \"Exclude from Spend\" Override & Restore",
       "bullets": [
-        "Unlocking Conversation A unlocks **only** Conversation A, and it immediately re-locks as soon as you navigate back or background MySms."
-      ]
-    },
-    {
-      "heading": "Unified Brand View (Unclutter Grouping) Lock Isolation & Brand Lock",
-      "bullets": [
-        "**Category-Strict Brand Lock:** Locking a merged brand group (e.g., `HDFCBK` in `Txn`) auto-locks any future carrier sender IDs for that brand in the same category (e.g., `BZ-HDFCBK-T`) without affecting other categories like `OTP`, and keeps members individually locked if grouping is later turned off.",
-        "**Strict Isolation:** Individually locked sender IDs never merge into an unlocked brand group when Unified Brand View is enabled, and never leak into Inbox search, Home Widgets, Starred Vault, or auto-delete.",
-        "Both per-thread lock modes and brand lock rules are preserved across encrypted `.trai` backups and restores."
+        "Added a subtle **Exclude from Spend** button (with instant **Undo** snackbar) on every transaction row in **Money & Bills → Overview**, plus an **`Excluded (N)`** chip & restore dialog (persisted in Tink-encrypted settings and `.trai` backups)."
       ]
     }
   ],

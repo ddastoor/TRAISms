@@ -1,4 +1,4 @@
-# MySms v1.0.68 — Single-Conversation Biometric / PIN Lock & Grouping Isolation
+# MySms v1.0.69 — Money & Bills Exit Biometric Fix, Tense-Aware Financial Parser & Spend Exclude Override
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.68-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.69-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.68-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.69-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,7 +44,19 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.68 (versionCode 69)
+## What's New in v1.0.69 (versionCode 70)
+
+- **Fixed Biometric Prompt When Exiting Money & Bills (and Locked Vault):**
+  - Pressing Back to exit **Money & Bills** (or **Locked Vault**) no longer triggers a biometric prompt mid-transition, while still re-locking cleanly after leaving so the next entry prompts as expected.
+- **Smart Deterministic Tense & Semantic Financial SMS Parser:**
+  - Distinguishes **completed debits/credits** from **future/scheduled pre-debit alerts** (such as *"SIP Installment amount of Rs. 75000.0 for 10 SIP(s) will be debited on 10-12-2026. Pls ensure sufficient fund in Ac X2001."*), future credit notices, and mandate creation alerts.
+  - Future pre-debit alerts are **never counted in Spent**; instead they appear under **Bills** (with their parsed due date such as `10-12-2026`, account last-4 like `2001`, Remind, and Add to Calendar actions) and **Subs & AutoPay** (under upcoming SIP/EMI/AutoPay mandates).
+- **1-Tap "Exclude from Spend" Override & Restore:**
+  - Added a subtle **Exclude from Spend** button (with instant **Undo** snackbar) on every transaction row in **Money & Bills → Overview**, plus an **`Excluded (N)`** chip & restore dialog (persisted in Tink-encrypted settings and `.trai` backups).
+
+---
+
+## Previous: v1.0.68 (versionCode 69)
 
 - **Single-Conversation Lock (Two Per-Conversation Modes):**
   - **Lock in Inbox:** Keep a locked conversation visible in its category tab with a lock indicator and `"Locked conversation"` placeholder (hiding SMS text preview, OTP chips, smart chips, and attachments, and disabling unauthenticated swipes/multi-select). Tapping it prompts Biometric or PIN right away.

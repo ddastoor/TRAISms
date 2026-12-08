@@ -137,13 +137,16 @@ object SubscriptionAndAutoPayEngine {
     private val mandateUpcomingDateHintKeywords = listOf(
         "upcoming",
         "will be debited",
+        "to be debited",
         "scheduled",
         "pre-debit",
         "pre debit",
         "due on",
         "on or after",
         "in 24 hours",
-        "within 24"
+        "within 24",
+        "ensure sufficient",
+        "maintain sufficient"
     )
 
     private val merchantNormalizeRegex = Regex("[^a-z0-9]+")
@@ -198,13 +201,14 @@ object SubscriptionAndAutoPayEngine {
             val currencyBillerKey = "${billerKey}_${parsedAmount.currencyCode.lowercase(Locale.ROOT)}"
 
             val dueMillis = MoneyAndBillAnalyticsEngine.extractDueDateMillis(body, msg.timestampMillis)
+            val isFuturePreDebit = MoneyAndBillAnalyticsEngine.isFuturePreDebitNotice(body)
             val isWithinMandateWindow = if (dueMillis != null) {
-                dueMillis >= nowMillis - DAY_MS && dueMillis <= nowMillis + 7L * DAY_MS
+                dueMillis >= nowMillis - DAY_MS && dueMillis <= nowMillis + 14L * DAY_MS
             } else {
                 nowMillis - msg.timestampMillis in 0L..(3L * DAY_MS)
             }
-            val isUpcomingMandate = isAutopay &&
-                mandateUpcomingDateHintKeywords.any { it in lower } &&
+            val isUpcomingMandate = (isAutopay || isEmiSip || isFuturePreDebit) &&
+                (isFuturePreDebit || mandateUpcomingDateHintKeywords.any { it in lower }) &&
                 isWithinMandateWindow
 
             candidatesByBiller.getOrPut(currencyBillerKey) { mutableListOf() }.add(

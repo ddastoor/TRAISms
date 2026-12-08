@@ -181,7 +181,9 @@ data class BackupSettingsSnapshot(
     val needsReplyDismissedMessageIds: List<Long> = emptyList(),
     val needsReplyDismissedFingerprints: List<String> = emptyList(),
     val threadLockModes: Map<String, ChatLockMode> = emptyMap(),
-    val lockedBrandRules: Map<String, ChatLockMode> = emptyMap()
+    val lockedBrandRules: Map<String, ChatLockMode> = emptyMap(),
+    val excludedMoneyMessageIds: List<Long> = emptyList(),
+    val excludedMoneyMessageFingerprints: List<String> = emptyList()
 )
 
 @Serializable

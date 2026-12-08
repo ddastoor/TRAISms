@@ -140,7 +140,8 @@ data class MoneyRadarSnapshot(
     val transactions: List<MoneyTransactionItem>,
     val bills: List<BillRadarItem>,
     val recurringSubscriptions: List<RecurringSubscriptionSummary>,
-    val thisMonthStrip: MoneyStripSummary
+    val thisMonthStrip: MoneyStripSummary,
+    val excludedTransactions: List<MoneyTransactionItem> = emptyList()
 )
 
 /**
@@ -161,6 +162,27 @@ object MoneyAndBillAnalyticsEngine {
     private val debitSignalRegex = Regex(
         """(?i)\b(?:debited|spent|paid|withdrawn|purchase|charged|sent|transferred|auto-?debit(?:ed)?|txn\s+of|deducted)\b"""
     )
+    private val futurePreDebitSignalRegex = Regex(
+        """(?i)(?:\b(?:will|shall|would|is\s+scheduled\s+to|are\s+scheduled\s+to|scheduled\s+to|due\s+to|about\s+to|going\s+to|set\s+to|likely\s+to|to)\s+be\s+(?:auto[\s-]?)?(?:debited|deducted|charged|withdrawn|processed|collected|executed)\b|\b(?:pre[\s-]?debit|upcoming\s+(?:auto[\s-]?debit|debit|mandate|sip|emi|installment|instalment|payment)|auto[\s-]?debit\s+(?:alert|reminder|notice|scheduled|is\s+scheduled)|(?:pls|please|kindly)\s+(?:ensure|maintain|keep)\s+(?:sufficient|adequate)\s+(?:fund|funds|balance)|ensure\s+sufficient\s+(?:fund|funds|balance)|maintain\s+sufficient\s+(?:fund|funds|balance)|mandate\s+(?:execution|debit)\s+(?:scheduled|on|alert)|will\s+auto[\s-]?debit)\b)"""
+    )
+    private val explicitCompletedDebitRegex = Regex(
+        """(?i)\b(?:has\s+been\s+(?:debited|deducted|charged|paid|withdrawn)|was\s+(?:debited|deducted|charged|paid|withdrawn)|successfully\s+(?:debited|paid|charged|transferred)|have\s+(?:spent|paid|transferred))\b"""
+    )
+    private val futurePreCreditSignalRegex = Regex(
+        """(?i)\b(?:will|shall|is\s+scheduled\s+to|scheduled\s+to|to)\s+be\s+(?:credited|refunded|deposited|reversed)\b"""
+    )
+    private val explicitCompletedCreditRegex = Regex(
+        """(?i)\b(?:has\s+been\s+(?:credited|refunded|deposited|reversed)|was\s+(?:credited|refunded|deposited|reversed)|successfully\s+(?:credited|refunded|deposited))\b"""
+    )
+    private val mandateSetupOnlyRegex = Regex(
+        """(?i)\b(?:e[\s-]?mandate|upi\s+autopay|autopay\s+mandate|standing\s+instruction|si\s+mandate|nach\s+mandate)\b.*\b(?:created|registered|approved|activated|set\s+up|modified|updated|paused|revoked)\b"""
+    )
+    private val scheduledNumericDateRegex = Regex(
+        """(?i)\b(?:on|by|date|due)\s*[:\-]?\s*(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\b"""
+    )
+    private val scheduledMonthNameDateRegex = Regex(
+        """(?i)\b(?:on|by|date|due)\s*[:\-]?\s*(\d{1,2})[\s\-/]*(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*[\s,\-/]*(\d{2,4})?\b"""
+    )
     private val creditSignalRegex = Regex(
         """(?i)\b(?:credited|received|refund(?:ed)?|cashback|deposited|reversed|reversal|salary\s+credited)\b"""
     )
@@ -168,13 +190,13 @@ object MoneyAndBillAnalyticsEngine {
         """(?i)\b(?:payment\s+(?:of|received|successful|confirmed|processed)|thank\s+you\s+for\s+(?:your\s+)?pay(?:ment|ing)|bill\s+paid|paid\s+successfully|we\s+have\s+received\s+(?:your\s+)?payment)\b"""
     )
     private val billDueSignalRegex = Regex(
-        """(?i)\b(?:bill\s+(?:for|of|is|generated|due)|statement\s+(?:for|generated|ready)|due\s+(?:date|on|by)|total\s+(?:amt|amount)?\s*due|payable\s+(?:by|on)|emi\s+(?:of|due)|electricity\s+bill|broadband\s+bill|postpaid\s+bill|gas\s+bill|water\s+bill|credit\s+card\s+bill)\b"""
+        """(?i)\b(?:bill\s+(?:for|of|is|generated|due)|statement\s+(?:for|generated|ready)|due\s+(?:date|on|by)|total\s+(?:amt|amount)?\s*due|payable\s+(?:by|on)|emi\s+(?:of|due)|sip\s+(?:installment|instalment)|electricity\s+bill|broadband\s+bill|postpaid\s+bill|gas\s+bill|water\s+bill|credit\s+card\s+bill)\b"""
     )
     private val otpOnlyGuardRegex = Regex(
         """(?i)\b(?:otp|one[\s-]*time[\s-]*password|verification\s+code|do\s+not\s+share\s+(?:this\s+)?(?:otp|code)|valid\s+for\s+\d+\s*(?:min|sec))\b"""
     )
     private val accountLast4Regex = Regex(
-        """(?i)(?:(?:a/c|acct|account|card)\s*(?:no\.?\s*)?(?:ending\s*(?:with|in)?\s*)?(?:[x*]{2,}|\.{2,}|#)?(\d{4})\b|\b(?:xx|x{2,4}|\*{2,4})(\d{4})\b)"""
+        """(?i)(?:(?:a/c|acct|account|ac|card)\s*(?:no\.?\s*)?(?:ending\s*(?:with|in)?\s*)?(?:[x*]{1,4}|\.{2,}|#)?(\d{4})\b|\b(?:xx|x{2,4}|\*{2,4})(\d{4})\b)"""
     )
     private val refIdRegex = Regex(
         """(?i)\b(?:utr|ref(?:\s*no\.?|\s*id)?|rrn|txn(?:\s*id|\s*no\.?)?|upi\s*ref)\s*[:#-]?\s*([A-Z0-9]{6,24})\b"""
@@ -307,7 +329,8 @@ object MoneyAndBillAnalyticsEngine {
         nicknamesBySender: Map<String, String> = emptyMap(),
         period: MoneyPeriod = MoneyPeriod.THIS_MONTH,
         selectedAccountLast4: String? = null,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        excludedMessageIds: Set<Long> = emptySet()
     ): MoneyRadarSnapshot {
         val eligible = messages.filter { msg ->
             !msg.isTrashed &&
@@ -317,18 +340,23 @@ object MoneyAndBillAnalyticsEngine {
         }.sortedByDescending { it.timestampMillis }
 
         val allTransactions = ArrayList<MoneyTransactionItem>()
+        val excludedTransactions = ArrayList<MoneyTransactionItem>()
         val paymentConfirmationByKey = ArrayList<Triple<String, ParsedMoneyAmount, SmsMessageEntity>>()
 
         for (msg in eligible) {
-            val hasCreditEarly = creditSignalRegex.containsMatchIn(msg.body)
+            val isFuturePreDebit = isFuturePreDebitNotice(msg.body)
+            val isFuturePreCredit = isFuturePreCreditNotice(msg.body)
+            val isMandateSetup = isMandateSetupOnlyNotice(msg.body)
+            val hasCreditEarly = creditSignalRegex.containsMatchIn(msg.body) && !isFuturePreCredit
             val isHardFailed = hardFailedTxnGuardRegex.containsMatchIn(msg.body)
             if (isHardFailed || (failedTxnGuardRegex.containsMatchIn(msg.body) && !hasCreditEarly)) continue
             val parsedAmount = parsePrimaryAmount(msg.body) ?: continue
             val isOtpMsg = msg.category == SmsCategory.OTP || otpOnlyGuardRegex.containsMatchIn(msg.body)
-            val hasDebit = debitSignalRegex.containsMatchIn(msg.body)
-            val hasCredit = creditSignalRegex.containsMatchIn(msg.body)
-            val isPaymentConfirm = paymentConfirmationRegex.containsMatchIn(msg.body)
-            val isBillNotice = billDueSignalRegex.containsMatchIn(msg.body) && !hasDebit && !isPaymentConfirm
+            val hasDebit = debitSignalRegex.containsMatchIn(msg.body) && !isFuturePreDebit && !isMandateSetup
+            val hasCredit = creditSignalRegex.containsMatchIn(msg.body) && !isFuturePreCredit
+            val isPaymentConfirm = paymentConfirmationRegex.containsMatchIn(msg.body) && !isFuturePreDebit
+            val isBillNotice = isFuturePreDebit || isMandateSetup ||
+                (billDueSignalRegex.containsMatchIn(msg.body) && !hasDebit && !isPaymentConfirm)
 
             if (isOtpMsg && !hasDebit && !hasCredit) continue
 
@@ -359,25 +387,28 @@ object MoneyAndBillAnalyticsEngine {
             val refId = refIdRegex.find(msg.body)?.groupValues?.get(1).orEmpty()
             val snippet = msg.body.replace(Regex("\\s+"), " ").trim().take(130)
 
-            allTransactions.add(
-                MoneyTransactionItem(
-                    messageId = msg.id,
-                    threadKey = msg.threadKey,
-                    rawAddress = msg.rawAddress,
-                    senderDisplay = senderDisplay,
-                    merchant = merchant,
-                    direction = direction,
-                    currencyCode = parsedAmount.currencyCode,
-                    currencySymbol = parsedAmount.symbol,
-                    amount = parsedAmount.amount,
-                    accountLast4 = accountLast4,
-                    referenceId = refId,
-                    timestampMillis = msg.timestampMillis,
-                    snippet = snippet,
-                    isArchived = msg.isArchived,
-                    sourceMessage = msg
-                )
+            val txItem = MoneyTransactionItem(
+                messageId = msg.id,
+                threadKey = msg.threadKey,
+                rawAddress = msg.rawAddress,
+                senderDisplay = senderDisplay,
+                merchant = merchant,
+                direction = direction,
+                currencyCode = parsedAmount.currencyCode,
+                currencySymbol = parsedAmount.symbol,
+                amount = parsedAmount.amount,
+                accountLast4 = accountLast4,
+                referenceId = refId,
+                timestampMillis = msg.timestampMillis,
+                snippet = snippet,
+                isArchived = msg.isArchived,
+                sourceMessage = msg
             )
+            if (msg.id in excludedMessageIds) {
+                excludedTransactions.add(txItem)
+            } else {
+                allTransactions.add(txItem)
+            }
         }
 
         // Build Bills Radar across eligible messages
@@ -392,7 +423,8 @@ object MoneyAndBillAnalyticsEngine {
         val bills = ArrayList<BillRadarItem>()
         for (msg in eligible) {
             if (!msg.isIncoming) continue
-            if (paymentConfirmationRegex.containsMatchIn(msg.body)) continue
+            val isFuturePreDebit = isFuturePreDebitNotice(msg.body)
+            if (paymentConfirmationRegex.containsMatchIn(msg.body) && !isFuturePreDebit) continue
             val isOtpMsg = msg.category == SmsCategory.OTP || otpOnlyGuardRegex.containsMatchIn(msg.body)
             if (isOtpMsg) continue
 
@@ -403,18 +435,18 @@ object MoneyAndBillAnalyticsEngine {
                 messageTimestampMillis = msg.timestampMillis
             )
             val billChip = chips.firstOrNull { it.kind == SmartEntityKind.BILL_DUE }
-            val hasBillSignal = billChip != null || billDueSignalRegex.containsMatchIn(msg.body)
+            val hasBillSignal = billChip != null || billDueSignalRegex.containsMatchIn(msg.body) || isFuturePreDebit
             if (!hasBillSignal) continue
 
             // Avoid treating plain completed debit notifications (without a due date) as unpaid bills
-            val hasCompletedDebit = debitSignalRegex.containsMatchIn(msg.body)
+            val hasCompletedDebit = debitSignalRegex.containsMatchIn(msg.body) && !isFuturePreDebit
             if (hasCompletedDebit && billChip == null) continue
 
             val parsedAmount = parsePrimaryAmount(msg.body)
             val senderDisplay = resolveDisplaySender(msg, nicknamesBySender)
             val accountLast4 = extractAccountLast4(msg.body)
             val upiChip = chips.firstOrNull { it.kind == SmartEntityKind.UPI_PAY }
-            val dueMillis = billChip?.eventStartMillis
+            val dueMillis = billChip?.eventStartMillis ?: extractDueDateMillis(msg.body, msg.timestampMillis)
             val billerKey = canonicalBillerKey(senderDisplay, msg.threadKey)
             val storedState = paymentStates[msg.id]
 
@@ -523,7 +555,8 @@ object MoneyAndBillAnalyticsEngine {
             transactions = filteredTransactions,
             bills = sortedBills,
             recurringSubscriptions = recurringSubscriptions,
-            thisMonthStrip = stripSummary
+            thisMonthStrip = stripSummary,
+            excludedTransactions = excludedTransactions
         )
     }
 
@@ -750,9 +783,28 @@ object MoneyAndBillAnalyticsEngine {
 
     internal fun extractPrimaryAmount(body: String): ParsedMoneyAmount? = parsePrimaryAmount(body)
 
+    internal fun isFuturePreDebitNotice(body: String): Boolean {
+        if (!futurePreDebitSignalRegex.containsMatchIn(body)) return false
+        return !explicitCompletedDebitRegex.containsMatchIn(body)
+    }
+
+    internal fun isFuturePreCreditNotice(body: String): Boolean {
+        if (!futurePreCreditSignalRegex.containsMatchIn(body)) return false
+        return !explicitCompletedCreditRegex.containsMatchIn(body)
+    }
+
+    internal fun isMandateSetupOnlyNotice(body: String): Boolean {
+        if (!mandateSetupOnlyRegex.containsMatchIn(body)) return false
+        return !explicitCompletedDebitRegex.containsMatchIn(body)
+    }
+
     internal fun classifyDirection(body: String): MoneyDirection {
+        if (isFuturePreDebitNotice(body) || isMandateSetupOnlyNotice(body)) {
+            return MoneyDirection.INFO
+        }
+        val isFutureCredit = isFuturePreCreditNotice(body)
         val hasDebit = debitSignalRegex.containsMatchIn(body)
-        val hasCredit = creditSignalRegex.containsMatchIn(body)
+        val hasCredit = creditSignalRegex.containsMatchIn(body) && !isFutureCredit
         val isPaymentConfirm = paymentConfirmationRegex.containsMatchIn(body)
         return when {
             hasDebit && !hasCredit -> MoneyDirection.DEBIT
@@ -777,7 +829,70 @@ object MoneyAndBillAnalyticsEngine {
             category = SmsCategory.TRANSACTIONAL,
             messageTimestampMillis = referenceTimestampMillis
         )
-        return chips.firstOrNull { it.eventStartMillis != null }?.eventStartMillis
+        chips.firstOrNull { it.eventStartMillis != null }?.eventStartMillis?.let { return it }
+        return extractScheduledDateMillis(body, referenceTimestampMillis)
+    }
+
+    private fun extractScheduledDateMillis(body: String, referenceTimestampMillis: Long): Long? {
+        scheduledNumericDateRegex.find(body)?.let { m ->
+            val p1 = m.groupValues[1].toIntOrNull() ?: return@let
+            val p2 = m.groupValues[2].toIntOrNull() ?: return@let
+            val rawYear = m.groupValues[3].toIntOrNull() ?: return@let
+            val year = if (rawYear < 100) 2000 + rawYear else rawYear
+            val (day, month) = if (p2 in 1..12 && p1 in 1..31) {
+                p1 to p2
+            } else if (p1 in 1..12 && p2 in 1..31) {
+                p2 to p1
+            } else {
+                return@let
+            }
+            return buildMidnightMillis(year, month, day)
+        }
+        scheduledMonthNameDateRegex.find(body)?.let { m ->
+            val day = m.groupValues[1].toIntOrNull()?.takeIf { it in 1..31 } ?: return@let
+            val month = parseShortMonth(m.groupValues[2]) ?: return@let
+            val refCal = Calendar.getInstance().apply { timeInMillis = referenceTimestampMillis }
+            val rawYear = m.groupValues[3].toIntOrNull()
+            val year = when {
+                rawYear == null -> refCal.get(Calendar.YEAR)
+                rawYear < 100 -> 2000 + rawYear
+                else -> rawYear
+            }
+            return buildMidnightMillis(year, month, day)
+        }
+        return null
+    }
+
+    private fun parseShortMonth(token: String): Int? = when (token.lowercase(Locale.ROOT).take(3)) {
+        "jan" -> 1
+        "feb" -> 2
+        "mar" -> 3
+        "apr" -> 4
+        "may" -> 5
+        "jun" -> 6
+        "jul" -> 7
+        "aug" -> 8
+        "sep" -> 9
+        "oct" -> 10
+        "nov" -> 11
+        "dec" -> 12
+        else -> null
+    }
+
+    private fun buildMidnightMillis(year: Int, month1Based: Int, day: Int): Long? {
+        if (year !in 2000..2100 || month1Based !in 1..12 || day !in 1..31) return null
+        return runCatching {
+            Calendar.getInstance().apply {
+                isLenient = false
+                set(Calendar.YEAR, year)
+                set(Calendar.MONTH, month1Based - 1)
+                set(Calendar.DAY_OF_MONTH, day)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }.getOrNull()
     }
 
     private fun resolveDisplaySender(

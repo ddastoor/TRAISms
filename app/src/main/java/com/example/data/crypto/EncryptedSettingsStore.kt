@@ -127,7 +127,8 @@ data class AppSettings(
     val lockedBrandRules: Map<String, ChatLockMode> = emptyMap(),
     val chatLockPinSaltHex: String = "",
     val chatLockPinHashHex: String = "",
-    val chatLockAllowBiometric: Boolean = true
+    val chatLockAllowBiometric: Boolean = true,
+    val excludedMoneyMessageIds: List<Long> = emptyList()
 ) {
     fun hasCustomChatLockPin(): Boolean =
         chatLockPinSaltHex.isNotBlank() && chatLockPinHashHex.isNotBlank()

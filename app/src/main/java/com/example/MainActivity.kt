@@ -1418,25 +1418,24 @@ fun TraiSmsPrimaryApp(
 
                 composable<MoneyAndBillsRoute> {
                     val requiresMoneyBillsLock = settings.moneyBillsLockEnabled && isDeviceSecure
+                    val isMoneyDestinationActive = currentDestination?.hasRoute<MoneyAndBillsRoute>() == true
                     if (requiresMoneyBillsLock && !isMoneyBillsUnlocked) {
                         BackHandler {
-                            isMoneyBillsUnlocked = false
                             safePopBackStack()
                         }
                         MoneyBillsLockGateScreen(
+                            isActiveDestination = isMoneyDestinationActive,
                             onUnlockRequested = {
                                 launchMoneyBillsBiometricUnlock(activity) { unlocked ->
                                     isMoneyBillsUnlocked = unlocked
                                 }
                             },
                             onBack = {
-                                isMoneyBillsUnlocked = false
                                 safePopBackStack()
                             }
                         )
                     } else {
                         BackHandler {
-                            isMoneyBillsUnlocked = false
                             safePopBackStack()
                         }
                         MoneyAndBillsScreen(
@@ -1445,7 +1444,6 @@ fun TraiSmsPrimaryApp(
                             refundSnapshot = pendingRefundSnapshot,
                             nicknamesBySender = senderNicknames,
                             onBack = {
-                                isMoneyBillsUnlocked = false
                                 safePopBackStack()
                             },
                             onSelectPeriod = viewModel::selectMoneyPeriod,
@@ -1471,7 +1469,9 @@ fun TraiSmsPrimaryApp(
                             reminderDestination = settings.reminderDestination,
                             onUpdateReminderDestination = viewModel::updateReminderDestination,
                             onMarkRefundCredited = viewModel::markRefundCredited,
-                            onDismissRefund = viewModel::dismissRefund
+                            onDismissRefund = viewModel::dismissRefund,
+                            onExcludeTransaction = { id -> viewModel.setMoneyTransactionExcluded(id, true) },
+                            onRestoreExcludedTransaction = { id -> viewModel.setMoneyTransactionExcluded(id, false) }
                         )
                     }
                 }
@@ -1528,8 +1528,8 @@ fun TraiSmsPrimaryApp(
                         val km = activity.getSystemService(KeyguardManager::class.java)
                         km?.isDeviceSecure == true
                     }
+                    val isVaultDestinationActive = currentDestination?.hasRoute<LockedVaultRoute>() == true
                     BackHandler {
-                        isVaultUnlocked = false
                         safePopBackStack()
                     }
                     LockedVaultScreen(
@@ -1537,6 +1537,7 @@ fun TraiSmsPrimaryApp(
                         isUnlocked = isVaultUnlocked,
                         isDeviceSecure = deviceSecure,
                         hasCustomPin = settings.hasCustomChatLockPin(),
+                        isActiveDestination = isVaultDestinationActive,
                         onRequestUnlock = {
                             requestChatLockAuth(
                                 "Unlock Locked Vault",
@@ -1559,7 +1560,6 @@ fun TraiSmsPrimaryApp(
                             viewModel.setConversationLock(key, mode)
                         },
                         onBack = {
-                            isVaultUnlocked = false
                             safePopBackStack()
                         }
                     )
@@ -2449,12 +2449,15 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun MoneyBillsLockGateScreen(
+    isActiveDestination: Boolean = true,
     onUnlockRequested: () -> Unit,
     onBack: () -> Unit
 ) {
     val currentOnUnlockRequested by rememberUpdatedState(onUnlockRequested)
-    LaunchedEffect(Unit) {
-        currentOnUnlockRequested()
+    LaunchedEffect(isActiveDestination) {
+        if (isActiveDestination) {
+            currentOnUnlockRequested()
+        }
     }
     Scaffold(
         topBar = {

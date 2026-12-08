@@ -4441,7 +4441,8 @@ class SmsRepository(
                     snoozedThreads = emptyMap(),
                     pinnedMessagesByThread = emptyMap(),
                     refundStatusOverrides = emptyMap(),
-                    needsReplyDismissedMessageIds = emptyList()
+                    needsReplyDismissedMessageIds = emptyList(),
+                    excludedMoneyMessageIds = emptyList()
                 )
             }
         }
@@ -4771,6 +4772,11 @@ class SmsRepository(
                     val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
                     "${msg.threadKey}|${msg.timestampMillis}|$hash" to status
                 }.toMap()
+                val excludedMoneyFingerprints = s.excludedMoneyMessageIds.mapNotNull { msgId ->
+                    val msg = entityById[msgId] ?: return@mapNotNull null
+                    val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
+                    "${msg.threadKey}|${msg.timestampMillis}|$hash"
+                }.distinct().takeLast(500)
                 BackupSettingsSnapshot(
                     promoAutoDeleteDays = s.promoAutoDeleteDays,
                     otpAutoDeleteDays = s.otpAutoDeleteDays,
@@ -4815,7 +4821,9 @@ class SmsRepository(
                     needsReplyDismissedMessageIds = s.needsReplyDismissedMessageIds,
                     needsReplyDismissedFingerprints = dismissedFingerprints,
                     threadLockModes = s.threadLockModes,
-                    lockedBrandRules = s.lockedBrandRules
+                    lockedBrandRules = s.lockedBrandRules,
+                    excludedMoneyMessageIds = s.excludedMoneyMessageIds,
+                    excludedMoneyMessageFingerprints = excludedMoneyFingerprints
                 )
             }
 
@@ -5260,7 +5268,8 @@ class SmsRepository(
                 runCatching {
                     val fingerprintToNewId: Map<String, Long> = if (
                         snap.pinnedMessageFingerprintsByThread.isNotEmpty() ||
-                        snap.refundStatusOverrideFingerprints.isNotEmpty()
+                        snap.refundStatusOverrideFingerprints.isNotEmpty() ||
+                        snap.excludedMoneyMessageFingerprints.isNotEmpty()
                     ) {
                         smsDao.getAllMessagesSnapshot().associate { msg ->
                             val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
@@ -5284,10 +5293,18 @@ class SmsRepository(
                     } else {
                         emptyMap()
                     }
+                    val resolvedExcludedMoneyIds = if (snap.excludedMoneyMessageFingerprints.isNotEmpty()) {
+                        snap.excludedMoneyMessageFingerprints.mapNotNull { fp -> fingerprintToNewId[fp] }.distinct()
+                    } else {
+                        emptyList()
+                    }
                     settingsStore.updateSettings { current ->
                         val resolvedDismissed = (current.needsReplyDismissedMessageIds + remappedDismissedIds.orEmpty())
                             .distinct()
                             .takeLast(200)
+                        val mergedExcludedMoney = (current.excludedMoneyMessageIds + resolvedExcludedMoneyIds)
+                            .distinct()
+                            .takeLast(500)
                         val mergedSnoozed = current.snoozedThreads + snap.snoozedThreads
                         val mergedPinned = current.pinnedMessagesByThread.toMutableMap().apply {
                             resolvedPinnedByThread.forEach { (threadKey, ids) ->
@@ -5338,7 +5355,8 @@ class SmsRepository(
                             refundStatusOverrides = mergedRefundOverrides,
                             needsReplyDismissedMessageIds = resolvedDismissed,
                             threadLockModes = mergedThreadLockModes,
-                            lockedBrandRules = mergedLockedBrandRules
+                            lockedBrandRules = mergedLockedBrandRules,
+                            excludedMoneyMessageIds = mergedExcludedMoney
                         ).also { updatedSettingsSnapshot = it }
                     }
                 }
@@ -5547,6 +5565,18 @@ class SmsRepository(
                 .mapTo(HashSet()) { it.threadKey }
             if (memberKeys.isEmpty()) emptyList()
             else reminders.filter { it.threadKey in memberKeys }
+        }
+    }
+
+    suspend fun setMoneyMessageExcluded(messageId: Long, excluded: Boolean) = withContext(Dispatchers.IO) {
+        if (messageId <= 0L) return@withContext
+        settingsStore.updateSettings { current ->
+            val updated = if (excluded) {
+                (current.excludedMoneyMessageIds + messageId).distinct().takeLast(500)
+            } else {
+                current.excludedMoneyMessageIds.filterNot { it == messageId }
+            }
+            current.copy(excludedMoneyMessageIds = updated)
         }
     }
 

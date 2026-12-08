@@ -41,8 +41,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +69,7 @@ fun LockedVaultScreen(
     isUnlocked: Boolean,
     isDeviceSecure: Boolean,
     hasCustomPin: Boolean = false,
+    isActiveDestination: Boolean = true,
     onRequestUnlock: () -> Unit,
     onOpenThread: (String) -> Unit,
     onUnlockThread: (String) -> Unit,
@@ -77,10 +80,11 @@ fun LockedVaultScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val canAuthenticate = isDeviceSecure || hasCustomPin
+    val currentOnRequestUnlock by rememberUpdatedState(onRequestUnlock)
 
-    LaunchedEffect(canAuthenticate, isUnlocked) {
-        if (canAuthenticate && !isUnlocked) {
-            onRequestUnlock()
+    LaunchedEffect(canAuthenticate, isUnlocked, isActiveDestination) {
+        if (isActiveDestination && canAuthenticate && !isUnlocked) {
+            currentOnRequestUnlock()
         }
     }
 

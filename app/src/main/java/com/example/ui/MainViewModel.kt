@@ -419,15 +419,18 @@ class MainViewModel(
         repository.observeBillPaymentStates(),
         senderNicknames,
         _moneyPeriod,
-        _selectedMoneyAccount
-    ) { messages, paymentStates, nicknames, period, accountLast4 ->
+        combine(_selectedMoneyAccount, settings.map { it.excludedMoneyMessageIds }.distinctUntilChanged()) { acc, excl ->
+            acc to excl
+        }
+    ) { messages, paymentStates, nicknames, period, (accountLast4, excludedIds) ->
         withContext(Dispatchers.Default) {
             MoneyAndBillAnalyticsEngine.analyze(
                 messages = messages,
                 paymentStates = paymentStates,
                 nicknamesBySender = nicknames,
                 period = period,
-                selectedAccountLast4 = accountLast4
+                selectedAccountLast4 = accountLast4,
+                excludedMessageIds = excludedIds.toHashSet()
             )
         }
     }.stateIn(
@@ -1650,6 +1653,12 @@ class MainViewModel(
     fun syncPendingReminders() {
         viewModelScope.launch {
             runCatching { repository.syncPendingReminders() }
+        }
+    }
+
+    fun setMoneyTransactionExcluded(messageId: Long, excluded: Boolean) {
+        viewModelScope.launch {
+            runCatching { repository.setMoneyMessageExcluded(messageId, excluded) }
         }
     }
 
