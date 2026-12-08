@@ -2,72 +2,45 @@
 SYNCPOINT WORKSPACE & LINUX RUNTIME SNAPSHOT
 ================================================================================
 ## 1. HOST & SESSION METADATA
-Local Time : 2026-12-05T01:29:26+05:30
-UTC Time   : 2026-12-04T19:59:26+00:00
-Hostname   : zorin-bedroom
+Local Time : 2026-12-09T01:25:22+05:30
+UTC Time   : 2026-12-08T19:55:22+00:00
+Hostname   : zorin-desktop
 Kernel     : Linux 7.0.0-44-generic
 User       : dastoor (uid=1000)
 CWD        : /home/dastoor/Projects/TRAISms
-AGY Conv   : 40f404b0-2977-4c36-9958-b532d28e05fd
+AGY Conv   : 07732bbb-9155-41e7-89c1-9fdba7d8e47d
 AGY Proj   : a3ed961a-473f-4a81-bb4a-7c26a8f2c565
 
 ## 2. GIT WORKSPACE STATE
 Repo Root  : /home/dastoor/Projects/TRAISms
 Branch     : main
-HEAD       : cd31c7764ce11164e7ca46c489efc2b4eef12fe0
+HEAD       : f6907b83fc666e2fd284c2daec9121220b919ee9
 Upstream   : origin/main
 --- Remotes ---
 origin	https://github.com/ddastoor/TRAISms.git (fetch)
 origin	https://github.com/ddastoor/TRAISms.git (push)
 --- Local Branches ---
-* main cd31c77 [origin/main] v1.0.32: Replace per-message Tasks/Keep button with extensible Send To popup (Tasks, Keep, Docs, Other App)
+* main f6907b8 [origin/main] v1.0.69: fix Money & Bills exit biometric prompt, add tense-aware financial SMS parser, and add 1-tap Spend exclude override
 --- main vs origin/main ---
-local main : cd31c7764ce11164e7ca46c489efc2b4eef12fe0
-origin/main: cd31c7764ce11164e7ca46c489efc2b4eef12fe0
+local main : f6907b83fc666e2fd284c2daec9121220b919ee9
+origin/main: f6907b83fc666e2fd284c2daec9121220b919ee9
 Divergence : behind=0 ahead=0
 --- Stashes ---
 <none>
 --- Status (porcelain=v1 -uall) ---
+R  syncpoint-20261205_0129.md -> .syncpoint/history/syncpoint-20261205_0129.md
  M .syncpoint/runtime-snapshot.txt
- M app/build.gradle.kts
  M app/src/main/java/com/example/MainActivity.kt
- M app/src/main/java/com/example/domain/classifier/SmartEntityExtractor.kt
- M app/src/main/java/com/example/ui/common/CategoryUiHelpers.kt
- M app/src/main/java/com/example/ui/common/SmartActionComponents.kt
- M app/src/main/java/com/example/ui/messages/MessagesScreen.kt
- M app/src/main/java/com/example/ui/settings/SettingsScreen.kt
- M app/src/main/java/com/example/ui/thread/ThreadDetailScreen.kt
- M app/src/test/java/com/example/GoogleAndDefaultAppsIntegrationsRobolectricTest.kt
- M gradle/libs.versions.toml
-?? .syncpoint/artifacts/change-code-plan-v1.0.31.md
-?? .syncpoint/history/SYNCPOINT-20261205-012926.md
-?? app/src/test/java/com/example/VisualRegressionScreenshotTest.kt
-?? app/src/test/screenshots/01_inbox_transactional_light_tall.png
-?? app/src/test/screenshots/02_inbox_transactional_dark_tall.png
-?? app/src/test/screenshots/03_thread_detail_bubbles_light_tall.png
-?? app/src/test/screenshots/04_thread_detail_bubbles_dark_tall.png
-?? app/src/test/screenshots/05_thread_detail_bubbles_amoled_tall.png
-?? app/src/test/screenshots/06_send_to_dialog_light_tall.png
-?? app/src/test/screenshots/07_export_options_dialog_dark_tall.png
-?? app/src/test/screenshots/08_inbox_otp_a11y_light_mid.png
-?? app/src/test/screenshots/09_settings_top_a11y_dark_mid.png
-?? app/src/test/screenshots/10_thread_detail_compact_light.png
-?? app/src/test/screenshots/11_compose_share_compact_dark.png
-?? scripts/android-headless-runner.sh
+ M app/src/test/java/com/example/MoneyBillsBugFixesAndTenseParserRobolectricTest.kt
+?? .syncpoint/history/SYNCPOINT-20261209-012456.md
 --- Unstaged Diff Stat ---
- .syncpoint/runtime-snapshot.txt                    | 161 ++++-----------------
- app/build.gradle.kts                               |   4 +
- app/src/main/java/com/example/MainActivity.kt      |   8 +
- .../domain/classifier/SmartEntityExtractor.kt      |  14 +-
- .../com/example/ui/common/CategoryUiHelpers.kt     |  11 +-
- .../com/example/ui/common/SmartActionComponents.kt |  34 ++++-
- .../java/com/example/ui/messages/MessagesScreen.kt |  18 ++-
- .../java/com/example/ui/settings/SettingsScreen.kt |  18 ++-
- .../com/example/ui/thread/ThreadDetailScreen.kt    |  18 ++-
- ...gleAndDefaultAppsIntegrationsRobolectricTest.kt |  11 ++
- gradle/libs.versions.toml                          |   3 +
- 11 files changed, 149 insertions(+), 151 deletions(-)
+ .syncpoint/runtime-snapshot.txt                    | 142 ++-------------------
+ app/src/main/java/com/example/MainActivity.kt      | 108 +++++++++-------
+ ...eyBillsBugFixesAndTenseParserRobolectricTest.kt | 122 ++++++++++++++++++
+ 3 files changed, 196 insertions(+), 176 deletions(-)
 --- Staged Diff Stat ---
+ .../history/syncpoint-20261205_0129.md                                    | 0
+ 1 file changed, 0 insertions(+), 0 deletions(-)
 
 ## 3. SECRET & LARGE-FILE HAZARD SCAN
 No unstaged/untracked secret-named or >10MB files flagged.
@@ -81,49 +54,50 @@ No unstaged/untracked secret-named or >10MB files flagged.
 <no user processes matched /home/dastoor/Projects/TRAISms>
 
 ## 6. LISTENING NETWORK SOCKETS (CURRENT MACHINE)
-Netid State  Recv-Q Send-Q                         Local Address:Port  Peer Address:PortProcess                                     
-udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("language_server",pid=6753,fd=176))
-udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("adb",pid=7214,fd=16))             
-udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*                                               
-udp   UNCONN 0      0                                    0.0.0.0:54627      0.0.0.0:*    users:(("language_server",pid=6753,fd=178))
-udp   UNCONN 0      0                                    0.0.0.0:55138      0.0.0.0:*                                               
-udp   UNCONN 0      0                                    0.0.0.0:40225      0.0.0.0:*    users:(("rustdesk",pid=3593,fd=35))        
-udp   UNCONN 0      0                                    0.0.0.0:48834      0.0.0.0:*    users:(("language_server",pid=6753,fd=194))
-udp   UNCONN 0      0                              192.168.122.1:53         0.0.0.0:*                                               
-udp   UNCONN 0      0                                 127.0.0.54:53         0.0.0.0:*                                               
-udp   UNCONN 0      0                              127.0.0.53%lo:53         0.0.0.0:*                                               
-udp   UNCONN 0      0                             0.0.0.0%virbr0:67         0.0.0.0:*                                               
-udp   UNCONN 0      0                                    0.0.0.0:57900      0.0.0.0:*    users:(("language_server",pid=6753,fd=188))
-udp   UNCONN 0      0                                    0.0.0.0:50581      0.0.0.0:*    users:(("language_server",pid=6753,fd=193))
-udp   UNCONN 0      0                                  127.0.0.1:51104      0.0.0.0:*    users:(("adb",pid=7214,fd=7))              
-udp   UNCONN 0      0                                    0.0.0.0:43561      0.0.0.0:*    users:(("language_server",pid=6753,fd=187))
-udp   UNCONN 0      0                             192.168.29.185:44532      0.0.0.0:*    users:(("language_server",pid=6753,fd=180))
-udp   UNCONN 0      0                              192.168.122.1:53227      0.0.0.0:*    users:(("language_server",pid=6753,fd=184))
-udp   UNCONN 0      0                                    0.0.0.0:21119      0.0.0.0:*    users:(("rustdesk",pid=3593,fd=34))        
-udp   UNCONN 0      0                                       [::]:5353          [::]:*    users:(("language_server",pid=6753,fd=177))
-udp   UNCONN 0      0                                       [::]:5353          [::]:*                                               
-udp   UNCONN 0      0                                          *:5353             *:*    users:(("adb",pid=7214,fd=17))             
-udp   UNCONN 0      0                                          *:5353             *:*    users:(("adb",pid=7214,fd=18))             
-udp   UNCONN 0      0                                       [::]:38792         [::]:*    users:(("language_server",pid=6753,fd=186))
-udp   UNCONN 0      0                                       [::]:55269         [::]:*    users:(("language_server",pid=6753,fd=192))
-udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:48715         [::]:*    users:(("language_server",pid=6753,fd=183))
-udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:546           [::]:*                                               
-udp   UNCONN 0      0                                       [::]:51308         [::]:*    users:(("language_server",pid=6753,fd=189))
-udp   UNCONN 0      0                                       [::]:51844         [::]:*                                               
-udp   UNCONN 0      0      [2405:201:c:71a1:bb23:41a1:655e:1c62]:35564         [::]:*    users:(("language_server",pid=6753,fd=181))
-udp   UNCONN 0      0                                       [::]:52421         [::]:*    users:(("language_server",pid=6753,fd=191))
-udp   UNCONN 0      0      [2405:201:c:71a1:a2c6:da68:12a0:25f9]:36674         [::]:*    users:(("language_server",pid=6753,fd=182))
-udp   UNCONN 0      0                                       [::]:53233         [::]:*    users:(("language_server",pid=6753,fd=179))
-tcp   LISTEN 0      32                             192.168.122.1:53         0.0.0.0:*                                               
-tcp   LISTEN 0      4096                               127.0.0.1:44415      0.0.0.0:*    users:(("language_server",pid=6753,fd=111))
-tcp   LISTEN 0      4096                               127.0.0.1:631        0.0.0.0:*                                               
-tcp   LISTEN 0      4096                           127.0.0.53%lo:53         0.0.0.0:*                                               
-tcp   LISTEN 0      4096                              127.0.0.54:53         0.0.0.0:*                                               
-tcp   LISTEN 0      4096                               127.0.0.1:41287      0.0.0.0:*    users:(("language_server",pid=6753,fd=103))
-tcp   LISTEN 0      4096                               127.0.0.1:9277       0.0.0.0:*    users:(("warp-terminal",pid=4534,fd=71))   
+Netid State  Recv-Q Send-Q                         Local Address:Port  Peer Address:PortProcess                                    
+udp   UNCONN 0      0                                    0.0.0.0:41346      0.0.0.0:*    users:(("agy",pid=1483,fd=111))           
+udp   UNCONN 0      0                             192.168.29.187:58795      0.0.0.0:*    users:(("agy",pid=1483,fd=100))           
+udp   UNCONN 0      0                                    0.0.0.0:50893      0.0.0.0:*    users:(("agy",pid=1483,fd=107))           
+udp   UNCONN 0      0                                    0.0.0.0:35062      0.0.0.0:*    users:(("rustdesk",pid=20096,fd=21))      
+udp   UNCONN 0      0                                    0.0.0.0:53273      0.0.0.0:*    users:(("agy",pid=1483,fd=112))           
+udp   UNCONN 0      0                                    0.0.0.0:21119      0.0.0.0:*    users:(("rustdesk",pid=20096,fd=20))      
+udp   UNCONN 0      0                                    0.0.0.0:37650      0.0.0.0:*                                              
+udp   UNCONN 0      0                              192.168.122.1:54341      0.0.0.0:*    users:(("agy",pid=1483,fd=106))           
+udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("agy",pid=1483,fd=95))            
+udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*                                              
+udp   UNCONN 0      0                                    0.0.0.0:40259      0.0.0.0:*    users:(("agy",pid=1483,fd=97))            
+udp   UNCONN 0      0                                    0.0.0.0:56830      0.0.0.0:*    users:(("agy",pid=1483,fd=110))           
+udp   UNCONN 0      0                              192.168.122.1:53         0.0.0.0:*                                              
+udp   UNCONN 0      0                                 127.0.0.54:53         0.0.0.0:*                                              
+udp   UNCONN 0      0                              127.0.0.53%lo:53         0.0.0.0:*                                              
+udp   UNCONN 0      0                             0.0.0.0%virbr0:67         0.0.0.0:*                                              
+udp   UNCONN 0      0       [2405:201:c:71a1:4703:dd61:aaf5:a7f]:57578         [::]:*    users:(("agy",pid=1483,fd=102))           
+udp   UNCONN 0      0                                       [::]:57876         [::]:*                                              
+udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:546           [::]:*                                              
+udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:33472         [::]:*    users:(("agy",pid=1483,fd=104))           
+udp   UNCONN 0      0                                       [::]:35559         [::]:*    users:(("agy",pid=1483,fd=113))           
+udp   UNCONN 0      0                                       [::]:35963         [::]:*    users:(("agy",pid=1483,fd=105))           
+udp   UNCONN 0      0                                       [::]:44569         [::]:*    users:(("agy",pid=1483,fd=109))           
+udp   UNCONN 0      0                                       [::]:5353          [::]:*    users:(("agy",pid=1483,fd=96))            
+udp   UNCONN 0      0                                       [::]:5353          [::]:*                                              
+udp   UNCONN 0      0      [2405:201:c:71a1:a2c6:da68:12a0:25f9]:39673         [::]:*    users:(("agy",pid=1483,fd=103))           
+udp   UNCONN 0      0                                       [::]:39911         [::]:*    users:(("agy",pid=1483,fd=101))           
+udp   UNCONN 0      0                                       [::]:48617         [::]:*    users:(("agy",pid=1483,fd=98))            
+tcp   LISTEN 0      4096                           127.0.0.53%lo:53         0.0.0.0:*                                              
+tcp   LISTEN 0      4096                              127.0.0.54:53         0.0.0.0:*                                              
+tcp   LISTEN 0      32                             192.168.122.1:53         0.0.0.0:*                                              
+tcp   LISTEN 0      4096                               127.0.0.1:32773      0.0.0.0:*    users:(("agy",pid=1483,fd=16))            
+tcp   LISTEN 0      4096                                 0.0.0.0:22         0.0.0.0:*                                              
+tcp   LISTEN 0      4096                               127.0.0.1:631        0.0.0.0:*                                              
+tcp   LISTEN 0      4096                               127.0.0.1:37089      0.0.0.0:*    users:(("agy",pid=1483,fd=14))            
+tcp   LISTEN 0      4096                                    [::]:22            [::]:*                                              
+tcp   LISTEN 0      10                                         *:3389             *:*                                              
+tcp   LISTEN 0      10                                         *:3390             *:*    users:(("gnome-remote-de",pid=2567,fd=22))
+tcp   LISTEN 0      4096                                   [::1]:631           [::]:*                                              
 
 ## 7. MULTIPLEXERS, CONTAINERS & USER SYSTEMD SERVICES
 --- systemctl --user running services ---
+  antigravity-cli-daemon.service                      loaded active running antigravity remote-control daemon
   dbus.service                                        loaded active running D-Bus User Message Bus
   dconf.service                                       loaded active running User preferences database
   evolution-addressbook-factory.service               loaded active running Evolution address book service
@@ -153,4 +127,3 @@ tcp   LISTEN 0      4096                               127.0.0.1:9277       0.0.
   org.gnome.SettingsDaemon.PrintNotifications.service loaded active running GNOME printer notifications service
   org.gnome.SettingsDaemon.Rfkill.service             loaded active running GNOME RFKill support service
   org.gnome.SettingsDaemon.ScreensaverProxy.service   loaded active running GNOME FreeDesktop screensaver service
-  org.gnome.SettingsDaemon.Sharing.service            loaded active running GNOME file sharing service

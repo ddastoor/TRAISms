@@ -2,15 +2,27 @@ package com.example
 
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.example.data.crypto.BackupCryptoEngine
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
@@ -220,5 +232,115 @@ class MoneyBillsBugFixesAndTenseParserRobolectricTest {
         isActive = true
         composeRule.waitForIdle()
         assertEquals("Active lock gate must trigger biometric prompt once on entry", 1, promptCount)
+    }
+
+    @Test
+    fun test5_realNavHost_moneyAndBillsExitNeverPromptsBiometric_andRelocksForNextEntry() {
+        var promptCount = 0
+        var nextPromptSucceeds = true
+        var isMoneyBillsUnlocked by mutableStateOf(false)
+        val emptySnapshot = MoneyAndBillAnalyticsEngine.analyze(
+            messages = emptyList(),
+            paymentStates = emptyMap(),
+            period = MoneyPeriod.ALL
+        )
+
+        composeRule.setContent {
+            val navController = rememberNavController()
+            TraiSmsTheme {
+                NavHost(navController = navController, startDestination = MessagesRoute) {
+                    composable<MessagesRoute> {
+                        Button(
+                            onClick = { navController.navigate(MoneyAndBillsRoute) { launchSingleTop = true } },
+                            modifier = Modifier.testTag("open_money_btn")
+                        ) {
+                            Text("Open Money")
+                        }
+                    }
+                    composable<MoneyAndBillsRoute> { entry ->
+                        val entryLifecycleState by entry.lifecycle.currentStateAsState()
+                        val isEntryResumed = entryLifecycleState == Lifecycle.State.RESUMED
+                        var isExiting by remember(entry.id) { mutableStateOf(false) }
+                        var wasUnlockedThisEntry by remember(entry.id) { mutableStateOf(isMoneyBillsUnlocked) }
+                        if (isMoneyBillsUnlocked && !wasUnlockedThisEntry) {
+                            wasUnlockedThisEntry = true
+                        }
+                        DisposableEffect(entry.id) {
+                            onDispose {
+                                val stillOnBackStack = navController.currentBackStack.value.any { it.id == entry.id }
+                                if (!stillOnBackStack) {
+                                    isMoneyBillsUnlocked = false
+                                }
+                            }
+                        }
+                        val exitMoney: () -> Unit = {
+                            isExiting = true
+                            navController.popBackStack()
+                        }
+                        val showUnlockedContent = isMoneyBillsUnlocked || (isExiting && wasUnlockedThisEntry)
+                        if (!showUnlockedContent) {
+                            MoneyBillsLockGateScreen(
+                                isActiveDestination = isEntryResumed && !isExiting,
+                                autoPromptKey = entry.id,
+                                onUnlockRequested = {
+                                    promptCount++
+                                    if (nextPromptSucceeds) {
+                                        isMoneyBillsUnlocked = true
+                                    }
+                                },
+                                onBack = exitMoney
+                            )
+                        } else {
+                            MoneyAndBillsScreen(
+                                snapshot = emptySnapshot,
+                                onBack = exitMoney,
+                                onSelectPeriod = {},
+                                onSelectAccount = {},
+                                onOpenThreadMessage = { _, _ ->
+                                    navController.navigate(ThreadDetailRoute("TEST_THREAD")) { launchSingleTop = true }
+                                },
+                                onMarkBillPaid = { _, _ -> },
+                                onMarkBillUnpaid = { _, _ -> },
+                                onClearBillOverride = {}
+                            )
+                        }
+                    }
+                    composable<ThreadDetailRoute> {
+                        Button(
+                            onClick = { navController.popBackStack() },
+                            modifier = Modifier.testTag("child_thread_back")
+                        ) {
+                            Text("Back from Thread")
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1) First entry into Money & Bills -> prompts biometric ONCE and unlocks
+        composeRule.onNodeWithTag("open_money_btn").performClick()
+        composeRule.waitForIdle()
+        assertEquals("First entry must prompt biometric exactly once", 1, promptCount)
+        composeRule.onNodeWithTag("money_and_bills_screen").assertIsDisplayed()
+
+        // 2) Exit Money & Bills back to Messages -> must NOT trigger biometric while exiting or after exit!
+        composeRule.onNodeWithTag("money_bills_back_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("open_money_btn").assertIsDisplayed()
+        assertEquals("Exiting Money & Bills must NEVER trigger biometric prompt", 1, promptCount)
+        assertEquals("Money & Bills must re-lock cleanly after exit disposal", false, isMoneyBillsUnlocked)
+
+        // 3) Second entry with cancelled biometric -> prompts once, then Back exits without re-prompting or flashing unlocked content
+        nextPromptSucceeds = false
+        composeRule.onNodeWithTag("open_money_btn").performClick()
+        composeRule.waitForIdle()
+        assertEquals("Second entry after exit must prompt biometric once", 2, promptCount)
+        composeRule.onNodeWithTag("money_bills_lock_gate").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("money_and_bills_screen").fetchSemanticsNodes().isEmpty())
+
+        composeRule.onNodeWithTag("money_bills_lock_back_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("open_money_btn").assertIsDisplayed()
+        assertEquals("Backing out of lock gate must NEVER re-prompt biometric", 2, promptCount)
     }
 }

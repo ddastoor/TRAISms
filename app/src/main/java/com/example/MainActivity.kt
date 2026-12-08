@@ -103,6 +103,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -897,25 +898,6 @@ fun TraiSmsPrimaryApp(
         if (unlockedSingleThreadKey != null && activeDetailKey != unlockedSingleThreadKey) {
             unlockedSingleThreadKey = null
         }
-        if (!isVaultUnlocked) return@LaunchedEffect
-        val stayingInVault = dest.hasRoute<LockedVaultRoute>() || (
-            activeDetailKey != null &&
-                viewModel.lockModeForConversation(activeDetailKey, lockedThreadKeys, settings) != null
-            )
-        if (!stayingInVault) {
-            isVaultUnlocked = false
-        }
-    }
-
-    LaunchedEffect(navBackStackEntry) {
-        if (!isMoneyBillsUnlocked) return@LaunchedEffect
-        val dest = navBackStackEntry?.destination ?: return@LaunchedEffect
-        val stayingInMoneyFlow = dest.hasRoute<MoneyAndBillsRoute>() ||
-            dest.hasRoute<ThreadDetailRoute>() ||
-            dest.hasRoute<ComposeSmsRoute>()
-        if (!stayingInMoneyFlow) {
-            isMoneyBillsUnlocked = false
-        }
     }
 
     LaunchedEffect(pendingExternalAction, isSettingsReady, settings.appLockEnabled, isSessionUnlocked) {
@@ -1416,36 +1398,56 @@ fun TraiSmsPrimaryApp(
                     )
                 }
 
-                composable<MoneyAndBillsRoute> {
+                composable<MoneyAndBillsRoute> { entry ->
                     val requiresMoneyBillsLock = settings.moneyBillsLockEnabled && isDeviceSecure
-                    val isMoneyDestinationActive = currentDestination?.hasRoute<MoneyAndBillsRoute>() == true
-                    if (requiresMoneyBillsLock && !isMoneyBillsUnlocked) {
-                        BackHandler {
-                            safePopBackStack()
+                    val entryLifecycleState by entry.lifecycle.currentStateAsState()
+                    val isEntryResumed = entryLifecycleState == Lifecycle.State.RESUMED
+                    var isExiting by remember(entry.id) { mutableStateOf(false) }
+                    var wasUnlockedThisEntry by remember(entry.id, foregroundEpoch) {
+                        mutableStateOf(isMoneyBillsUnlocked)
+                    }
+                    if (isMoneyBillsUnlocked && !wasUnlockedThisEntry) {
+                        wasUnlockedThisEntry = true
+                    }
+
+                    DisposableEffect(entry.id) {
+                        onDispose {
+                            val stillOnBackStack = navController.currentBackStack.value.any { it.id == entry.id }
+                            if (!stillOnBackStack) {
+                                isMoneyBillsUnlocked = false
+                            }
                         }
+                    }
+
+                    val exitMoneyAndBills: () -> Unit = {
+                        isExiting = true
+                        safePopBackStack()
+                    }
+
+                    val showUnlockedContent = !requiresMoneyBillsLock ||
+                        isMoneyBillsUnlocked ||
+                        (isExiting && wasUnlockedThisEntry)
+
+                    if (!showUnlockedContent) {
+                        BackHandler(onBack = exitMoneyAndBills)
                         MoneyBillsLockGateScreen(
-                            isActiveDestination = isMoneyDestinationActive,
+                            isActiveDestination = isEntryResumed && !isExiting,
+                            autoPromptKey = "${entry.id}_$foregroundEpoch",
                             onUnlockRequested = {
                                 launchMoneyBillsBiometricUnlock(activity) { unlocked ->
                                     isMoneyBillsUnlocked = unlocked
                                 }
                             },
-                            onBack = {
-                                safePopBackStack()
-                            }
+                            onBack = exitMoneyAndBills
                         )
                     } else {
-                        BackHandler {
-                            safePopBackStack()
-                        }
+                        BackHandler(onBack = exitMoneyAndBills)
                         MoneyAndBillsScreen(
                             snapshot = moneyRadarSnapshot,
                             subscriptionSnapshot = subscriptionRadarSnapshot,
                             refundSnapshot = pendingRefundSnapshot,
                             nicknamesBySender = senderNicknames,
-                            onBack = {
-                                safePopBackStack()
-                            },
+                            onBack = exitMoneyAndBills,
                             onSelectPeriod = viewModel::selectMoneyPeriod,
                             onSelectAccount = viewModel::selectMoneyAccount,
                             onOpenThreadMessage = { key, msgId ->
@@ -1523,21 +1525,36 @@ fun TraiSmsPrimaryApp(
                     )
                 }
 
-                composable<LockedVaultRoute> {
+                composable<LockedVaultRoute> { entry ->
                     val deviceSecure = remember(foregroundEpoch) {
                         val km = activity.getSystemService(KeyguardManager::class.java)
                         km?.isDeviceSecure == true
                     }
-                    val isVaultDestinationActive = currentDestination?.hasRoute<LockedVaultRoute>() == true
-                    BackHandler {
+                    val entryLifecycleState by entry.lifecycle.currentStateAsState()
+                    val isEntryResumed = entryLifecycleState == Lifecycle.State.RESUMED
+                    var isExiting by remember(entry.id) { mutableStateOf(false) }
+
+                    DisposableEffect(entry.id) {
+                        onDispose {
+                            val stillOnBackStack = navController.currentBackStack.value.any { it.id == entry.id }
+                            if (!stillOnBackStack) {
+                                isVaultUnlocked = false
+                            }
+                        }
+                    }
+
+                    val exitLockedVault: () -> Unit = {
+                        isExiting = true
                         safePopBackStack()
                     }
+
+                    BackHandler(onBack = exitLockedVault)
                     LockedVaultScreen(
                         lockedThreads = lockedThreads,
                         isUnlocked = isVaultUnlocked,
                         isDeviceSecure = deviceSecure,
                         hasCustomPin = settings.hasCustomChatLockPin(),
-                        isActiveDestination = isVaultDestinationActive,
+                        isActiveDestination = isEntryResumed && !isExiting,
                         onRequestUnlock = {
                             requestChatLockAuth(
                                 "Unlock Locked Vault",
@@ -1547,7 +1564,7 @@ fun TraiSmsPrimaryApp(
                             }
                         },
                         onOpenThread = { key ->
-                            if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                            if (navController.currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
                                 unlockedSingleThreadKey = key
                                 pendingFocusMessage = null
                                 navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
@@ -1559,9 +1576,7 @@ fun TraiSmsPrimaryApp(
                         onSwitchThreadLockMode = { key, mode ->
                             viewModel.setConversationLock(key, mode)
                         },
-                        onBack = {
-                            safePopBackStack()
-                        }
+                        onBack = exitLockedVault
                     )
                 }
 
@@ -2448,14 +2463,17 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-private fun MoneyBillsLockGateScreen(
+internal fun MoneyBillsLockGateScreen(
     isActiveDestination: Boolean = true,
+    autoPromptKey: Any = Unit,
     onUnlockRequested: () -> Unit,
     onBack: () -> Unit
 ) {
     val currentOnUnlockRequested by rememberUpdatedState(onUnlockRequested)
-    LaunchedEffect(isActiveDestination) {
-        if (isActiveDestination) {
+    var hasAutoPrompted by remember(autoPromptKey) { mutableStateOf(false) }
+    LaunchedEffect(isActiveDestination, autoPromptKey) {
+        if (isActiveDestination && !hasAutoPrompted) {
+            hasAutoPrompted = true
             currentOnUnlockRequested()
         }
     }
