@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -202,6 +203,8 @@ fun ThreadRowItem(
     val cardShape = RoundedCornerShape(16.dp)
     SwipeToDismissBox(
         state = dismissState,
+        enableDismissFromStartToEnd = !thread.isLockedInInbox,
+        enableDismissFromEndToStart = !thread.isLockedInInbox,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -406,6 +409,17 @@ fun ThreadRowItem(
                                 }
                             }
                             Spacer(modifier = Modifier.width(8.dp))
+                            if (thread.isLockedInInbox) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Lock,
+                                    contentDescription = "Locked conversation",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .testTag("locked_indicator_${thread.threadKey}")
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
                             if (thread.isPinned) {
                                 Icon(
                                     imageVector = Icons.Filled.PushPin,
@@ -457,8 +471,12 @@ fun ThreadRowItem(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            val displayLatestBody = remember(thread.latestBody) {
-                                ReplyQuoteFormatter.extractDisplayBody(thread.latestBody)
+                            val displayLatestBody = remember(thread.latestBody, thread.isLockedInInbox) {
+                                if (thread.isLockedInInbox) {
+                                    "Locked conversation"
+                                } else {
+                                    ReplyQuoteFormatter.extractDisplayBody(thread.latestBody)
+                                }
                             }
                             Text(
                                 text = displayLatestBody,
@@ -466,11 +484,12 @@ fun ThreadRowItem(
                                     MaterialTheme.typography.bodyMedium,
                                     smsTextPrefs.fontSize,
                                     smsTextPrefs.bold,
-                                    hasUnread
+                                    hasUnread && !thread.isLockedInInbox
                                 ),
-                                color = if (hasUnread) MaterialTheme.colorScheme.onSurface
+                                color = if (thread.isLockedInInbox) MaterialTheme.colorScheme.primary
+                                else if (hasUnread) MaterialTheme.colorScheme.onSurface
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
+                                maxLines = if (thread.isLockedInInbox) 1 else 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .weight(1f)
@@ -500,14 +519,18 @@ fun ThreadRowItem(
                         }
 
                         // Quick Copy OTP chip, transport badge, attachment icon, scam warning, muted badge, smart chips & optional category tag
-                        if (thread.extractedOtp != null ||
-                            showCategoryPill ||
-                            thread.transportType != "SMS" ||
-                            thread.hasAttachments ||
-                            thread.isMuted ||
-                            scamAssessment.isSuspicious ||
-                            smartRowChips.isNotEmpty()
-                        ) {
+                        val showChipsRow = if (thread.isLockedInInbox) {
+                            showCategoryPill || thread.isMuted
+                        } else {
+                            thread.extractedOtp != null ||
+                                showCategoryPill ||
+                                thread.transportType != "SMS" ||
+                                thread.hasAttachments ||
+                                thread.isMuted ||
+                                scamAssessment.isSuspicious ||
+                                smartRowChips.isNotEmpty()
+                        }
+                        if (showChipsRow) {
                             Spacer(modifier = Modifier.height(8.dp))
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -543,6 +566,7 @@ fun ThreadRowItem(
                                         }
                                     }
                                 }
+                                if (!thread.isLockedInInbox) {
                                 if (scamAssessment.isSuspicious) {
                                     Surface(
                                         color = MaterialTheme.colorScheme.errorContainer,
@@ -655,6 +679,7 @@ fun ThreadRowItem(
                                         },
                                         modifier = Modifier.testTag("smart_row_chip_${thread.threadKey}_$idx")
                                     )
+                                }
                                 }
                             }
                         }

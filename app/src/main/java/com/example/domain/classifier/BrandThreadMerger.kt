@@ -1,5 +1,6 @@
 package com.example.domain.classifier
 
+import com.example.data.crypto.ChatLockMode
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.ThreadSummary
@@ -29,6 +30,18 @@ object BrandThreadMerger {
 
     fun buildMergedBrandThreadKey(category: SmsCategory, brandToken: String): String =
         "$MERGED_THREAD_PREFIX${category.name}|$brandToken"
+
+    fun brandRuleKey(category: SmsCategory, brandToken: String): String =
+        "${category.name}|${brandToken.trim().uppercase(Locale.ROOT)}"
+
+    fun parseBrandRuleKey(ruleKey: String): MergedBrandSpec? {
+        val parts = ruleKey.split('|')
+        if (parts.size != 2) return null
+        val category = runCatching { SmsCategory.valueOf(parts[0]) }.getOrNull() ?: return null
+        val token = parts[1].trim().uppercase(Locale.ROOT)
+        if (token.length < 3) return null
+        return MergedBrandSpec(category = category, brandToken = token)
+    }
 
     fun parseMergedBrandThreadKey(threadKey: String): MergedBrandSpec? {
         if (!threadKey.startsWith(MERGED_THREAD_PREFIX)) return null
@@ -91,14 +104,21 @@ object BrandThreadMerger {
      * Merges [threads] that share the same `(category, brandToken)` when 2+ distinct sender
      * threads exist in that category. Threads with only 1 sender keep their original `threadKey`.
      * Never merges across different [SmsCategory] tabs.
+     *
+     * Lock isolation rules:
+     * - Individually locked threads (`isLockedInInbox == true` with NO matching category-strict
+     *   [lockedBrandRules] entry) are NEVER merged into an unlocked brand group.
+     * - Threads whose `(category, brandToken)` has an `IN_INBOX` entry in [lockedBrandRules]
+     *   merge together into a single locked brand row (`isLockedInInbox = true`, OTP redacted).
      */
     fun mergeThreadsWithinCategory(
         threads: List<ThreadSummary>,
-        enabled: Boolean
+        enabled: Boolean,
+        lockedBrandRules: Map<String, ChatLockMode> = emptyMap()
     ): List<ThreadSummary> {
         if (!enabled || threads.size <= 1) return threads
 
-        data class GroupKey(val category: SmsCategory, val brandToken: String)
+        data class GroupKey(val category: SmsCategory, val brandToken: String, val isLockedGroup: Boolean)
 
         val grouped = LinkedHashMap<GroupKey, MutableList<ThreadSummary>>()
         val passThrough = mutableListOf<ThreadSummary>()
@@ -107,8 +127,19 @@ object BrandThreadMerger {
             val brand = extractBrandToken(thread.rawAddress, thread.threadKey, thread.contactName)
             if (brand == null) {
                 passThrough += thread
+            } else if (thread.isLockedInInbox) {
+                val hasBrandInInboxLock =
+                    lockedBrandRules[brandRuleKey(thread.category, brand)] == ChatLockMode.IN_INBOX
+                if (hasBrandInInboxLock) {
+                    grouped.getOrPut(GroupKey(thread.category, brand, isLockedGroup = true)) { mutableListOf() }
+                        .add(thread)
+                } else {
+                    // Strict isolation: individually locked sender never leaks into an unlocked brand group
+                    passThrough += thread
+                }
             } else {
-                grouped.getOrPut(GroupKey(thread.category, brand)) { mutableListOf() }.add(thread)
+                grouped.getOrPut(GroupKey(thread.category, brand, isLockedGroup = false)) { mutableListOf() }
+                    .add(thread)
             }
         }
 
@@ -127,7 +158,7 @@ object BrandThreadMerger {
             val totalCount = members.sumOf { it.messageCount }
             val anyPinned = members.any { it.isPinned }
             val allMuted = members.all { it.isMuted }
-            val latestOtp = sortedMembers.firstNotNullOfOrNull { it.extractedOtp }
+            val latestOtp = if (key.isLockedGroup) null else sortedMembers.firstNotNullOfOrNull { it.extractedOtp }
             val preferredNickname = sortedMembers.firstNotNullOfOrNull { it.customNickname }
                 ?: "${key.brandToken} (${members.size} IDs)"
 
@@ -138,7 +169,8 @@ object BrandThreadMerger {
                 messageCount = totalCount,
                 extractedOtp = latestOtp,
                 isPinned = anyPinned,
-                isMuted = allMuted
+                isMuted = allMuted,
+                isLockedInInbox = key.isLockedGroup
             )
         }
 
@@ -154,13 +186,15 @@ object BrandThreadMerger {
      */
     fun filterMessagesForMergedBrand(
         allMessages: List<SmsMessageEntity>,
-        mergedThreadKey: String
+        mergedThreadKey: String,
+        excludedThreadKeys: Set<String> = emptySet()
     ): List<SmsMessageEntity> {
         val spec = parseMergedBrandThreadKey(mergedThreadKey) ?: return emptyList()
         return allMessages
             .filter { msg ->
                 !msg.isTrashed &&
                     !msg.isArchived &&
+                    msg.threadKey !in excludedThreadKeys &&
                     msg.category == spec.category &&
                     extractBrandToken(msg.rawAddress, msg.threadKey, msg.contactName) == spec.brandToken
             }

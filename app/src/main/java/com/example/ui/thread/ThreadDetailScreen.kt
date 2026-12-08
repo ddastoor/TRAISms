@@ -101,6 +101,7 @@ import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -166,6 +167,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.data.crypto.ChatLockMode
 import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.db.MmsAttachmentEntity
@@ -227,6 +229,7 @@ import com.example.ui.common.formatFullDateTime
 import com.example.ui.common.launchLocalCalendarInsert
 import com.example.ui.common.openVerifiedHttpUrl
 import com.example.ui.common.smartChipIconOverride
+import com.example.ui.privacy.LockConversationModeDialog
 import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
 import com.example.ui.theme.DarkCategoryOtpBg
@@ -330,6 +333,8 @@ fun ThreadDetailScreen(
     onUpdateReplyQuoteMode: (ReplyQuoteMode) -> Unit = {},
     isLockedInVault: Boolean = false,
     onToggleLockInVault: () -> Unit = {},
+    conversationLockMode: ChatLockMode? = if (isLockedInVault) ChatLockMode.HIDDEN_VAULT else null,
+    onSetConversationLockMode: ((ChatLockMode?) -> Unit)? = null,
     isBlockedSender: Boolean = false,
     onToggleBlockSender: () -> Unit = {},
     isVipSender: Boolean = false,
@@ -542,6 +547,7 @@ fun ThreadDetailScreen(
     var showScheduleDialog by remember(threadKey) { mutableStateOf(false) }
     var moreMenuExpanded by remember(threadKey) { mutableStateOf(false) }
     var showNicknameDialog by remember(threadKey) { mutableStateOf(false) }
+    var showLockModeDialog by remember(threadKey) { mutableStateOf(false) }
     var showExportDialog by remember(threadKey) { mutableStateOf(false) }
     var pendingExportFormat by remember(threadKey) { mutableStateOf<ExportFormat?>(null) }
     var dndReportCandidate by remember(threadKey) { mutableStateOf<SmsMessageEntity?>(null) }
@@ -1560,20 +1566,68 @@ fun ThreadDetailScreen(
                                         modifier = Modifier.testTag("thread_vip_tone_action")
                                     )
                                 }
+                                val effectiveLockMode = conversationLockMode
                                 DropdownMenuItem(
-                                    text = { Text(if (isLockedInVault) "Unlock from Vault" else "Lock in Vault") },
+                                    text = {
+                                        Text(if (effectiveLockMode != null) "Remove lock" else "Lock conversation...")
+                                    },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = if (isLockedInVault) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
+                                            imageVector = if (effectiveLockMode != null) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
                                             contentDescription = null
                                         )
                                     },
                                     onClick = {
                                         moreMenuExpanded = false
-                                        onToggleLockInVault()
+                                        if (effectiveLockMode != null) {
+                                            if (onSetConversationLockMode != null) {
+                                                onSetConversationLockMode(null)
+                                            } else {
+                                                onToggleLockInVault()
+                                            }
+                                        } else {
+                                            if (onSetConversationLockMode != null) {
+                                                showLockModeDialog = true
+                                            } else {
+                                                onToggleLockInVault()
+                                            }
+                                        }
                                     },
                                     modifier = Modifier.testTag("thread_lock_vault_action")
                                 )
+                                if (effectiveLockMode != null && onSetConversationLockMode != null) {
+                                    val nextMode = if (effectiveLockMode == ChatLockMode.IN_INBOX) {
+                                        ChatLockMode.HIDDEN_VAULT
+                                    } else {
+                                        ChatLockMode.IN_INBOX
+                                    }
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (nextMode == ChatLockMode.HIDDEN_VAULT) {
+                                                    "Move to Hidden Vault"
+                                                } else {
+                                                    "Show locked in Inbox"
+                                                }
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = if (nextMode == ChatLockMode.HIDDEN_VAULT) {
+                                                    Icons.Outlined.VisibilityOff
+                                                } else {
+                                                    Icons.Outlined.Lock
+                                                },
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            onSetConversationLockMode(nextMode)
+                                        },
+                                        modifier = Modifier.testTag("thread_switch_lock_mode_action")
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(if (isBlockedSender) "Unblock sender" else "Block sender") },
                                     leadingIcon = {
@@ -4034,6 +4088,18 @@ fun ThreadDetailScreen(
             messageText = candidateText,
             highlightedCode = candidate.extractedOtp,
             onDismiss = { bigScreenShowCandidate = null }
+        )
+    }
+
+    if (showLockModeDialog && onSetConversationLockMode != null) {
+        LockConversationModeDialog(
+            conversationTitle = senderTitle,
+            threadKey = threadKey,
+            onSelectMode = { mode ->
+                showLockModeDialog = false
+                onSetConversationLockMode(mode)
+            },
+            onDismiss = { showLockModeDialog = false }
         )
     }
 

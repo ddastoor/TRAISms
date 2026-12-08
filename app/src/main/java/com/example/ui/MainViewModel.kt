@@ -8,6 +8,7 @@ import com.example.AppContainer
 import com.example.data.crypto.AppSettings
 import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
+import com.example.data.crypto.ChatLockMode
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.ReplyQuoteMode
@@ -250,7 +251,8 @@ class MainViewModel(
         val query: String,
         val unreadOnly: Boolean,
         val mergeBrandThreads: Boolean,
-        val snoozedThreads: Map<String, Long>
+        val snoozedThreads: Map<String, Long>,
+        val lockedBrandRules: Map<String, ChatLockMode>
     )
 
     val activeThreads: StateFlow<List<ThreadSummary>> = combine(
@@ -264,9 +266,10 @@ class MainViewModel(
             query = query.trim(),
             unreadOnly = effectiveUnreadOnly(cat, appSettings, overrides),
             mergeBrandThreads = appSettings.mergeBrandThreadsEnabled,
-            snoozedThreads = appSettings.snoozedThreads
+            snoozedThreads = appSettings.snoozedThreads,
+            lockedBrandRules = appSettings.lockedBrandRules
         )
-    }.distinctUntilChanged().flatMapLatest { (cat, query, unreadOnly, mergeBrandThreads, snoozedThreads) ->
+    }.distinctUntilChanged().flatMapLatest { (cat, query, unreadOnly, mergeBrandThreads, snoozedThreads, lockedBrandRules) ->
         if (query.isEmpty()) {
             repository.observeCategoryThreads(cat, unreadOnly = unreadOnly)
                 .map { list -> list.filter { it.category == cat && (!unreadOnly || it.unreadCount > 0) } }
@@ -277,7 +280,8 @@ class MainViewModel(
                     }
                     BrandThreadMerger.mergeThreadsWithinCategory(
                         threads = unsnoozed,
-                        enabled = mergeBrandThreads
+                        enabled = mergeBrandThreads,
+                        lockedBrandRules = lockedBrandRules
                     )
                 }
         } else {
@@ -1695,15 +1699,61 @@ class MainViewModel(
 
     // --- Release 1: Locked Vault (#1), Blocked Senders & Batch 1909 (#2), VIP & Quiet Hours (#3) ---
 
-    fun setThreadLocked(threadKey: String, locked: Boolean, onDone: (Boolean) -> Unit = {}) {
+    fun setConversationLock(
+        threadKey: String,
+        mode: ChatLockMode?,
+        onDone: (ChatLockMode?) -> Unit = {}
+    ) {
         viewModelScope.launch {
             runCatching {
-                for (key in resolveActionThreadKeys(threadKey)) {
-                    repository.setThreadLocked(key, locked)
-                }
+                repository.setConversationLock(threadKey, mode)
             }
-            onDone(locked)
+            onDone(mode)
         }
+    }
+
+    fun setThreadLocked(threadKey: String, locked: Boolean, onDone: (Boolean) -> Unit = {}) {
+        setConversationLock(
+            threadKey = threadKey,
+            mode = if (locked) ChatLockMode.HIDDEN_VAULT else null,
+            onDone = { onDone(it != null) }
+        )
+    }
+
+    fun setCustomChatLockPin(pin: String, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val saved = runCatching { repository.setCustomChatLockPin(pin) }.getOrDefault(false)
+            onDone(saved)
+        }
+    }
+
+    fun clearCustomChatLockPin(onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { repository.clearCustomChatLockPin() }
+            onDone()
+        }
+    }
+
+    fun setChatLockAllowBiometric(allowed: Boolean) {
+        viewModelScope.launch {
+            runCatching { repository.setChatLockAllowBiometric(allowed) }
+        }
+    }
+
+    fun verifyCustomChatLockPin(candidatePin: String): Boolean =
+        repository.verifyCustomChatLockPin(candidatePin, settings.value)
+
+    fun lockModeForConversation(
+        threadKey: String,
+        lockedKeys: Set<String> = lockedThreadKeys.value,
+        appSettings: AppSettings = settings.value
+    ): ChatLockMode? {
+        val mergedSpec = BrandThreadMerger.parseMergedBrandThreadKey(threadKey)
+        if (mergedSpec != null) {
+            return appSettings.lockedBrandRules[BrandThreadMerger.brandRuleKey(mergedSpec.category, mergedSpec.brandToken)]
+        }
+        if (threadKey !in lockedKeys) return null
+        return appSettings.lockModeForThread(threadKey)
     }
 
     fun blockSender(

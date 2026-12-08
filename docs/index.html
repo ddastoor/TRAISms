@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.67 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.67 (versionCode 68) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.68 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.68 (versionCode 69) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.67",
-  "versionCode": 68,
-  "tag": "v1.0.67",
-  "headline": "MySms v1.0.67 — Comprehensive Stability, Security & Reliability Bug-Fix Sweep",
-  "publishedAt": "2026-12-07T16:22:43Z",
-  "commit": "a704a6c64c5072f5b402fa6abf14c9901a46fff2",
+  "version": "1.0.68",
+  "versionCode": 69,
+  "tag": "v1.0.68",
+  "headline": "MySms v1.0.68 — Single-Conversation Biometric / PIN Lock & Grouping Isolation",
+  "publishedAt": "2026-12-08T18:59:22Z",
+  "commit": "1625e25f89a4c36fdbabc33afb3f10daed42786a",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,56 +972,55 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.67",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.68",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.67-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.67/MySms-v1.0.67-release.apk",
+      "name": "MySms-v1.0.68-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.68/MySms-v1.0.68-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.67-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.67/MySms-v1.0.67-debug.apk",
+      "name": "MySms-v1.0.68-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.68/MySms-v1.0.68-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.67/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.68/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Data Integrity, Vault Safety & Backup/Restore Fixes",
+      "heading": "Single-Conversation Lock (Two Per-Conversation Modes)",
       "bullets": [
-        "Protected **Locked Vault** messages from OTP/Promotional auto-delete cleanup so locked conversations are never purged.",
-        "Prevented `.trai` backup restore from inserting trashed messages into Android's live `Telephony.Sms` inbox, from archiving active threads on duplicate archived message hits, and from clobbering existing local snoozed/pinned/refund/needs-reply maps or importing raw cross-device numeric IDs.",
-        "Hardened **Delete All Messages** to cancel all active snooze alarms, clear snooze/pin/refund/dismissed state maps, sync scheduled SMS work, and refresh widgets and Quick Settings tiles."
+        "**Lock in Inbox:** Keep a locked conversation visible in its category tab with a lock indicator and `\"Locked conversation\"` placeholder (hiding SMS text preview, OTP chips, smart chips, and attachments, and disabling unauthenticated swipes/multi-select). Tapping it prompts Biometric or PIN right away.",
+        "**Hide in Vault:** Classic hidden **Locked Vault** mode (completely invisible in Inbox, viewable under `⋮ → Locked Vault` or Settings).",
+        "Lock, switch modes, or **permanently remove a lock** (making a conversation 100% normal again) from the **Inbox long-press menu** (authenticated), inside the unlocked conversation's **`⋮` menu**, or from **Locked Vault** (which now manages both modes cleanly)."
       ]
     },
     {
-      "heading": "Thread Snooze & Unified Brand View Fixes",
+      "heading": "Optional Custom 4–6 Digit Conversation Lock PIN",
       "bullets": [
-        "Excluded snoozed threads from Inbox category unread badges and bulk \"Delete all in category\", auto-cancelled snoozes when locking/blocking/archiving/trashing/replying, resynced snooze alarms on app startup and receiver wakeups, and guarded wake-ups against early `AlarmManager` delivery jitter or locked/blocked/archived threads.",
-        "Resolved merged brand threads (`MERGED_BRAND|...`) across every thread action (Pin, Mute, Vault Lock, Block/Unblock, VIP, Nickname, Assign Category, Star, Attachments, and Reminders) with clean brand titles in the conversation header."
+        "Defaults to Android **Biometric + OS Device PIN/Pattern** with zero setup.",
+        "Optionally configure a separate **4–6 digit Custom Lock PIN** under **Settings → Security & Privacy → Conversation Lock PIN** (stored as a salted PBKDF2-HMAC-SHA256 hash inside Tink-encrypted DataStore, with an optional Biometric shortcut and offline reset via Android Device Screen Lock)."
       ]
     },
     {
-      "heading": "Finance, Refund, Parcel, Digest & Automation Accuracy Fixes",
+      "heading": "Immediate Per-Conversation Auto-Relock",
       "bullets": [
-        "Fixed Pending Refund Tracker false positives (rejecting already-credited SMS, non-numeric order refs, and account-balance amounts; respecting manual \"Mark Credited\" overrides).",
-        "Fixed recurring bill grouping across varying bill amounts, refund-credit classification on `\"cancelled\"` messages, duplicate parcel delivery matching across AWBs, failed/cancelled AutoPay mandates & multi-currency/one-time mandate totals, 1st-of-month Daily Digest spend windows & trip highlights, and balance-alert false triggers in high-value automation rules.",
-        "Replaced plaintext body storage in the 60-second notification deduper with bounded SHA-256 digests."
+        "Unlocking Conversation A unlocks **only** Conversation A, and it immediately re-locks as soon as you navigate back or background MySms."
       ]
     },
     {
-      "heading": "UI, Biometric Lock & Android Platform Reliability Fixes",
+      "heading": "Unified Brand View (Unclutter Grouping) Lock Isolation & Brand Lock",
       "bullets": [
-        "Eliminated PIN-fallback re-lock loops in `BiometricPrompt`, kept Money & Bills unlocked when drilling into a child thread, fixed `focusMessageId` scroll bounce-back and collapsed-duplicate jump targets across all 5 thread navigation paths, fixed Multi-Select \"Select All\" with collapsed duplicates, moved Compose vCard/Location staging off the main thread, and made the 4-tab Money & Bills header horizontally scrollable on compact/large-font screens.",
-        "Eliminated Home Widget `PendingIntent` request-code collisions with notification IDs, added `goAsync()` timeout guards, hardened 60s OTP clipboard auto-clear on Android 10–16, fixed offline TTS initialization races, protected Reminder notifications from thread-cancel sweeps, surfaced clear toast feedback when notification Archive/Delete is tapped under App Lock, resolved device country calling codes for WhatsApp links globally, capped `DailyDigestWorker` retries, prevented `ScheduledSmsWorker` from cancelling its own active work, and made the Quiet Hours Quick Settings tile disable both manual and scheduled quiet mode in one tap."
+        "**Category-Strict Brand Lock:** Locking a merged brand group (e.g., `HDFCBK` in `Txn`) auto-locks any future carrier sender IDs for that brand in the same category (e.g., `BZ-HDFCBK-T`) without affecting other categories like `OTP`, and keeps members individually locked if grouping is later turned off.",
+        "**Strict Isolation:** Individually locked sender IDs never merge into an unlocked brand group when Unified Brand View is enabled, and never leak into Inbox search, Home Widgets, Starred Vault, or auto-delete.",
+        "Both per-thread lock modes and brand lock rules are preserved across encrypted `.trai` backups and restores."
       ]
     }
   ],

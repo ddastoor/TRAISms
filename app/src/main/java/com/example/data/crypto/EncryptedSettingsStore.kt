@@ -66,6 +66,12 @@ enum class ReminderDestination(val label: String) {
 }
 
 @Serializable
+enum class ChatLockMode(val label: String) {
+    IN_INBOX("Lock in Inbox"),
+    HIDDEN_VAULT("Hide in Vault")
+}
+
+@Serializable
 data class AppSettings(
     val promoAutoDeleteDays: Int = 0, // Default: 0 = Off (0, 1, 3, 7, 15, 30, 90)
     val otpAutoDeleteDays: Int = 0, // Default: 0 = Off; options: 0, 1, 3, 7, 15, 30, 90
@@ -116,8 +122,18 @@ data class AppSettings(
     val snoozedThreads: Map<String, Long> = emptyMap(),
     val pinnedMessagesByThread: Map<String, List<Long>> = emptyMap(),
     val refundStatusOverrides: Map<Long, String> = emptyMap(),
-    val needsReplyDismissedMessageIds: List<Long> = emptyList()
+    val needsReplyDismissedMessageIds: List<Long> = emptyList(),
+    val threadLockModes: Map<String, ChatLockMode> = emptyMap(),
+    val lockedBrandRules: Map<String, ChatLockMode> = emptyMap(),
+    val chatLockPinSaltHex: String = "",
+    val chatLockPinHashHex: String = "",
+    val chatLockAllowBiometric: Boolean = true
 ) {
+    fun hasCustomChatLockPin(): Boolean =
+        chatLockPinSaltHex.isNotBlank() && chatLockPinHashHex.isNotBlank()
+
+    fun lockModeForThread(threadKey: String): ChatLockMode =
+        threadLockModes[threadKey] ?: ChatLockMode.HIDDEN_VAULT
     fun isCategoryUnreadOnly(category: SmsCategory): Boolean =
         categoryShowUnreadOnly[category.name] ?: true
 

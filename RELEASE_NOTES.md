@@ -1,4 +1,4 @@
-# MySms v1.0.67 — Comprehensive Stability, Security & Reliability Bug-Fix Sweep
+# MySms v1.0.68 — Single-Conversation Biometric / PIN Lock & Grouping Isolation
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.67-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.68-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.67-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.68-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -44,7 +44,25 @@ To unlock Default SMS access in 3 steps:
 
 ---
 
-## What's New in v1.0.67 (versionCode 68)
+## What's New in v1.0.68 (versionCode 69)
+
+- **Single-Conversation Lock (Two Per-Conversation Modes):**
+  - **Lock in Inbox:** Keep a locked conversation visible in its category tab with a lock indicator and `"Locked conversation"` placeholder (hiding SMS text preview, OTP chips, smart chips, and attachments, and disabling unauthenticated swipes/multi-select). Tapping it prompts Biometric or PIN right away.
+  - **Hide in Vault:** Classic hidden **Locked Vault** mode (completely invisible in Inbox, viewable under `⋮ → Locked Vault` or Settings).
+  - Lock, switch modes, or **permanently remove a lock** (making a conversation 100% normal again) from the **Inbox long-press menu** (authenticated), inside the unlocked conversation's **`⋮` menu**, or from **Locked Vault** (which now manages both modes cleanly).
+- **Optional Custom 4–6 Digit Conversation Lock PIN:**
+  - Defaults to Android **Biometric + OS Device PIN/Pattern** with zero setup.
+  - Optionally configure a separate **4–6 digit Custom Lock PIN** under **Settings → Security & Privacy → Conversation Lock PIN** (stored as a salted PBKDF2-HMAC-SHA256 hash inside Tink-encrypted DataStore, with an optional Biometric shortcut and offline reset via Android Device Screen Lock).
+- **Immediate Per-Conversation Auto-Relock:**
+  - Unlocking Conversation A unlocks **only** Conversation A, and it immediately re-locks as soon as you navigate back or background MySms.
+- **Unified Brand View (Unclutter Grouping) Lock Isolation & Brand Lock:**
+  - **Category-Strict Brand Lock:** Locking a merged brand group (e.g., `HDFCBK` in `Txn`) auto-locks any future carrier sender IDs for that brand in the same category (e.g., `BZ-HDFCBK-T`) without affecting other categories like `OTP`, and keeps members individually locked if grouping is later turned off.
+  - **Strict Isolation:** Individually locked sender IDs never merge into an unlocked brand group when Unified Brand View is enabled, and never leak into Inbox search, Home Widgets, Starred Vault, or auto-delete.
+  - Both per-thread lock modes and brand lock rules are preserved across encrypted `.trai` backups and restores.
+
+---
+
+## Previous: v1.0.67 (versionCode 68)
 
 - **Data Integrity, Vault Safety & Backup/Restore Fixes:**
   - Protected **Locked Vault** messages from OTP/Promotional auto-delete cleanup so locked conversations are never purged.

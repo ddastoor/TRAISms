@@ -58,6 +58,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
@@ -72,6 +73,7 @@ import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -135,6 +137,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.crypto.ChatLockMode
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.SmsCategory
@@ -165,6 +168,7 @@ import com.example.ui.common.ThreadRowItem
 import com.example.ui.common.ThreadSnoozeDialog
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.visualStyle
+import com.example.ui.privacy.LockConversationModeDialog
 import com.example.ui.theme.CategoryTabSelectedBadgeBg
 import com.example.ui.theme.CategoryTabSelectedPaleBlueBg
 import com.example.ui.theme.CategoryTabSelectedPaleBlueBorder
@@ -239,6 +243,9 @@ fun MessagesScreen(
     svcHubStrip: TripsParcelsStripSummary? = null,
     onOpenAutomationAndDigest: () -> Unit = {},
     onOpenLockedVault: () -> Unit = {},
+    onLockConversation: (threadKey: String, mode: ChatLockMode) -> Unit = { _, _ -> },
+    onRemoveConversationLock: (threadKey: String, senderTitle: String) -> Unit = { _, _ -> },
+    onSwitchConversationLockMode: (threadKey: String, senderTitle: String, targetMode: ChatLockMode) -> Unit = { _, _, _ -> },
     onOpenBlockedAndSpam: () -> Unit = {},
     isManualQuietModeActive: Boolean = false,
     onDisableManualQuietMode: () -> Unit = {},
@@ -329,6 +336,7 @@ fun MessagesScreen(
     var pinContextThreadKey by remember { mutableStateOf<String?>(null) }
     var nicknameTargetThread by remember { mutableStateOf<ThreadSummary?>(null) }
     var snoozeTargetThread by remember { mutableStateOf<ThreadSummary?>(null) }
+    var lockModePickerTarget by remember { mutableStateOf<ThreadSummary?>(null) }
     var showSnoozedThreadsDialog by remember { mutableStateOf(false) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
     var confirmMarkAllUnreadCategory by remember { mutableStateOf<SmsCategory?>(null) }
@@ -552,7 +560,10 @@ fun MessagesScreen(
                         actions = {
                             IconButton(
                                 onClick = {
-                                    val allVisibleKeys = visibleSelectableThreads.map { it.threadKey }.toSet()
+                                    val allVisibleKeys = visibleSelectableThreads
+                                        .filterNot { it.isLockedInInbox }
+                                        .map { it.threadKey }
+                                        .toSet()
                                     selectedThreadKeys = if (selectedThreadKeys.containsAll(allVisibleKeys) && allVisibleKeys.isNotEmpty()) {
                                         emptySet()
                                     } else {
@@ -1869,6 +1880,13 @@ fun MessagesScreen(
                                 onEditNickname = { nicknameTargetThread = it },
                                 onToggleMuteThread = onToggleMuteThread,
                                 onSnoozeConversation = { snoozeTargetThread = it },
+                                onRequestLockConversation = { lockModePickerTarget = it },
+                                onRequestRemoveLock = { target ->
+                                    onRemoveConversationLock(target.threadKey, formatConversationSenderTitle(target))
+                                },
+                                onRequestSwitchLockMode = { target, mode ->
+                                    onSwitchConversationLockMode(target.threadKey, formatConversationSenderTitle(target), mode)
+                                },
                                 onDeleteConversation = { target ->
                                     onDeleteThread(target.threadKey)
                                     showReplacingSnackbar(
@@ -2014,6 +2032,13 @@ fun MessagesScreen(
                             onEditNickname = { nicknameTargetThread = it },
                             onToggleMuteThread = onToggleMuteThread,
                             onSnoozeConversation = { snoozeTargetThread = it },
+                            onRequestLockConversation = { lockModePickerTarget = it },
+                            onRequestRemoveLock = { target ->
+                                onRemoveConversationLock(target.threadKey, formatConversationSenderTitle(target))
+                            },
+                            onRequestSwitchLockMode = { target, mode ->
+                                onSwitchConversationLockMode(target.threadKey, formatConversationSenderTitle(target), mode)
+                            },
                             onDeleteConversation = { target ->
                                 onDeleteThread(target.threadKey)
                                 showReplacingSnackbar(
@@ -2350,6 +2375,27 @@ fun MessagesScreen(
         )
     }
 
+    lockModePickerTarget?.let { target ->
+        val senderTitle = formatConversationSenderTitle(target)
+        LockConversationModeDialog(
+            conversationTitle = senderTitle,
+            threadKey = target.threadKey,
+            onSelectMode = { mode ->
+                lockModePickerTarget = null
+                onLockConversation(target.threadKey, mode)
+                showReplacingSnackbar(
+                    message = if (mode == ChatLockMode.IN_INBOX) {
+                        "Locked \"$senderTitle\" in Inbox"
+                    } else {
+                        "Hid \"$senderTitle\" in Locked Vault"
+                    },
+                    duration = SnackbarDuration.Short
+                )
+            },
+            onDismiss = { lockModePickerTarget = null }
+        )
+    }
+
     snoozeTargetThread?.let { target ->
         val senderTitle = formatConversationSenderTitle(target)
         ThreadSnoozeDialog(
@@ -2509,6 +2555,9 @@ private fun MessagesThreadItemRow(
     onEditNickname: (ThreadSummary) -> Unit,
     onToggleMuteThread: (String) -> Unit,
     onSnoozeConversation: (ThreadSummary) -> Unit = {},
+    onRequestLockConversation: (ThreadSummary) -> Unit = {},
+    onRequestRemoveLock: (ThreadSummary) -> Unit = {},
+    onRequestSwitchLockMode: (ThreadSummary, ChatLockMode) -> Unit = { _, _ -> },
     onDeleteConversation: (ThreadSummary) -> Unit = {},
     onSwipeLeftAction: (ThreadSummary) -> Unit,
     onSwipeRightAction: (ThreadSummary) -> Unit,
@@ -2525,19 +2574,33 @@ private fun MessagesThreadItemRow(
             isSelected = isSelected,
             onClick = {
                 if (isMultiSelectMode) {
-                    onToggleSelect(thread.threadKey)
+                    if (thread.isLockedInInbox) {
+                        onFeedback("Unlock conversation first to multi-select")
+                    } else {
+                        onToggleSelect(thread.threadKey)
+                    }
                 } else {
                     onOpenThread(thread.threadKey)
                 }
             },
             onLongClick = {
                 if (isMultiSelectMode) {
-                    onToggleSelect(thread.threadKey)
+                    if (thread.isLockedInInbox) {
+                        onFeedback("Unlock conversation first to multi-select")
+                    } else {
+                        onToggleSelect(thread.threadKey)
+                    }
                 } else {
                     onOpenContextMenu()
                 }
             },
-            onAvatarClick = { onToggleSelect(thread.threadKey) },
+            onAvatarClick = {
+                if (thread.isLockedInInbox) {
+                    onFeedback("Unlock conversation first to multi-select")
+                } else {
+                    onToggleSelect(thread.threadKey)
+                }
+            },
             onCopyOtp = { code ->
                 copyOtpToClipboard(context, code)
                 if (autoClearOtpClipboard) {
@@ -2557,6 +2620,53 @@ private fun MessagesThreadItemRow(
             onDismissRequest = onDismissContextMenu,
             modifier = Modifier.semantics { testTagsAsResourceId = true }
         ) {
+            if (thread.isLockedInInbox) {
+                DropdownMenuItem(
+                    text = { Text("Remove lock") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.LockOpen,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        onDismissContextMenu()
+                        onRequestRemoveLock(thread)
+                    },
+                    modifier = Modifier.testTag("remove_lock_thread_action")
+                )
+                DropdownMenuItem(
+                    text = { Text("Move to Hidden Vault") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.VisibilityOff,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        onDismissContextMenu()
+                        onRequestSwitchLockMode(thread, ChatLockMode.HIDDEN_VAULT)
+                    },
+                    modifier = Modifier.testTag("move_to_vault_thread_action")
+                )
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = {
+                        Text(if (thread.isPinned) "Unpin conversation" else "Pin conversation")
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (thread.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        onDismissContextMenu()
+                        onTogglePinThread(thread.threadKey)
+                    },
+                    modifier = Modifier.testTag("thread_pin_action_${thread.threadKey}")
+                )
+            } else {
             if (thread.unreadCount > 0) {
                 DropdownMenuItem(
                     text = { Text("Mark as read") },
@@ -2655,6 +2765,20 @@ private fun MessagesThreadItemRow(
                 },
                 modifier = Modifier.testTag("snooze_thread_action")
             )
+            DropdownMenuItem(
+                text = { Text("Lock conversation...") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Lock,
+                        contentDescription = null
+                    )
+                },
+                onClick = {
+                    onDismissContextMenu()
+                    onRequestLockConversation(thread)
+                },
+                modifier = Modifier.testTag("lock_thread_action")
+            )
             if (AppIntegrationHelper.isCallableSender(thread.rawAddress)) {
                 DropdownMenuItem(
                     text = { Text("Add to Contacts") },
@@ -2701,6 +2825,7 @@ private fun MessagesThreadItemRow(
                 },
                 modifier = Modifier.testTag("delete_thread_context_action")
             )
+            }
         }
     }
 }

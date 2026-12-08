@@ -110,7 +110,9 @@ data class ThreadSummary @Ignore constructor(
     @field:Ignore
     val customNickname: String? = null,
     @field:Ignore
-    val isMuted: Boolean = false
+    val isMuted: Boolean = false,
+    @field:Ignore
+    val isLockedInInbox: Boolean = false
 ) {
     constructor(
         latestMessageId: Long,
@@ -151,7 +153,8 @@ data class ThreadSummary @Ignore constructor(
         groupRecipientsJson = groupRecipientsJson,
         isPinned = isPinned,
         customNickname = null,
-        isMuted = false
+        isMuted = false,
+        isLockedInInbox = false
     )
 }
 

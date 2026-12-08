@@ -19,8 +19,9 @@ class ExhaustiveBugHuntV2SpecTest(unittest.TestCase):
         self.assertIn("isSessionUnlocked = false", code)
         self.assertIn("if (!isSettingsReady)", code)
         self.assertIn("createConfirmDeviceCredentialIntent", code)
-        self.assertIn("if (route.threadKey in lockedThreadKeys && !isVaultUnlocked)", code)
-        self.assertIn("if (action.openThreadKey in lockedThreadKeys && !isVaultUnlocked)", code)
+        self.assertIn("if (activeLockMode != null && !isVaultUnlocked && unlockedSingleThreadKey != route.threadKey)", code)
+        self.assertIn("if (deepLockMode == ChatLockMode.HIDDEN_VAULT && !isVaultUnlocked)", code)
+        self.assertIn("unlockedSingleThreadKey = null", code)
         self.assertIn("val threadMessagesFlow = remember(route.threadKey)", code)
 
     def test_notifications_and_tiles_enforce_lockscreen_and_app_lock_privacy(self):

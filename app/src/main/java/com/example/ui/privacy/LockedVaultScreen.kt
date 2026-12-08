@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.crypto.ChatLockMode
 import com.example.data.db.ThreadSummary
 import com.example.data.sms.ReplyQuoteFormatter
 import com.example.domain.classifier.PhoneAndSenderNormalizer
@@ -65,17 +66,20 @@ fun LockedVaultScreen(
     lockedThreads: List<ThreadSummary>,
     isUnlocked: Boolean,
     isDeviceSecure: Boolean,
+    hasCustomPin: Boolean = false,
     onRequestUnlock: () -> Unit,
     onOpenThread: (String) -> Unit,
     onUnlockThread: (String) -> Unit,
+    onSwitchThreadLockMode: (String, ChatLockMode) -> Unit = { _, _ -> },
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val canAuthenticate = isDeviceSecure || hasCustomPin
 
-    LaunchedEffect(isDeviceSecure, isUnlocked) {
-        if (isDeviceSecure && !isUnlocked) {
+    LaunchedEffect(canAuthenticate, isUnlocked) {
+        if (canAuthenticate && !isUnlocked) {
             onRequestUnlock()
         }
     }
@@ -92,9 +96,9 @@ fun LockedVaultScreen(
                         )
                         Text(
                             text = if (isUnlocked) {
-                                "${lockedThreads.size} hidden conversation(s)"
+                                "${lockedThreads.size} locked conversation(s)"
                             } else {
-                                "Biometric or device PIN required"
+                                "Biometric or PIN required"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -123,7 +127,7 @@ fun LockedVaultScreen(
             .testTag("locked_vault_screen")
     ) { innerPadding ->
         when {
-            !isDeviceSecure -> {
+            !canAuthenticate -> {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -345,28 +349,63 @@ fun LockedVaultScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        text = "${thread.messageCount} message(s)" +
-                                            if (thread.unreadCount > 0) " • ${thread.unreadCount} unread" else "",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    OutlinedButton(
-                                        onClick = {
-                                            onUnlockThread(thread.threadKey)
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar("Moved \"$senderTitle\" back to Inbox")
-                                            }
+                                        text = buildString {
+                                            append(if (thread.isLockedInInbox) "Locked in Inbox" else "Hidden Vault")
+                                            append(" • ")
+                                            append("${thread.messageCount} msg")
+                                            if (thread.unreadCount > 0) append(" • ${thread.unreadCount} unread")
                                         },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        modifier = Modifier.testTag("unlock_thread_btn_${thread.threadKey}")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.LockOpen,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Unlock", style = MaterialTheme.typography.labelMedium)
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                val nextMode = if (thread.isLockedInInbox) {
+                                                    ChatLockMode.HIDDEN_VAULT
+                                                } else {
+                                                    ChatLockMode.IN_INBOX
+                                                }
+                                                onSwitchThreadLockMode(thread.threadKey, nextMode)
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar(
+                                                        if (nextMode == ChatLockMode.IN_INBOX) {
+                                                            "\"$senderTitle\" now shows locked in Inbox"
+                                                        } else {
+                                                            "\"$senderTitle\" moved to Hidden Vault"
+                                                        }
+                                                    )
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.testTag("switch_lock_mode_btn_${thread.threadKey}")
+                                        ) {
+                                            Text(
+                                                text = if (thread.isLockedInInbox) "Hide" else "Inbox",
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                onUnlockThread(thread.threadKey)
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar("Removed lock for \"$senderTitle\"")
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                            modifier = Modifier.testTag("unlock_thread_btn_${thread.threadKey}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.LockOpen,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Unlock", style = MaterialTheme.typography.labelMedium)
+                                        }
                                     }
                                 }
                             }

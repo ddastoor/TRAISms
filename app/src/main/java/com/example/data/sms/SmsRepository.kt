@@ -15,6 +15,8 @@ import com.example.data.crypto.BackupSenderRuleRecord
 import com.example.data.crypto.BackupSettingsSnapshot
 import com.example.data.crypto.BillPaymentBackupRecord
 import com.example.data.crypto.BlockedSenderBackupRecord
+import com.example.data.crypto.ChatLockMode
+import com.example.data.crypto.ChatLockPinEngine
 import com.example.data.crypto.EncryptedBackupPayload
 import com.example.data.crypto.EncryptedSettingsStore
 import com.example.data.crypto.LockedThreadBackupRecord
@@ -54,6 +56,7 @@ import com.example.data.db.TraiSmsDatabase
 import com.example.data.db.TrashItem
 import com.example.data.db.VipSenderEntity
 import com.example.domain.automation.InboxAutomationEngine
+import com.example.domain.classifier.BrandThreadMerger
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.classifier.PowerSearchMatcher
@@ -244,7 +247,7 @@ class SmsRepository(
                 }
             }
         }
-        return enrichThreadSummaries(combinedFlow, sortPinnedFirst = true)
+        return enrichThreadSummaries(combinedFlow, sortPinnedFirst = true, excludeAllLocked = true)
     }
 
     fun canonicalNicknameKey(threadKeyOrAddress: String): String {
@@ -401,32 +404,76 @@ class SmsRepository(
         }
     }
 
+    /**
+     * Thread keys hidden from Inbox/Archive list rendering and tab counts:
+     * Blocked senders + `HIDDEN_VAULT` locked threads.
+     * Conversations locked with [ChatLockMode.IN_INBOX] remain visible in their Inbox tab
+     * (with lock badge & redacted snippet) while still excluded from search/widgets/auto-delete.
+     */
+    private fun observeHiddenFromInboxKeys(): Flow<Set<String>> {
+        val lockedFlow = database?.lockedThreadDao()?.observeLockedThreadKeys() ?: flowOf(emptyList())
+        val blockedFlow = database?.blockedSenderDao()?.observeBlockedThreadKeys() ?: flowOf(emptyList())
+        val lockModesFlow = settingsStore.settingsFlow
+            .map { it.threadLockModes }
+            .distinctUntilChanged()
+        return combine(lockedFlow, blockedFlow, lockModesFlow) { locked, blocked, modes ->
+            val hiddenLocked = locked.filter { key -> modes[key] != ChatLockMode.IN_INBOX }
+            if (hiddenLocked.isEmpty() && blocked.isEmpty()) emptySet()
+            else (hiddenLocked + blocked).toHashSet()
+        }
+    }
+
+    private fun observeInInboxLockedThreadKeys(): Flow<Set<String>> {
+        val lockedFlow = database?.lockedThreadDao()?.observeLockedThreadKeys() ?: flowOf(emptyList())
+        val lockModesFlow = settingsStore.settingsFlow
+            .map { it.threadLockModes }
+            .distinctUntilChanged()
+        return combine(lockedFlow, lockModesFlow) { locked, modes ->
+            if (locked.isEmpty()) emptySet()
+            else locked.filterTo(HashSet()) { key -> modes[key] == ChatLockMode.IN_INBOX }
+        }
+    }
+
     private fun enrichThreadSummaries(
         baseFlow: Flow<List<ThreadSummary>>,
         sortPinnedFirst: Boolean,
-        excludeHiddenFromInbox: Boolean = true
+        excludeHiddenFromInbox: Boolean = true,
+        excludeAllLocked: Boolean = false
     ): Flow<List<ThreadSummary>> {
         val pinnedFlow = database?.pinnedThreadDao()?.observePinnedThreadKeys() ?: flowOf(emptyList())
         val nicknameFlow = database?.senderNicknameDao()?.observeAllNicknames() ?: flowOf(emptyList())
         val mutedFlow = database?.mutedThreadDao()?.observeMutedThreadKeys() ?: flowOf(emptyList())
-        val hiddenFlow = if (excludeHiddenFromInbox) observeHiddenThreadKeys() else flowOf(emptySet())
-        return combine(baseFlow, pinnedFlow, nicknameFlow, mutedFlow, hiddenFlow) { threads, pinnedList, nicknameList, mutedList, hiddenKeys ->
+        val hiddenFlow = when {
+            excludeAllLocked -> observeHiddenThreadKeys()
+            excludeHiddenFromInbox -> observeHiddenFromInboxKeys()
+            else -> flowOf(emptySet())
+        }
+        val inInboxLockedFlow = if (excludeHiddenFromInbox && !excludeAllLocked) {
+            observeInInboxLockedThreadKeys()
+        } else {
+            flowOf(emptySet())
+        }
+        val lockPairFlow = combine(hiddenFlow, inInboxLockedFlow) { hidden, inInbox -> hidden to inInbox }
+        return combine(baseFlow, pinnedFlow, nicknameFlow, mutedFlow, lockPairFlow) { threads, pinnedList, nicknameList, mutedList, (hiddenKeys, inInboxLockedKeys) ->
             val visibleThreads = if (hiddenKeys.isEmpty()) {
                 threads
             } else {
                 threads.filterNot { it.threadKey in hiddenKeys }
             }
-            if (pinnedList.isEmpty() && nicknameList.isEmpty() && mutedList.isEmpty()) {
+            if (pinnedList.isEmpty() && nicknameList.isEmpty() && mutedList.isEmpty() && inInboxLockedKeys.isEmpty()) {
                 visibleThreads
             } else {
                 val pinnedSet = pinnedList.toHashSet()
                 val nicknameMap = nicknameList.associate { it.senderKey to it.nickname }
                 val mutedSet = mutedList.toHashSet()
                 val enriched = visibleThreads.map { thread ->
+                    val isInInboxLocked = thread.threadKey in inInboxLockedKeys
                     thread.copy(
                         isPinned = thread.threadKey in pinnedSet,
                         customNickname = nicknameMap[canonicalNicknameKey(thread.threadKey)],
-                        isMuted = thread.threadKey in mutedSet
+                        isMuted = thread.threadKey in mutedSet,
+                        isLockedInInbox = isInInboxLocked,
+                        extractedOtp = if (isInInboxLocked) null else thread.extractedOtp
                     )
                 }
                 if (sortPinnedFirst && pinnedSet.isNotEmpty()) {
@@ -618,7 +665,7 @@ class SmsRepository(
                     .keys
             }
             .distinctUntilChanged()
-        return combine(observeHiddenThreadKeys(), activeSnoozedFlow) { hidden, snoozed ->
+        return combine(observeHiddenFromInboxKeys(), activeSnoozedFlow) { hidden, snoozed ->
             if (snoozed.isEmpty()) hidden else hidden + snoozed
         }
             .distinctUntilChanged()
@@ -660,7 +707,10 @@ class SmsRepository(
         val lockedFlow = database?.lockedThreadDao()?.observeLockedThreadKeys() ?: flowOf(emptyList())
         val allMsgsFlow = smsDao.observeAllNonTrashedMessages()
         val nicknameFlow = database?.senderNicknameDao()?.observeAllNicknames() ?: flowOf(emptyList())
-        return combine(lockedFlow, allMsgsFlow, nicknameFlow) { lockedList, allMsgs, nicknames ->
+        val lockModesFlow = settingsStore.settingsFlow
+            .map { it.threadLockModes }
+            .distinctUntilChanged()
+        return combine(lockedFlow, allMsgsFlow, nicknameFlow, lockModesFlow) { lockedList, allMsgs, nicknames, lockModes ->
             if (lockedList.isEmpty()) return@combine emptyList()
             val lockedSet = lockedList.toHashSet()
             val nicknameMap = nicknames.associate { it.senderKey to it.nickname }
@@ -688,30 +738,171 @@ class SmsRepository(
                         deliveryStatus = latest.deliveryStatus,
                         isPinned = false,
                         customNickname = nicknameMap[canonicalNicknameKey(key)],
-                        isMuted = false
+                        isMuted = false,
+                        isLockedInInbox = lockModes[key] == ChatLockMode.IN_INBOX
                     )
                 }
                 .sortedByDescending { it.latestTimestampMillis }
         }
     }
 
-    suspend fun setThreadLocked(threadKey: String, locked: Boolean) = withContext(Dispatchers.IO) {
+    private suspend fun resolveOrInheritThreadLock(
+        threadKey: String,
+        rawAddress: String,
+        contactName: String?,
+        category: SmsCategory,
+        settings: AppSettings
+    ): Boolean {
+        val lockedDao = database?.lockedThreadDao() ?: return false
+        if (lockedDao.isThreadLocked(threadKey)) return true
+        val brand = BrandThreadMerger.extractBrandToken(rawAddress, threadKey, contactName) ?: return false
+        val ruleKey = BrandThreadMerger.brandRuleKey(category, brand)
+        val inheritedMode = settings.lockedBrandRules[ruleKey] ?: return false
+        lockedDao.lockThread(LockedThreadEntity(threadKey = threadKey, lockedAtMillis = System.currentTimeMillis()))
+        settingsStore.updateSettings { current ->
+            if (current.threadLockModes[threadKey] == inheritedMode) current
+            else current.copy(threadLockModes = current.threadLockModes + (threadKey to inheritedMode))
+        }
+        return true
+    }
+
+    /**
+     * Locks, switches lock mode (`IN_INBOX` vs `HIDDEN_VAULT`), or permanently removes the lock
+     * (`mode == null`) for either a single conversation or a merged brand group (`MERGED_BRAND|...`).
+     *
+     * Category-strict Brand Lock rules:
+     * - Locking a `MERGED_BRAND|<CAT>|<BRAND>` key locks all active members AND stores a
+     *   `(category, brandToken)` auto-lock rule so future carrier headers for that brand in the
+     *   same category automatically inherit the lock.
+     * - Removing lock (`mode == null`) on a merged brand removes both all member locks AND the
+     *   brand auto-lock rule.
+     * - Removing lock (`mode == null`) on a single sender unlocks that sender and drops any matching
+     *   brand auto-lock rule (so it never silently re-locks) while leaving other locked sender IDs intact.
+     */
+    suspend fun setConversationLock(threadKey: String, mode: ChatLockMode?) = withContext(Dispatchers.IO) {
         val dao = database?.lockedThreadDao() ?: return@withContext
-        if (locked) {
-            dao.lockThread(LockedThreadEntity(threadKey = threadKey, lockedAtMillis = System.currentTimeMillis()))
-            database.pinnedThreadDao().unpinThread(threadKey)
-            SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
-            cancelSnoozesForThreadKeys(listOf(threadKey))
-            val msgIds = smsDao.getMessageIdsForThread(threadKey)
-            pauseRemindersForMessageIds(msgIds)
+        val mergedSpec = BrandThreadMerger.parseMergedBrandThreadKey(threadKey)
+        val now = System.currentTimeMillis()
+
+        if (mergedSpec != null) {
+            val brandRule = BrandThreadMerger.brandRuleKey(mergedSpec.category, mergedSpec.brandToken)
+            val allMsgs = smsDao.getAllMessagesSnapshot()
+            val memberKeys = BrandThreadMerger.filterMessagesForMergedBrand(allMsgs, threadKey)
+                .map { it.threadKey }
+                .distinct()
+
+            if (mode != null) {
+                memberKeys.forEach { key ->
+                    dao.lockThread(LockedThreadEntity(threadKey = key, lockedAtMillis = now))
+                    if (mode == ChatLockMode.HIDDEN_VAULT) {
+                        database.pinnedThreadDao().unpinThread(key)
+                    }
+                    SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
+                }
+                settingsStore.updateSettings { current ->
+                    val updatedModes = current.threadLockModes.toMutableMap()
+                    memberKeys.forEach { key -> updatedModes[key] = mode }
+                    current.copy(
+                        threadLockModes = updatedModes,
+                        lockedBrandRules = current.lockedBrandRules + (brandRule to mode)
+                    )
+                }
+                cancelSnoozesForThreadKeys(memberKeys)
+                memberKeys.forEach { key ->
+                    val msgIds = smsDao.getMessageIdsForThread(key)
+                    pauseRemindersForMessageIds(msgIds)
+                }
+            } else {
+                memberKeys.forEach { key ->
+                    dao.unlockThread(key)
+                }
+                settingsStore.updateSettings { current ->
+                    val updatedModes = current.threadLockModes.toMutableMap()
+                    memberKeys.forEach { key -> updatedModes.remove(key) }
+                    current.copy(
+                        threadLockModes = updatedModes,
+                        lockedBrandRules = current.lockedBrandRules - brandRule
+                    )
+                }
+                memberKeys.forEach { key ->
+                    val msgIds = smsDao.getActiveMessageIdsForThread(key)
+                    resumeRemindersForMessageIds(msgIds)
+                }
+            }
         } else {
-            dao.unlockThread(threadKey)
-            val msgIds = smsDao.getActiveMessageIdsForThread(threadKey)
-            resumeRemindersForMessageIds(msgIds)
+            if (mode != null) {
+                dao.lockThread(LockedThreadEntity(threadKey = threadKey, lockedAtMillis = now))
+                if (mode == ChatLockMode.HIDDEN_VAULT) {
+                    database.pinnedThreadDao().unpinThread(threadKey)
+                }
+                SmsNotificationHelper.cancelNotificationsForThread(appContext, threadKey)
+                settingsStore.updateSettings { current ->
+                    current.copy(threadLockModes = current.threadLockModes + (threadKey to mode))
+                }
+                cancelSnoozesForThreadKeys(listOf(threadKey))
+                val msgIds = smsDao.getMessageIdsForThread(threadKey)
+                pauseRemindersForMessageIds(msgIds)
+            } else {
+                dao.unlockThread(threadKey)
+                val threadMsgs = smsDao.getMessagesInThreadSnapshot(threadKey)
+                val matchingBrandRules = threadMsgs
+                    .mapNotNull { msg ->
+                        val brand = BrandThreadMerger.extractBrandToken(msg.rawAddress, msg.threadKey, msg.contactName)
+                            ?: return@mapNotNull null
+                        BrandThreadMerger.brandRuleKey(msg.category, brand)
+                    }
+                    .toSet()
+                settingsStore.updateSettings { current ->
+                    current.copy(
+                        threadLockModes = current.threadLockModes - threadKey,
+                        lockedBrandRules = if (matchingBrandRules.isEmpty()) {
+                            current.lockedBrandRules
+                        } else {
+                            current.lockedBrandRules - matchingBrandRules
+                        }
+                    )
+                }
+                val msgIds = smsDao.getActiveMessageIdsForThread(threadKey)
+                resumeRemindersForMessageIds(msgIds)
+            }
         }
         TraiSmsWidgetUpdater.requestUpdate(appContext)
         QuickSettingsTileUpdater.requestCopyOtpTileUpdate(appContext)
     }
+
+    suspend fun setThreadLocked(threadKey: String, locked: Boolean) {
+        setConversationLock(threadKey, if (locked) ChatLockMode.HIDDEN_VAULT else null)
+    }
+
+    suspend fun setCustomChatLockPin(pin: String): Boolean = withContext(Dispatchers.IO) {
+        if (!ChatLockPinEngine.isValidPinFormat(pin)) return@withContext false
+        val (saltHex, hashHex) = ChatLockPinEngine.hashPin(pin)
+        settingsStore.updateSettings { current ->
+            current.copy(
+                chatLockPinSaltHex = saltHex,
+                chatLockPinHashHex = hashHex
+            )
+        }
+        true
+    }
+
+    suspend fun clearCustomChatLockPin() = withContext(Dispatchers.IO) {
+        settingsStore.updateSettings { current ->
+            current.copy(
+                chatLockPinSaltHex = "",
+                chatLockPinHashHex = ""
+            )
+        }
+    }
+
+    suspend fun setChatLockAllowBiometric(allowed: Boolean) = withContext(Dispatchers.IO) {
+        settingsStore.updateSettings { current ->
+            current.copy(chatLockAllowBiometric = allowed)
+        }
+    }
+
+    fun verifyCustomChatLockPin(candidatePin: String, settings: AppSettings): Boolean =
+        ChatLockPinEngine.verifyPin(candidatePin, settings.chatLockPinSaltHex, settings.chatLockPinHashHex)
 
     fun observeBlockedSenders(): Flow<List<BlockedSenderEntity>> =
         database?.blockedSenderDao()?.observeAllBlockedSenders() ?: flowOf(emptyList())
@@ -1706,7 +1897,13 @@ class SmsRepository(
         val mutedEntity = database?.mutedThreadDao()?.getMutedThread(threadKey)
         val isThreadMuted = mutedEntity != null
         val isSenderBlocked = database?.blockedSenderDao()?.isSenderBlocked(threadKey) == true
-        val isThreadLocked = database?.lockedThreadDao()?.isThreadLocked(threadKey) == true
+        val isThreadLocked = resolveOrInheritThreadLock(
+            threadKey = threadKey,
+            rawAddress = cleanAddress,
+            contactName = contactName,
+            category = outcome.category,
+            settings = settings
+        )
         val isVipSender = database?.vipSenderDao()?.isVipSender(threadKey) == true
         val notifDecision = PrivacyAndFocusPolicy.evaluateIncomingNotification(
             category = outcome.category,
@@ -2110,7 +2307,13 @@ class SmsRepository(
                 val mutedEntity = database?.mutedThreadDao()?.getMutedThread(threadKey)
                 val isThreadMuted = mutedEntity != null
                 val isSenderBlocked = database?.blockedSenderDao()?.isSenderBlocked(threadKey) == true
-                val isThreadLocked = database?.lockedThreadDao()?.isThreadLocked(threadKey) == true
+                val isThreadLocked = resolveOrInheritThreadLock(
+                    threadKey = threadKey,
+                    rawAddress = rawSender,
+                    contactName = contactName,
+                    category = outcome.category,
+                    settings = settings
+                )
                 val isVipSender = database?.vipSenderDao()?.isVipSender(threadKey) == true
                 val mmsPendingDecision = PrivacyAndFocusPolicy.evaluateIncomingNotification(
                     category = outcome.category,
@@ -2471,7 +2674,13 @@ class SmsRepository(
         val mutedEntity = database?.mutedThreadDao()?.getMutedThread(threadKey)
         val isThreadMuted = mutedEntity != null
         val isSenderBlocked = database?.blockedSenderDao()?.isSenderBlocked(threadKey) == true
-        val isThreadLocked = database?.lockedThreadDao()?.isThreadLocked(threadKey) == true
+        val isThreadLocked = resolveOrInheritThreadLock(
+            threadKey = threadKey,
+            rawAddress = rawSender,
+            contactName = contactName,
+            category = outcome.category,
+            settings = settings
+        )
         val isVipSender = database?.vipSenderDao()?.isVipSender(threadKey) == true
         val mmsRetrievedDecision = PrivacyAndFocusPolicy.evaluateIncomingNotification(
             category = outcome.category,
@@ -4604,7 +4813,9 @@ class SmsRepository(
                     refundStatusOverrides = s.refundStatusOverrides,
                     refundStatusOverrideFingerprints = refundOverrideFingerprints,
                     needsReplyDismissedMessageIds = s.needsReplyDismissedMessageIds,
-                    needsReplyDismissedFingerprints = dismissedFingerprints
+                    needsReplyDismissedFingerprints = dismissedFingerprints,
+                    threadLockModes = s.threadLockModes,
+                    lockedBrandRules = s.lockedBrandRules
                 )
             }
 
@@ -5084,6 +5295,8 @@ class SmsRepository(
                             }
                         }
                         val mergedRefundOverrides = current.refundStatusOverrides + resolvedRefundOverrides
+                        val mergedThreadLockModes = current.threadLockModes + snap.threadLockModes
+                        val mergedLockedBrandRules = current.lockedBrandRules + snap.lockedBrandRules
                         current.copy(
                             promoAutoDeleteDays = snap.promoAutoDeleteDays,
                             otpAutoDeleteDays = snap.otpAutoDeleteDays,
@@ -5123,7 +5336,9 @@ class SmsRepository(
                             snoozedThreads = mergedSnoozed,
                             pinnedMessagesByThread = mergedPinned,
                             refundStatusOverrides = mergedRefundOverrides,
-                            needsReplyDismissedMessageIds = resolvedDismissed
+                            needsReplyDismissedMessageIds = resolvedDismissed,
+                            threadLockModes = mergedThreadLockModes,
+                            lockedBrandRules = mergedLockedBrandRules
                         ).also { updatedSettingsSnapshot = it }
                     }
                 }
@@ -5241,12 +5456,25 @@ class SmsRepository(
     /**
      * Resolves all real Room member thread keys belonging to a `MERGED_BRAND|<CATEGORY>|<BRAND>`
      * synthetic key directly from active messages so multi-category senders are never dropped.
+     *
+     * Enforces strict lock isolation: if the brand itself is NOT brand-locked in [AppSettings.lockedBrandRules],
+     * individually locked member thread keys are excluded so they never leak into an unlocked merged group.
      */
     suspend fun resolveMergedBrandMemberKeys(mergedThreadKey: String): List<String> = withContext(Dispatchers.IO) {
-        val spec = com.example.domain.classifier.BrandThreadMerger.parseMergedBrandThreadKey(mergedThreadKey)
+        val spec = BrandThreadMerger.parseMergedBrandThreadKey(mergedThreadKey)
             ?: return@withContext listOf(mergedThreadKey)
+        val settings = runCatching { settingsStore.getSettingsSnapshot() }.getOrDefault(AppSettings())
+        val brandRule = BrandThreadMerger.brandRuleKey(spec.category, spec.brandToken)
+        val isBrandLocked = settings.lockedBrandRules.containsKey(brandRule)
+        val excludedKeys = if (isBrandLocked) {
+            emptySet()
+        } else {
+            runCatching { database?.lockedThreadDao()?.getAllLockedThreads()?.mapTo(HashSet()) { it.threadKey } }
+                .getOrNull()
+                .orEmpty()
+        }
         val allMsgs = smsDao.getAllMessagesSnapshot()
-        com.example.domain.classifier.BrandThreadMerger.filterMessagesForMergedBrand(allMsgs, mergedThreadKey)
+        BrandThreadMerger.filterMessagesForMergedBrand(allMsgs, mergedThreadKey, excludedKeys)
             .map { it.threadKey }
             .distinct()
     }
@@ -5279,9 +5507,20 @@ class SmsRepository(
         }
     }
 
-    fun observeMergedBrandMessagesWithAttachments(mergedThreadKey: String): Flow<List<SmsMessageWithAttachments>> =
-        smsDao.observeAllNonTrashedMessages().map { allMsgs ->
-            val filtered = com.example.domain.classifier.BrandThreadMerger.filterMessagesForMergedBrand(allMsgs, mergedThreadKey)
+    fun observeMergedBrandMessagesWithAttachments(mergedThreadKey: String): Flow<List<SmsMessageWithAttachments>> {
+        val spec = BrandThreadMerger.parseMergedBrandThreadKey(mergedThreadKey)
+        val lockedFlow = database?.lockedThreadDao()?.observeLockedThreadKeys() ?: flowOf(emptyList())
+        val brandLockedFlow = settingsStore.settingsFlow
+            .map { settings ->
+                spec != null && settings.lockedBrandRules.containsKey(
+                    BrandThreadMerger.brandRuleKey(spec.category, spec.brandToken)
+                )
+            }
+            .distinctUntilChanged()
+        return combine(smsDao.observeAllNonTrashedMessages(), lockedFlow, brandLockedFlow) { allMsgs, lockedKeys, isBrandLocked ->
+            val excludedKeys = if (isBrandLocked || lockedKeys.isEmpty()) emptySet() else lockedKeys.toHashSet()
+            BrandThreadMerger.filterMessagesForMergedBrand(allMsgs, mergedThreadKey, excludedKeys)
+        }.map { filtered ->
             if (filtered.isEmpty()) {
                 emptyList()
             } else {
@@ -5297,6 +5536,7 @@ class SmsRepository(
                 }
             }
         }
+    }
 
     fun observeRemindersForMergedBrand(mergedThreadKey: String): Flow<List<SmsReminderEntity>> {
         val activeRemFlow = observeActiveReminders()

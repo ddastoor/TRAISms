@@ -113,6 +113,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.data.crypto.AppThemeMode
+import com.example.data.crypto.ChatLockMode
 import com.example.data.db.SmsCategory
 import com.example.data.sms.CarrierMmsUnsupportedException
 import com.example.data.sms.DueSmsReminderEvent
@@ -136,6 +137,7 @@ import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.privacy.BlockedAndSpamScreen
+import com.example.ui.privacy.ChatLockPinVerifyDialog
 import com.example.ui.privacy.LockedVaultScreen
 import com.example.ui.reminders.RemindersScreen
 import com.example.ui.settings.SettingsScreen
@@ -771,8 +773,13 @@ fun TraiSmsPrimaryApp(
     var isSessionUnlocked by remember { mutableStateOf(false) }
     var isVaultUnlocked by remember { mutableStateOf(false) }
     var isMoneyBillsUnlocked by remember { mutableStateOf(false) }
+    var unlockedSingleThreadKey by remember { mutableStateOf<String?>(null) }
+    var pendingChatLockAuth by remember { mutableStateOf<PendingChatLockAuth?>(null) }
     val isDeviceSecure = remember(foregroundEpoch) {
         activity.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+    }
+    val canUseBiometricShortcut = remember(foregroundEpoch) {
+        canAuthenticateBiometricOnly(activity)
     }
     LaunchedEffect(foregroundEpoch) {
         viewModel.wakeUpDueSnoozedThreads()
@@ -780,6 +787,28 @@ fun TraiSmsPrimaryApp(
             isVaultUnlocked = false
             isMoneyBillsUnlocked = false
             isSessionUnlocked = false
+            unlockedSingleThreadKey = null
+            pendingChatLockAuth = null
+        }
+    }
+
+    val requestChatLockAuth: (title: String, subtitle: String, onAuthorized: () -> Unit) -> Unit = { title, subtitle, onAuthorized ->
+        if (settings.hasCustomChatLockPin()) {
+            pendingChatLockAuth = PendingChatLockAuth(
+                title = title,
+                subtitle = subtitle,
+                onAuthorized = onAuthorized
+            )
+        } else if (isDeviceSecure) {
+            launchLockedVaultBiometricUnlock(
+                activity = activity,
+                title = title,
+                subtitle = subtitle
+            ) { unlocked ->
+                if (unlocked) onAuthorized()
+            }
+        } else {
+            viewModel.postTransientNotice("Set a device screen lock or Custom Lock PIN in Settings first")
         }
     }
 
@@ -859,11 +888,19 @@ fun TraiSmsPrimaryApp(
     }
 
     LaunchedEffect(navBackStackEntry, lockedThreadKeys) {
-        if (!isVaultUnlocked) return@LaunchedEffect
         val dest = navBackStackEntry?.destination ?: return@LaunchedEffect
+        val activeDetailKey = if (dest.hasRoute<ThreadDetailRoute>()) {
+            runCatching { navBackStackEntry?.toRoute<ThreadDetailRoute>()?.threadKey }.getOrNull()
+        } else {
+            null
+        }
+        if (unlockedSingleThreadKey != null && activeDetailKey != unlockedSingleThreadKey) {
+            unlockedSingleThreadKey = null
+        }
+        if (!isVaultUnlocked) return@LaunchedEffect
         val stayingInVault = dest.hasRoute<LockedVaultRoute>() || (
-            dest.hasRoute<ThreadDetailRoute>() &&
-                runCatching { navBackStackEntry?.toRoute<ThreadDetailRoute>()?.threadKey }.getOrNull() in lockedThreadKeys
+            activeDetailKey != null &&
+                viewModel.lockModeForConversation(activeDetailKey, lockedThreadKeys, settings) != null
             )
         if (!stayingInVault) {
             isVaultUnlocked = false
@@ -912,7 +949,8 @@ fun TraiSmsPrimaryApp(
             }
             onConsumeExternalAction()
         } else if (!action.openThreadKey.isNullOrBlank()) {
-            if (action.openThreadKey in lockedThreadKeys && !isVaultUnlocked) {
+            val deepLockMode = viewModel.lockModeForConversation(action.openThreadKey, lockedThreadKeys, settings)
+            if (deepLockMode == ChatLockMode.HIDDEN_VAULT && !isVaultUnlocked) {
                 pendingFocusMessage = null
                 navController.navigate(LockedVaultRoute) {
                     launchSingleTop = true
@@ -1012,8 +1050,20 @@ fun TraiSmsPrimaryApp(
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         onOpenThread = { key ->
                             if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
-                                pendingFocusMessage = null
-                                navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
+                                val mode = viewModel.lockModeForConversation(key, lockedThreadKeys, settings)
+                                if (mode != null && !isVaultUnlocked && unlockedSingleThreadKey != key) {
+                                    requestChatLockAuth(
+                                        "Unlock conversation",
+                                        "Verify identity to open this locked conversation"
+                                    ) {
+                                        unlockedSingleThreadKey = key
+                                        pendingFocusMessage = null
+                                        navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
+                                    }
+                                } else {
+                                    pendingFocusMessage = null
+                                    navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
+                                }
                             }
                         },
                         onOpenCompose = {
@@ -1070,6 +1120,42 @@ fun TraiSmsPrimaryApp(
                         onOpenTrash = { navigateTopLevel(TrashRoute) },
                         onOpenLockedVault = {
                             navController.navigate(LockedVaultRoute) { launchSingleTop = true }
+                        },
+                        onLockConversation = { key, mode ->
+                            if (!isDeviceSecure && !settings.hasCustomChatLockPin()) {
+                                viewModel.postTransientNotice("Set a device screen lock or Custom Lock PIN in Settings first")
+                            } else {
+                                viewModel.setConversationLock(key, mode)
+                            }
+                        },
+                        onRemoveConversationLock = { key, senderTitle ->
+                            requestChatLockAuth(
+                                "Remove lock",
+                                "Verify identity to unlock \"$senderTitle\" permanently"
+                            ) {
+                                viewModel.setConversationLock(key, null)
+                                viewModel.postTransientNotice("Removed lock for \"$senderTitle\"")
+                            }
+                        },
+                        onSwitchConversationLockMode = { key, senderTitle, targetMode ->
+                            val title = if (targetMode == ChatLockMode.HIDDEN_VAULT) {
+                                "Move to Hidden Vault"
+                            } else {
+                                "Show locked in Inbox"
+                            }
+                            requestChatLockAuth(
+                                title,
+                                "Verify identity to update lock mode for \"$senderTitle\""
+                            ) {
+                                viewModel.setConversationLock(key, targetMode)
+                                viewModel.postTransientNotice(
+                                    if (targetMode == ChatLockMode.HIDDEN_VAULT) {
+                                        "Moved \"$senderTitle\" to Hidden Vault"
+                                    } else {
+                                        "\"$senderTitle\" now shows locked in Inbox"
+                                    }
+                                )
+                            }
                         },
                         onOpenBlockedAndSpam = {
                             navController.navigate(BlockedAndSpamRoute) { launchSingleTop = true }
@@ -1230,7 +1316,20 @@ fun TraiSmsPrimaryApp(
                         },
                         onToggleManualQuietMode = viewModel::setManualQuietMode,
                         onUpdateQuietHours = viewModel::updateQuietHoursSettings,
-                        onUpdateQuietHoursAllowOtp = viewModel::setQuietHoursAllowOtp
+                        onUpdateQuietHoursAllowOtp = viewModel::setQuietHoursAllowOtp,
+                        onVerifyChatLockPin = viewModel::verifyCustomChatLockPin,
+                        onSaveChatLockPin = { pin -> viewModel.setCustomChatLockPin(pin) },
+                        onClearChatLockPin = { viewModel.clearCustomChatLockPin() },
+                        onToggleChatLockAllowBiometric = viewModel::setChatLockAllowBiometric,
+                        onRequestDeviceLockResetForChatPin = { onVerified ->
+                            launchLockedVaultBiometricUnlock(
+                                activity = activity,
+                                title = "Reset Lock PIN",
+                                subtitle = "Verify your device screen lock to remove the Custom Lock PIN"
+                            ) { unlocked ->
+                                if (unlocked) onVerified()
+                            }
+                        }
                     )
                 }
 
@@ -1437,21 +1536,27 @@ fun TraiSmsPrimaryApp(
                         lockedThreads = lockedThreads,
                         isUnlocked = isVaultUnlocked,
                         isDeviceSecure = deviceSecure,
+                        hasCustomPin = settings.hasCustomChatLockPin(),
                         onRequestUnlock = {
-                            if (deviceSecure) {
-                                launchLockedVaultBiometricUnlock(activity) { unlocked ->
-                                    isVaultUnlocked = unlocked
-                                }
+                            requestChatLockAuth(
+                                "Unlock Locked Vault",
+                                "Verify identity to view locked conversations"
+                            ) {
+                                isVaultUnlocked = true
                             }
                         },
                         onOpenThread = { key ->
                             if (currentDestination?.hasRoute<ThreadDetailRoute>() != true) {
+                                unlockedSingleThreadKey = key
                                 pendingFocusMessage = null
                                 navController.navigate(ThreadDetailRoute(key)) { launchSingleTop = true }
                             }
                         },
                         onUnlockThread = { key ->
-                            viewModel.setThreadLocked(key, false)
+                            viewModel.setConversationLock(key, null)
+                        },
+                        onSwitchThreadLockMode = { key, mode ->
+                            viewModel.setConversationLock(key, mode)
                         },
                         onBack = {
                             isVaultUnlocked = false
@@ -1480,7 +1585,8 @@ fun TraiSmsPrimaryApp(
 
                 composable<ThreadDetailRoute> { entry ->
                     val route = entry.toRoute<ThreadDetailRoute>()
-                    if (route.threadKey in lockedThreadKeys && !isVaultUnlocked) {
+                    val activeLockMode = viewModel.lockModeForConversation(route.threadKey, lockedThreadKeys, settings)
+                    if (activeLockMode != null && !isVaultUnlocked && unlockedSingleThreadKey != route.threadKey) {
                         val deviceSecure = remember(foregroundEpoch) {
                             val km = activity.getSystemService(KeyguardManager::class.java)
                             km?.isDeviceSecure == true
@@ -1490,11 +1596,13 @@ fun TraiSmsPrimaryApp(
                             lockedThreads = emptyList(),
                             isUnlocked = false,
                             isDeviceSecure = deviceSecure,
+                            hasCustomPin = settings.hasCustomChatLockPin(),
                             onRequestUnlock = {
-                                if (deviceSecure) {
-                                    launchLockedVaultBiometricUnlock(activity) { unlocked ->
-                                        isVaultUnlocked = unlocked
-                                    }
+                                requestChatLockAuth(
+                                    "Unlock conversation",
+                                    "Verify identity to view this locked conversation"
+                                ) {
+                                    unlockedSingleThreadKey = route.threadKey
                                 }
                             },
                             onOpenThread = {},
@@ -1612,21 +1720,42 @@ fun TraiSmsPrimaryApp(
                         onUpdateReminderDestination = viewModel::updateReminderDestination,
                         defaultReplyQuoteMode = settings.replyQuoteMode,
                         onUpdateReplyQuoteMode = viewModel::updateReplyQuoteMode,
-                        isLockedInVault = resolvedMemberKeys.any { it in lockedThreadKeys },
-                        onToggleLockInVault = {
-                            val currentlyLocked = resolvedMemberKeys.any { it in lockedThreadKeys }
-                            if (!currentlyLocked) {
-                                val km = activity.getSystemService(KeyguardManager::class.java)
-                                if (km?.isDeviceSecure != true) {
-                                    viewModel.postTransientNotice("Set a device PIN/Biometric lock first to use Locked Vault")
+                        isLockedInVault = activeLockMode != null,
+                        conversationLockMode = activeLockMode,
+                        onSetConversationLockMode = { targetMode ->
+                            if (targetMode != null) {
+                                if (!isDeviceSecure && !settings.hasCustomChatLockPin()) {
+                                    viewModel.postTransientNotice("Set a device screen lock or Custom Lock PIN in Settings first")
                                 } else {
-                                    viewModel.setThreadLocked(route.threadKey, true)
-                                    viewModel.postTransientNotice("Moved to Locked Vault")
+                                    viewModel.setConversationLock(route.threadKey, targetMode)
+                                    unlockedSingleThreadKey = null
+                                    viewModel.postTransientNotice(
+                                        if (targetMode == ChatLockMode.IN_INBOX) {
+                                            "Locked conversation in Inbox"
+                                        } else {
+                                            "Moved to Hidden Vault"
+                                        }
+                                    )
                                     safePopBackStack()
                                 }
                             } else {
-                                viewModel.setThreadLocked(route.threadKey, false)
-                                viewModel.postTransientNotice("Unlocked from Vault")
+                                viewModel.setConversationLock(route.threadKey, null)
+                                viewModel.postTransientNotice("Removed lock — conversation is now unlocked")
+                            }
+                        },
+                        onToggleLockInVault = {
+                            if (activeLockMode == null) {
+                                if (!isDeviceSecure && !settings.hasCustomChatLockPin()) {
+                                    viewModel.postTransientNotice("Set a device screen lock or Custom Lock PIN in Settings first")
+                                } else {
+                                    viewModel.setConversationLock(route.threadKey, ChatLockMode.HIDDEN_VAULT)
+                                    unlockedSingleThreadKey = null
+                                    viewModel.postTransientNotice("Moved to Hidden Vault")
+                                    safePopBackStack()
+                                }
+                            } else {
+                                viewModel.setConversationLock(route.threadKey, null)
+                                viewModel.postTransientNotice("Removed lock — conversation is now unlocked")
                             }
                         },
                         isBlockedSender = resolvedMemberKeys.any { it in blockedThreadKeys },
@@ -1798,6 +1927,33 @@ fun TraiSmsPrimaryApp(
                         .consumeWindowInsets(scaffoldPadding)
                 )
             }
+        }
+
+        pendingChatLockAuth?.let { authReq ->
+            ChatLockPinVerifyDialog(
+                title = authReq.title,
+                subtitle = authReq.subtitle,
+                allowBiometricShortcut = settings.chatLockAllowBiometric,
+                canUseBiometric = canUseBiometricShortcut,
+                onVerifyPin = viewModel::verifyCustomChatLockPin,
+                onRequestBiometricShortcut = {
+                    launchBiometricOnlyShortcut(
+                        activity = activity,
+                        title = authReq.title,
+                        subtitle = authReq.subtitle
+                    ) { unlocked ->
+                        if (unlocked) {
+                            pendingChatLockAuth = null
+                            authReq.onAuthorized()
+                        }
+                    }
+                },
+                onVerified = {
+                    pendingChatLockAuth = null
+                    authReq.onAuthorized()
+                },
+                onDismiss = { pendingChatLockAuth = null }
+            )
         }
 
         foregroundDueReminder?.let { dueEvent ->
@@ -2131,8 +2287,70 @@ private fun launchNativeBiometricUnlock(
     }
 }
 
+private data class PendingChatLockAuth(
+    val title: String,
+    val subtitle: String,
+    val onAuthorized: () -> Unit
+)
+
+private fun canAuthenticateBiometricOnly(activity: ComponentActivity): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+    val biometricManager = activity.getSystemService(BiometricManager::class.java) ?: return false
+    val biometricOnly = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+        BiometricManager.Authenticators.BIOMETRIC_WEAK
+    return biometricManager.canAuthenticate(biometricOnly) == BiometricManager.BIOMETRIC_SUCCESS
+}
+
+private fun launchBiometricOnlyShortcut(
+    activity: ComponentActivity,
+    title: String,
+    subtitle: String,
+    onResult: (Boolean) -> Unit
+) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !canAuthenticateBiometricOnly(activity)) {
+        onResult(false)
+        return
+    }
+    val hostActivity = activity as? MainActivity
+    hostActivity?.isRequestingBiometricPrompt = true
+    runCatching {
+        val biometricOnly = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        val prompt = BiometricPrompt.Builder(activity)
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setAllowedAuthenticators(biometricOnly)
+            .setNegativeButton("Use PIN", ContextCompat.getMainExecutor(activity)) { _, _ ->
+                hostActivity?.isRequestingBiometricPrompt = false
+                onResult(false)
+            }
+            .build()
+
+        prompt.authenticate(
+            CancellationSignal(),
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                    hostActivity?.isRequestingBiometricPrompt = false
+                    onResult(true)
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                    hostActivity?.isRequestingBiometricPrompt = false
+                    onResult(false)
+                }
+            }
+        )
+    }.onFailure {
+        hostActivity?.isRequestingBiometricPrompt = false
+        onResult(false)
+    }
+}
+
 private fun launchLockedVaultBiometricUnlock(
     activity: ComponentActivity,
+    title: String = "Unlock Locked Vault",
+    subtitle: String = "Verify identity to view hidden SMS conversations",
     onResult: (Boolean) -> Unit
 ) {
     val km = activity.getSystemService(KeyguardManager::class.java)
@@ -2155,8 +2373,8 @@ private fun launchLockedVaultBiometricUnlock(
         hostActivity?.isRequestingBiometricPrompt = true
         runCatching {
             val prompt = BiometricPrompt.Builder(activity)
-                .setTitle("Unlock Locked Vault")
-                .setSubtitle("Verify identity to view hidden SMS conversations")
+                .setTitle(title)
+                .setSubtitle(subtitle)
                 .setAllowedAuthenticators(authenticators)
                 .build()
 
@@ -2185,8 +2403,8 @@ private fun launchLockedVaultBiometricUnlock(
         runCatching {
             @Suppress("DEPRECATION")
             val prompt = BiometricPrompt.Builder(activity)
-                .setTitle("Unlock Locked Vault")
-                .setSubtitle("Verify identity to view hidden SMS conversations")
+                .setTitle(title)
+                .setSubtitle(subtitle)
                 .setDeviceCredentialAllowed(true)
                 .build()
 
@@ -2213,8 +2431,8 @@ private fun launchLockedVaultBiometricUnlock(
         val host = activity as? MainActivity
         if (host != null) {
             host.launchLegacyDeviceCredentialConfirm(
-                title = "Unlock Locked Vault",
-                subtitle = "Verify identity to view hidden SMS conversations",
+                title = title,
+                subtitle = subtitle,
                 onResult = onResult
             )
         } else {

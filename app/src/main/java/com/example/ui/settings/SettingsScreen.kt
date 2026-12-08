@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Pin
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Quickreply
 import androidx.compose.material.icons.outlined.Refresh
@@ -115,6 +116,7 @@ import com.example.tile.AddTileRequestOutcome
 import com.example.tile.QuickSettingsTileUpdater
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.onboarding.RestrictedSettingsGuidanceCard
+import com.example.ui.privacy.ManageChatLockPinDialog
 import com.example.ui.theme.EmeraldTertiary
 import com.example.ui.theme.EmeraldTertiaryContainer
 import com.example.ui.theme.smsMessageBodyStyle
@@ -180,12 +182,18 @@ fun SettingsScreen(
     onOpenBlockedAndSpam: () -> Unit = {},
     onToggleManualQuietMode: (Boolean) -> Unit = {},
     onUpdateQuietHours: (enabled: Boolean, startHour: Int, startMinute: Int, endHour: Int, endMinute: Int) -> Unit = { _, _, _, _, _ -> },
-    onUpdateQuietHoursAllowOtp: (Boolean) -> Unit = {}
+    onUpdateQuietHoursAllowOtp: (Boolean) -> Unit = {},
+    onVerifyChatLockPin: (String) -> Boolean = { false },
+    onSaveChatLockPin: (String) -> Unit = {},
+    onClearChatLockPin: () -> Unit = {},
+    onToggleChatLockAllowBiometric: (Boolean) -> Unit = {},
+    onRequestDeviceLockResetForChatPin: (onVerified: () -> Unit) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
+    var showManageChatLockPinDialog by remember { mutableStateOf(false) }
     var newQuickReplyDraft by rememberSaveable { mutableStateOf("") }
     var editingQuickReplyIndex by remember { mutableStateOf<Int?>(null) }
     var editingQuickReplyText by remember { mutableStateOf("") }
@@ -1232,6 +1240,24 @@ fun SettingsScreen(
                             Text("Blocked ($blockedSenderCount)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                    OutlinedButton(
+                        onClick = { showManageChatLockPinDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_manage_chat_lock_pin_button")
+                    ) {
+                        Icon(Icons.Outlined.Pin, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (settings.hasCustomChatLockPin()) {
+                                "Conversation Lock PIN: Custom PIN Active"
+                            } else {
+                                "Conversation Lock PIN: Device Biometric / PIN"
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     Text(
                         text = "Android Quick Settings Tiles",
@@ -1503,6 +1529,30 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(20.dp))
             }
         }
+    }
+
+    if (showManageChatLockPinDialog) {
+        ManageChatLockPinDialog(
+            hasCustomPin = settings.hasCustomChatLockPin(),
+            allowBiometric = settings.chatLockAllowBiometric,
+            isDeviceSecure = isDeviceSecure,
+            onVerifyCurrentPin = onVerifyChatLockPin,
+            onSaveNewPin = { pin ->
+                onSaveChatLockPin(pin)
+                scope.launch {
+                    snackbarHostState.showSnackbar("Custom Conversation Lock PIN saved")
+                }
+            },
+            onClearCustomPin = {
+                onClearChatLockPin()
+                scope.launch {
+                    snackbarHostState.showSnackbar("Custom PIN removed (using Device Biometric / PIN)")
+                }
+            },
+            onToggleAllowBiometric = onToggleChatLockAllowBiometric,
+            onRequestDeviceLockReset = onRequestDeviceLockResetForChatPin,
+            onDismiss = { showManageChatLockPinDialog = false }
+        )
     }
 
     if (showGlobalDeleteDialog) {
