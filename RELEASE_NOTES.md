@@ -1,4 +1,4 @@
-# MySms v1.0.69 — Money & Bills Exit Biometric Fix, Tense-Aware Financial Parser & Spend Exclude Override
+# MySms v1.0.70 — Reliable Money & Bills Exit Without Biometric Re-Prompt
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.69-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.70-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.69-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.70-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,16 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.70 (versionCode 71)
+
+- **Definitive Fix for Biometric Prompt When Exiting Money & Bills (and Locked Vault):**
+  - Eliminated the `NavHost` exit-transition race where resetting the unlock flag on `navBackStackEntry` change (combined with cached `NavGraph` destination state) briefly swapped **Money & Bills** back to the biometric lock gate mid-animation and fired a biometric prompt while navigating Back.
+  - Switched `MoneyAndBillsRoute` and `LockedVaultRoute` to reactive per-entry lifecycle tracking (`entry.lifecycle.currentStateAsState() == Lifecycle.State.RESUMED`), explicit exit-in-progress state (`isExiting` / `wasUnlockedThisEntry`), once-per-entry auto-prompt keying, and post-exit disposal re-locking (`DisposableEffect` + `navController.getBackStackEntry<Route>()`).
+  - Preserves unlock state while diving into a message thread from **Money & Bills** (or **Locked Vault**) and returning, prevents flashing private financial data if backing out of the lock gate after cancelling biometric, and re-locks cleanly once fully popped so the next visit prompts once as expected.
+  - Added a real Compose `NavHost` end-to-end Robolectric regression test covering entry prompt, unlock, exit with zero extra prompts, post-exit re-lock, and cancel-then-exit behavior.
 
 ---
 

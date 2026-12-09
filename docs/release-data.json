@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.69",
-  "versionCode": 70,
-  "tag": "v1.0.69",
-  "headline": "MySms v1.0.69 — Money & Bills Exit Biometric Fix, Tense-Aware Financial Parser & Spend Exclude Override",
-  "publishedAt": "2026-12-08T19:29:11Z",
-  "commit": "bc018403b5dfc584e43c985b76975bf81fc6467b",
+  "version": "1.0.70",
+  "versionCode": 71,
+  "tag": "v1.0.70",
+  "headline": "MySms v1.0.70 — Reliable Money & Bills Exit Without Biometric Re-Prompt",
+  "publishedAt": "2026-12-09T04:28:35Z",
+  "commit": "af001562d22a7d47b6d65c9d617fd4d5508a385d",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,49 +17,50 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.69",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.70",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.69-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.69/MySms-v1.0.69-release.apk",
+      "name": "MySms-v1.0.70-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.70/MySms-v1.0.70-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.69-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.69/MySms-v1.0.69-debug.apk",
+      "name": "MySms-v1.0.70-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.70/MySms-v1.0.70-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.69/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.70/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Fixed Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
+      "heading": "Definitive Fix for Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
       "bullets": [
-        "Pressing Back to exit **Money & Bills** (or **Locked Vault**) no longer triggers a biometric prompt mid-transition, while still re-locking cleanly after leaving so the next entry prompts as expected."
-      ]
-    },
-    {
-      "heading": "Smart Deterministic Tense & Semantic Financial SMS Parser",
-      "bullets": [
-        "Distinguishes **completed debits/credits** from **future/scheduled pre-debit alerts** (such as *\"SIP Installment amount of Rs. 75000.0 for 10 SIP(s) will be debited on 10-12-2026. Pls ensure sufficient fund in Ac X2001.\"*), future credit notices, and mandate creation alerts.",
-        "Future pre-debit alerts are **never counted in Spent**; instead they appear under **Bills** (with their parsed due date such as `10-12-2026`, account last-4 like `2001`, Remind, and Add to Calendar actions) and **Subs & AutoPay** (under upcoming SIP/EMI/AutoPay mandates)."
-      ]
-    },
-    {
-      "heading": "1-Tap \"Exclude from Spend\" Override & Restore",
-      "bullets": [
-        "Added a subtle **Exclude from Spend** button (with instant **Undo** snackbar) on every transaction row in **Money & Bills → Overview**, plus an **`Excluded (N)`** chip & restore dialog (persisted in Tink-encrypted settings and `.trai` backups)."
+        "Eliminated the `NavHost` exit-transition race where resetting the unlock flag on `navBackStackEntry` change (combined with cached `NavGraph` destination state) briefly swapped **Money & Bills** back to the biometric lock gate mid-animation and fired a biometric prompt while navigating Back.",
+        "Switched `MoneyAndBillsRoute` and `LockedVaultRoute` to reactive per-entry lifecycle tracking (`entry.lifecycle.currentStateAsState() == Lifecycle.State.RESUMED`), explicit exit-in-progress state (`isExiting` / `wasUnlockedThisEntry`), once-per-entry auto-prompt keying, and post-exit disposal re-locking (`DisposableEffect` + `navController.getBackStackEntry<Route>()`).",
+        "Preserves unlock state while diving into a message thread from **Money & Bills** (or **Locked Vault**) and returning, prevents flashing private financial data if backing out of the lock gate after cancelling biometric, and re-locks cleanly once fully popped so the next visit prompts once as expected.",
+        "Added a real Compose `NavHost` end-to-end Robolectric regression test covering entry prompt, unlock, exit with zero extra prompts, post-exit re-lock, and cancel-then-exit behavior."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.69",
+      "tag": "v1.0.69",
+      "title": "Fixed Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
+      "highlights": [
+        "Fixed Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
+        "Smart Deterministic Tense & Semantic Financial SMS Parser",
+        "1-Tap \"Exclude from Spend\" Override & Restore"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.69"
+    },
     {
       "version": "1.0.61",
       "tag": "v1.0.61",
@@ -99,17 +100,6 @@
         "Tests & Visual Golden"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.57"
-    },
-    {
-      "version": "1.0.56",
-      "tag": "v1.0.56",
-      "title": "Doze-Proof Exact Scheduled SMS (Send Later) Wake-Up (`ScheduledSmsAlarmScheduler` + `ScheduledSmsAlarmReceiver`)",
-      "highlights": [
-        "Doze-Proof Exact Scheduled SMS (Send Later) Wake-Up (`ScheduledSmsAlarmScheduler` + `ScheduledSmsAlarmReceiver`)",
-        "Background Reliability & Battery Status Card in Settings (`BatteryOptimizationHelper` + `SettingsScreen`)",
-        "Tests"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.56"
     }
   ]
 }

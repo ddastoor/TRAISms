@@ -267,7 +267,9 @@ class MoneyBillsBugFixesAndTenseParserRobolectricTest {
                         }
                         DisposableEffect(entry.id) {
                             onDispose {
-                                val stillOnBackStack = navController.currentBackStack.value.any { it.id == entry.id }
+                                val stillOnBackStack = runCatching {
+                                    navController.getBackStackEntry<MoneyAndBillsRoute>().id == entry.id
+                                }.getOrDefault(false)
                                 if (!stillOnBackStack) {
                                     isMoneyBillsUnlocked = false
                                 }
