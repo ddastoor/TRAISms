@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.70 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.70 (versionCode 71) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.71 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.71 (versionCode 72) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.70",
-  "versionCode": 71,
-  "tag": "v1.0.70",
-  "headline": "MySms v1.0.70 — Reliable Money & Bills Exit Without Biometric Re-Prompt",
-  "publishedAt": "2026-12-09T04:28:35Z",
-  "commit": "af001562d22a7d47b6d65c9d617fd4d5508a385d",
+  "version": "1.0.71",
+  "versionCode": 72,
+  "tag": "v1.0.71",
+  "headline": "MySms v1.0.71 — Offline Feedback, Bug Reports & GitHub Repository Integration",
+  "publishedAt": "2026-12-09T05:55:41Z",
+  "commit": "59d9cfe25465650dbfb0e9d048d53247e6a9b394",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,39 +972,48 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.70",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.71",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.70-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.70/MySms-v1.0.70-release.apk",
+      "name": "MySms-v1.0.71-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.71/MySms-v1.0.71-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.70-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.70/MySms-v1.0.70-debug.apk",
+      "name": "MySms-v1.0.71-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.71/MySms-v1.0.71-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.70/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.71/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Definitive Fix for Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
+      "heading": "100% Offline Feedback, Suggestions & GitHub Repository Integration",
       "bullets": [
-        "Eliminated the `NavHost` exit-transition race where resetting the unlock flag on `navBackStackEntry` change (combined with cached `NavGraph` destination state) briefly swapped **Money & Bills** back to the biometric lock gate mid-animation and fired a biometric prompt while navigating Back.",
-        "Switched `MoneyAndBillsRoute` and `LockedVaultRoute` to reactive per-entry lifecycle tracking (`entry.lifecycle.currentStateAsState() == Lifecycle.State.RESUMED`), explicit exit-in-progress state (`isExiting` / `wasUnlockedThisEntry`), once-per-entry auto-prompt keying, and post-exit disposal re-locking (`DisposableEffect` + `navController.getBackStackEntry<Route>()`).",
-        "Preserves unlock state while diving into a message thread from **Money & Bills** (or **Locked Vault**) and returning, prevents flashing private financial data if backing out of the lock gate after cancelling biometric, and re-locks cleanly once fully popped so the next visit prompts once as expected.",
-        "Added a real Compose `NavHost` end-to-end Robolectric regression test covering entry prompt, unlock, exit with zero extra prompts, post-exit re-lock, and cancel-then-exit behavior."
+        "Added **Send Feedback / Suggestions** and **View GitHub Repository (`ddastoor/TRAISms`)** directly in **Settings → About MySms** and a quick **Send Feedback & GitHub** shortcut in the **Inbox ⋮ overflow menu** — preserving **0 `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.",
+        "Interactive offline Feedback composer supports **Bug Report**, **Feature Suggestion**, and **General Feedback** with live safe-diagnostics preview (app version, Android API level, device model, Default SMS status — strictly zero SMS bodies, contacts, or phone numbers), **Submit on GitHub** (opens a pre-filled, labeled GitHub Issue in the user's browser or GitHub app with automatic clipboard preservation if the report exceeds URL length limits), **Share** (works with Gmail/WhatsApp/Email for non-GitHub users), and 1-tap **Copy**.",
+        "Optional zero-permission **Attach Screenshot** picker (`PickVisualMedia.ImageOnly`) attaches the selected screenshot directly when sharing via other apps and provides a clear privacy blur reminder + 1-line guide to attach screenshots in GitHub's issue editor.",
+        "Added structured `.github/ISSUE_TEMPLATE/` forms (`bug_report.yml`, `feature_request.yml`, `config.yml`) in the repository."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.70",
+      "tag": "v1.0.70",
+      "title": "Definitive Fix for Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
+      "highlights": [
+        "Definitive Fix for Biometric Prompt When Exiting Money & Bills (and Locked Vault)"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.70"
+    },
     {
       "version": "1.0.69",
       "tag": "v1.0.69",
@@ -1045,16 +1054,6 @@
         "Verification"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.58"
-    },
-    {
-      "version": "1.0.57",
-      "tag": "v1.0.57",
-      "title": "Send Individual SMS to WhatsApp (Zero Accessibility / Zero Extra Permissions)",
-      "highlights": [
-        "Send Individual SMS to WhatsApp (Zero Accessibility / Zero Extra Permissions)",
-        "Tests & Visual Golden"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.57"
     }
   ]
 }

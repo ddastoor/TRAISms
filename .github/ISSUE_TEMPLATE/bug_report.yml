@@ -1,0 +1,33 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in MySms
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in **MySms**! Please remember to **blur or redact sensitive SMS text, OTPs, phone numbers, or bank account numbers** before attaching screenshots.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the issue and steps to reproduce it.
+      placeholder: Tell us what you did, what happened, and what you expected instead...
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshot (Optional)
+      description: Drag & drop or tap Attach files to add a redacted screenshot.
+  - type: input
+    id: app-version
+    attributes:
+      label: MySms Version
+      description: Found in Settings → About MySms (e.g., v1.0.71).
+      placeholder: v1.0.71
+  - type: input
+    id: device-info
+    attributes:
+      label: Android Version & Device Model
+      placeholder: e.g., Android 16, Pixel 9 / Samsung Galaxy S25

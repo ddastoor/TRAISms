@@ -55,6 +55,7 @@ import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Lock
@@ -159,6 +160,7 @@ import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyStripSummary
 import com.example.domain.travel.TripsParcelsStripSummary
 import com.example.ui.common.ExportOptionsDialog
+import com.example.ui.common.FeedbackAndGitHubDialog
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.SenderNicknameDialog
@@ -339,6 +341,7 @@ fun MessagesScreen(
     var lockModePickerTarget by remember { mutableStateOf<ThreadSummary?>(null) }
     var showSnoozedThreadsDialog by remember { mutableStateOf(false) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
     var confirmMarkAllUnreadCategory by remember { mutableStateOf<SmsCategory?>(null) }
     var categoryExportTarget by remember { mutableStateOf<Pair<SmsCategory, List<ExportableMessage>>?>(null) }
     var pendingExportFormat by remember { mutableStateOf<ExportFormat?>(null) }
@@ -889,6 +892,17 @@ fun MessagesScreen(
                                         onOpenOnboardingGuide()
                                     },
                                     modifier = Modifier.testTag("menu_open_onboarding")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Send Feedback & GitHub") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Feedback, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        showFeedbackDialog = true
+                                    },
+                                    modifier = Modifier.testTag("menu_send_feedback")
                                 )
                                 DropdownMenuItem(
                                     text = {
@@ -2409,6 +2423,19 @@ fun MessagesScreen(
                     actionLabel = "Unsnooze",
                     duration = SnackbarDuration.Short,
                     onAction = { onUnsnoozeThread(target.threadKey) }
+                )
+            }
+        )
+    }
+
+    if (showFeedbackDialog) {
+        FeedbackAndGitHubDialog(
+            isDefaultSmsApp = isDefaultSmsApp,
+            onDismiss = { showFeedbackDialog = false },
+            onShowMessage = { msg ->
+                showReplacingSnackbar(
+                    message = msg,
+                    duration = SnackbarDuration.Short
                 )
             }
         )

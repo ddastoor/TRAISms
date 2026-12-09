@@ -1,0 +1,22 @@
+name: Feature Suggestion
+description: Suggest a new feature or quality-of-life improvement for MySms
+title: "[Suggestion] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea for **MySms**? Keep in mind MySms is strictly **100% offline** (zero `INTERNET` permission), so offline-first ideas are especially welcome!
+  - type: textarea
+    id: feature-summary
+    attributes:
+      label: What would you like MySms to do?
+      description: Describe the annoyance or workflow you'd like improved and how it should work.
+      placeholder: Describe your idea clearly...
+    validations:
+      required: true
+  - type: textarea
+    id: mockup
+    attributes:
+      label: Screenshot or Example (Optional)
+      description: Attach a redacted screenshot or sketch if helpful.

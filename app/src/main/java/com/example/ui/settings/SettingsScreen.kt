@@ -2,6 +2,8 @@ package com.example.ui.settings
 
 import android.Manifest
 import android.app.KeyguardManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,10 +38,12 @@ import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FormatSize
@@ -111,9 +115,11 @@ import com.example.data.db.SmsCategory
 import com.example.data.sms.BatteryOptimizationHelper
 import com.example.data.sms.BatteryOptimizationStatus
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.FeedbackHelper
 import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.tile.AddTileRequestOutcome
 import com.example.tile.QuickSettingsTileUpdater
+import com.example.ui.common.FeedbackAndGitHubDialog
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.onboarding.RestrictedSettingsGuidanceCard
 import com.example.ui.privacy.ManageChatLockPinDialog
@@ -194,6 +200,7 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
     var showManageChatLockPinDialog by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
     var newQuickReplyDraft by rememberSaveable { mutableStateOf("") }
     var editingQuickReplyIndex by remember { mutableStateOf<Int?>(null) }
     var editingQuickReplyText by remember { mutableStateOf("") }
@@ -1509,7 +1516,8 @@ fun SettingsScreen(
                 SettingsGroupCard(
                     icon = Icons.Outlined.Info,
                     title = "About MySms",
-                    subtitle = "App version and offline build details"
+                    subtitle = "App version, offline build details, source code & feedback",
+                    modifier = Modifier.testTag("settings_about_card")
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -1523,6 +1531,45 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+
+                    HorizontalDivider()
+
+                    Button(
+                        onClick = { showFeedbackDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_send_feedback_button")
+                    ) {
+                        Icon(Icons.Outlined.Feedback, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Send Feedback / Suggestions")
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            if (FeedbackHelper.launchUrlSafely(context, FeedbackHelper.GITHUB_REPO_URL)) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Opening MySms GitHub repository")
+                                }
+                            } else {
+                                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                                    ClipData.newPlainText("MySms GitHub URL", FeedbackHelper.GITHUB_REPO_URL)
+                                )
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("No browser found — GitHub URL copied to clipboard")
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_open_github_repo_button")
+                    ) {
+                        Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("View GitHub Repository")
                     }
                 }
 
@@ -1552,6 +1599,18 @@ fun SettingsScreen(
             onToggleAllowBiometric = onToggleChatLockAllowBiometric,
             onRequestDeviceLockReset = onRequestDeviceLockResetForChatPin,
             onDismiss = { showManageChatLockPinDialog = false }
+        )
+    }
+
+    if (showFeedbackDialog) {
+        FeedbackAndGitHubDialog(
+            isDefaultSmsApp = isDefaultSmsApp,
+            onDismiss = { showFeedbackDialog = false },
+            onShowMessage = { msg ->
+                scope.launch {
+                    snackbarHostState.showSnackbar(msg)
+                }
+            }
         )
     }
 
