@@ -1,9 +1,12 @@
+Command exited with code 0.
+
+Command output:
 ================================================================================
 SYNCPOINT WORKSPACE & LINUX RUNTIME SNAPSHOT
 ================================================================================
 ## 1. HOST & SESSION METADATA
-Local Time : 2026-12-09T01:25:22+05:30
-UTC Time   : 2026-12-08T19:55:22+00:00
+Local Time : 2026-12-09T12:03:23+05:30
+UTC Time   : 2026-12-09T06:33:23+00:00
 Hostname   : zorin-desktop
 Kernel     : Linux 7.0.0-44-generic
 User       : dastoor (uid=1000)
@@ -14,33 +17,23 @@ AGY Proj   : a3ed961a-473f-4a81-bb4a-7c26a8f2c565
 ## 2. GIT WORKSPACE STATE
 Repo Root  : /home/dastoor/Projects/TRAISms
 Branch     : main
-HEAD       : f6907b83fc666e2fd284c2daec9121220b919ee9
+HEAD       : 1c0b8ad52f3bfd8ca202991a01e24a1b7c6994c1
 Upstream   : origin/main
 --- Remotes ---
 origin	https://github.com/ddastoor/TRAISms.git (fetch)
 origin	https://github.com/ddastoor/TRAISms.git (push)
 --- Local Branches ---
-* main f6907b8 [origin/main] v1.0.69: fix Money & Bills exit biometric prompt, add tense-aware financial SMS parser, and add 1-tap Spend exclude override
+* main 1c0b8ad [origin/main] feat(feedback): add built-in offline Screenshot Redactor & fix dialog layout stability (v1.0.72)
 --- main vs origin/main ---
-local main : f6907b83fc666e2fd284c2daec9121220b919ee9
-origin/main: f6907b83fc666e2fd284c2daec9121220b919ee9
+local main : 1c0b8ad52f3bfd8ca202991a01e24a1b7c6994c1
+origin/main: 1c0b8ad52f3bfd8ca202991a01e24a1b7c6994c1
 Divergence : behind=0 ahead=0
 --- Stashes ---
 <none>
 --- Status (porcelain=v1 -uall) ---
-R  syncpoint-20261205_0129.md -> .syncpoint/history/syncpoint-20261205_0129.md
- M .syncpoint/runtime-snapshot.txt
- M app/src/main/java/com/example/MainActivity.kt
- M app/src/test/java/com/example/MoneyBillsBugFixesAndTenseParserRobolectricTest.kt
-?? .syncpoint/history/SYNCPOINT-20261209-012456.md
+<clean>
 --- Unstaged Diff Stat ---
- .syncpoint/runtime-snapshot.txt                    | 142 ++-------------------
- app/src/main/java/com/example/MainActivity.kt      | 108 +++++++++-------
- ...eyBillsBugFixesAndTenseParserRobolectricTest.kt | 122 ++++++++++++++++++
- 3 files changed, 196 insertions(+), 176 deletions(-)
 --- Staged Diff Stat ---
- .../history/syncpoint-20261205_0129.md                                    | 0
- 1 file changed, 0 insertions(+), 0 deletions(-)
 
 ## 3. SECRET & LARGE-FILE HAZARD SCAN
 No unstaged/untracked secret-named or >10MB files flagged.
@@ -51,49 +44,61 @@ No unstaged/untracked secret-named or >10MB files flagged.
 <none>
 
 ## 5. USER PROCESSES REFERENCING WORKSPACE
-<no user processes matched /home/dastoor/Projects/TRAISms>
+[  46640    1459 Ss+        04:26] cwd=/home/dastoor/Projects/TRAISms cmd=bash -c RUN_ID=""
+for i in 1 2 3 4 5; do
+  RUN_ID=$(gh run list --workflow=release-apk.yml --limit 10 --json databaseId,headBranch --jq '[.[] | select(.headBranch == "v1.0.72")] | .[0].databaseId // empty')
+  if [ -n "$RUN_ID" ]; then break; fi
+  sleep 2
+done
+if [ -z "$RUN_ID" ]; then
+  RUN_ID=$(gh run list --workflow=release-apk.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+fi
+echo "WATCHING_RUN_ID=$RUN_ID"
+gh run watch "$RUN_ID" --exit-status -i 15 && \
+gh release view v1.0.72 --json url,tagName,name,assets --jq '{url, tagName, name, assets: [.assets[] | {name, size, url}]}' 
+[  46662   46640 Sl+        04:24] cwd=/home/dastoor/Projects/TRAISms cmd=gh run watch 48244060629 --exit-status -i 15 
 
 ## 6. LISTENING NETWORK SOCKETS (CURRENT MACHINE)
 Netid State  Recv-Q Send-Q                         Local Address:Port  Peer Address:PortProcess                                    
-udp   UNCONN 0      0                                    0.0.0.0:41346      0.0.0.0:*    users:(("agy",pid=1483,fd=111))           
-udp   UNCONN 0      0                             192.168.29.187:58795      0.0.0.0:*    users:(("agy",pid=1483,fd=100))           
-udp   UNCONN 0      0                                    0.0.0.0:50893      0.0.0.0:*    users:(("agy",pid=1483,fd=107))           
-udp   UNCONN 0      0                                    0.0.0.0:35062      0.0.0.0:*    users:(("rustdesk",pid=20096,fd=21))      
-udp   UNCONN 0      0                                    0.0.0.0:53273      0.0.0.0:*    users:(("agy",pid=1483,fd=112))           
-udp   UNCONN 0      0                                    0.0.0.0:21119      0.0.0.0:*    users:(("rustdesk",pid=20096,fd=20))      
-udp   UNCONN 0      0                                    0.0.0.0:37650      0.0.0.0:*                                              
-udp   UNCONN 0      0                              192.168.122.1:54341      0.0.0.0:*    users:(("agy",pid=1483,fd=106))           
-udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("agy",pid=1483,fd=95))            
-udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*                                              
-udp   UNCONN 0      0                                    0.0.0.0:40259      0.0.0.0:*    users:(("agy",pid=1483,fd=97))            
-udp   UNCONN 0      0                                    0.0.0.0:56830      0.0.0.0:*    users:(("agy",pid=1483,fd=110))           
+udp   UNCONN 0      0                                    0.0.0.0:55582      0.0.0.0:*    users:(("agy",pid=1459,fd=109))           
+udp   UNCONN 0      0                              192.168.122.1:39447      0.0.0.0:*    users:(("agy",pid=1459,fd=110))           
+udp   UNCONN 0      0                                    0.0.0.0:48902      0.0.0.0:*    users:(("agy",pid=1459,fd=106))           
 udp   UNCONN 0      0                              192.168.122.1:53         0.0.0.0:*                                              
 udp   UNCONN 0      0                                 127.0.0.54:53         0.0.0.0:*                                              
 udp   UNCONN 0      0                              127.0.0.53%lo:53         0.0.0.0:*                                              
 udp   UNCONN 0      0                             0.0.0.0%virbr0:67         0.0.0.0:*                                              
-udp   UNCONN 0      0       [2405:201:c:71a1:4703:dd61:aaf5:a7f]:57578         [::]:*    users:(("agy",pid=1483,fd=102))           
-udp   UNCONN 0      0                                       [::]:57876         [::]:*                                              
+udp   UNCONN 0      0                                    0.0.0.0:49273      0.0.0.0:*    users:(("agy",pid=1459,fd=107))           
+udp   UNCONN 0      0                                    0.0.0.0:59340      0.0.0.0:*    users:(("agy",pid=1459,fd=96))            
+udp   UNCONN 0      0                                    0.0.0.0:35111      0.0.0.0:*                                              
+udp   UNCONN 0      0                                    0.0.0.0:59879      0.0.0.0:*    users:(("agy",pid=1459,fd=111))           
+udp   UNCONN 0      0                                  127.0.0.1:36062      0.0.0.0:*    users:(("adb",pid=16462,fd=9))            
+udp   UNCONN 0      0                                    0.0.0.0:36193      0.0.0.0:*    users:(("rustdesk",pid=43499,fd=21))      
+udp   UNCONN 0      0                             192.168.29.187:36229      0.0.0.0:*    users:(("agy",pid=1459,fd=99))            
+udp   UNCONN 0      0                                    0.0.0.0:21119      0.0.0.0:*    users:(("rustdesk",pid=43499,fd=20))      
+udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("agy",pid=1459,fd=94))            
+udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*    users:(("adb",pid=16462,fd=18))           
+udp   UNCONN 0      0                                    0.0.0.0:5353       0.0.0.0:*                                              
+udp   UNCONN 0      0                                       [::]:56358         [::]:*    users:(("agy",pid=1459,fd=112))           
+udp   UNCONN 0      0                                       [::]:56633         [::]:*    users:(("agy",pid=1459,fd=108))           
+udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:40362         [::]:*    users:(("agy",pid=1459,fd=105))           
+udp   UNCONN 0      0                                       [::]:56834         [::]:*    users:(("agy",pid=1459,fd=103))           
 udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:546           [::]:*                                              
-udp   UNCONN 0      0         [fe80::b722:dc73:2066:823c]%enp3s0:33472         [::]:*    users:(("agy",pid=1483,fd=104))           
-udp   UNCONN 0      0                                       [::]:35559         [::]:*    users:(("agy",pid=1483,fd=113))           
-udp   UNCONN 0      0                                       [::]:35963         [::]:*    users:(("agy",pid=1483,fd=105))           
-udp   UNCONN 0      0                                       [::]:44569         [::]:*    users:(("agy",pid=1483,fd=109))           
-udp   UNCONN 0      0                                       [::]:5353          [::]:*    users:(("agy",pid=1483,fd=96))            
+udp   UNCONN 0      0                                       [::]:49760         [::]:*                                              
+udp   UNCONN 0      0                                       [::]:58029         [::]:*    users:(("agy",pid=1459,fd=101))           
+udp   UNCONN 0      0      [2405:201:c:71a1:a2c6:da68:12a0:25f9]:58092         [::]:*    users:(("agy",pid=1459,fd=104))           
+udp   UNCONN 0      0                                       [::]:50666         [::]:*    users:(("agy",pid=1459,fd=97))            
+udp   UNCONN 0      0                                          *:52991            *:*    users:(("java",pid=6981,fd=309))          
+udp   UNCONN 0      0                                       [::]:5353          [::]:*    users:(("agy",pid=1459,fd=95))            
 udp   UNCONN 0      0                                       [::]:5353          [::]:*                                              
-udp   UNCONN 0      0      [2405:201:c:71a1:a2c6:da68:12a0:25f9]:39673         [::]:*    users:(("agy",pid=1483,fd=103))           
-udp   UNCONN 0      0                                       [::]:39911         [::]:*    users:(("agy",pid=1483,fd=101))           
-udp   UNCONN 0      0                                       [::]:48617         [::]:*    users:(("agy",pid=1483,fd=98))            
-tcp   LISTEN 0      4096                           127.0.0.53%lo:53         0.0.0.0:*                                              
+udp   UNCONN 0      0                                          *:5353             *:*    users:(("adb",pid=16462,fd=19))           
+udp   UNCONN 0      0                                          *:5353             *:*    users:(("adb",pid=16462,fd=20))           
+udp   UNCONN 0      0       [2405:201:c:71a1:8cfe:f9ec:648:8ca9]:38892         [::]:*    users:(("agy",pid=1459,fd=102))           
 tcp   LISTEN 0      4096                              127.0.0.54:53         0.0.0.0:*                                              
-tcp   LISTEN 0      32                             192.168.122.1:53         0.0.0.0:*                                              
-tcp   LISTEN 0      4096                               127.0.0.1:32773      0.0.0.0:*    users:(("agy",pid=1483,fd=16))            
+tcp   LISTEN 0      128                                127.0.0.1:5037       0.0.0.0:*    users:(("adb",pid=16462,fd=11))           
+tcp   LISTEN 0      4096                               127.0.0.1:46669      0.0.0.0:*    users:(("agy",pid=1459,fd=14))            
 tcp   LISTEN 0      4096                                 0.0.0.0:22         0.0.0.0:*                                              
-tcp   LISTEN 0      4096                               127.0.0.1:631        0.0.0.0:*                                              
-tcp   LISTEN 0      4096                               127.0.0.1:37089      0.0.0.0:*    users:(("agy",pid=1483,fd=14))            
-tcp   LISTEN 0      4096                                    [::]:22            [::]:*                                              
-tcp   LISTEN 0      10                                         *:3389             *:*                                              
-tcp   LISTEN 0      10                                         *:3390             *:*    users:(("gnome-remote-de",pid=2567,fd=22))
-tcp   LISTEN 0      4096                                   [::1]:631           [::]:*                                              
+tcp   LISTEN 0      4096                               127.0.0.1:40757      0.0.0.0:*    users:(("agy",pid=1459,fd=16))            
+tcp   LISTEN 0      4096                           127.0.0.53%lo:53         0.0.0.0:*                                              
 
 ## 7. MULTIPLEXERS, CONTAINERS & USER SYSTEMD SERVICES
 --- systemctl --user running services ---
