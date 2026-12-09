@@ -1,4 +1,4 @@
-# MySms v1.0.71 — Offline Feedback, Bug Reports & GitHub Repository Integration
+# MySms v1.0.72 — Offline Feedback, GitHub Issues & Built-In Screenshot Redactor
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.71-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.72-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.71-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.72-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.72 (versionCode 73)
+
+- **Built-In 100% Offline Screenshot Redactor for Feedback & GitHub Issues:**
+  - When a user manually attaches a screenshot inside **Feedback & GitHub**, MySms now provides a built-in full-screen **Redact Sensitive Info** tool (never auto-captures the screen; zero storage or internet permissions).
+  - Drag your finger to draw **irreversible solid blackout boxes** over OTPs, phone numbers, account numbers, or private SMS text, with **Undo** and **Clear** controls.
+  - Exporting generates a fresh **EXIF-stripped PNG copy** (never mutating the original screenshot): **Apply** attaches it directly for **Share**, and **Save to Photos** saves a clean copy to `Pictures/MySms` via zero-permission `MediaStore` (Android 10+) so it appears first when tapping **Attach files** inside GitHub's issue editor.
+  - **Public-Issue Safety Guard:** If a screenshot is attached without redaction yet, tapping **Submit on GitHub** asks whether to **Redact Screenshot** first or **Continue to GitHub**. If already redacted, tapping **Submit on GitHub** ensures a clean copy is saved to `Pictures/MySms` before opening the pre-filled GitHub Issue.
+- **Fixed Feedback Dialog Layout Stability:**
+  - Fixed a Material 3 `AlertDialog` width/remeasure loop on standard 411dp+ phone screens by using explicit dialog width constraints (`DialogProperties(usePlatformDefaultWidth = false)`) and a crisp single-row category selector (`Bug` / `Idea` / `Feedback`).
 
 ---
 

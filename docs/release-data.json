@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.71",
-  "versionCode": 72,
-  "tag": "v1.0.71",
-  "headline": "MySms v1.0.71 — Offline Feedback, Bug Reports & GitHub Repository Integration",
-  "publishedAt": "2026-12-09T05:55:41Z",
-  "commit": "59d9cfe25465650dbfb0e9d048d53247e6a9b394",
+  "version": "1.0.72",
+  "versionCode": 73,
+  "tag": "v1.0.72",
+  "headline": "MySms v1.0.72 — Offline Feedback, GitHub Issues & Built-In Screenshot Redactor",
+  "publishedAt": "2026-12-09T06:28:32Z",
+  "commit": "317c43228767a82e8d2060e340eb88cb47c292d2",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,39 +17,54 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.71",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.72",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.71-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.71/MySms-v1.0.71-release.apk",
+      "name": "MySms-v1.0.72-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.72/MySms-v1.0.72-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.71-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.71/MySms-v1.0.71-debug.apk",
+      "name": "MySms-v1.0.72-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.72/MySms-v1.0.72-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.71/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.72/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "100% Offline Feedback, Suggestions & GitHub Repository Integration",
+      "heading": "Built-In 100% Offline Screenshot Redactor for Feedback & GitHub Issues",
       "bullets": [
-        "Added **Send Feedback / Suggestions** and **View GitHub Repository (`ddastoor/TRAISms`)** directly in **Settings → About MySms** and a quick **Send Feedback & GitHub** shortcut in the **Inbox ⋮ overflow menu** — preserving **0 `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.",
-        "Interactive offline Feedback composer supports **Bug Report**, **Feature Suggestion**, and **General Feedback** with live safe-diagnostics preview (app version, Android API level, device model, Default SMS status — strictly zero SMS bodies, contacts, or phone numbers), **Submit on GitHub** (opens a pre-filled, labeled GitHub Issue in the user's browser or GitHub app with automatic clipboard preservation if the report exceeds URL length limits), **Share** (works with Gmail/WhatsApp/Email for non-GitHub users), and 1-tap **Copy**.",
-        "Optional zero-permission **Attach Screenshot** picker (`PickVisualMedia.ImageOnly`) attaches the selected screenshot directly when sharing via other apps and provides a clear privacy blur reminder + 1-line guide to attach screenshots in GitHub's issue editor.",
-        "Added structured `.github/ISSUE_TEMPLATE/` forms (`bug_report.yml`, `feature_request.yml`, `config.yml`) in the repository."
+        "When a user manually attaches a screenshot inside **Feedback & GitHub**, MySms now provides a built-in full-screen **Redact Sensitive Info** tool (never auto-captures the screen; zero storage or internet permissions).",
+        "Drag your finger to draw **irreversible solid blackout boxes** over OTPs, phone numbers, account numbers, or private SMS text, with **Undo** and **Clear** controls.",
+        "Exporting generates a fresh **EXIF-stripped PNG copy** (never mutating the original screenshot): **Apply** attaches it directly for **Share**, and **Save to Photos** saves a clean copy to `Pictures/MySms` via zero-permission `MediaStore` (Android 10+) so it appears first when tapping **Attach files** inside GitHub's issue editor.",
+        "**Public-Issue Safety Guard:** If a screenshot is attached without redaction yet, tapping **Submit on GitHub** asks whether to **Redact Screenshot** first or **Continue to GitHub**. If already redacted, tapping **Submit on GitHub** ensures a clean copy is saved to `Pictures/MySms` before opening the pre-filled GitHub Issue."
+      ]
+    },
+    {
+      "heading": "Fixed Feedback Dialog Layout Stability",
+      "bullets": [
+        "Fixed a Material 3 `AlertDialog` width/remeasure loop on standard 411dp+ phone screens by using explicit dialog width constraints (`DialogProperties(usePlatformDefaultWidth = false)`) and a crisp single-row category selector (`Bug` / `Idea` / `Feedback`)."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.71",
+      "tag": "v1.0.71",
+      "title": "100% Offline Feedback, Suggestions & GitHub Repository Integration",
+      "highlights": [
+        "100% Offline Feedback, Suggestions & GitHub Repository Integration"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.71"
+    },
     {
       "version": "1.0.70",
       "tag": "v1.0.70",
@@ -89,16 +104,6 @@
         "Verification"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.59"
-    },
-    {
-      "version": "1.0.58",
-      "tag": "v1.0.58",
-      "title": "Biometric Protection for Money & Bills (ON by Default)",
-      "highlights": [
-        "Biometric Protection for Money & Bills (ON by Default)",
-        "Verification"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.58"
     }
   ]
 }
