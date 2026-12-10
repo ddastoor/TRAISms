@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.72",
-  "versionCode": 73,
-  "tag": "v1.0.72",
-  "headline": "MySms v1.0.72 — Offline Feedback, GitHub Issues & Built-In Screenshot Redactor",
-  "publishedAt": "2026-12-09T06:28:32Z",
-  "commit": "317c43228767a82e8d2060e340eb88cb47c292d2",
+  "version": "1.0.73",
+  "versionCode": 74,
+  "tag": "v1.0.73",
+  "headline": "MySms v1.0.73 — Offline Feedback, GitHub Issues & Built-In Screenshot Redactor",
+  "publishedAt": "2026-12-10T04:40:26Z",
+  "commit": "632d07dce9068e4156e21162296216f4a454bcc6",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,45 +17,56 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.72",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.73",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.72-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.72/MySms-v1.0.72-release.apk",
+      "name": "MySms-v1.0.73-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.73/MySms-v1.0.73-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.72-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.72/MySms-v1.0.72-debug.apk",
+      "name": "MySms-v1.0.73-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.73/MySms-v1.0.73-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.72/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.73/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Built-In 100% Offline Screenshot Redactor for Feedback & GitHub Issues",
+      "heading": "100% Offline Feedback, Suggestions & GitHub Repository Integration",
       "bullets": [
-        "When a user manually attaches a screenshot inside **Feedback & GitHub**, MySms now provides a built-in full-screen **Redact Sensitive Info** tool (never auto-captures the screen; zero storage or internet permissions).",
-        "Drag your finger to draw **irreversible solid blackout boxes** over OTPs, phone numbers, account numbers, or private SMS text, with **Undo** and **Clear** controls.",
-        "Exporting generates a fresh **EXIF-stripped PNG copy** (never mutating the original screenshot): **Apply** attaches it directly for **Share**, and **Save to Photos** saves a clean copy to `Pictures/MySms` via zero-permission `MediaStore` (Android 10+) so it appears first when tapping **Attach files** inside GitHub's issue editor.",
-        "**Public-Issue Safety Guard:** If a screenshot is attached without redaction yet, tapping **Submit on GitHub** asks whether to **Redact Screenshot** first or **Continue to GitHub**. If already redacted, tapping **Submit on GitHub** ensures a clean copy is saved to `Pictures/MySms` before opening the pre-filled GitHub Issue."
+        "Added **Send Feedback / Suggestions** and **View GitHub Repository (`ddastoor/TRAISms`)** directly in **Settings → About MySms** and a quick **Send Feedback & GitHub** shortcut in the **Inbox ⋮ overflow menu** — preserving **0 `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.",
+        "Interactive offline Feedback composer supports **Bug**, **Idea**, and **Feedback** with live safe-diagnostics preview (app version, Android API level, device model, Default SMS status — strictly zero SMS bodies, contacts, or phone numbers), **Submit on GitHub** (opens a pre-filled, labeled GitHub Issue in your browser or GitHub app with automatic clipboard preservation if the report exceeds URL length limits), **Share** (works with Gmail/WhatsApp/Email for non-GitHub users), and 1-tap **Copy**."
       ]
     },
     {
-      "heading": "Fixed Feedback Dialog Layout Stability",
+      "heading": "Built-In 100% Offline Screenshot Redactor",
       "bullets": [
-        "Fixed a Material 3 `AlertDialog` width/remeasure loop on standard 411dp+ phone screens by using explicit dialog width constraints (`DialogProperties(usePlatformDefaultWidth = false)`) and a crisp single-row category selector (`Bug` / `Idea` / `Feedback`)."
+        "Never auto-captures your screen. When you manually attach a screenshot via Android's zero-permission Photo Picker, tap **Redact Sensitive Info** to draw **irreversible solid blackout boxes** over OTPs, phone numbers, account numbers, or private SMS text (with **Undo** and **Clear**).",
+        "Exports a fresh **EXIF-stripped PNG copy** without modifying the original photo: **Apply** attaches it directly for **Share**, and **Save to Photos** writes a clean copy to `Pictures/MySms` (zero-permission `MediaStore` on Android 10+) so it appears first when tapping **Attach files** in GitHub's issue editor.",
+        "**Public-Issue Safety Guard:** Prompts to **Redact Screenshot** before opening GitHub if an attached screenshot has not been redacted yet, and automatically saves already-redacted screenshots to `Pictures/MySms` when tapping **Submit on GitHub**.",
+        "Added structured `.github/ISSUE_TEMPLATE/` forms (`bug_report.yml`, `feature_request.yml`, `config.yml`) and fixed Robolectric Compose dispatcher teardown hygiene so all 415 JVM/Robolectric/Roborazzi tests pass cleanly in CI."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.72",
+      "tag": "v1.0.72",
+      "title": "Built-In 100% Offline Screenshot Redactor for Feedback & GitHub Issues",
+      "highlights": [
+        "Built-In 100% Offline Screenshot Redactor for Feedback & GitHub Issues",
+        "Fixed Feedback Dialog Layout Stability"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.72"
+    },
     {
       "version": "1.0.71",
       "tag": "v1.0.71",
@@ -94,16 +105,6 @@
         "New App Icon — Arctic Glass Dual Bubbles"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.61"
-    },
-    {
-      "version": "1.0.59",
-      "tag": "v1.0.59",
-      "title": "Default Calendar App Option Everywhere Reminders Exist (Zero Extra Permissions)",
-      "highlights": [
-        "Default Calendar App Option Everywhere Reminders Exist (Zero Extra Permissions)",
-        "Verification"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.59"
     }
   ]
 }

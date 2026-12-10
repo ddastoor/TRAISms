@@ -993,7 +993,8 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9900112233").performTouchInput { swipeLeft() }
                 waitForCondition {
-                    dao.getMessagesInThreadSnapshot("NUM_9900112233").isEmpty()
+                    dao.getMessagesInThreadSnapshot("NUM_9900112233").isEmpty() &&
+                        shadowNotif.getNotification(mmsNotifId) == null
                 }
                 assertNull("Ordinary swipe delete must not open confirmation dialog", ShadowDialog.getLatestDialog())
                 assertTrue("MMS media file must be preserved while in Trash", File(mmsAttPath).exists())

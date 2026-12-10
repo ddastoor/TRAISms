@@ -10,9 +10,13 @@ import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.Settings
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.test.core.app.ApplicationProvider
+import kotlin.coroutines.ContinuationInterceptor
 import com.example.data.crypto.BackupCryptoEngine
 import com.example.data.crypto.BackupMessageRecord
 import com.example.data.crypto.BackupSenderRuleRecord
@@ -184,19 +188,36 @@ class ExampleRobolectricTest {
 
     @Test
     fun `MainActivity launches cleanly with 4-tab BottomNavigationBar and crash-free role launcher`() {
-        org.robolectric.Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-            controller.setup()
-            val activity = controller.get()
-            val hasFlagSecure = (activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0
-            assertEquals(false, hasFlagSecure)
+        try {
+            org.robolectric.Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+                controller.setup()
+                val activity = controller.get()
+                val hasFlagSecure = (activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0
+                assertEquals(false, hasFlagSecure)
 
-            // Verify ActivityResultRegistry launches 32-bit request codes cleanly without FragmentActivity 16-bit crash
-            val testLauncher = activity.activityResultRegistry.register(
-                "test_role_request",
-                androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
-            ) { }
-            testLauncher.launch(arrayOf(android.Manifest.permission.READ_SMS))
-            testLauncher.unregister()
+                // Verify ActivityResultRegistry launches 32-bit request codes cleanly without FragmentActivity 16-bit crash
+                val testLauncher = activity.activityResultRegistry.register(
+                    "test_role_request",
+                    androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+                ) { }
+                testLauncher.launch(arrayOf(android.Manifest.permission.READ_SMS))
+                testLauncher.unregister()
+            }
+        } finally {
+            // Drain MainActivity's Compose AndroidUiDispatcher & pending Snapshot callbacks so
+            // subsequent Compose Robolectric test classes in the same JVM never stall on idling.
+            runCatching {
+                val dispatcher = AndroidUiDispatcher.Main[ContinuationInterceptor]
+                if (dispatcher != null) {
+                    val callbackField = dispatcher.javaClass.getDeclaredField("dispatchCallback").apply {
+                        isAccessible = true
+                    }
+                    (callbackField.get(dispatcher) as? Runnable)?.run()
+                }
+            }
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            Snapshot.sendApplyNotifications()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
         }
     }
 

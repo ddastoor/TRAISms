@@ -1,4 +1,4 @@
-# MySms v1.0.72 — Offline Feedback, GitHub Issues & Built-In Screenshot Redactor
+# MySms v1.0.73 — Offline Feedback, GitHub Issues & Built-In Screenshot Redactor
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.72-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.73-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.72-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.73-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,19 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.73 (versionCode 74)
+
+- **100% Offline Feedback, Suggestions & GitHub Repository Integration:**
+  - Added **Send Feedback / Suggestions** and **View GitHub Repository (`ddastoor/TRAISms`)** directly in **Settings → About MySms** and a quick **Send Feedback & GitHub** shortcut in the **Inbox ⋮ overflow menu** — preserving **0 `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+  - Interactive offline Feedback composer supports **Bug**, **Idea**, and **Feedback** with live safe-diagnostics preview (app version, Android API level, device model, Default SMS status — strictly zero SMS bodies, contacts, or phone numbers), **Submit on GitHub** (opens a pre-filled, labeled GitHub Issue in your browser or GitHub app with automatic clipboard preservation if the report exceeds URL length limits), **Share** (works with Gmail/WhatsApp/Email for non-GitHub users), and 1-tap **Copy**.
+- **Built-In 100% Offline Screenshot Redactor:**
+  - Never auto-captures your screen. When you manually attach a screenshot via Android's zero-permission Photo Picker, tap **Redact Sensitive Info** to draw **irreversible solid blackout boxes** over OTPs, phone numbers, account numbers, or private SMS text (with **Undo** and **Clear**).
+  - Exports a fresh **EXIF-stripped PNG copy** without modifying the original photo: **Apply** attaches it directly for **Share**, and **Save to Photos** writes a clean copy to `Pictures/MySms` (zero-permission `MediaStore` on Android 10+) so it appears first when tapping **Attach files** in GitHub's issue editor.
+  - **Public-Issue Safety Guard:** Prompts to **Redact Screenshot** before opening GitHub if an attached screenshot has not been redacted yet, and automatically saves already-redacted screenshots to `Pictures/MySms` when tapping **Submit on GitHub**.
+  - Added structured `.github/ISSUE_TEMPLATE/` forms (`bug_report.yml`, `feature_request.yml`, `config.yml`) and fixed Robolectric Compose dispatcher teardown hygiene so all 415 JVM/Robolectric/Roborazzi tests pass cleanly in CI.
 
 ---
 
