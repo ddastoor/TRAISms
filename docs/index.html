@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.74 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.74 (versionCode 75) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.75 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.75 (versionCode 76) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.74",
-  "versionCode": 75,
-  "tag": "v1.0.74",
-  "headline": "MySms v1.0.74 — Responsive Edge-to-Edge Feedback Dialog & Visual Stress-Tested UI",
-  "publishedAt": "2026-12-10T05:14:19Z",
-  "commit": "ce92848d61b253d59845dc66add371f0fc567e8b",
+  "version": "1.0.75",
+  "versionCode": 76,
+  "tag": "v1.0.75",
+  "headline": "MySms v1.0.75 — On-Device LiteRT Semantic Intent Classifier, Bank ACH-DR Fix & Exact Upcoming Clock Check",
+  "publishedAt": "2026-12-10T06:49:17Z",
+  "commit": "84c693e46d67722c033182bbc25b7418b12e61c8",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,38 +972,58 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.74",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.75",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.74-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.74/MySms-v1.0.74-release.apk",
+      "name": "MySms-v1.0.75-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.75/MySms-v1.0.75-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.74-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.74/MySms-v1.0.74-debug.apk",
+      "name": "MySms-v1.0.75-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.75/MySms-v1.0.75-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.74/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.75/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Fixed Feedback & GitHub Dialog Vertical Cut-Off on Edge-to-Edge & Large-Font Screens",
+      "heading": "Bundled 28 KB On-Device LiteRT Semantic Intent Classifier (`sms_intent_classifier.tflite`)",
       "bullets": [
-        "Replaced the unbounded Material 3 `AlertDialog` with an edge-to-edge-safe `Dialog` (`statusBarsPadding()`, `navigationBarsPadding()`, `imePadding()`) featuring a **pinned compact header**, an **independently scrollable middle body** (`weight(1f, fill = false)`), and a **pinned bottom action bar** (`Close` + `GitHub Issue`) so top category chips (`Bug` / `Idea` / `Other`) and bottom actions are never clipped on Android 15–17 phones, compact `360×640dp` displays, high font scales (`1.3x`–`1.5x`), or when the keyboard is open.",
-        "Polished button and header labels across **Feedback & GitHub** and **Redact Screenshot** after real-pixel visual stress testing at `1.3x`, `1.35x`, and `1.5x` Android font scales so zero buttons or subtitles truncate with ellipses.",
-        "Added 7 native Skia Roborazzi visual stress-test goldens (`FeedbackAndRedactorVisualStressTest`) protecting Light/Dark, standard `411×914dp`, Pixel large-font `384×854dp` (`1.35x`), compact `360×640dp` (`1.3x` & `1.5x`), attached screenshot, Screenshot Redactor, and Settings → About MySms layouts."
+        "Trained and bundled a real 2-layer TFLite v3 (`TFL3`) neural intent model executing natively inside Android's `com.google.ai.edge.litert` (`org.tensorflow.lite.Interpreter`) in sub-millisecond time, 100% offline with zero network permissions and negligible APK overhead (~28 KB).",
+        "Classifies incoming SMS across 6 semantic intents (`BANK_TRANSACTION_ALERT`, `FUTURE_PRE_DEBIT_NOTICE`, `APPOINTMENT_BOOKING`, `TRAVEL_OR_STAY_BOOKING`, `EVENT_OR_MOVIE_TICKET`, `GENERAL_OR_OTHER`) and reinforces both **Smart Action / Calendar extraction** (`SmartEntityExtractor`) and **Money & Bills future pre-debit detection** (`MoneyAndBillAnalyticsEngine`)."
+      ]
+    },
+    {
+      "heading": "Fixed False \"Add Appointment to Calendar\" on Bank Debit Alerts (`ACH-DR-TP`, `UPI/DR`, Hospital/Salon/Hotel Spend Receipts)",
+      "bullets": [
+        "Removed bare case-insensitive `\\bdr\\.?\\b` matching (which misread Indian banking `ACH-DR-TP` / `UPI/DR` debit codes as *\"Dr.\"*) and hardened doctor-name + bank-receipt guards backed by the LiteRT intent veto so completed bank debits never trigger false appointment or hotel booking chips."
+      ]
+    },
+    {
+      "heading": "Fixed Same-Day Past Events Showing as \"Upcoming\" in Trips & Tickets",
+      "bullets": [
+        "Updated `TripsAndParcelsEngine` to compare events with explicit clock times (e.g., `10-12-26 07:14:58`) against exact current time (`eventStart >= nowMillis`) instead of midnight (`startOfToday`), so earlier-today events accurately move to Past once their time passes while date-only events remain upcoming through the day."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.74",
+      "tag": "v1.0.74",
+      "title": "Fixed Feedback & GitHub Dialog Vertical Cut-Off on Edge-to-Edge & Large-Font Screens",
+      "highlights": [
+        "Fixed Feedback & GitHub Dialog Vertical Cut-Off on Edge-to-Edge & Large-Font Screens"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.74"
+    },
     {
       "version": "1.0.73",
       "tag": "v1.0.73",
@@ -1041,17 +1061,6 @@
         "Definitive Fix for Biometric Prompt When Exiting Money & Bills (and Locked Vault)"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.70"
-    },
-    {
-      "version": "1.0.69",
-      "tag": "v1.0.69",
-      "title": "Fixed Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
-      "highlights": [
-        "Fixed Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
-        "Smart Deterministic Tense & Semantic Financial SMS Parser",
-        "1-Tap \"Exclude from Spend\" Override & Restore"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.69"
     }
   ]
 }

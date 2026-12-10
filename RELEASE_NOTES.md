@@ -1,4 +1,4 @@
-# MySms v1.0.74 — Responsive Edge-to-Edge Feedback Dialog & Visual Stress-Tested UI
+# MySms v1.0.75 — On-Device LiteRT Semantic Intent Classifier, Bank ACH-DR Fix & Exact Upcoming Clock Check
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.74-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.75-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.74-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.75-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.75 (versionCode 76)
+
+- **Bundled 28 KB On-Device LiteRT Semantic Intent Classifier (`sms_intent_classifier.tflite`):**
+  - Trained and bundled a real 2-layer TFLite v3 (`TFL3`) neural intent model executing natively inside Android's `com.google.ai.edge.litert` (`org.tensorflow.lite.Interpreter`) in sub-millisecond time, 100% offline with zero network permissions and negligible APK overhead (~28 KB).
+  - Classifies incoming SMS across 6 semantic intents (`BANK_TRANSACTION_ALERT`, `FUTURE_PRE_DEBIT_NOTICE`, `APPOINTMENT_BOOKING`, `TRAVEL_OR_STAY_BOOKING`, `EVENT_OR_MOVIE_TICKET`, `GENERAL_OR_OTHER`) and reinforces both **Smart Action / Calendar extraction** (`SmartEntityExtractor`) and **Money & Bills future pre-debit detection** (`MoneyAndBillAnalyticsEngine`).
+- **Fixed False "Add Appointment to Calendar" on Bank Debit Alerts (`ACH-DR-TP`, `UPI/DR`, Hospital/Salon/Hotel Spend Receipts):**
+  - Removed bare case-insensitive `\bdr\.?\b` matching (which misread Indian banking `ACH-DR-TP` / `UPI/DR` debit codes as *"Dr."*) and hardened doctor-name + bank-receipt guards backed by the LiteRT intent veto so completed bank debits never trigger false appointment or hotel booking chips.
+- **Fixed Same-Day Past Events Showing as "Upcoming" in Trips & Tickets:**
+  - Updated `TripsAndParcelsEngine` to compare events with explicit clock times (e.g., `10-12-26 07:14:58`) against exact current time (`eventStart >= nowMillis`) instead of midnight (`startOfToday`), so earlier-today events accurately move to Past once their time passes while date-only events remain upcoming through the day.
 
 ---
 

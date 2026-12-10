@@ -97,11 +97,29 @@ object SmartEntityExtractor {
     private val movieEventContextRegex = Regex(
         """(?i)\b(?:bookmyshow|paytm\s*insider|ticket(?:s)?|movie|cinema|multiplex|screen\s*\d+|audi\s*\d+|showtime|concert|match|event\s*pass|seat(?:s)?)\b"""
     )
+    @Volatile
+    private var attachedIntentClassifier: LiteRtSmsIntentClassifier? = null
+
+    private const val LITERT_VETO_CONFIDENCE = 0.65f
+
+    fun attachIntentClassifier(classifier: LiteRtSmsIntentClassifier?) {
+        attachedIntentClassifier = classifier
+    }
+
     private val appointmentContextRegex = Regex(
-        """(?i)\b(?:appointment|appt|dr\.?|doctor|clinic|hospital|dentist|dental|salon|spa|consultation|checkup|lab\s*visit|diagnostic|physiotherapy|opd)\b"""
+        """(?i)\b(?:appointment|appt|doctor|clinic|hospital|dentist|dental|salon|spa|consultation|checkup|lab\s*visit|diagnostic|physiotherapy|opd)\b"""
     )
     private val doctorNameRegex = Regex(
-        """\bDr\.?\s+([A-Z][a-z]{1,18}(?:\s+[A-Z][a-z]{1,18})?)"""
+        """(?<![-/])\bDr\.?\s+(?!(?:Rs|Inr|Usd|Eur|Gbp|From|To|Bal|Ac|Acct|Account|Upi|Ach|Ecs|Nach|Neft|Imps|Rtgs|Txn|Ref|Card|Amt|Amount|Bank|Tp|Cr|Dr)\b)([A-Z][a-z]{1,18}(?:\s+[A-Z][a-z]{1,18})?)"""
+    )
+    private val bankTransactionAlertRegex = Regex(
+        """(?i)\b(?:debited|credited|debit\s+(?:inr|rs\.?|usd|alert)|credit\s+(?:inr|rs\.?|usd|alert)|spent\s+(?:inr|rs\.?|usd)|withdrawn|ach[-/\s]*dr|nach[-/\s]*dr|ecs[-/\s]*dr|upi[-/\s]*dr|neft[-/\s]*dr|imps[-/\s]*dr|avl\.?\s*bal|available\s+bal(?:ance)?|whatsapp\s+bal|a/c\s*(?:no\.?|xx|\*+\d)|acct\s*(?:xx|\*+\d))\b"""
+    )
+    private val explicitAppointmentBookingRegex = Regex(
+        """(?i)\b(?:appointment|appt|booked|scheduled|confirmed|slot|rescheduled|token\s*(?:no\.?|#)|visit\s+on|consultation\s+(?:on|at|with|booked|scheduled|confirmed))\b"""
+    )
+    private val explicitHotelBookingRegex = Regex(
+        """(?i)\b(?:hotel\s+booking|room\s+booking|stay\s+booking|booking\s+(?:id|ref|confirmed)|check-?in|check-?out|reservation\s+confirmed)\b"""
     )
     private val hotelContextRegex = Regex(
         """(?i)\b(?:hotel|resort|check-?in|check-?out|stay\s*booking|room\s*booking|oyo|airbnb|makemytrip\s*hotel|goibibo\s*hotel|taj|marriott|hyatt|hilton)\b"""
@@ -337,11 +355,19 @@ object SmartEntityExtractor {
                 )
             }
 
+            val isBankReceipt = bankTransactionAlertRegex.containsMatchIn(trimmedBody)
+            val liteRtPrediction = attachedIntentClassifier?.classify(rawAddress, trimmedBody)
+            val liteRtSaysFinancial = liteRtPrediction != null &&
+                (liteRtPrediction.intent == SmsSemanticIntent.BANK_TRANSACTION_ALERT ||
+                    liteRtPrediction.intent == SmsSemanticIntent.FUTURE_PRE_DEBIT_NOTICE) &&
+                liteRtPrediction.confidence >= LITERT_VETO_CONFIDENCE
+
             // 5. Movie / Concert / Event Ticket
             if (movieEventContextRegex.containsMatchIn(trimmedBody) &&
                 !hasIrctcContext &&
                 !hasFlightContext &&
-                hasExplicitDate(trimmedBody)
+                hasExplicitDate(trimmedBody) &&
+                (!liteRtSaysFinancial || trimmedBody.contains("ticket", ignoreCase = true))
             ) {
                 val venue = extractVenue(trimmedBody)
                 val dateRange = resolveEventWindow(trimmedBody, messageTimestampMillis, defaultHour = 19, durationMinutes = 150)
@@ -359,10 +385,14 @@ object SmartEntityExtractor {
                 )
             }
 
-            // 6. Doctor / Clinic / Salon Appointment
-            if (appointmentContextRegex.containsMatchIn(trimmedBody) && hasExplicitDate(trimmedBody)) {
+            // 6. Doctor / Clinic / Salon Appointment (LiteRT + deterministic bank-receipt guard)
+            val doctorMatch = doctorNameRegex.find(trimmedBody)
+            val hasAppointmentSignal = appointmentContextRegex.containsMatchIn(trimmedBody) || doctorMatch != null
+            val hasExplicitBooking = explicitAppointmentBookingRegex.containsMatchIn(trimmedBody)
+            val vetoAppointmentAsFinancial = (isBankReceipt || liteRtSaysFinancial) && !hasExplicitBooking
+            if (hasAppointmentSignal && !vetoAppointmentAsFinancial && hasExplicitDate(trimmedBody)) {
                 val venue = extractVenue(trimmedBody)
-                val doctor = doctorNameRegex.find(trimmedBody)?.groupValues?.get(1)?.let { "Dr. $it" }
+                val doctor = doctorMatch?.groupValues?.get(1)?.let { "Dr. $it" }
                 val location = venue ?: doctor
                 val dateRange = resolveEventWindow(trimmedBody, messageTimestampMillis, defaultHour = 10, durationMinutes = 60)
                 chips.add(
@@ -381,9 +411,12 @@ object SmartEntityExtractor {
                 )
             }
 
-            // 7. Hotel / Stay Booking
+            // 7. Hotel / Stay Booking (LiteRT + deterministic bank-receipt guard)
+            val hasExplicitHotelBooking = explicitHotelBookingRegex.containsMatchIn(trimmedBody)
+            val vetoHotelAsFinancial = (isBankReceipt || liteRtSaysFinancial) && !hasExplicitHotelBooking
             if (hotelContextRegex.containsMatchIn(trimmedBody) &&
                 !hasFlightContext &&
+                !vetoHotelAsFinancial &&
                 hasExplicitDate(trimmedBody)
             ) {
                 val venue = extractVenue(trimmedBody)
@@ -606,6 +639,8 @@ object SmartEntityExtractor {
     private fun stripTrailingUrlPunctuation(url: String): String {
         return url.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
     }
+
+    fun hasExplicitTime(text: String): Boolean = timeRegex.containsMatchIn(text)
 
     private fun hasExplicitDate(text: String): Boolean {
         return dateMonthNameRegex.containsMatchIn(text) || dateNumericRegex.containsMatchIn(text)

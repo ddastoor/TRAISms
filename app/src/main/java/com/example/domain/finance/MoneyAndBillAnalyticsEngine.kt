@@ -4,10 +4,12 @@ import com.example.data.db.BillPaymentStateEntity
 import com.example.data.db.BillPaymentStatus
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
+import com.example.domain.classifier.LiteRtSmsIntentClassifier
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmartEntityKind
+import com.example.domain.classifier.SmsSemanticIntent
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
@@ -160,7 +162,7 @@ object MoneyAndBillAnalyticsEngine {
         """(?i)(?:avl\.?\s*bal(?:ance)?|available\s*bal(?:ance)?|closing\s*bal(?:ance)?|total\s*bal(?:ance)?|curr(?:ent)?\s*bal(?:ance)?|bal(?:ance)?|credit\s*limit|avl\.?\s*limit|available\s*limit|min(?:imum)?\s*(?:amt|amount)?\s*due|reward\s*points?)\s*(?:is|:|-|of)?\s*$"""
     )
     private val debitSignalRegex = Regex(
-        """(?i)\b(?:debited|spent|paid|withdrawn|purchase|charged|sent|transferred|auto-?debit(?:ed)?|txn\s+of|deducted)\b"""
+        """(?i)\b(?:debited|debit\s+(?:inr|rs\.?|₹|usd|\$|eur|€|gbp|£)|(?:ach|nach|ecs|upi|neft|imps|rtgs)[-/]dr|spent|paid|withdrawn|purchase|charged|sent|transferred|auto-?debit(?:ed)?|txn\s+of|deducted)\b"""
     )
     private val futurePreDebitSignalRegex = Regex(
         """(?i)(?:\b(?:will|shall|would|is\s+scheduled\s+to|are\s+scheduled\s+to|scheduled\s+to|due\s+to|about\s+to|going\s+to|set\s+to|likely\s+to|to)\s+be\s+(?:auto[\s-]?)?(?:debited|deducted|charged|withdrawn|processed|collected|executed)\b|\b(?:pre[\s-]?debit|upcoming\s+(?:auto[\s-]?debit|debit|mandate|sip|emi|installment|instalment|payment)|auto[\s-]?debit\s+(?:alert|reminder|notice|scheduled|is\s+scheduled)|(?:pls|please|kindly)\s+(?:ensure|maintain|keep)\s+(?:sufficient|adequate)\s+(?:fund|funds|balance)|ensure\s+sufficient\s+(?:fund|funds|balance)|maintain\s+sufficient\s+(?:fund|funds|balance)|mandate\s+(?:execution|debit)\s+(?:scheduled|on|alert)|will\s+auto[\s-]?debit)\b)"""
@@ -781,11 +783,23 @@ object MoneyAndBillAnalyticsEngine {
         return result.sortedByDescending { it.typicalAmount }
     }
 
+    @Volatile
+    private var attachedIntentClassifier: LiteRtSmsIntentClassifier? = null
+
+    private const val LITERT_FUTURE_PREDEBIT_CONFIDENCE = 0.85f
+
+    fun attachIntentClassifier(classifier: LiteRtSmsIntentClassifier?) {
+        attachedIntentClassifier = classifier
+    }
+
     internal fun extractPrimaryAmount(body: String): ParsedMoneyAmount? = parsePrimaryAmount(body)
 
     internal fun isFuturePreDebitNotice(body: String): Boolean {
-        if (!futurePreDebitSignalRegex.containsMatchIn(body)) return false
-        return !explicitCompletedDebitRegex.containsMatchIn(body)
+        if (explicitCompletedDebitRegex.containsMatchIn(body)) return false
+        if (futurePreDebitSignalRegex.containsMatchIn(body)) return true
+        val pred = attachedIntentClassifier?.classify("", body) ?: return false
+        return pred.intent == SmsSemanticIntent.FUTURE_PRE_DEBIT_NOTICE &&
+            pred.confidence >= LITERT_FUTURE_PREDEBIT_CONFIDENCE
     }
 
     internal fun isFuturePreCreditNotice(body: String): Boolean {

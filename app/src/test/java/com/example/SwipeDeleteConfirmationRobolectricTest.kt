@@ -743,7 +743,8 @@ class SwipeDeleteConfirmationRobolectricTest {
                 composeTestRule.onNodeWithTag("thread_row_NUM_9877778888").performTouchInput { swipeLeft() }
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9877778888").isEmpty() &&
-                        dao.getMessageById(id2)?.isTrashed == true
+                        dao.getMessageById(id2)?.isTrashed == true &&
+                        shadowNotif.getNotification(nId1) == null
                 }
                 assertNull("Ordinary swipe-delete must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
                 assertNull(shadowNotif.getNotification(nId1))

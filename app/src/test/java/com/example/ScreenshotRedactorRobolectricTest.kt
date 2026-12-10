@@ -236,6 +236,7 @@ class ScreenshotRedactorRobolectricTest {
 
         // Now tapping "Submit on GitHub" auto-saves the redacted copy to Photos/MySms and opens GitHub directly
         composeRule.onNodeWithTag("feedback_submit_github_button").performClick()
+        composeRule.waitUntil(5_000) { launchedUrls.isNotEmpty() }
         composeRule.waitForIdle()
         assertEquals(1, savedGalleryCount)
         assertEquals(1, launchedUrls.size)

@@ -133,7 +133,7 @@ object TripsAndParcelsEngine {
         }.timeInMillis
 
         val parcels = parseParcels(eligible, deliveryStates, nicknamesBySender)
-        val trips = parseTripsAndTickets(eligible, nicknamesBySender, startOfToday)
+        val trips = parseTripsAndTickets(eligible, nicknamesBySender, nowMillis, startOfToday)
 
         val activeParcels = parcels.filter {
             it.status == ParcelRadarStatus.OUT_FOR_DELIVERY || it.status == ParcelRadarStatus.IN_TRANSIT
@@ -356,6 +356,7 @@ object TripsAndParcelsEngine {
     private fun parseTripsAndTickets(
         eligible: List<SmsMessageEntity>,
         nicknamesBySender: Map<String, String>,
+        nowMillis: Long,
         startOfToday: Long
     ): List<TripOrTicketItem> {
         val results = ArrayList<TripOrTicketItem>()
@@ -398,7 +399,12 @@ object TripsAndParcelsEngine {
                 ?: mapsChip?.label?.removePrefix("Maps: ")?.trim()?.takeIf { it.isNotEmpty() }
 
             val eventStart = primaryCal.eventStartMillis
-            val isUpcoming = eventStart == null || eventStart >= startOfToday
+            val hasExplicitClockTime = SmartEntityExtractor.hasExplicitTime(msg.body)
+            val isUpcoming = when {
+                eventStart == null -> msg.timestampMillis >= nowMillis - 3L * DAY_MS
+                hasExplicitClockTime -> eventStart >= nowMillis
+                else -> eventStart >= startOfToday
+            }
             val subtitle = buildString {
                 append(senderDisplay)
                 if (!pnrOrCode.isNullOrBlank()) append(" • Ref: $pnrOrCode")

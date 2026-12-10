@@ -11,9 +11,12 @@ import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SmsRepository
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.classifier.LiteRtSmsIntentClassifier
 import com.example.domain.classifier.OfflineSmsMlClassifier
 import com.example.domain.classifier.RegionProfileDetector
+import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmsCategorizationPipeline
+import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.worker.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +31,7 @@ class AppContainer(context: Context) {
     val database by lazy { TraiSmsDatabase.getInstance(appContext, tinkKeyManager) }
     val regionDetector by lazy { RegionProfileDetector(appContext) }
     val mlClassifier by lazy { OfflineSmsMlClassifier(appContext) }
+    val intentClassifier by lazy { LiteRtSmsIntentClassifier(appContext) }
     val pipeline by lazy { SmsCategorizationPipeline(mlClassifier) }
     val contactCache by lazy { ContactLookupCache(appContext) }
     val systemSmsHelper by lazy { SystemSmsHelper(appContext) }
@@ -61,6 +65,8 @@ class TraiSmsApp : Application() {
         super.onCreate()
         enableDebugStrictModeIfApplicable()
         container = AppContainer(this)
+        SmartEntityExtractor.attachIntentClassifier(container.intentClassifier)
+        MoneyAndBillAnalyticsEngine.attachIntentClassifier(container.intentClassifier)
 
         appScope.launch {
             runCatching {
