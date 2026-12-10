@@ -1,4 +1,4 @@
-# MySms v1.0.73 — Offline Feedback, GitHub Issues & Built-In Screenshot Redactor
+# MySms v1.0.74 — Responsive Edge-to-Edge Feedback Dialog & Visual Stress-Tested UI
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.73-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.74-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.73-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.74-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,15 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.74 (versionCode 75)
+
+- **Fixed Feedback & GitHub Dialog Vertical Cut-Off on Edge-to-Edge & Large-Font Screens:**
+  - Replaced the unbounded Material 3 `AlertDialog` with an edge-to-edge-safe `Dialog` (`statusBarsPadding()`, `navigationBarsPadding()`, `imePadding()`) featuring a **pinned compact header**, an **independently scrollable middle body** (`weight(1f, fill = false)`), and a **pinned bottom action bar** (`Close` + `GitHub Issue`) so top category chips (`Bug` / `Idea` / `Other`) and bottom actions are never clipped on Android 15–17 phones, compact `360×640dp` displays, high font scales (`1.3x`–`1.5x`), or when the keyboard is open.
+  - Polished button and header labels across **Feedback & GitHub** and **Redact Screenshot** after real-pixel visual stress testing at `1.3x`, `1.35x`, and `1.5x` Android font scales so zero buttons or subtitles truncate with ellipses.
+  - Added 7 native Skia Roborazzi visual stress-test goldens (`FeedbackAndRedactorVisualStressTest`) protecting Light/Dark, standard `411×914dp`, Pixel large-font `384×854dp` (`1.35x`), compact `360×640dp` (`1.3x` & `1.5x`), attached screenshot, Screenshot Redactor, and Settings → About MySms layouts.
 
 ---
 

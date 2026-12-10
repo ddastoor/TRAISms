@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -257,10 +258,10 @@ private fun RedactorTopBar(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "Drag finger to black out phone numbers, OTPs, or SMS text",
+                text = "Drag to black out sensitive info",
                 color = Color.White.copy(alpha = 0.78f),
                 style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -433,6 +434,7 @@ private fun RedactorBottomBar(
             OutlinedButton(
                 onClick = onSaveToPhotos,
                 enabled = enabled,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 46.dp)
@@ -440,11 +442,12 @@ private fun RedactorBottomBar(
             ) {
                 Icon(Icons.Outlined.SaveAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Save to Photos", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Save Photo", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Button(
                 onClick = onApply,
                 enabled = enabled,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 46.dp)

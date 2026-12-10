@@ -12,13 +12,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +69,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.domain.FeedbackHelper
 import com.example.domain.FeedbackType
@@ -78,8 +85,11 @@ private const val MAX_DESCRIPTION_LENGTH = 4000
 /**
  * 100% offline Feedback, Bug Report & GitHub Repository dialog with built-in
  * irreversible blackout Screenshot Redactor.
- * Delegates exclusively to Android `ACTION_VIEW` (pre-filled GitHub Issue URL),
- * `ACTION_SEND` (Share with optional redacted screenshot URI), or clipboard copy — zero `INTERNET` permission.
+ *
+ * Uses a bounded, edge-to-edge-safe `Dialog` with a pinned header, independently
+ * scrollable body (`weight(1f, fill = false)`), and pinned bottom action bar so primary
+ * actions ("Close" / "Submit on GitHub") and top controls are NEVER clipped on short
+ * viewports, high font scales (`1.3x`–`1.5x`), Android 15–17 edge-to-edge bars, or open IME.
  */
 @Composable
 fun FeedbackAndGitHubDialog(
@@ -178,147 +188,149 @@ fun FeedbackAndGitHubDialog(
         }
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = modifier
-            .fillMaxWidth(0.92f)
-            .widthIn(max = 520.dp)
-            .testTag("feedback_github_dialog"),
-        icon = {
-            Icon(
-                imageVector = Icons.Outlined.Feedback,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        title = {
-            Text(
-                text = "Feedback & GitHub",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        text = {
-            FeedbackDialogBody(
-                selectedType = selectedType,
-                onSelectType = { selectedTypeName = it.name },
-                titleText = titleText,
-                onTitleChange = { titleText = it.take(MAX_TITLE_LENGTH) },
-                descriptionText = descriptionText,
-                onDescriptionChange = { descriptionText = it.take(MAX_DESCRIPTION_LENGTH) },
-                includeDiagnostics = includeDiagnostics,
-                onIncludeDiagnosticsChange = { includeDiagnostics = it },
-                diagnostics = diagnostics,
-                selectedScreenshotName = selectedScreenshotName,
-                isScreenshotRedacted = isScreenshotRedacted,
-                isRedactedSavedToPhotos = isRedactedSavedToPhotos,
-                onPickScreenshot = {
-                    val launched = runCatching {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                        true
-                    }.getOrDefault(false)
-                    if (!launched) {
-                        onShowMessage("Photo picker unavailable on this device")
-                    }
-                },
-                onOpenRedactor = {
-                    if (selectedScreenshotUri != null) {
-                        showRedactorDialog = true
-                    }
-                },
-                onClearScreenshot = {
-                    selectedScreenshotUriString = null
-                    isScreenshotRedacted = false
-                    isRedactedSavedToPhotos = false
-                },
-                onOpenGitHubRepo = {
-                    if (openUrlAction(FeedbackHelper.GITHUB_REPO_URL)) {
-                        onShowMessage("Opening MySms GitHub repository")
-                    } else {
-                        copyTextToClipboard(context, "MySms GitHub URL", FeedbackHelper.GITHUB_REPO_URL)
-                        onShowMessage("No browser found — GitHub repository link copied")
-                    }
-                },
-                onShareClick = {
-                    val subject = FeedbackHelper.formatIssueTitle(selectedType, titleText)
-                    val plainBody = FeedbackHelper.buildPlainTextReport(
-                        type = selectedType,
-                        rawTitle = titleText,
-                        rawDescription = descriptionText,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .testTag("feedback_github_dialog")
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // 1. Pinned compact header (never scrolls away)
+                    FeedbackDialogHeader(onDismiss = onDismiss)
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // 2. Scrollable body (shrinks gracefully on any viewport / font scale / open IME)
+                    FeedbackDialogBody(
+                        selectedType = selectedType,
+                        onSelectType = { selectedTypeName = it.name },
+                        titleText = titleText,
+                        onTitleChange = { titleText = it.take(MAX_TITLE_LENGTH) },
+                        descriptionText = descriptionText,
+                        onDescriptionChange = { descriptionText = it.take(MAX_DESCRIPTION_LENGTH) },
                         includeDiagnostics = includeDiagnostics,
-                        diagnostics = diagnostics
+                        onIncludeDiagnosticsChange = { includeDiagnostics = it },
+                        diagnostics = diagnostics,
+                        selectedScreenshotName = selectedScreenshotName,
+                        isScreenshotRedacted = isScreenshotRedacted,
+                        isRedactedSavedToPhotos = isRedactedSavedToPhotos,
+                        onPickScreenshot = {
+                            val launched = runCatching {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                                true
+                            }.getOrDefault(false)
+                            if (!launched) {
+                                onShowMessage("Photo picker unavailable on this device")
+                            }
+                        },
+                        onOpenRedactor = {
+                            if (selectedScreenshotUri != null) {
+                                showRedactorDialog = true
+                            }
+                        },
+                        onClearScreenshot = {
+                            selectedScreenshotUriString = null
+                            isScreenshotRedacted = false
+                            isRedactedSavedToPhotos = false
+                        },
+                        onOpenGitHubRepo = {
+                            if (openUrlAction(FeedbackHelper.GITHUB_REPO_URL)) {
+                                onShowMessage("Opening MySms GitHub repository")
+                            } else {
+                                copyTextToClipboard(context, "MySms GitHub URL", FeedbackHelper.GITHUB_REPO_URL)
+                                onShowMessage("No browser found — GitHub repository link copied")
+                            }
+                        },
+                        onShareClick = {
+                            val subject = FeedbackHelper.formatIssueTitle(selectedType, titleText)
+                            val plainBody = FeedbackHelper.buildPlainTextReport(
+                                type = selectedType,
+                                rawTitle = titleText,
+                                rawDescription = descriptionText,
+                                includeDiagnostics = includeDiagnostics,
+                                diagnostics = diagnostics
+                            )
+                            if (shareAction(subject, plainBody, selectedScreenshotUri)) {
+                                onDismiss()
+                            } else {
+                                copyTextToClipboard(context, "MySms Feedback", plainBody)
+                                onShowMessage("No share app found — feedback copied to clipboard")
+                            }
+                        },
+                        onCopyClick = {
+                            val plainBody = FeedbackHelper.buildPlainTextReport(
+                                type = selectedType,
+                                rawTitle = titleText,
+                                rawDescription = descriptionText,
+                                includeDiagnostics = includeDiagnostics,
+                                diagnostics = diagnostics
+                            )
+                            copyTextToClipboard(context, "MySms Feedback", plainBody)
+                            onShowMessage("Feedback report copied to clipboard")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
                     )
-                    if (shareAction(subject, plainBody, selectedScreenshotUri)) {
-                        onDismiss()
-                    } else {
-                        copyTextToClipboard(context, "MySms Feedback", plainBody)
-                        onShowMessage("No share app found — feedback copied to clipboard")
-                    }
-                },
-                onCopyClick = {
-                    val plainBody = FeedbackHelper.buildPlainTextReport(
-                        type = selectedType,
-                        rawTitle = titleText,
-                        rawDescription = descriptionText,
-                        includeDiagnostics = includeDiagnostics,
-                        diagnostics = diagnostics
-                    )
-                    copyTextToClipboard(context, "MySms Feedback", plainBody)
-                    onShowMessage("Feedback report copied to clipboard")
-                }
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val attachedUri = selectedScreenshotUri
-                    when {
-                        attachedUri != null && !isScreenshotRedacted -> {
-                            showUnredactedGitHubWarning = true
-                        }
-                        attachedUri != null && isScreenshotRedacted && !isRedactedSavedToPhotos -> {
-                            scope.launch {
-                                val savedToPhotos = withContext(Dispatchers.IO) {
-                                    val bmp = redactorBitmapOverride
-                                        ?: ScreenshotRedactorEngine.loadSafeBitmapForRedaction(context, attachedUri)
-                                    val savedUri = bmp?.let {
-                                        onSaveRedactedToGalleryOverride?.invoke(it)
-                                            ?: ScreenshotRedactorEngine.saveRedactedPngToGallery(context, it)
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // 3. Pinned bottom action bar (always visible, never clipped off-screen)
+                    FeedbackDialogFooter(
+                        onDismiss = onDismiss,
+                        onSubmitGitHub = {
+                            val attachedUri = selectedScreenshotUri
+                            when {
+                                attachedUri != null && !isScreenshotRedacted -> {
+                                    showUnredactedGitHubWarning = true
+                                }
+                                attachedUri != null && isScreenshotRedacted && !isRedactedSavedToPhotos -> {
+                                    scope.launch {
+                                        val savedToPhotos = withContext(Dispatchers.IO) {
+                                            val bmp = redactorBitmapOverride
+                                                ?: ScreenshotRedactorEngine.loadSafeBitmapForRedaction(context, attachedUri)
+                                            val savedUri = bmp?.let {
+                                                onSaveRedactedToGalleryOverride?.invoke(it)
+                                                    ?: ScreenshotRedactorEngine.saveRedactedPngToGallery(context, it)
+                                            }
+                                            savedUri != null
+                                        }
+                                        if (savedToPhotos) {
+                                            isRedactedSavedToPhotos = true
+                                        }
+                                        proceedToOpenGitHubIssue(savedCopyInPhotos = savedToPhotos)
                                     }
-                                    savedUri != null
                                 }
-                                if (savedToPhotos) {
-                                    isRedactedSavedToPhotos = true
-                                }
-                                proceedToOpenGitHubIssue(savedCopyInPhotos = savedToPhotos)
+                                else -> proceedToOpenGitHubIssue(savedCopyInPhotos = isRedactedSavedToPhotos)
                             }
                         }
-                        else -> proceedToOpenGitHubIssue(savedCopyInPhotos = isRedactedSavedToPhotos)
-                    }
-                },
-                modifier = Modifier.testTag("feedback_submit_github_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Submit on GitHub")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("feedback_cancel_button")
-            ) {
-                Text("Close")
+                    )
+                }
             }
         }
-    )
+    }
 
     if (showUnredactedGitHubWarning && selectedScreenshotUri != null) {
         AlertDialog(
@@ -327,6 +339,8 @@ fun FeedbackAndGitHubDialog(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 460.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .testTag("feedback_unredacted_warning_dialog"),
             icon = {
                 Icon(
@@ -337,10 +351,12 @@ fun FeedbackAndGitHubDialog(
             },
             title = { Text("Redact screenshot first?") },
             text = {
-                Text(
-                    text = "GitHub Issues are public. You can black out sensitive SMS text, phone numbers, or OTPs right inside MySms before opening GitHub (and save a clean copy to Photos/MySms for 1-tap upload).",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "GitHub Issues are public. You can black out sensitive SMS text, phone numbers, or OTPs right inside MySms before opening GitHub (and save a clean copy to Photos/MySms for 1-tap upload).",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             },
             confirmButton = {
                 Button(
@@ -386,6 +402,87 @@ fun FeedbackAndGitHubDialog(
 }
 
 @Composable
+private fun FeedbackDialogHeader(onDismiss: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 10.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Feedback,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Feedback & GitHub",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "100% offline — opens in browser or shares",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.testTag("feedback_header_close_button")
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Close feedback dialog"
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeedbackDialogFooter(
+    onDismiss: () -> Unit,
+    onSubmitGitHub: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        TextButton(
+            onClick = onDismiss,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.testTag("feedback_cancel_button")
+        ) {
+            Text("Close", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        Button(
+            onClick = onSubmitGitHub,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .testTag("feedback_submit_github_button")
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("GitHub Issue", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
 private fun FeedbackDialogBody(
     selectedType: FeedbackType,
     onSelectType: (FeedbackType) -> Unit,
@@ -404,20 +501,15 @@ private fun FeedbackDialogBody(
     onClearScreenshot: () -> Unit,
     onOpenGitHubRepo: () -> Unit,
     onShareClick: () -> Unit,
-    onCopyClick: () -> Unit
+    onCopyClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp)
     ) {
-        Text(
-            text = "100% offline — opens a pre-filled GitHub Issue in your browser or lets you share directly. MySms never accesses the internet.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
@@ -427,7 +519,7 @@ private fun FeedbackDialogBody(
                 val shortLabel = when (type) {
                     FeedbackType.BUG -> "Bug"
                     FeedbackType.SUGGESTION -> "Idea"
-                    FeedbackType.FEEDBACK -> "Feedback"
+                    FeedbackType.FEEDBACK -> "Other"
                 }
                 Surface(
                     color = if (isSelected) {
@@ -453,7 +545,7 @@ private fun FeedbackDialogBody(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = when (type) {
@@ -501,7 +593,7 @@ private fun FeedbackDialogBody(
         OutlinedTextField(
             value = descriptionText,
             onValueChange = onDescriptionChange,
-            minLines = 3,
+            minLines = 2,
             maxLines = 5,
             label = { Text("Details") },
             placeholder = { Text(selectedType.descriptionHint) },
@@ -525,7 +617,7 @@ private fun FeedbackDialogBody(
             diagnostics = diagnostics
         )
 
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -533,6 +625,7 @@ private fun FeedbackDialogBody(
         ) {
             OutlinedButton(
                 onClick = onShareClick,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 42.dp)
@@ -544,6 +637,7 @@ private fun FeedbackDialogBody(
             }
             OutlinedButton(
                 onClick = onCopyClick,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 42.dp)
@@ -557,13 +651,18 @@ private fun FeedbackDialogBody(
 
         TextButton(
             onClick = onOpenGitHubRepo,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("feedback_open_repo_button")
         ) {
             Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("View GitHub Repository (ddastoor/TRAISms)")
+            Text(
+                text = "View GitHub Repository",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -579,7 +678,7 @@ private fun FeedbackScreenshotSection(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -590,13 +689,18 @@ private fun FeedbackScreenshotSection(
             if (selectedScreenshotName == null) {
                 OutlinedButton(
                     onClick = onPickScreenshot,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("feedback_attach_screenshot_button")
                 ) {
                     Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Attach Screenshot (Optional)")
+                    Text(
+                        text = "Attach Screenshot",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             } else {
                 Row(
@@ -650,20 +754,25 @@ private fun FeedbackScreenshotSection(
 
                 FilledTonalButton(
                     onClick = onOpenRedactor,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("feedback_redact_screenshot_button")
                 ) {
                     Icon(Icons.Outlined.Draw, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isScreenshotRedacted) "Edit Redaction" else "Redact Sensitive Info")
+                    Text(
+                        text = if (isScreenshotRedacted) "Edit Redaction" else "Redact Sensitive Info",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             Text(
                 text = if (selectedScreenshotName != null) {
-                    "Attaches automatically via Share. For GitHub Issues, saving to Photos/MySms puts your redacted copy first when tapping Attach files."
+                    "Attaches via Share. For GitHub, saving to Photos/MySms puts your redacted copy first when tapping Attach files."
                 } else {
-                    "Never auto-captures your screen. Pick a manual screenshot to redact sensitive SMS info before sharing or uploading to GitHub."
+                    "Never auto-captures your screen. Pick a manual screenshot to redact sensitive SMS info first."
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -681,7 +790,9 @@ private fun FeedbackDiagnosticsSection(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onIncludeDiagnosticsChange(!includeDiagnostics) }
         ) {
             Checkbox(
                 checked = includeDiagnostics,
@@ -690,12 +801,12 @@ private fun FeedbackDiagnosticsSection(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Include safe device & app version info",
+                    text = "Include safe device & app info",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Never includes SMS messages, contacts, or phone numbers.",
+                    text = "Never includes SMS, contacts, or phone numbers.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

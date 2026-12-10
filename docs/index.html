@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.73 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.73 (versionCode 74) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.74 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.74 (versionCode 75) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.73",
-  "versionCode": 74,
-  "tag": "v1.0.73",
-  "headline": "MySms v1.0.73 — Offline Feedback, GitHub Issues & Built-In Screenshot Redactor",
-  "publishedAt": "2026-12-10T04:40:26Z",
-  "commit": "632d07dce9068e4156e21162296216f4a454bcc6",
+  "version": "1.0.74",
+  "versionCode": 75,
+  "tag": "v1.0.74",
+  "headline": "MySms v1.0.74 — Responsive Edge-to-Edge Feedback Dialog & Visual Stress-Tested UI",
+  "publishedAt": "2026-12-10T05:14:19Z",
+  "commit": "ce92848d61b253d59845dc66add371f0fc567e8b",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,46 +972,48 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.73",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.74",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.73-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.73/MySms-v1.0.73-release.apk",
+      "name": "MySms-v1.0.74-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.74/MySms-v1.0.74-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.73-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.73/MySms-v1.0.73-debug.apk",
+      "name": "MySms-v1.0.74-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.74/MySms-v1.0.74-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.73/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.74/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "100% Offline Feedback, Suggestions & GitHub Repository Integration",
+      "heading": "Fixed Feedback & GitHub Dialog Vertical Cut-Off on Edge-to-Edge & Large-Font Screens",
       "bullets": [
-        "Added **Send Feedback / Suggestions** and **View GitHub Repository (`ddastoor/TRAISms`)** directly in **Settings → About MySms** and a quick **Send Feedback & GitHub** shortcut in the **Inbox ⋮ overflow menu** — preserving **0 `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.",
-        "Interactive offline Feedback composer supports **Bug**, **Idea**, and **Feedback** with live safe-diagnostics preview (app version, Android API level, device model, Default SMS status — strictly zero SMS bodies, contacts, or phone numbers), **Submit on GitHub** (opens a pre-filled, labeled GitHub Issue in your browser or GitHub app with automatic clipboard preservation if the report exceeds URL length limits), **Share** (works with Gmail/WhatsApp/Email for non-GitHub users), and 1-tap **Copy**."
-      ]
-    },
-    {
-      "heading": "Built-In 100% Offline Screenshot Redactor",
-      "bullets": [
-        "Never auto-captures your screen. When you manually attach a screenshot via Android's zero-permission Photo Picker, tap **Redact Sensitive Info** to draw **irreversible solid blackout boxes** over OTPs, phone numbers, account numbers, or private SMS text (with **Undo** and **Clear**).",
-        "Exports a fresh **EXIF-stripped PNG copy** without modifying the original photo: **Apply** attaches it directly for **Share**, and **Save to Photos** writes a clean copy to `Pictures/MySms` (zero-permission `MediaStore` on Android 10+) so it appears first when tapping **Attach files** in GitHub's issue editor.",
-        "**Public-Issue Safety Guard:** Prompts to **Redact Screenshot** before opening GitHub if an attached screenshot has not been redacted yet, and automatically saves already-redacted screenshots to `Pictures/MySms` when tapping **Submit on GitHub**.",
-        "Added structured `.github/ISSUE_TEMPLATE/` forms (`bug_report.yml`, `feature_request.yml`, `config.yml`) and fixed Robolectric Compose dispatcher teardown hygiene so all 415 JVM/Robolectric/Roborazzi tests pass cleanly in CI."
+        "Replaced the unbounded Material 3 `AlertDialog` with an edge-to-edge-safe `Dialog` (`statusBarsPadding()`, `navigationBarsPadding()`, `imePadding()`) featuring a **pinned compact header**, an **independently scrollable middle body** (`weight(1f, fill = false)`), and a **pinned bottom action bar** (`Close` + `GitHub Issue`) so top category chips (`Bug` / `Idea` / `Other`) and bottom actions are never clipped on Android 15–17 phones, compact `360×640dp` displays, high font scales (`1.3x`–`1.5x`), or when the keyboard is open.",
+        "Polished button and header labels across **Feedback & GitHub** and **Redact Screenshot** after real-pixel visual stress testing at `1.3x`, `1.35x`, and `1.5x` Android font scales so zero buttons or subtitles truncate with ellipses.",
+        "Added 7 native Skia Roborazzi visual stress-test goldens (`FeedbackAndRedactorVisualStressTest`) protecting Light/Dark, standard `411×914dp`, Pixel large-font `384×854dp` (`1.35x`), compact `360×640dp` (`1.3x` & `1.5x`), attached screenshot, Screenshot Redactor, and Settings → About MySms layouts."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.73",
+      "tag": "v1.0.73",
+      "title": "100% Offline Feedback, Suggestions & GitHub Repository Integration",
+      "highlights": [
+        "100% Offline Feedback, Suggestions & GitHub Repository Integration",
+        "Built-In 100% Offline Screenshot Redactor"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.73"
+    },
     {
       "version": "1.0.72",
       "tag": "v1.0.72",
@@ -1050,16 +1052,6 @@
         "1-Tap \"Exclude from Spend\" Override & Restore"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.69"
-    },
-    {
-      "version": "1.0.61",
-      "tag": "v1.0.61",
-      "title": "Complete Rebrand from TRAISms to MySms (Seamless In-Place Upgrade)",
-      "highlights": [
-        "Complete Rebrand from TRAISms to MySms (Seamless In-Place Upgrade)",
-        "New App Icon — Arctic Glass Dual Bubbles"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.61"
     }
   ]
 }
