@@ -7,9 +7,11 @@ import com.example.data.db.SmsMessageEntity
 import com.example.domain.classifier.LiteRtSmsIntentClassifier
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchMatcher
+import com.example.domain.classifier.SenderDirectory
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmartEntityKind
 import com.example.domain.classifier.SmsSemanticIntent
+import com.example.domain.security.ScamShieldDetector
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
@@ -646,8 +648,12 @@ object MoneyAndBillAnalyticsEngine {
         if (debits.size <= MIN_DEBIT_HISTORY) return emptyMap()
         val helplineByThread = HashMap<String, String?>()
         fun helplineFor(threadKey: String): String? = helplineByThread.getOrPut(threadKey) {
+            // Only from a registered business header (e.g. AX-HDFCBK-T) and never from a message the scam check flags:
+            // a fake "debited… not you? call 98xxxxxxxx" from a 10-digit number must not become a "Call bank" button.
             messages.asSequence()
                 .filter { it.threadKey == threadKey && it.isIncoming }
+                .filter { SenderDirectory.registeredSenderLabel(it.rawAddress) != null }
+                .filterNot { ScamShieldDetector.assess(it.rawAddress, it.body, false, it.category).isSuspicious }
                 .mapNotNull { msg ->
                     helplineRegex.find(msg.body)?.groupValues?.get(1) ?: tollFreeRegex.find(msg.body)?.groupValues?.get(1)
                 }

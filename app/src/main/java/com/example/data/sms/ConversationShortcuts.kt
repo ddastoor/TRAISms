@@ -45,6 +45,28 @@ object ConversationShortcuts {
         return runCatching { ShortcutManagerCompat.requestPinShortcut(context, shortcut, null) }.getOrDefault(false)
     }
 
+    /** Removes the share targets for these conversations (e.g. when they are locked or hidden). */
+    fun removeConversationsForThreads(context: Context, threadKeys: Collection<String>) {
+        if (threadKeys.isEmpty()) return
+        runCatching {
+            val ids = ShortcutManagerCompat.getDynamicShortcuts(context)
+                .map { it.id }
+                .filter { id ->
+                    val recipient = recipientFromShortcutId(id) ?: return@filter false
+                    PhoneAndSenderNormalizer.normalizeThreadKey(recipient) in threadKeys
+                }
+            if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+        }
+    }
+
+    /** Removes every person from the share sheet (App Lock turned on). */
+    fun removeAllConversations(context: Context) {
+        runCatching {
+            val ids = ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id }.filter { it.startsWith(ID_PREFIX) }
+            if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+        }
+    }
+
     /** Publishes (or refreshes) the share target for a person you just texted. Phone numbers only. */
     fun pushConversation(context: Context, rawAddress: String, title: String) {
         val address = rawAddress.trim()

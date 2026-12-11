@@ -27,6 +27,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 enum class ExportFormat(val extension: String, val mimeType: String) {
     PDF("pdf", "application/pdf"),
@@ -444,13 +446,19 @@ object MessageExportEngine {
      * Prints messages through Android's print service (any printer app, or "Save as PDF"): renders the same PDF as
      * the export, then hands it to the print dialog. Needs an Activity context.
      */
-    fun printAsPdf(activityContext: Context, jobName: String, title: String, messages: List<ExportableMessage>): Boolean {
+    /** Renders the PDF off the main thread (a long chat can take a while), then hands it to Android's print dialog. */
+    suspend fun printAsPdf(activityContext: Context, jobName: String, title: String, messages: List<ExportableMessage>): Boolean {
         val printManager = activityContext.getSystemService(Context.PRINT_SERVICE) as? android.print.PrintManager
             ?: return false
+        val pdf = withContext(Dispatchers.IO) {
+            runCatching {
+                val exportDir = File(activityContext.cacheDir, "exports").apply { mkdirs() }
+                File(exportDir, buildSuggestedFileName("print_${System.currentTimeMillis()}", ExportFormat.PDF)).also { file ->
+                    FileOutputStream(file).use { stream -> exportToPdf(title, messages, stream) }
+                }
+            }.getOrNull()
+        } ?: return false
         return runCatching {
-            val exportDir = File(activityContext.cacheDir, "exports").apply { mkdirs() }
-            val pdf = File(exportDir, buildSuggestedFileName("print_${System.currentTimeMillis()}", ExportFormat.PDF))
-            FileOutputStream(pdf).use { stream -> exportToPdf(title, messages, stream) }
             printManager.print(jobName, PdfFilePrintAdapter(pdf, jobName), null)
             true
         }.getOrDefault(false)

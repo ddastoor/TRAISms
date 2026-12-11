@@ -126,6 +126,8 @@ data class AppSettings(
     val birthdayWishesEnabled: Boolean = true,
     /** Blocking a phone number in MySms also adds it to Android's block list, which blocks calls too. */
     val alsoBlockCalls: Boolean = true,
+    /** Chats whose number MySms itself put on Android's block list, so unblocking never touches the user's own blocks. */
+    val systemBlockAddedThreadKeys: Set<String> = emptySet(),
     /** "Mute for a while": thread key -> epoch millis when the mute ends (the mute row itself is in muted_threads). */
     val timedMuteUntil: Map<String, Long> = emptyMap(),
     val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,

@@ -20,10 +20,11 @@ object SystemBlockList {
     fun canEdit(context: Context): Boolean =
         runCatching { BlockedNumberContract.canCurrentUserBlockNumbers(context) }.getOrDefault(false)
 
+    /** Adds a phone number. True only if MySms added it now; false if it was already on the list or can't be added. */
     fun block(context: Context, rawAddress: String): Boolean {
         if (!isPhoneNumber(rawAddress) || !canEdit(context)) return false
         return runCatching {
-            if (BlockedNumberContract.isBlocked(context, rawAddress.trim())) return@runCatching true
+            if (BlockedNumberContract.isBlocked(context, rawAddress.trim())) return@runCatching false
             val values = ContentValues().apply {
                 put(BlockedNumberContract.BlockedNumbers.COLUMN_ORIGINAL_NUMBER, rawAddress.trim())
             }

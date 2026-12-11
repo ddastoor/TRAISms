@@ -58,17 +58,21 @@ object ScamShieldDetector {
         """(?i)\b(?:disconnect(?:ed|ion)?|cut\s*off|tonight|9\s*pm|9:30\s*pm|10\s*pm|update\s*bill|electricity\s*officer|bill\s*not\s*updated)\b"""
     )
 
-    // "Fake bank": a bank's name + an account/card + a lure, from an ordinary 10-digit mobile number. Real Indian banks
-    // send alerts from registered headers (VM-HDFCBK-T), never from a personal mobile number.
+    // "Fake bank": a named bank + an account/card + a threat or reward lure + a link, from an ordinary 10-digit mobile
+    // number. Real Indian banks send alerts from registered headers (VM-HDFCBK-T), never from a personal mobile number.
+    // Generic words ("bank", "update", "link") alone never trigger it, so "send it to my bank account" from a friend
+    // isn't flagged.
     private val bankNameRegex = Regex(
-        """(?i)\b(?:sbi|hdfc|icici|axis|kotak|pnb|bank\s+of\s+baroda|bob|canara|union\s+bank|indusind|yes\s*bank|idfc|bank)\b"""
+        """(?i)\b(?:sbi|hdfc|icici|axis|kotak|pnb|bank\s+of\s+baroda|canara|union\s+bank|indusind|yes\s*bank|idfc)\b"""
     )
     private val bankAccountNounRegex = Regex(
         """(?i)\b(?:a/c|account|credit\s*card|debit\s*card|net\s*banking|netbanking|yono|reward\s*points?|kyc)\b"""
     )
     private val bankLureRegex = Regex(
-        """(?i)\b(?:redeem|verify|update|click|blocked|block|suspend(?:ed)?|expir(?:e|es|ed|ing)|limit|cashback|refund|link|apk|otp)\b"""
+        """(?i)\b(?:redeem|verify|blocked|block|suspend(?:ed)?|expir(?:e|es|ed|ing)|cashback|refund|apk|reward\s*points?)\b"""
     )
+    // "Call 98xxxxxxxx to unblock": a phone number to call back is the other way these lures work.
+    private val callBackLureRegex = Regex("""(?i)\b(?:call|contact|whatsapp)\b\D{0,20}\+?\d[\d\s-]{8,14}\d""")
     private val kycEntityRegex = Regex(
         """(?i)\b(?:kyc|pan\s*card|pan|aadhaar|aadhar|upi|yono|bank\s*account|netbanking|atm|debit\s*card|credit\s*card|sim\s*card|sim)\b"""
     )
@@ -167,7 +171,9 @@ object ScamShieldDetector {
             if (senderType == SenderAddressType.FULL_NUMERIC_PHONE &&
                 bankNameRegex.containsMatchIn(trimmedBody) &&
                 bankAccountNounRegex.containsMatchIn(trimmedBody) &&
-                bankLureRegex.containsMatchIn(trimmedBody)
+                bankLureRegex.containsMatchIn(trimmedBody) &&
+                (urls.isNotEmpty() || LinkDomainInspector.findLinks(trimmedBody).isNotEmpty() ||
+                    callBackLureRegex.containsMatchIn(trimmedBody))
             ) {
                 score += 55
                 reasons.add("Banks never send alerts from an ordinary 10-digit mobile number")

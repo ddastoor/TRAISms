@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.90 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.90 (versionCode 91) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.91 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.91 (versionCode 92) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.90",
-  "versionCode": 91,
-  "tag": "v1.0.90",
-  "headline": "MySms v1.0.90 — Android Auto & Wear OS (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T21:59:08Z",
-  "commit": "2659b43227a6190199021fc330843d020574f7ff",
+  "version": "1.0.91",
+  "versionCode": 92,
+  "tag": "v1.0.91",
+  "headline": "MySms v1.0.91 — Safer Sending & Fewer False Alarms (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T22:59:56Z",
+  "commit": "82de5bdf6e0f537fc6f7c9402355abfd28aa9eb9",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,48 +972,101 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.90",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.91",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.90-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.90/MySms-v1.0.90-release.apk",
+      "name": "MySms-v1.0.91-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.91/MySms-v1.0.91-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.90-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.90/MySms-v1.0.90-debug.apk",
+      "name": "MySms-v1.0.91-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.91/MySms-v1.0.91-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.90/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.91/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Android Auto",
+      "heading": "Undo Send never loses a message",
       "bullets": [
-        "messages from people now show up in Android Auto. It can read them aloud, and you can reply by voice or mark them as read, without touching your phone. (Turn on MySms in the Android Auto app's notification settings if it doesn't appear.)"
+        "if you send a second message during the 5-second Undo window, the first one goes out at once instead of being dropped. Messages always go out in the order you sent them."
       ]
     },
     {
-      "heading": "Wear OS watches",
+      "heading": "\"Call bank\" only uses your real bank's number",
       "bullets": [
-        "the same messages show as a conversation on your watch, with reply and mark-as-read."
+        "on \"Was this you?\", the call button now only takes a helpline from your bank's registered sender (for example `VM-HDFCBK-T`), never from a message sent by an ordinary mobile number or one flagged as a possible scam."
       ]
     },
     {
-      "heading": "On the phone",
+      "heading": "No QR codes for scams",
       "bullets": [
-        "these notifications now use Android's conversation style, still one notification per message and never merged. OTPs, bank alerts and other business messages look the same as before."
+        "\"Show as QR\" on a message flagged as a possible scam shows only the text, never a scannable payment link or number."
+      ]
+    },
+    {
+      "heading": "Fewer false \"fake bank\" warnings",
+      "bullets": [
+        "a friend writing \"send it to my bank account\" is no longer flagged. The warning now needs a named bank, a threat or reward, and a link or a number to call."
+      ]
+    },
+    {
+      "heading": "Bank alerts notify first",
+      "bullets": [
+        "the monthly budget check now runs after the bank SMS notification is shown, so it can never delay it. Budget alerts also skip the transactions you excluded on the Money screen, matching the budget card."
+      ]
+    },
+    {
+      "heading": "Unblocking is careful",
+      "bullets": [
+        "unblocking someone in MySms only removes them from the phone's own block list if MySms put them there. Numbers you blocked in the Phone app stay blocked."
+      ]
+    },
+    {
+      "heading": "Private chats stay out of the share sheet",
+      "bullets": [
+        "locked and hidden chats are never offered as direct-share targets, nor is anyone while App Lock is on. Turning on App Lock or locking a chat removes them."
+      ]
+    },
+    {
+      "heading": "Camera photos survive",
+      "bullets": [
+        "a photo taken from the chat's camera button is kept even if Android closes MySms while the camera is open."
+      ]
+    },
+    {
+      "heading": "Tickets aren't complaints",
+      "bullets": [
+        "bus, train, flight and movie tickets no longer appear in Complaints & Tickets."
+      ]
+    },
+    {
+      "heading": "Gas cylinder status is accurate",
+      "bullets": [
+        "a booking SMS that says \"will be delivered\" or \"cash memo generated\" is no longer shown as delivered."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.90",
+      "tag": "v1.0.90",
+      "title": "Android Auto",
+      "highlights": [
+        "Android Auto",
+        "Wear OS watches",
+        "On the phone"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.90"
+    },
     {
       "version": "1.0.89",
       "tag": "v1.0.89",
@@ -1057,17 +1110,6 @@
         "Gas cylinder tracker"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.86"
-    },
-    {
-      "version": "1.0.85",
-      "tag": "v1.0.85",
-      "title": "Undo Send",
-      "highlights": [
-        "Undo Send",
-        "OTP-sharing warning",
-        "Fake-bank warning"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.85"
     }
   ]
 }

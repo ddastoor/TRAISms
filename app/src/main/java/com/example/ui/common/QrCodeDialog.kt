@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.db.SmsMessageEntity
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmartEntityKind
+import com.example.domain.security.ScamShieldDetector
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -35,8 +36,15 @@ data class QrContent(val payload: String, val caption: String) {
     companion object {
         private const val MAX_TEXT_LENGTH = 600
 
-        /** Prefers the message's UPI payment link, then a phone number in it, then the text itself. */
+        /**
+         * Prefers the message's UPI payment link, then a phone number in it, then the text itself. A message the scam
+         * check flags is only ever shown as text, never as a scannable payment link or number.
+         */
         fun forMessage(text: String, message: SmsMessageEntity): QrContent {
+            val scam = ScamShieldDetector.assess(message.rawAddress, text, message.contactName != null, message.category)
+            if (scam.isSuspicious) {
+                return QrContent(text.take(MAX_TEXT_LENGTH), "Possible scam: shown as text only, not as a payment link")
+            }
             val chips = SmartEntityExtractor.extract(message.rawAddress, text, message.category, message.timestampMillis)
             chips.firstOrNull { it.kind == SmartEntityKind.UPI_PAY && !it.actionUri.isNullOrBlank() }?.let {
                 return QrContent(it.actionUri!!, "Scan with any UPI app to pay")

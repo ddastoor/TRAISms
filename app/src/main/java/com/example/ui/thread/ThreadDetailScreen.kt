@@ -283,9 +283,12 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalSmsTextPreferences
 import com.example.ui.theme.smsMessageBodyStyle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -445,19 +448,41 @@ fun ThreadDetailScreen(
     // OTP-sharing warning: the text contains a code received in the last few minutes.
     var otpShareConfirm by remember { mutableStateOf<Pair<String, PendingGuardedSend>?>(null) }
     val guardScope = rememberCoroutineScope()
+    // Keeps sends in the order they were tapped while an OTP check is still running.
+    val guardMutex = remember { Mutex() }
     fun stageOrDispatch(send: PendingGuardedSend) {
-        if (undoSendEnabled) pendingUndoSend = send else send.dispatch()
+        if (!undoSendEnabled) {
+            send.dispatch()
+            return
+        }
+        // Tapping Send again during the hold sends the earlier message now: a staged message is never dropped.
+        pendingUndoSend?.let { earlier ->
+            pendingUndoSend = null
+            earlier.dispatch()
+        }
+        pendingUndoSend = send
     }
     fun requestGuardedSend(text: String, dispatch: () -> Unit, restore: () -> Unit) {
         val send = PendingGuardedSend(dispatch, restore)
         val finder = findSharedOtpSource
-        if (finder == null || text.none { it.isDigit() }) {
+        val needsOtpCheck = finder != null && text.any { it.isDigit() }
+        if (!needsOtpCheck && !guardMutex.isLocked) {
             stageOrDispatch(send)
             return
         }
         guardScope.launch {
-            val source = runCatching { finder(text) }.getOrNull()
-            if (source != null) otpShareConfirm = source to send else stageOrDispatch(send)
+            try {
+                guardMutex.withLock {
+                    val lookup = if (needsOtpCheck && finder != null) runCatching { finder(text) } else null
+                    (lookup?.exceptionOrNull() as? CancellationException)?.let { throw it }
+                    val source = lookup?.getOrNull()
+                    if (source != null) otpShareConfirm = source to send else stageOrDispatch(send)
+                }
+            } catch (cancelled: CancellationException) {
+                // The chat closed mid-check. The user tapped Send and leaving a chat always sends at once.
+                send.dispatch()
+                throw cancelled
+            }
         }
     }
     LaunchedEffect(pendingUndoSend) {
@@ -705,12 +730,13 @@ fun ThreadDetailScreen(
     }
 
     // Camera: the camera app writes to our cache (no CAMERA permission needed for ACTION_IMAGE_CAPTURE).
-    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+    // Saved as a path so the photo survives Android recreating the screen while the camera app is open.
+    var pendingCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { saved ->
-        val photo = pendingCameraFile
-        pendingCameraFile = null
+        val photo = pendingCameraPath?.let(::File)
+        pendingCameraPath = null
         if (photo == null || systemSmsHelper == null) return@rememberLauncherForActivityResult
         if (!saved || !photo.exists() || photo.length() == 0L) {
             photo.delete()
@@ -4511,11 +4537,11 @@ fun ThreadDetailScreen(
                     val dir = File(context.cacheDir, "camera").apply { mkdirs() }
                     val photo = File(dir, "photo_${System.currentTimeMillis()}.jpg")
                     val output = FileProvider.getUriForFile(context, "${context.packageName}.mmsfileprovider", photo)
-                    pendingCameraFile = photo
+                    pendingCameraPath = photo.absolutePath
                     takePictureLauncher.launch(output)
                 }.isSuccess
                 if (!launched) {
-                    pendingCameraFile = null
+                    pendingCameraPath = null
                     scope.launch { snackbarHostState.showSnackbar("No camera app available") }
                 }
             },
@@ -4742,13 +4768,15 @@ fun ThreadDetailScreen(
             onDismiss = { showExportDialog = false },
             onPrint = {
                 showExportDialog = false
-                val printed = MessageExportEngine.printAsPdf(
-                    activityContext = context,
-                    jobName = "MySms - $displayHeaderTitle",
-                    title = "MySms Conversation: $displayHeaderTitle",
-                    messages = exportableThreadMessages
-                )
-                if (!printed) scope.launch { snackbarHostState.showSnackbar("Printing isn't available on this phone") }
+                scope.launch {
+                    val printed = MessageExportEngine.printAsPdf(
+                        activityContext = context,
+                        jobName = "MySms - $displayHeaderTitle",
+                        title = "MySms Conversation: $displayHeaderTitle",
+                        messages = exportableThreadMessages
+                    )
+                    if (!printed) snackbarHostState.showSnackbar("Printing isn't available on this phone")
+                }
             },
             onSaveFormat = { fmt ->
                 showExportDialog = false

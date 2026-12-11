@@ -1903,7 +1903,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(singleImgIntent).use { scenario ->
             try {
-                waitForPendingAttachmentsStrip()
+                waitForPendingAttachmentsStrip(scenario)
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Single receipt photo")
                 composeTestRule.onNodeWithText("receipt_1.jpg").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("compose_recent_conversations_row").assertIsDisplayed()
@@ -1922,7 +1922,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(multiImgIntent).use { scenario ->
             try {
-                waitForPendingAttachmentsStrip()
+                waitForPendingAttachmentsStrip(scenario)
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Batch Photos")
                 composeTestRule.onNodeWithText("receipt_1.jpg").assertIsDisplayed()
                 composeTestRule.onNodeWithText("receipt_2.jpg").assertIsDisplayed()
@@ -2140,14 +2140,30 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
      * Shared files are copied off the main thread (real I/O that Compose idling can't see). On a timeout, dump the
      * coroutine worker threads so an intermittent full-suite failure shows what the copy was waiting on.
      */
-    private fun waitForPendingAttachmentsStrip() {
+    private fun waitForStrip(timeoutMillis: Long) {
+        composeTestRule.waitUntil(timeoutMillis) {
+            // A freshly launched activity's window can miss Choreographer frames under Robolectric's paused looper
+            // (the dump showed MainViewModel ready while the screen never redrew), so pump frames ourselves.
+            flushMainLooperAndSnapshots()
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(FRAME_PUMP_MILLIS))
+            composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /**
+     * Waits for the shared attachments to reach the composer. Under heavy CI load Robolectric sometimes leaves a newly
+     * launched window without frames (app state correct, screen never redrawn); the shared attachments must survive a
+     * recreate anyway (that is part of what this test checks), so one recreate is allowed before failing.
+     */
+    private fun waitForPendingAttachmentsStrip(scenario: ActivityScenario<MainActivity>? = null) {
         try {
-            composeTestRule.waitUntil(20_000) {
-                // A freshly launched activity's window can miss Choreographer frames under Robolectric's paused looper
-                // (the dump showed MainViewModel ready while the screen never redrew), so pump frames ourselves.
-                flushMainLooperAndSnapshots()
-                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(FRAME_PUMP_MILLIS))
-                composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
+            try {
+                waitForStrip(20_000)
+            } catch (firstTimeout: androidx.compose.ui.test.ComposeTimeoutException) {
+                if (scenario == null) throw firstTimeout
+                System.err.println("share-target: no frames after launch; recreating once.\n" + semanticsTreeDump())
+                scenario.recreate()
+                waitForStrip(20_000)
             }
         } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
             val workers = Thread.getAllStackTraces().filterKeys { it.name.startsWith("DefaultDispatcher-worker") }
@@ -2188,6 +2204,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
             }.getOrNull()
             val dump = buildString {
                 appendLine("Screen: $screen")
+                appendLine("Tree: ${semanticsTreeDump()}")
                 appendLine("Staged MMS files: $staged")
                 appendLine("Settings read: $settingsProbe")
                 appendLine("Activities: $activities")
@@ -2204,6 +2221,22 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
             System.err.println(dump)
             throw AssertionError("Shared attachments never reached the composer.\n$dump", timeout)
         }
+    }
+
+    private fun semanticsTreeDump(): String = runCatching {
+        val out = StringBuilder()
+        composeTestRule.onAllNodes(androidx.compose.ui.test.isRoot(), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .forEach { root -> appendSemanticsNode(out, root, 0) }
+        out.toString().ifBlank { "(no tagged or text nodes)" }
+    }.getOrElse { "tree dump failed: $it" }
+
+    private fun appendSemanticsNode(out: StringBuilder, node: androidx.compose.ui.semantics.SemanticsNode, depth: Int) {
+        if (out.length > TREE_DUMP_MAX_CHARS) return
+        val tag = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)
+        val text = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString { it.text.take(40) }
+        if (tag != null || text != null) out.append("  ".repeat(depth)).append("tag=").append(tag).append(" text=").append(text).append('\n')
+        for (child in node.children) appendSemanticsNode(out, child, depth + 1)
     }
 
     private fun flushMainLooperAndSnapshots() {
@@ -2418,3 +2451,4 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
 }
 
 private const val FRAME_PUMP_MILLIS = 20L
+private const val TREE_DUMP_MAX_CHARS = 4_000

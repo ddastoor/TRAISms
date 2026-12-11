@@ -1,4 +1,4 @@
-# MySms v1.0.90 — Android Auto & Wear OS (Zero Internet Permission)
+# MySms v1.0.91 — Safer Sending & Fewer False Alarms (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.90-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.91-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.90-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.91-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,23 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.91 (versionCode 92)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions. These are fixes to the features added in the last few releases.
+
+- **Undo Send never loses a message:** if you send a second message during the 5-second Undo window, the first one goes out at once instead of being dropped. Messages always go out in the order you sent them.
+- **"Call bank" only uses your real bank's number:** on "Was this you?", the call button now only takes a helpline from your bank's registered sender (for example `VM-HDFCBK-T`), never from a message sent by an ordinary mobile number or one flagged as a possible scam.
+- **No QR codes for scams:** "Show as QR" on a message flagged as a possible scam shows only the text, never a scannable payment link or number.
+- **Fewer false "fake bank" warnings:** a friend writing "send it to my bank account" is no longer flagged. The warning now needs a named bank, a threat or reward, and a link or a number to call.
+- **Bank alerts notify first:** the monthly budget check now runs after the bank SMS notification is shown, so it can never delay it. Budget alerts also skip the transactions you excluded on the Money screen, matching the budget card.
+- **Unblocking is careful:** unblocking someone in MySms only removes them from the phone's own block list if MySms put them there. Numbers you blocked in the Phone app stay blocked.
+- **Private chats stay out of the share sheet:** locked and hidden chats are never offered as direct-share targets, nor is anyone while App Lock is on. Turning on App Lock or locking a chat removes them.
+- **Camera photos survive:** a photo taken from the chat's camera button is kept even if Android closes MySms while the camera is open.
+- **Tickets aren't complaints:** bus, train, flight and movie tickets no longer appear in Complaints & Tickets.
+- **Gas cylinder status is accurate:** a booking SMS that says "will be delivered" or "cash memo generated" is no longer shown as delivered.
 
 ---
 
