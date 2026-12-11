@@ -50,6 +50,7 @@ import com.example.domain.finance.PendingRefundSnapshot
 import com.example.domain.finance.PendingRefundTrackerEngine
 import com.example.domain.finance.SubscriptionAndAutoPayEngine
 import com.example.domain.finance.SubscriptionRadarSnapshot
+import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.domain.travel.TripsAndParcelsSnapshot
 import com.example.domain.travel.TripsParcelsStripSummary
@@ -1873,6 +1874,24 @@ class MainViewModel(
                     .distinct()
                     .takeLast(200)
                 current.copy(needsReplyDismissedMessageIds = updated)
+            }
+        }
+    }
+
+    val reported1909MessageIds: StateFlow<Set<Long>> = settings
+        .map { it.reported1909MessageIds.keys }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** Remembers messages already reported to 1909 so the batch screen doesn't offer them a second time. */
+    fun markReportedTo1909(messageIds: List<Long>) {
+        if (messageIds.isEmpty()) return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val keepAfter = now - PrivacyAndFocusPolicy.TRAI_1909_WINDOW_MILLIS - 24L * 60L * 60L * 1000L
+            settingsStore.updateSettings { current ->
+                val pruned = current.reported1909MessageIds.filterValues { it >= keepAfter }
+                current.copy(reported1909MessageIds = pruned + messageIds.associateWith { now })
             }
         }
     }

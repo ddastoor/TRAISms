@@ -131,6 +131,8 @@ data class AppSettings(
     // Brute-force guard for the Lock PIN: consecutive wrong PINs and the lock-out end time.
     val chatLockFailedPinAttempts: Int = 0,
     val chatLockPinLockoutUntilMillis: Long = 0L,
+    // Message id -> when it was reported to TRAI 1909 (pruned once past the 7-day complaint window).
+    val reported1909MessageIds: Map<Long, Long> = emptyMap(),
     val excludedMoneyMessageIds: List<Long> = emptyList()
 ) {
     fun hasCustomChatLockPin(): Boolean =

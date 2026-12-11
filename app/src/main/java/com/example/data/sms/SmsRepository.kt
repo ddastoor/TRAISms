@@ -1639,7 +1639,12 @@ class SmsRepository(
                             val isGroup = rawMms.allAddresses.size > 2 ||
                                 (!rawMms.isIncoming && rawMms.allAddresses.size > 1)
                             val groupRecipients = if (isGroup) {
-                                rawMms.allAddresses.filterNot { PhoneAndSenderNormalizer.isPlaceholderSender(it) }
+                                val participants = rawMms.allAddresses.filterNot { PhoneAndSenderNormalizer.isPlaceholderSender(it) }
+                                if (rawMms.isIncoming) {
+                                    resolveIncomingGroupRecipients(rawMms.fromAddress, participants)
+                                } else {
+                                    participants
+                                }
                             } else emptyList()
                             val threadKey = if (groupRecipients.size > 1) {
                                 buildGroupThreadKey(groupRecipients)
@@ -2561,11 +2566,16 @@ class SmsRepository(
         val rawSender = parsed.fromAddress?.trim()?.takeIf { it.isNotEmpty() }
             ?: existingPendingMessage?.rawAddress
             ?: "MMS-GATEWAY"
-        val recipients = (listOf(rawSender) + parsed.toAddresses + parsed.ccAddresses)
+        val allParticipants = (listOf(rawSender) + parsed.toAddresses + parsed.ccAddresses)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-        val isGroup = recipients.size > 2
+        val isGroup = allParticipants.size > 2
+        val recipients = if (isGroup) {
+            resolveIncomingGroupRecipients(rawSender, allParticipants)
+        } else {
+            allParticipants
+        }
         val threadKey = if (isGroup) {
             buildGroupThreadKey(recipients)
         } else {
@@ -3666,6 +3676,26 @@ class SmsRepository(
         "DELIVERED" -> 4
         "READ" -> 5
         else -> 0
+    }
+
+    /**
+     * Incoming group MMS list every participant including the user's own number, while groups started in this app
+     * are keyed without it, so replies split into a second thread (and replying there also messaged ourselves).
+     * Without READ_PHONE_NUMBERS we can't read our own number, so: if a group thread already exists for the
+     * participants minus exactly one recipient address, that address is ours; drop it.
+     */
+    private suspend fun resolveIncomingGroupRecipients(sender: String, participants: List<String>): List<String> {
+        if (participants.size <= 2) return participants
+        if (smsDao.countVisibleMessagesInThread(buildGroupThreadKey(participants)) > 0) return participants
+        val senderKey = PhoneAndSenderNormalizer.normalizeThreadKey(sender)
+        for (candidate in participants) {
+            val candidateKey = PhoneAndSenderNormalizer.normalizeThreadKey(candidate)
+            if (candidateKey == senderKey) continue
+            val withoutCandidate = participants.filterNot { PhoneAndSenderNormalizer.normalizeThreadKey(it) == candidateKey }
+            if (withoutCandidate.size < 2) continue
+            if (smsDao.countVisibleMessagesInThread(buildGroupThreadKey(withoutCandidate)) > 0) return withoutCandidate
+        }
+        return participants
     }
 
     private fun buildGroupThreadKey(recipients: List<String>): String {

@@ -818,6 +818,7 @@ fun TraiSmsPrimaryApp(
     val blockedThreadKeys by viewModel.blockedThreadKeys.collectAsStateWithLifecycle()
     val blockedMessages by viewModel.blockedMessages.collectAsStateWithLifecycle()
     val spam1909Candidates by viewModel.spam1909Candidates.collectAsStateWithLifecycle()
+    val reported1909MessageIds by viewModel.reported1909MessageIds.collectAsStateWithLifecycle()
     val vipSenders by viewModel.vipSenders.collectAsStateWithLifecycle()
     val vipThreadKeys by viewModel.vipThreadKeys.collectAsStateWithLifecycle()
     val starredMessageIds by viewModel.starredMessageIds.collectAsStateWithLifecycle()
@@ -1665,6 +1666,8 @@ fun TraiSmsPrimaryApp(
                         },
                         onDeleteBlockedThread = { key -> viewModel.deleteThread(key) },
                         onReportBatchTo1909 = viewModel::reportBatchTo1909,
+                        reported1909MessageIds = reported1909MessageIds,
+                        onMarkReportedTo1909 = viewModel::markReportedTo1909,
                         onBack = safePopBackStack
                     )
                 }
