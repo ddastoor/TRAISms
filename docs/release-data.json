@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.83",
-  "versionCode": 84,
-  "tag": "v1.0.83",
-  "headline": "MySms v1.0.83 — Readable Business Names, Mute for a While & Six More Conveniences (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T18:44:48Z",
-  "commit": "5268535b92ffc3fd48112bb3391d80f8a5c8666f",
+  "version": "1.0.84",
+  "versionCode": 85,
+  "tag": "v1.0.84",
+  "headline": "MySms v1.0.84 — Dual-SIM Replies, Delivery & Travel Day Cards, Free Up Space (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T19:15:03Z",
+  "commit": "a8f45ad8e6399962bf71e08b265e84326ffa6059",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,72 +17,69 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.83",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.84",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.83-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.83/MySms-v1.0.83-release.apk",
+      "name": "MySms-v1.0.84-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.84/MySms-v1.0.84-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.83-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.83/MySms-v1.0.83-debug.apk",
+      "name": "MySms-v1.0.84-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.84/MySms-v1.0.84-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.83/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.84/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Readable business names",
+      "heading": "Dual SIM",
       "bullets": [
-        "common Indian sender codes now show the business: `VM-HDFCBK-T` reads **HDFC Bank**, `AD-BESCOM-S` reads **BESCOM**, `JD-ZOMATO-P` reads **Zomato**. About 85 banks, wallets, telecom companies, shops, couriers, travel and utility senders are covered. The original code stays visible under the name, and your own nicknames still come first. Only codes in the official TRAI format are renamed, so a look-alike sender can't borrow a bank's name."
+        "On Android 10 and later, MySms now sees both SIMs without the phone-state permission, so the SIM picker in the message box appears on dual-SIM phones.",
+        "Each received message remembers which SIM it arrived on, and a chat replies from that SIM by default (you can still switch).",
+        "**Retry** now resends from the same SIM the message first went out on."
       ]
     },
     {
-      "heading": "Mute for a while",
+      "heading": "Delivery-day card",
       "bullets": [
-        "long-press a conversation, or open ⋮ in a chat, and choose **Mute for a while…**: **1 hour**, **8 hours** or **until 8 AM**. It unmutes by itself. The usual **Mute notifications** still mutes until you turn it off."
+        "when a parcel is out for delivery, a quiet card in your notifications shows the **delivery OTP**, the **agent's number** with a **Call agent** button, and the **tracking ID**. It disappears when the \"delivered\" SMS arrives, or at midnight."
       ]
     },
     {
-      "heading": "Edit & resend",
+      "heading": "Travel-day card",
       "bullets": [
-        "if a message fails to send, tap **Edit** next to **Retry** to put the text back in the message box, fix it and send again."
+        "for a train, flight or show booked by SMS, a quiet card appears at 6 AM on the day (or 3 hours before departure, if earlier) with the **PNR**, the details and the departure time. It clears 2 hours after departure.",
+        "Both cards are on by default and can be turned off in **Settings → Delivery & Travel Day Cards**.",
+        "Cards never appear for blocked senders or locked conversations, and the OTP is left off when App Lock is on."
       ]
     },
     {
-      "heading": "Emoji cost warning",
+      "heading": "Free up space",
       "bullets": [
-        "emoji (and Indian scripts) switch an SMS to Unicode, which fits only 70 characters per part instead of 160. The message box now says so, turns red when the message will be split into several parts, and offers **Remove emoji**."
-      ]
-    },
-    {
-      "heading": "Swipe to call",
-      "bullets": [
-        "**Settings → Swipe Gestures & Archive** has a new **Call** option. Swiping a person's conversation opens the dialer with their number, and you tap Call there."
-      ]
-    },
-    {
-      "heading": "Swipe a notification away to mark it read",
-      "bullets": [
-        "(optional, in **Settings → Muted Senders & TRAI 1909 DND**): dismissing a message notification marks that message read without opening MySms."
-      ]
-    },
-    {
-      "heading": "Pinch to zoom",
-      "bullets": [
-        "pinch with two fingers inside a chat to make the message text bigger or smaller for that chat."
+        "**Settings → Free Up Space** moves promotions older than 30 days and OTPs older than 7 days to Trash in one tap, and lists the chats with the biggest photos and files so you can open and tidy them. Starred, archived and locked messages are never included, and everything moved can be restored from Trash."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.83",
+      "tag": "v1.0.83",
+      "title": "Readable business names",
+      "highlights": [
+        "Readable business names",
+        "Mute for a while",
+        "Edit & resend"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.83"
+    },
     {
       "version": "1.0.82",
       "tag": "v1.0.82",
@@ -126,17 +123,6 @@
         "Not built"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.79"
-    },
-    {
-      "version": "1.0.78",
-      "tag": "v1.0.78",
-      "title": "Screen headers grow with your font size",
-      "highlights": [
-        "Screen headers grow with your font size",
-        "Contact names have room in conversations",
-        "No more vanishing buttons at large font sizes"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.78"
     }
   ]
 }

@@ -2115,7 +2115,9 @@ class SmsRepository(
                 classificationSource = outcome.source,
                 transportType = if ((parsedRbm != null || parsedReaction != null || isRcsTransportAddress(cleanAddress)) && settings.rcsChatsEnabled) "RCS" else "SMS",
                 deliveryStatus = "NONE",
-                isHiddenReaction = folded
+                isHiddenReaction = folded,
+                // Which SIM it arrived on: the reply box defaults to that SIM on dual-SIM phones.
+                subscriptionId = subscriptionId
             )
             insertedMessageId = smsDao.insertMessage(entity)
             if (parsedRbm != null) {
@@ -2205,6 +2207,15 @@ class SmsRepository(
                     if (movedToTrashByRule || archivedByRule || markedReadByRule) {
                         shouldNotify = false
                     }
+                }
+            }
+        }
+
+        // Delivery-day / travel-day cards (quiet notification; never sends anything).
+        if (insertedMessageId > 0L && !folded && !isSenderBlocked && !isThreadLocked) {
+            runCatching {
+                smsDao.getMessageById(insertedMessageId)?.let { inserted ->
+                    DayCardNotifier.onIncomingMessage(appContext, inserted, settings)
                 }
             }
         }
@@ -3065,7 +3076,8 @@ class SmsRepository(
                     deliveryStatus = "SENDING",
                     replyToMessageId = quotedId,
                     replyToSender = replyToSender,
-                    replyToSnippet = replyToSnippet
+                    replyToSnippet = replyToSnippet,
+                    subscriptionId = subscriptionId
                 )
             )
         }
@@ -3489,7 +3501,7 @@ class SmsRepository(
                     parts = pduParts
                 )
             )
-            systemSmsHelper.sendMultimediaMessage(pdu, messageId).map { Unit }.onSuccess {
+            systemSmsHelper.sendMultimediaMessage(pdu, messageId, subscriptionId = msg.subscriptionId).map { Unit }.onSuccess {
                 scheduleMmsSendWatchdog(messageId)
             }.onFailure {
                 if (systemSmsHelper.isRunningOnEmulator()) {
@@ -3510,7 +3522,13 @@ class SmsRepository(
             sendPartFailed.remove(messageId)
             msg.systemSmsId?.let { systemSmsHelper.updateSystemSmsType(it, Telephony.Sms.MESSAGE_TYPE_OUTBOX) }
             val carrierDest = PhoneAndSenderNormalizer.unwrapTransportAddress(msg.rawAddress).ifBlank { msg.rawAddress }
-            systemSmsHelper.sendMultipartSms(carrierDest, msg.body, messageId = messageId).onFailure {
+            // Retry on the SIM the message was first sent from (-1 = phone's default SMS SIM).
+            systemSmsHelper.sendMultipartSms(
+                carrierDest,
+                msg.body,
+                messageId = messageId,
+                subscriptionId = msg.subscriptionId
+            ).onFailure {
                 if (systemSmsHelper.isRunningOnEmulator()) {
                     smsDao.updateDeliveryStatus(messageId, "SENT")
                     msg.systemSmsId?.let { systemSmsHelper.updateSystemSmsType(it, Telephony.Sms.MESSAGE_TYPE_SENT) }
@@ -4151,7 +4169,15 @@ class SmsRepository(
             allCategoryIds.filterNot { it in starredIds }
         }
         if (trashedCandidates.isEmpty()) return@withContext 0
+        trashMessageIdsGroupedByThread(trashedCandidates, nowMillis)
+    }
 
+    /**
+     * Moves [candidateIds] to Trash, one restorable group per conversation (snoozed conversations are skipped), and
+     * cancels their notifications, MMS watchdogs and reminders. Returns how many messages moved.
+     */
+    private suspend fun trashMessageIdsGroupedByThread(candidateIds: List<Long>, nowMillis: Long): Int {
+        val trashedCandidates = candidateIds
         val activeSnoozedKeys = runCatching {
             settingsStore.getSettingsSnapshot().snoozedThreads
                 .filterValues { it > nowMillis }
@@ -4161,7 +4187,7 @@ class SmsRepository(
             .flatMap { smsDao.getMessagesByIds(it) }
             .filterNot { it.threadKey in activeSnoozedKeys }
             .groupBy { it.threadKey }
-        if (messagesByThread.isEmpty()) return@withContext 0
+        if (messagesByThread.isEmpty()) return 0
 
         val moved = runInTransaction {
             var total = 0
@@ -4194,7 +4220,56 @@ class SmsRepository(
         }
         pauseRemindersForMessageIds(movedIds)
         if (moved > 0) TraiSmsWidgetUpdater.requestUpdate(appContext)
-        moved
+        return moved
+    }
+
+    /** Storage cleanup: what can be cleared and roughly how much space it holds. Nothing is deleted here. */
+    suspend fun buildStorageCleanupSummary(nowMillis: Long = System.currentTimeMillis()): StorageCleanupSummary =
+        withContext(Dispatchers.IO) {
+            val day = 24L * 60L * 60L * 1000L
+            val oldPromoIds = smsDao.getExpiredActiveUnstarredIdsByCategory(
+                SmsCategory.PROMOTIONAL,
+                nowMillis - STORAGE_PROMO_AGE_DAYS * day
+            )
+            val oldOtpIds = smsDao.getExpiredActiveUnstarredIdsByCategory(
+                SmsCategory.OTP,
+                nowMillis - STORAGE_OTP_AGE_DAYS * day
+            )
+            val heavy = smsDao.getAttachmentBytesByThread(limit = 5)
+                .filter { it.totalBytes > 0L }
+                .map { row ->
+                    val latest = smsDao.getLatestMessageForThread(row.threadKey)
+                    StorageHeavyConversation(
+                        threadKey = row.threadKey,
+                        title = latest?.let { it.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(it.rawAddress) }
+                            ?: row.threadKey,
+                        attachmentBytes = row.totalBytes,
+                        attachmentCount = row.attachmentCount
+                    )
+                }
+            StorageCleanupSummary(
+                oldPromotionalCount = oldPromoIds.size,
+                oldOtpCount = oldOtpIds.size,
+                heavyConversations = heavy
+            )
+        }
+
+    /** Moves promotions older than 30 days (unstarred, not archived or locked) to Trash. */
+    suspend fun trashOldPromotions(nowMillis: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
+        val ids = smsDao.getExpiredActiveUnstarredIdsByCategory(
+            SmsCategory.PROMOTIONAL,
+            nowMillis - STORAGE_PROMO_AGE_DAYS * 24L * 60L * 60L * 1000L
+        )
+        if (ids.isEmpty()) 0 else trashMessageIdsGroupedByThread(ids, nowMillis)
+    }
+
+    /** Moves OTPs older than 7 days (unstarred, not archived or locked) to Trash. */
+    suspend fun trashOldOtps(nowMillis: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
+        val ids = smsDao.getExpiredActiveUnstarredIdsByCategory(
+            SmsCategory.OTP,
+            nowMillis - STORAGE_OTP_AGE_DAYS * 24L * 60L * 60L * 1000L
+        )
+        if (ids.isEmpty()) 0 else trashMessageIdsGroupedByThread(ids, nowMillis)
     }
 
     suspend fun restoreTrashedMessage(messageId: Long): Boolean = withContext(Dispatchers.IO) {
@@ -5043,6 +5118,8 @@ class SmsRepository(
                     autoClearOtpClipboard = s.autoClearOtpClipboard,
                     autoMarkMutedRead = s.autoMarkMutedRead,
                     notificationSwipeMarksRead = s.notificationSwipeMarksRead,
+                    deliveryDayCardEnabled = s.deliveryDayCardEnabled,
+                    travelDayCardEnabled = s.travelDayCardEnabled,
                     quickReplyTemplates = s.quickReplyTemplates,
                     trashAutoDeleteDays = s.effectiveTrashAutoDeleteDays(),
                     dailyDigestEnabled = s.dailyDigestEnabled,
@@ -5569,6 +5646,8 @@ class SmsRepository(
                             autoClearOtpClipboard = snap.autoClearOtpClipboard,
                             autoMarkMutedRead = snap.autoMarkMutedRead,
                             notificationSwipeMarksRead = snap.notificationSwipeMarksRead,
+                            deliveryDayCardEnabled = snap.deliveryDayCardEnabled,
+                            travelDayCardEnabled = snap.travelDayCardEnabled,
                             quickReplyTemplates = snap.quickReplyTemplates,
                             trashAutoDeleteDays = AppSettings.sanitizeAutoDeleteDays(snap.trashAutoDeleteDays),
                             dailyDigestEnabled = snap.dailyDigestEnabled,

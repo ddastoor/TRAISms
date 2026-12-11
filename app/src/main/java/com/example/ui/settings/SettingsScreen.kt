@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -115,6 +117,7 @@ import com.example.data.crypto.SmsFontSize
 import com.example.data.db.SmsCategory
 import com.example.data.sms.BatteryOptimizationHelper
 import com.example.data.sms.BatteryOptimizationStatus
+import com.example.data.sms.StorageCleanupSummary
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.FeedbackHelper
 import com.example.domain.security.PrivacyAndFocusPolicy
@@ -178,6 +181,13 @@ fun SettingsScreen(
     onUpdateAutoClearOtpClipboard: (Boolean) -> Unit = {},
     onUpdateAutoMarkMutedRead: (Boolean) -> Unit = {},
     onUpdateNotificationSwipeMarksRead: (Boolean) -> Unit = {},
+    onUpdateDeliveryDayCard: (Boolean) -> Unit = {},
+    onUpdateTravelDayCard: (Boolean) -> Unit = {},
+    storageCleanupSummary: StorageCleanupSummary? = null,
+    onRequestStorageCleanupSummary: () -> Unit = {},
+    onTrashOldPromotions: () -> Unit = {},
+    onTrashOldOtps: () -> Unit = {},
+    onOpenConversation: (String) -> Unit = {},
     onAddQuickReplyTemplate: (String) -> Unit = {},
     onUpdateQuickReplyTemplate: (Int, String) -> Unit = { _, _ -> },
     onMoveQuickReplyTemplateUp: (Int) -> Unit = {},
@@ -203,6 +213,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showStorageCleanup by remember { mutableStateOf(false) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
     var showManageChatLockPinDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
@@ -692,6 +703,39 @@ fun SettingsScreen(
                     }
                 }
 
+                // One-off cleanup (as opposed to the automatic rules above).
+                SettingsGroupCard(
+                    icon = Icons.Outlined.CleaningServices,
+                    title = "Free Up Space",
+                    subtitle = "Move old promotions and OTPs to Trash, and find the chats with the biggest photos and files.",
+                    modifier = Modifier.testTag("settings_free_up_space_card")
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onRequestStorageCleanupSummary()
+                            showStorageCleanup = true
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_free_up_space_button")
+                    ) {
+                        Text("Free up space now…", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+
+                if (showStorageCleanup) {
+                    StorageCleanupDialog(
+                        summary = storageCleanupSummary,
+                        onDismiss = { showStorageCleanup = false },
+                        onTrashOldPromotions = onTrashOldPromotions,
+                        onTrashOldOtps = onTrashOldOtps,
+                        onOpenConversation = { key ->
+                            showStorageCleanup = false
+                            onOpenConversation(key)
+                        }
+                    )
+                }
+
                 // 3. RCS & MULTIMEDIA MESSAGING (MMS) CARD
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -1022,6 +1066,30 @@ fun SettingsScreen(
                         onCheckedChange = onToggleMoneyBillsLock,
                         testTag = "money_bills_lock_switch",
                         leadingIcon = Icons.Outlined.Lock
+                    )
+                }
+
+                // DELIVERY & TRAVEL DAY CARDS
+                SettingsGroupCard(
+                    icon = Icons.Outlined.LocalShipping,
+                    title = "Delivery & Travel Day Cards",
+                    subtitle = "A quiet card in your notifications with what you need on the day, built from your own SMS.",
+                    modifier = Modifier.testTag("settings_day_cards_card")
+                ) {
+                    SettingsToggleRow(
+                        title = "Delivery-day card",
+                        subtitle = "When a parcel is out for delivery: the delivery OTP, agent's number and tracking ID. Clears when delivered.",
+                        checked = settings.deliveryDayCardEnabled,
+                        onCheckedChange = onUpdateDeliveryDayCard,
+                        testTag = "toggle_delivery_day_card"
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsToggleRow(
+                        title = "Travel-day card",
+                        subtitle = "On the morning of a train, flight or show: PNR, seat and departure time.",
+                        checked = settings.travelDayCardEnabled,
+                        onCheckedChange = onUpdateTravelDayCard,
+                        testTag = "toggle_travel_day_card"
                     )
                 }
 
