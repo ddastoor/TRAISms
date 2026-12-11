@@ -112,6 +112,8 @@ data class AppSettings(
     val deliveryDayCardEnabled: Boolean = true,
     /** Quiet "Train / Flight today" card (PNR, seat, departure) on the morning of the trip. */
     val travelDayCardEnabled: Boolean = true,
+    /** Undo Send: a tapped message waits 5 seconds with an "Undo" bar before it goes. */
+    val undoSendEnabled: Boolean = true,
     /** "Mute for a while": thread key -> epoch millis when the mute ends (the mute row itself is in muted_threads). */
     val timedMuteUntil: Map<String, Long> = emptyMap(),
     val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,

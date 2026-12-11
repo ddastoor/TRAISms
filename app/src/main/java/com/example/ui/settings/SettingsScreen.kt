@@ -183,6 +183,7 @@ fun SettingsScreen(
     onUpdateNotificationSwipeMarksRead: (Boolean) -> Unit = {},
     onUpdateDeliveryDayCard: (Boolean) -> Unit = {},
     onUpdateTravelDayCard: (Boolean) -> Unit = {},
+    onUpdateUndoSend: (Boolean) -> Unit = {},
     storageCleanupSummary: StorageCleanupSummary? = null,
     onRequestStorageCleanupSummary: () -> Unit = {},
     onTrashOldPromotions: () -> Unit = {},
@@ -1124,6 +1125,14 @@ fun SettingsScreen(
                     subtitle = "Customize delivery and busy reply chips displayed above the conversation composer.",
                     modifier = Modifier.testTag("settings_quick_replies_card")
                 ) {
+                    SettingsToggleRow(
+                        title = "Undo Send (5 seconds)",
+                        subtitle = "After you tap Send, a \"Sending… Undo\" bar gives you 5 seconds to take it back.",
+                        checked = settings.undoSendEnabled,
+                        onCheckedChange = onUpdateUndoSend,
+                        testTag = "toggle_undo_send"
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

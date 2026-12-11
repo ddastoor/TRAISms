@@ -1,4 +1,4 @@
-# MySms v1.0.84 — Dual-SIM Replies, Delivery & Travel Day Cards, Free Up Space (Zero Internet Permission)
+# MySms v1.0.85 — Undo Send, OTP-Sharing Warning, Fake-Bank Alerts & Reply Suggestions (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.84-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.85-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.84-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.85-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,22 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.85 (versionCode 86)
+
+Safer sending and less typing. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions.
+
+- **Undo Send:** after you tap Send in a chat, a **"Sending… Undo"** bar gives you 5 seconds to take it back, which catches wrong-chat sends and typos. Leaving the chat sends the message straight away. Turn it off in **Settings → 1-Tap Quick-Reply Templates**.
+- **OTP-sharing warning:** if a message you're about to send contains a code you received in the last 15 minutes, MySms asks first: *"Banks, delivery agents and customer care never need your OTP by SMS."* Tap **Don't send** to get your text back, or **Send anyway**.
+- **Fake-bank warning:** a message that claims to be from a bank (SBI, HDFC, ICICI…) about your account, card or KYC, sent from an ordinary 10-digit mobile number, is flagged: *"Banks never send alerts from an ordinary 10-digit mobile number."*
+- **Registered-sender badge:** chats from official business senders (like `VM-HDFCBK-T`) show a small shield next to the name, so you can tell them apart from look-alike senders. Screen readers announce whether it is a registered service, transactional, promotional or government sender.
+- **Reply suggestions on every phone:**
+  - When the latest message in a chat is from a person, one-tap suggestions such as **"On my way"**, **"Yes"** or **"Call you in 5"** appear above the message box. Tapping one fills the box, and you still tap Send.
+  - The same suggestions also appear on the notification's reply on Samsung, Xiaomi and other phones, not just Pixels.
+  - They never use emoji, so they don't make your SMS cost more.
+- **More copy buttons:** besides train PNRs and courier AWBs, messages now offer **Copy UPI ID**, **Copy UTR**, **Copy order ID**, **Copy ticket no.**, **Copy tracking no.**, **Copy booking ID** and **Copy ref no.**
 
 ---
 

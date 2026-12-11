@@ -115,6 +115,25 @@ object SenderDirectory {
         return namesByHeader[token.uppercase(Locale.ROOT)]
     }
 
+    /**
+     * For a registered (TRAI DLT) business header, what its suffix says it is: "-S" service, "-T" transactional,
+     * "-P" promotional, "-G" government; headers without a suffix are just "Registered business". Null for anything
+     * that is not a DLT header (phone numbers, short codes, RCS agents).
+     */
+    fun registeredSenderLabel(rawAddress: String): String? {
+        val trimmed = rawAddress.trim()
+        if (!dltHeaderShape.matches(trimmed)) return null
+        val suffix = trimmed.takeLast(2)
+        val type = if (suffix.length == 2 && (suffix[0] == '-' || suffix[0] == '_')) suffix[1].uppercaseChar() else null
+        return when (type) {
+            'S' -> "Registered business • Service"
+            'T' -> "Registered business • Transactional"
+            'P' -> "Registered business • Promotional"
+            'G' -> "Registered government sender"
+            else -> "Registered business"
+        }
+    }
+
     /** Number of headers in the directory (for tests and diagnostics). */
     val size: Int get() = namesByHeader.size
 }

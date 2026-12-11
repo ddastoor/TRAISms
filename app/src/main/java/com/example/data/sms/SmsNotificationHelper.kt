@@ -19,6 +19,7 @@ import com.example.R
 import com.example.data.db.SmsCategory
 import com.example.domain.classifier.OtpDetector
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.domain.classifier.ReplySuggestionEngine
 import com.example.domain.classifier.SenderAddressType
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -285,8 +286,12 @@ class SmsNotificationHelper(private val context: Context) {
                     replyIntent,
                     replyPendingIntentFlags
                 )
+                // Our own reply suggestions as one-tap choices, so non-Pixel phones get them too (tapping still sends
+                // through the user's reply action).
+                val replyChoices = ReplySuggestionEngine.suggest(body).toTypedArray<CharSequence>()
                 val remoteInput = RemoteInput.Builder(KEY_TEXT_REPLY)
                     .setLabel(appContext.getString(R.string.notif_action_reply))
+                    .apply { if (replyChoices.isNotEmpty()) setChoices(replyChoices) }
                     .build()
                 NotificationCompat.Action.Builder(
                     0,

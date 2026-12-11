@@ -105,6 +105,7 @@ import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -205,7 +206,9 @@ import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.suggestedSaveFileName
 import com.example.domain.classifier.OtpDetector
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.domain.classifier.ReplySuggestionEngine
 import com.example.domain.classifier.SenderAddressType
+import com.example.domain.classifier.SenderDirectory
 import com.example.domain.classifier.SmartActionChip
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmartEntityKind
@@ -267,6 +270,7 @@ import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalSmsTextPreferences
 import com.example.ui.theme.smsMessageBodyStyle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
@@ -319,6 +323,8 @@ fun ThreadDetailScreen(
     onClearSenderNickname: () -> Unit = {},
     isMuted: Boolean = false,
     onToggleMute: () -> Unit = {},
+    undoSendEnabled: Boolean = false,
+    findSharedOtpSource: (suspend (String) -> String?)? = null,
     onMuteUntil: ((Long) -> Unit)? = null,
     quickReplyTemplates: List<String> = emptyList(),
     onReportDnd1909: (body: String, onResult: (Result<String>) -> Unit) -> Unit = { _, cb ->
@@ -415,6 +421,42 @@ fun ThreadDetailScreen(
     var replyText by rememberSaveable { mutableStateOf("") }
     var showTimedMuteDialog by rememberSaveable { mutableStateOf(false) }
     var messageTextZoom by rememberSaveable(threadKey) { mutableFloatStateOf(1f) }
+    // Undo Send: the tapped message waits UNDO_SEND_MILLIS with a "Sending… Undo" bar; leaving the chat sends it at once.
+    var pendingUndoSend by remember { mutableStateOf<PendingGuardedSend?>(null) }
+    // OTP-sharing warning: the text contains a code received in the last few minutes.
+    var otpShareConfirm by remember { mutableStateOf<Pair<String, PendingGuardedSend>?>(null) }
+    val guardScope = rememberCoroutineScope()
+    fun stageOrDispatch(send: PendingGuardedSend) {
+        if (undoSendEnabled) pendingUndoSend = send else send.dispatch()
+    }
+    fun requestGuardedSend(text: String, dispatch: () -> Unit, restore: () -> Unit) {
+        val send = PendingGuardedSend(dispatch, restore)
+        val finder = findSharedOtpSource
+        if (finder == null || text.none { it.isDigit() }) {
+            stageOrDispatch(send)
+            return
+        }
+        guardScope.launch {
+            val source = runCatching { finder(text) }.getOrNull()
+            if (source != null) otpShareConfirm = source to send else stageOrDispatch(send)
+        }
+    }
+    LaunchedEffect(pendingUndoSend) {
+        val staged = pendingUndoSend ?: return@LaunchedEffect
+        delay(UNDO_SEND_MILLIS)
+        if (pendingUndoSend === staged) {
+            pendingUndoSend = null
+            staged.dispatch()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            pendingUndoSend?.let { staged ->
+                pendingUndoSend = null
+                staged.dispatch()
+            }
+        }
+    }
     // Dual SIM: when a chat opens, reply from the SIM the latest message arrived on (once; the user can still switch).
     var simDefaultApplied by rememberSaveable(threadKey) { mutableStateOf(false) }
     val currentSelectedSubscriptionId by rememberUpdatedState(selectedSubscriptionId)
@@ -676,6 +718,7 @@ fun ThreadDetailScreen(
     val formattedAddress = remember(rawAddress) {
         PhoneAndSenderNormalizer.formatSenderTitle(rawAddress)
     }
+    val registeredSenderLabel = remember(rawAddress) { SenderDirectory.registeredSenderLabel(rawAddress) }
     val resolvedContactName by produceState<String?>(
         initialValue = latestMessage?.contactName,
         latestMessage?.contactName,
@@ -1231,6 +1274,17 @@ fun ThreadDetailScreen(
                                         modifier = Modifier
                                             .size(16.dp)
                                             .testTag("thread_header_rbm_badge")
+                                    )
+                                } else if (registeredSenderLabel != null) {
+                                    // TRAI-registered header (VM-HDFCBK-T): only registered businesses can send these.
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.Outlined.VerifiedUser,
+                                        contentDescription = registeredSenderLabel,
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .testTag("thread_header_dlt_badge")
                                     )
                                 }
                             }
@@ -2160,6 +2214,47 @@ fun ThreadDetailScreen(
                             }
                         }
 
+                        // Reply suggestions for the latest received message (person chats only); tapping one puts it in
+                        // the message box, so the user still taps Send.
+                        val suggestionSource = remember(messages) {
+                            messages.lastOrNull()?.takeIf { it.isIncoming && it.category == SmsCategory.PERSONAL }
+                        }
+                        val replySuggestions = remember(suggestionSource?.id, suggestionSource?.body) {
+                            suggestionSource?.let { ReplySuggestionEngine.suggest(it.body) }.orEmpty()
+                        }
+                        if (replySuggestions.isNotEmpty() && replyText.isEmpty() && replyTarget == null) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("reply_suggestion_strip")
+                            ) {
+                                itemsIndexed(replySuggestions) { index, suggestion ->
+                                    Surface(
+                                        onClick = {
+                                            replyText = suggestion
+                                            scope.launch {
+                                                runCatching { replyInputFocusRequester.requestFocus() }
+                                            }
+                                        },
+                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier.testTag("reply_suggestion_chip_$index")
+                                    ) {
+                                        Text(
+                                            text = suggestion,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         if (quickReplyTemplates.isNotEmpty()) {
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2240,6 +2335,41 @@ fun ThreadDetailScreen(
                                                 )
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        }
+
+                        pendingUndoSend?.let { staged ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.inverseSurface,
+                                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    .testTag("undo_send_bar")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(start = 16.dp, end = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "Sending…",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            pendingUndoSend = null
+                                            staged.restore()
+                                        },
+                                        colors = ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.inversePrimary
+                                        ),
+                                        modifier = Modifier.testTag("undo_send_button")
+                                    ) {
+                                        Text("Undo", fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -2391,12 +2521,21 @@ fun ThreadDetailScreen(
 
                                     if (!canSend) return@IconButton
 
+                                    val restoreText = replyText
+                                    val restoreSubject = mmsSubject
                                     replyText = ""
                                     mmsSubject = ""
                                     showSubjectInput = false
                                     replyTargetId = null
                                     pendingAttachments.clear()
                                     keyboardController?.hide()
+                                    val restoreDraft: () -> Unit = {
+                                        replyText = restoreText
+                                        mmsSubject = restoreSubject
+                                        showSubjectInput = restoreSubject.isNotBlank()
+                                        replyTargetId = quoteId
+                                        pendingAttachments.addAll(stagedAtts)
+                                    }
 
                                     val onSendComplete: (Result<String>) -> Unit = { res ->
                                         if (res.isFailure) {
@@ -2408,20 +2547,23 @@ fun ThreadDetailScreen(
                                         }
                                     }
 
-                                    if (isMmsSend && onSendMmsReply != null) {
-                                        onSendMmsReply(
-                                            targetRecipients,
-                                            wireOutgoing,
-                                            subject,
-                                            stagedAtts,
-                                            quoteId,
-                                            onSendComplete
-                                        )
-                                    } else if (quoteId != null && onSendReplyWithQuote != null) {
-                                        onSendReplyWithQuote(rawAddress, wireOutgoing, quoteId, onSendComplete)
-                                    } else {
-                                        onSendReply(rawAddress, wireOutgoing, onSendComplete)
+                                    val dispatchSend: () -> Unit = {
+                                        if (isMmsSend && onSendMmsReply != null) {
+                                            onSendMmsReply(
+                                                targetRecipients,
+                                                wireOutgoing,
+                                                subject,
+                                                stagedAtts,
+                                                quoteId,
+                                                onSendComplete
+                                            )
+                                        } else if (quoteId != null && onSendReplyWithQuote != null) {
+                                            onSendReplyWithQuote(rawAddress, wireOutgoing, quoteId, onSendComplete)
+                                        } else {
+                                            onSendReply(rawAddress, wireOutgoing, onSendComplete)
+                                        }
                                     }
+                                    requestGuardedSend(outgoing, dispatchSend, restoreDraft)
                                 },
                                 enabled = canSend,
                                 colors = IconButtonDefaults.filledIconButtonColors(
@@ -3555,6 +3697,42 @@ fun ThreadDetailScreen(
         }
     }
 
+    otpShareConfirm?.let { (source, send) ->
+        AlertDialog(
+            onDismissRequest = {
+                otpShareConfirm = null
+                send.restore()
+            },
+            title = { Text("Sharing an OTP?") },
+            text = {
+                Text(
+                    "This message has the code you just got from $source. Banks, delivery agents and " +
+                        "customer care never need your OTP by SMS. Only send it if you're sure who it's for."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        otpShareConfirm = null
+                        stageOrDispatch(send)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("otp_share_send_anyway")
+                ) { Text("Send anyway") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        otpShareConfirm = null
+                        send.restore()
+                    },
+                    modifier = Modifier.testTag("otp_share_dont_send")
+                ) { Text("Don't send") }
+            },
+            modifier = Modifier.testTag("otp_share_warning_dialog")
+        )
+    }
+
     if (showTimedMuteDialog && onMuteUntil != null) {
         MuteForAWhileDialog(
             onDismiss = { showTimedMuteDialog = false },
@@ -4574,3 +4752,8 @@ private fun ChatDayHeader(epochMillis: Long, modifier: Modifier = Modifier) {
 
 private const val MIN_MESSAGE_TEXT_ZOOM = 0.8f
 private const val MAX_MESSAGE_TEXT_ZOOM = 2.2f
+
+/** A message the user tapped Send on, held for Undo Send or the OTP-sharing check. */
+private class PendingGuardedSend(val dispatch: () -> Unit, val restore: () -> Unit)
+
+private const val UNDO_SEND_MILLIS = 5_000L

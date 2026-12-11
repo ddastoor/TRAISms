@@ -16,7 +16,9 @@ enum class SmartEntityKind {
     MEET_JOIN,
     DIAL_NUMBER,
     UPI_PAY,
-    OPEN_MAPS
+    OPEN_MAPS,
+    /** One-tap copy of an identifier the user often has to paste elsewhere (UPI ID, UTR / reference, order, ticket). */
+    COPY_TEXT
 }
 
 data class SmartActionChip(
@@ -458,7 +460,49 @@ object SmartEntityExtractor {
             extractDialChips(trimmedBody).forEach { chips.add(it) }
         }
 
+        // 12. More copy buttons: UPI ID, UTR / reference / order / ticket / tracking numbers (only on non-scam messages)
+        if (!isSuspiciousScam && category != SmsCategory.OTP) {
+            val alreadyCopyable = chips.mapNotNull { it.copyValue }.toMutableSet()
+            extractCopyChips(trimmedBody).forEach { chip ->
+                if (chip.copyValue != null && alreadyCopyable.add(chip.copyValue)) chips.add(chip)
+            }
+        }
+
         return chips
+    }
+
+    private val referenceNumberRegex = Regex(
+        """(?i)\b(upi\s*ref(?:erence)?(?:\s*no\.?)?|utr(?:\s*no\.?)?|ref(?:erence)?\s*(?:no\.?|number|id)|txn\s*(?:id|no\.?)|transaction\s*(?:id|no\.?)|order\s*(?:id|no\.?|number)|booking\s*(?:id|no\.?|ref)|complaint\s*(?:no\.?|number|id)|ticket\s*(?:no\.?|number|id)|request\s*(?:no\.?|id)|sr\s*no\.?|tracking\s*(?:id|no\.?|number)|consignment\s*(?:no\.?|number))\s*(?:is)?\s*[:#.-]?\s*([A-Z0-9][A-Z0-9-]{5,24})\b"""
+    )
+
+    /** "Copy UPI ID" and "Copy ref / order / ticket …" chips (at most one of each). */
+    fun extractCopyChips(text: String): List<SmartActionChip> {
+        val result = ArrayList<SmartActionChip>(2)
+        for (match in upiVpaRegex.findAll(text)) {
+            val vpa = match.groupValues[1]
+            if (match.groupValues[2].lowercase(Locale.ROOT) !in knownUpiHandles) continue
+            val afterIdx = match.range.last + 1
+            if (afterIdx + 1 < text.length && text[afterIdx] == '.' && text[afterIdx + 1].isLetterOrDigit()) continue
+            result.add(SmartActionChip(kind = SmartEntityKind.COPY_TEXT, label = "Copy UPI ID", copyValue = vpa))
+            break
+        }
+        for (match in referenceNumberRegex.findAll(text)) {
+            val value = match.groupValues[2].trimEnd('-')
+            if (value.count { it.isDigit() } < 4) continue
+            val what = match.groupValues[1].lowercase(Locale.ROOT)
+            val label = when {
+                what.startsWith("utr") || what.startsWith("upi") -> "Copy UTR"
+                what.startsWith("order") -> "Copy order ID"
+                what.startsWith("ticket") || what.startsWith("complaint") || what.startsWith("request") ||
+                    what.startsWith("sr") -> "Copy ticket no."
+                what.startsWith("tracking") || what.startsWith("consignment") -> "Copy tracking no."
+                what.startsWith("booking") -> "Copy booking ID"
+                else -> "Copy ref no."
+            }
+            result.add(SmartActionChip(kind = SmartEntityKind.COPY_TEXT, label = label, copyValue = value))
+            break
+        }
+        return result
     }
 
     private fun extractMeetingChip(text: String, isSuspiciousScam: Boolean): SmartActionChip? {

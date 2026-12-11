@@ -160,6 +160,7 @@ data class BackupSettingsSnapshot(
     val notificationSwipeMarksRead: Boolean = false,
     val deliveryDayCardEnabled: Boolean = true,
     val travelDayCardEnabled: Boolean = true,
+    val undoSendEnabled: Boolean = true,
     val quickReplyTemplates: List<String> = AppSettings.DEFAULT_QUICK_REPLY_TEMPLATES,
     val trashAutoDeleteDays: Int = AppSettings.DEFAULT_TRASH_AUTO_DELETE_DAYS,
     val dailyDigestEnabled: Boolean = false,
