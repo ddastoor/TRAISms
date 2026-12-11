@@ -1097,11 +1097,6 @@ class ProductivityConvenienceSuiteRobolectricTest {
             composeTestRule.onNodeWithTag("thread_reply_input").assertTextContains("Leave parcel at the door")
             assertTrue("Tapping chip body should populate composer without sending yet", sentBodies.isEmpty())
 
-            // Schedule button remains functional alongside quick-reply chip population
-            composeTestRule.onNodeWithTag("schedule_sms_button").performClick()
-            composeTestRule.onNodeWithTag("schedule_sms_dialog").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("schedule_cancel_button").performClick()
-
             // Standard send button still sends populated replyText
             composeTestRule.onNodeWithTag("thread_send_button").performClick()
             composeTestRule.waitForIdle()

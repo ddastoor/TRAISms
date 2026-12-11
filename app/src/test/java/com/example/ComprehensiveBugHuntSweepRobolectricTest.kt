@@ -356,9 +356,6 @@ class ComprehensiveBugHuntSweepRobolectricTest {
         assertEquals(-1L, focusId)
         composeRule.onNodeWithTag("thread_message_bubble_101").assertIsDisplayed()
 
-        // Schedule button is disabled when replyText is blank
-        composeRule.onNodeWithTag("schedule_sms_button").assertIsNotEnabled()
-
         // Multi-Select -> Select All selects ONLY the 2 visible bubbles (101, 102), NOT hidden duplicate 103
         composeRule.onNodeWithTag("thread_more_options_button").performClick()
         composeRule.onNodeWithTag("thread_multi_select_action").performClick()

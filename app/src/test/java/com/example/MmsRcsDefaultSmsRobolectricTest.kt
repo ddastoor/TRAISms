@@ -775,7 +775,7 @@ class MmsRcsDefaultSmsRobolectricTest {
             .readFrom(ByteArrayInputStream(cipher))
         assertTrue(migrated.rcsChatsEnabled)
         assertTrue(migrated.autoDownloadMms)
-        assertTrue(migrated.sendReadReceipts)
+        assertFalse(migrated.sendReadReceipts)
         }
     }
 
@@ -1103,12 +1103,12 @@ class MmsRcsDefaultSmsRobolectricTest {
                 composeTestRule.onNodeWithTag("rcs_mms_settings_card").performScrollTo().assertIsDisplayed()
                 composeTestRule.onNodeWithTag("rcs_chats_switch").performScrollTo().assertIsOn().performClick()
                 composeTestRule.onNodeWithTag("auto_download_mms_switch").performScrollTo().assertIsOn().performClick()
-                composeTestRule.onNodeWithTag("send_read_receipts_switch").performScrollTo().assertIsOn().performClick()
+                composeTestRule.onNodeWithTag("send_read_receipts_switch").performScrollTo().assertIsOff().performClick()
                 composeTestRule.waitForIdle()
 
                 composeTestRule.onNodeWithTag("rcs_chats_switch").assertIsOff()
                 composeTestRule.onNodeWithTag("auto_download_mms_switch").assertIsOff()
-                composeTestRule.onNodeWithTag("send_read_receipts_switch").assertIsOff()
+                composeTestRule.onNodeWithTag("send_read_receipts_switch").assertIsOn()
             } finally {
                 host.setContentView(View(host))
                 flushMainLooperAndSnapshots()

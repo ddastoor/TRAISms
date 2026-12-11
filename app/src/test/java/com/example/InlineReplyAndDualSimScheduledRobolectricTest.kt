@@ -167,7 +167,7 @@ class InlineReplyAndDualSimScheduledRobolectricTest {
     }
 
     @Test
-    fun `dual sim pill toggles subscription and compose has no schedule-send button`() = runBlocking {
+    fun `dual sim pill toggles subscription and compose has no schedule-send button`() {
         val slots = listOf(
             SimSlotInfo(subscriptionId = 11, simSlotIndex = 0, displayName = "Jio", carrierName = "Jio 4G"),
             SimSlotInfo(subscriptionId = 22, simSlotIndex = 1, displayName = "Airtel", carrierName = "Airtel")
