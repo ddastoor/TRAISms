@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.80",
-  "versionCode": 81,
-  "tag": "v1.0.80",
-  "headline": "MySms v1.0.80 — Bank Balances, OTP Countdown, Real Link Destinations & Better on Every Phone (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T15:55:19Z",
-  "commit": "cbfb4f1e02feeae33ab46ca63995784660fd952b",
+  "version": "1.0.81",
+  "versionCode": 82,
+  "tag": "v1.0.81",
+  "headline": "MySms v1.0.81 — A Cleaner, Calmer Look: Flat Bubbles, Quieter Actions & Smooth Motion (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T17:30:15Z",
+  "commit": "8355a6e0d3263fff54db20dd632e60513ca4a3b2",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,61 +17,90 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.80",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.81",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.80-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.80/MySms-v1.0.80-release.apk",
+      "name": "MySms-v1.0.81-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.81/MySms-v1.0.81-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.80-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.80/MySms-v1.0.80-debug.apk",
+      "name": "MySms-v1.0.81-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.81/MySms-v1.0.81-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.80/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.81/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Bank balances at a glance",
+      "heading": "Cleaner chat bubbles",
       "bullets": [
-        "Money & Bills → Overview shows the latest balance for each account from your bank (and wallet / FASTag) SMS, with how old it is. Tap a row to open the SMS. Minimum, average, outstanding, loan and reward-points balances are ignored."
+        "bubbles are flat, with softer, rounder corners and no outline or drop shadow. A coloured ring now appears only on a selected message or a search match. Bubbles stay blue for sent messages and green for received ones, with black text."
       ]
     },
     {
-      "heading": "OTP countdown",
+      "heading": "Easier on the eyes at night",
       "bullets": [
-        "OTP chips show **\"4:32 left\"**, then **\"Expired\"**. On Android 8 and later, an OTP notification counts down in its header and disappears when the code expires, so old codes don't pile up."
+        "in Dark and AMOLED themes the blue and green bubbles use a deeper tint, so a full chat no longer glares. Black text stays above 11.7:1 contrast."
       ]
     },
     {
-      "heading": "See where links really go",
+      "heading": "Quieter message actions",
       "bullets": [
-        "the real website in every link is shown in **bold**. Scam links put a bank's name at the front, such as `sbi.co.in.verify-kyc.top`, but only the bold part decides where you land. If an unregistered number mentions SBI, HDFC, Amazon, IRCTC and others but links somewhere else, MySms warns you: *\"Mentions SBI, but the link goes to verify-kyc.top\"*."
+        "**Copy Row**, **Send To** and **Remind** under each message are plain text buttons rather than filled pills, so the message is what stands out. A Remind button with a reminder set, or overdue, is still highlighted."
       ]
     },
     {
-      "heading": "Works the same on every phone",
+      "heading": "Modern message box",
       "bullets": [
-        "**UPI:** payments now open your own UPI app (PhonePe, Paytm, BHIM, your bank or Google Pay) instead of always forcing Google Pay. **Pay UPI** appears only when the bill SMS has a payment link.",
-        "**Labels:** buttons now say what they do (Tasks, Notes, Document, Email, Translate, Spreadsheet) rather than naming a Google app, and open whatever app you use.",
-        "**Translate and Maps:** Translate works with Samsung, Xiaomi, Microsoft or DeepL translators. Maps falls back to maps.google.com when no maps app is installed.",
-        "**App Lock:** if your phone's fingerprint or face unlock reports an error, MySms asks for your screen lock instead of locking you out.",
-        "**Autostart:** on Xiaomi, Oppo, Vivo, Realme, OnePlus, Samsung and similar phones, Settings has an **Allow Autostart** button, so reminders and the Daily Digest keep working after a restart. MySms also recognises fast-boot restarts.",
-        "**Notifications:** if notifications are turned off for MySms, the inbox now says so, with a one-tap **Turn on**.",
-        "**Dark mode:** phone-wide \"force dark\" no longer recolours MySms, and there's no white flash when opening it in dark mode.",
-        "**No more crash:** tapping \"Set as default SMS app\" no longer crashes on devices without an SMS role, such as Wi-Fi tablets."
+        "the reply field is a soft filled pill without an outline. A light ring appears while you type."
+      ]
+    },
+    {
+      "heading": "Lighter inbox",
+      "bullets": [
+        "conversation cards are flat (no shadow) with a fainter outline, avatars are plain colour discs, and the **Show unread** bar blends into the background until you turn it on."
+      ]
+    },
+    {
+      "heading": "Smooth motion",
+      "bullets": [
+        "In the inbox, conversations glide to their new place when a new message moves them to the top, or when one is archived or deleted.",
+        "In a chat, new messages fade in, and the rest of the chat slides up when a message is deleted."
+      ]
+    },
+    {
+      "heading": "Typography",
+      "bullets": [
+        "message text and previews use tighter, neutral letter spacing, and sender names are a touch crisper."
+      ]
+    },
+    {
+      "heading": "Smoother scrolling",
+      "bullets": [
+        "removing the shadows from every bubble and inbox card means less drawing on each frame."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.80",
+      "tag": "v1.0.80",
+      "title": "Bank balances at a glance",
+      "highlights": [
+        "Bank balances at a glance",
+        "OTP countdown",
+        "See where links really go"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.80"
+    },
     {
       "version": "1.0.79",
       "tag": "v1.0.79",
@@ -115,17 +144,6 @@
         "Correct OTP, money and date detection"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.76"
-    },
-    {
-      "version": "1.0.75",
-      "tag": "v1.0.75",
-      "title": "Bundled 28 KB On-Device LiteRT Semantic Intent Classifier (`sms_intent_classifier.tflite`)",
-      "highlights": [
-        "Bundled 28 KB On-Device LiteRT Semantic Intent Classifier (`sms_intent_classifier.tflite`)",
-        "Fixed False \"Add Appointment to Calendar\" on Bank Debit Alerts (`ACH-DR-TP`, `UPI/DR`, Hospital/Salon/Hotel Spend Receipts)",
-        "Fixed Same-Day Past Events Showing as \"Upcoming\" in Trips & Tickets"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.75"
     }
   ]
 }

@@ -153,3 +153,8 @@ val IphoneBubbleTextBlack = Color(0xFF000000)
 val IphoneBubbleMetadataDark = Color(0xFF1C2B36)
 val IphoneBubbleSubCardBg = Color(0xB3FFFFFF)
 val IphoneBubbleChipBg = Color(0xCCFFFFFF)
+
+// Dark / AMOLED variants of the same blue & green bubbles: same hue and black ink, toned down
+// so a full screen of bubbles does not glare against the dark canvas (black text stays >= 11.7:1).
+val IphoneOutgoingBubbleBgDim = Color(0xFF9EC6E8)
+val IphoneIncomingBubbleBgDim = Color(0xFFA4D4A0)

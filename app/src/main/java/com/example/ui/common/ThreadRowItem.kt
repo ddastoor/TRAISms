@@ -3,7 +3,6 @@ package com.example.ui.common
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -311,13 +310,13 @@ fun ThreadRowItem(
             val rowBorderColor = when {
                 isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                 hasUnread -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.38f else 0.24f)
-                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.72f)
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.42f else 0.5f)
             }
+            // Flat tonal card: a hairline outline, no shadow (cheaper to draw while scrolling).
             Surface(
                 color = rowContainerColor,
                 shape = cardShape,
                 border = BorderStroke(if (isSelected || hasUnread) 1.2.dp else 1.dp, rowBorderColor),
-                shadowElevation = if (hasUnread && !isDark) 1.5.dp else 0.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(cardShape)
@@ -332,7 +331,7 @@ fun ThreadRowItem(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
-                    // Sender Avatar with subtle tonal ring
+                    // Sender avatar: flat tonal disc in the category colour
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -341,12 +340,6 @@ fun ThreadRowItem(
                             .background(
                                 if (isSelected) MaterialTheme.colorScheme.primary
                                 else style.containerColor
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary
-                                else style.contentColor.copy(alpha = 0.20f),
-                                shape = CircleShape
                             )
                             .then(
                                 if (onAvatarClick != null) {

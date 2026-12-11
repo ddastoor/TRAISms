@@ -14,6 +14,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -148,6 +149,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -244,8 +246,10 @@ import com.example.ui.theme.IphoneBubbleMetadataDark
 import com.example.ui.theme.IphoneBubbleSubCardBg
 import com.example.ui.theme.IphoneBubbleTextBlack
 import com.example.ui.theme.IphoneIncomingBubbleBg
+import com.example.ui.theme.IphoneIncomingBubbleBgDim
 import com.example.ui.theme.IphoneIncomingBubbleBorder
 import com.example.ui.theme.IphoneOutgoingBubbleBg
+import com.example.ui.theme.IphoneOutgoingBubbleBgDim
 import com.example.ui.theme.IphoneOutgoingBubbleBorder
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalIsDarkTheme
@@ -2274,10 +2278,10 @@ fun ThreadDetailScreen(
                                 maxLines = 4,
                                 shape = RoundedCornerShape(24.dp),
                                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                    unfocusedBorderColor = Color.Transparent
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -2535,21 +2539,33 @@ fun ThreadDetailScreen(
                     }
                 }
                 val bubbleShape = RoundedCornerShape(
-                    topStart = 20.dp,
-                    topEnd = 20.dp,
-                    bottomStart = if (isIncoming) 6.dp else 20.dp,
-                    bottomEnd = if (isIncoming) 20.dp else 6.dp
+                    topStart = 22.dp,
+                    topEnd = 22.dp,
+                    bottomStart = if (isIncoming) 6.dp else 22.dp,
+                    bottomEnd = if (isIncoming) 22.dp else 6.dp
                 )
                 val isSelectedInMultiSelect = isMessageMultiSelectMode && (msg.id in selectedMessageIds)
                 val isActiveSearchMatch = isInThreadSearchOpen && activeSearchMatchedMessageId == msg.id
-                val baseBubbleBgColor = if (isIncoming) IphoneIncomingBubbleBg else IphoneOutgoingBubbleBg
+                val baseBubbleBgColor = if (isDark) {
+                    if (isIncoming) IphoneIncomingBubbleBgDim else IphoneOutgoingBubbleBgDim
+                } else {
+                    if (isIncoming) IphoneIncomingBubbleBg else IphoneOutgoingBubbleBg
+                }
                 val baseBubbleBorderColor = if (isIncoming) IphoneIncomingBubbleBorder else IphoneOutgoingBubbleBorder
                 val bubbleBgColor = if (isSelectedInMultiSelect) MaterialTheme.colorScheme.primaryContainer else baseBubbleBgColor
                 val bubbleBorderColor = if (isSelectedInMultiSelect || isActiveSearchMatch) MaterialTheme.colorScheme.primary else baseBubbleBorderColor
-                val bubbleBorderWidth = if (isSelectedInMultiSelect || isActiveSearchMatch) 2.dp else 1.dp
+                // Bubbles are flat (no outline, no shadow); only a selection or search match draws a ring.
+                val bubbleOutline = if (isSelectedInMultiSelect || isActiveSearchMatch) {
+                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                } else {
+                    null
+                }
                 Column(
                     horizontalAlignment = if (isIncoming) Alignment.Start else Alignment.End,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // New messages fade in; the rest of the chat glides when one is deleted or collapses.
+                        .animateItem(fadeInSpec = tween(durationMillis = 200), fadeOutSpec = null)
                 ) {
                     if (isActiveSearchMatch && !isSelectedInMultiSelect) {
                         Surface(
@@ -2572,8 +2588,7 @@ fun ThreadDetailScreen(
                         color = bubbleBgColor,
                         contentColor = IphoneBubbleTextBlack,
                         shape = bubbleShape,
-                        border = BorderStroke(bubbleBorderWidth, bubbleBorderColor),
-                        shadowElevation = 1.dp,
+                        border = bubbleOutline,
                         modifier = Modifier
                             .widthIn(max = bubbleMaxWidth)
                             .clip(bubbleShape)
@@ -3232,8 +3247,8 @@ fun ThreadDetailScreen(
                                         )
                                     }
                                 },
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = Color.Transparent,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 shape = RoundedCornerShape(999.dp),
                                 modifier = Modifier
                                     .align(Alignment.CenterVertically)
@@ -3252,7 +3267,7 @@ fun ThreadDetailScreen(
                                     Text(
                                         text = "Copy Row",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
@@ -3263,7 +3278,7 @@ fun ThreadDetailScreen(
                         if (actionableMsg.body.isNotBlank() || !actionableMsg.mmsSubject.isNullOrBlank()) {
                             Surface(
                                 onClick = { sendToCandidate = actionableMsg },
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = Color.Transparent,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 shape = RoundedCornerShape(999.dp),
                                 modifier = Modifier
@@ -3283,7 +3298,7 @@ fun ThreadDetailScreen(
                                     Text(
                                         text = "Send To",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
@@ -3297,7 +3312,7 @@ fun ThreadDetailScreen(
                         val remindPillBg = when {
                             isMsgReminderOverdue -> MaterialTheme.colorScheme.errorContainer
                             activeMsgReminder != null -> MaterialTheme.colorScheme.primaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                            else -> Color.Transparent
                         }
                         val remindPillFg = when {
                             isMsgReminderOverdue -> MaterialTheme.colorScheme.onErrorContainer
@@ -3331,7 +3346,7 @@ fun ThreadDetailScreen(
                                 Text(
                                     text = remindPillLabel,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis

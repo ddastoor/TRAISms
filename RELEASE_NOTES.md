@@ -1,4 +1,4 @@
-# MySms v1.0.80 — Bank Balances, OTP Countdown, Real Link Destinations & Better on Every Phone (Zero Internet Permission)
+# MySms v1.0.81 — A Cleaner, Calmer Look: Flat Bubbles, Quieter Actions & Smooth Motion (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.80-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.81-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.80-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.81-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,23 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.81 (versionCode 82)
+
+A visual polish release. Nothing about how MySms works has changed, and it still has **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+
+- **Cleaner chat bubbles:** bubbles are flat, with softer, rounder corners and no outline or drop shadow. A coloured ring now appears only on a selected message or a search match. Bubbles stay blue for sent messages and green for received ones, with black text.
+- **Easier on the eyes at night:** in Dark and AMOLED themes the blue and green bubbles use a deeper tint, so a full chat no longer glares. Black text stays above 11.7:1 contrast.
+- **Quieter message actions:** **Copy Row**, **Send To** and **Remind** under each message are plain text buttons rather than filled pills, so the message is what stands out. A Remind button with a reminder set, or overdue, is still highlighted.
+- **Modern message box:** the reply field is a soft filled pill without an outline. A light ring appears while you type.
+- **Lighter inbox:** conversation cards are flat (no shadow) with a fainter outline, avatars are plain colour discs, and the **Show unread** bar blends into the background until you turn it on.
+- **Smooth motion:**
+  - In the inbox, conversations glide to their new place when a new message moves them to the top, or when one is archived or deleted.
+  - In a chat, new messages fade in, and the rest of the chat slides up when a message is deleted.
+- **Typography:** message text and previews use tighter, neutral letter spacing, and sender names are a touch crisper.
+- **Smoother scrolling:** removing the shadows from every bubble and inbox card means less drawing on each frame.
 
 ---
 

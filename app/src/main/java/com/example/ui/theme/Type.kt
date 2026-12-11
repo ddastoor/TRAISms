@@ -64,10 +64,11 @@ val TraiSmsTypography = Typography(
     // AlertDialog titles default to headlineSmall; without this ~18 dialogs fell back to 24sp Roboto.
     headlineSmall = jakarta(FontWeight.SemiBold, 20.sp, 26.sp, (-0.2).sp),
     titleLarge = jakarta(FontWeight.Bold, 19.sp, 25.sp, (-0.2).sp, tabularFigures = true),
-    titleMedium = jakarta(FontWeight.SemiBold, 15.5.sp, 21.sp, 0.sp, tabularFigures = true),
+    titleMedium = jakarta(FontWeight.SemiBold, 15.5.sp, 21.sp, (-0.1).sp, tabularFigures = true),
     titleSmall = jakarta(FontWeight.SemiBold, 13.5.sp, 18.sp, 0.1.sp, tabularFigures = true),
-    bodyLarge = jakarta(FontWeight.Normal, 15.sp, 22.sp, 0.1.sp),
-    bodyMedium = jakarta(FontWeight.Normal, 14.sp, 20.sp, 0.1.sp),
+    // Reading text: Jakarta is already open-spaced, so body copy runs at neutral tracking for a tighter, calmer line.
+    bodyLarge = jakarta(FontWeight.Normal, 15.sp, 22.sp, 0.sp),
+    bodyMedium = jakarta(FontWeight.Normal, 14.sp, 20.sp, 0.sp),
     bodySmall = jakarta(FontWeight.Normal, 12.sp, 16.sp, 0.2.sp),
     labelLarge = jakarta(FontWeight.SemiBold, 13.5.sp, 18.sp, 0.1.sp, tabularFigures = true),
     labelMedium = jakarta(FontWeight.Medium, 12.sp, 16.sp, 0.2.sp, tabularFigures = true),

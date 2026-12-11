@@ -121,6 +121,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -1714,21 +1715,22 @@ fun MessagesScreen(
 
             if (searchQuery.isBlank() && !isPowerFilterActive) {
                 val filterCardShape = RoundedCornerShape(14.dp)
+                // Quiet filter strip: blends into the canvas while OFF, becomes a tinted card when ON.
                 Surface(
                     color = if (showUnreadOnly) {
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)
                     } else {
-                        MaterialTheme.colorScheme.surface
+                        Color.Transparent
                     },
                     shape = filterCardShape,
-                    border = BorderStroke(
-                        1.dp,
-                        if (showUnreadOnly) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
-                    ),
+                    border = if (showUnreadOnly) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
+                    } else {
+                        null
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
                         .clip(filterCardShape)
                         .testTag("category_unread_filter_bar")
                 ) {
@@ -1748,25 +1750,14 @@ fun MessagesScreen(
                                 .weight(1f)
                                 .padding(end = 12.dp)
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (showUnreadOnly) MaterialTheme.colorScheme.primaryContainer
-                                        else MaterialTheme.colorScheme.surfaceContainerHigh
-                                    )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.MarkEmailUnread,
-                                    contentDescription = null,
-                                    tint = if (showUnreadOnly) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
+                            Icon(
+                                imageVector = Icons.Outlined.MarkEmailUnread,
+                                contentDescription = null,
+                                tint = if (showUnreadOnly) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1918,6 +1909,8 @@ fun MessagesScreen(
                         ) { thread ->
                             MessagesThreadItemRow(
                                 thread = thread,
+                                // Rows glide to their new slot when a thread jumps to the top or leaves the list.
+                                modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                                 leftSwipeAction = leftSwipeAction,
                                 rightSwipeAction = rightSwipeAction,
                                 showCategoryPill = true,
@@ -2070,6 +2063,8 @@ fun MessagesScreen(
                     ) { thread ->
                         MessagesThreadItemRow(
                             thread = thread,
+                            // Rows glide to their new slot when a thread jumps to the top or leaves the list.
+                            modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                             leftSwipeAction = leftSwipeAction,
                             rightSwipeAction = rightSwipeAction,
                             showCategoryPill = searchQuery.isNotBlank(),
@@ -2640,10 +2635,11 @@ private fun MessagesThreadItemRow(
     onDeleteConversation: (ThreadSummary) -> Unit = {},
     onSwipeLeftAction: (ThreadSummary) -> Unit,
     onSwipeRightAction: (ThreadSummary) -> Unit,
+    modifier: Modifier = Modifier,
     onFeedback: (String) -> Unit
 ) {
     val context = LocalContext.current
-    Box {
+    Box(modifier = modifier) {
         ThreadRowItem(
             thread = thread,
             isArchiveScreen = false,
