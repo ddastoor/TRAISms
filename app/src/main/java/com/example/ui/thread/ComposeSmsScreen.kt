@@ -40,7 +40,6 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Subject
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,7 +91,6 @@ import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimpleContact
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.PhoneAndSenderNormalizer
-import com.example.ui.common.ScheduleSmsDialog
 import com.example.ui.common.SimSelectorPill
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSmsTextPreferences
@@ -131,9 +129,6 @@ fun ComposeSmsScreen(
     activeSimSlots: List<SimSlotInfo> = emptyList(),
     selectedSubscriptionId: Int = -1,
     onSelectSubscriptionId: (Int) -> Unit = {},
-    onScheduleSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit)? = null,
-    onScheduleSmsWithThread: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<String>) -> Unit) -> Unit)? = null,
-    onScheduleRepeatingSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, repeatRule: String, onResult: (Result<String>) -> Unit) -> Unit)? = null,
     initialAttachments: List<PendingMmsAttachment> = emptyList(),
     recentConversations: List<ThreadSummary> = emptyList(),
     isFromShareTarget: Boolean = false
@@ -166,7 +161,6 @@ fun ComposeSmsScreen(
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showContactVCardDialog by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
-    var showScheduleDialog by remember { mutableStateOf(false) }
     var isSending by remember { mutableStateOf(false) }
 
     var contactSuggestions by remember { mutableStateOf<List<SimpleContact>>(emptyList()) }
@@ -391,34 +385,6 @@ fun ComposeSmsScreen(
                                     tint = if (showSubjectInput) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            }
-                            if (onScheduleSms != null || onScheduleSmsWithThread != null) {
-                                val canSchedule = !isSending && allRecipients.isNotEmpty() && messageBody.isNotBlank()
-                                IconButton(
-                                    onClick = {
-                                        // Scheduling only sends the text; don't silently drop attachments/subject.
-                                        if (pendingAttachments.isNotEmpty() || mmsSubject.isNotBlank()) {
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar(
-                                                    "Scheduled messages are text-only. Remove the attachments and subject, or send now."
-                                                )
-                                            }
-                                        } else {
-                                            showScheduleDialog = true
-                                        }
-                                    },
-                                    enabled = canSchedule,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .testTag("schedule_sms_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Schedule,
-                                        contentDescription = "Schedule send later",
-                                        tint = if (canSchedule) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                    )
-                                }
                             }
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
@@ -791,65 +757,6 @@ fun ComposeSmsScreen(
                         textContent = content
                     )
                     pendingAttachments.add(staged)
-                }
-            }
-        )
-    }
-
-    if (showScheduleDialog && (onScheduleSms != null || onScheduleSmsWithThread != null)) {
-        ScheduleSmsDialog(
-            onDismiss = { showScheduleDialog = false },
-            onConfirmRepeating = onScheduleRepeatingSms?.let { scheduleRepeating ->
-                { scheduledAtMillis, repeatRule ->
-                    val recipientsToSchedule = allRecipients
-                    val bodyToSchedule = messageBody.trim()
-                    showScheduleDialog = false
-                    if (recipientsToSchedule.isNotEmpty() && bodyToSchedule.isNotEmpty()) {
-                        scheduleRepeating(recipientsToSchedule, bodyToSchedule, scheduledAtMillis, repeatRule) { result ->
-                            if (result.isFailure) {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        result.exceptionOrNull()?.message ?: "Failed to schedule message"
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            onConfirmSchedule = { scheduledAtMillis ->
-                val recipientsToSchedule = allRecipients
-                val bodyToSchedule = messageBody.trim()
-                if (recipientsToSchedule.isEmpty() || bodyToSchedule.isEmpty()) {
-                    showScheduleDialog = false
-                    return@ScheduleSmsDialog
-                }
-                showScheduleDialog = false
-                if (onScheduleSmsWithThread != null) {
-                    onScheduleSmsWithThread(recipientsToSchedule, bodyToSchedule, scheduledAtMillis) { result ->
-                        if (result.isFailure) {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    result.exceptionOrNull()?.message ?: "Failed to schedule message"
-                                )
-                            }
-                        }
-                    }
-                } else if (onScheduleSms != null) {
-                    onScheduleSms(recipientsToSchedule, bodyToSchedule, scheduledAtMillis) { result ->
-                        if (result.isSuccess) {
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Message scheduled offline")
-                            }
-                            onBack()
-                        } else {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    result.exceptionOrNull()?.message ?: "Failed to schedule message"
-                                )
-                            }
-                        }
-                    }
                 }
             }
         )

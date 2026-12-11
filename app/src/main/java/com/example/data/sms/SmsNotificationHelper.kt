@@ -621,6 +621,58 @@ class SmsNotificationHelper(private val context: Context) {
         }
     }
 
+    /**
+     * One-off notice after the update that removed scheduled sending (v1.0.79): lists the scheduled messages that were
+     * cancelled instead of sent, so nothing the user was counting on disappears silently.
+     */
+    fun postScheduledSendingRemovedNotification(unsentPreviews: List<String>) {
+        if (unsentPreviews.isEmpty()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        runCatching {
+            val openIntent = Intent(appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val openPendingIntent = PendingIntent.getActivity(
+                appContext,
+                NOTIFICATION_ID_SCHEDULED_SENDING_REMOVED,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val count = unsentPreviews.size
+            val title = if (count == 1) "1 scheduled message was not sent" else "$count scheduled messages were not sent"
+            val shown = unsentPreviews.take(5).joinToString("\n") { "• $it" }
+            val more = if (count > 5) "\n…and ${count - 5} more" else ""
+            val body = "MySms no longer sends messages at a set time, so these were cancelled. " +
+                "Send them yourself if you still need to:\n$shown$more"
+            val publicNotification = NotificationCompat.Builder(appContext, CHANNEL_STANDARD)
+                .setSmallIcon(R.drawable.ic_stat_traisms)
+                .setContentTitle(appContext.getString(R.string.app_name))
+                .setContentText(title)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .build()
+            val notification = NotificationCompat.Builder(appContext, CHANNEL_STANDARD)
+                .setSmallIcon(R.drawable.ic_stat_traisms)
+                .setContentTitle(title)
+                .setContentText("MySms no longer sends messages at a set time.")
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicNotification)
+                .setAutoCancel(true)
+                .setContentIntent(openPendingIntent)
+                .build()
+            NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID_SCHEDULED_SENDING_REMOVED, notification)
+        }
+    }
+
     companion object {
         const val CHANNEL_PRIORITY = "traisms_channel_priority"
         const val CHANNEL_STANDARD = "traisms_channel_standard"
@@ -630,6 +682,7 @@ class SmsNotificationHelper(private val context: Context) {
         // Outside the message range (1..268_435_455) and the reminder range (500_000_000+): 780_001 collided
         // with message #780_001's notification once a large history was imported.
         const val NOTIFICATION_ID_DAILY_DIGEST = 450_000_001
+        const val NOTIFICATION_ID_SCHEDULED_SENDING_REMOVED = 450_000_002
         const val EXTRA_OPEN_THREAD_KEY = "extra_open_thread_key"
         const val EXTRA_OPEN_LOCKED_VAULT = "extra_open_locked_vault"
         const val EXTRA_FOCUS_MESSAGE_ID = "extra_focus_message_id"

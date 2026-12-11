@@ -19,7 +19,6 @@ import com.example.data.db.BlockedSenderEntity
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.ParcelDeliveryStatus
-import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsMessageWithAttachments
@@ -610,13 +609,6 @@ class MainViewModel(
             initialValue = emptyList()
         )
 
-    val allPendingScheduled: StateFlow<List<ScheduledSmsEntity>> = repository.observeAllPendingScheduled()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList()
-        )
-
     private val _activeSimSlots = MutableStateFlow<List<SimSlotInfo>>(emptyList())
     val activeSimSlots: StateFlow<List<SimSlotInfo>> = _activeSimSlots.asStateFlow()
 
@@ -780,9 +772,6 @@ class MainViewModel(
             repository.observeThreadMessagesWithAttachments(threadKey)
         }
 
-    fun observePendingScheduledForThread(threadKey: String): Flow<List<ScheduledSmsEntity>> =
-        repository.observePendingScheduledForThread(threadKey)
-
     fun refreshActiveSimSlots() {
         val slots = SimSubscriptionHelper.getActiveSimSlots(container.appContext)
         _activeSimSlots.value = slots
@@ -820,66 +809,6 @@ class MainViewModel(
         if (messageIds.isEmpty()) return
         viewModelScope.launch {
             repository.starMessages(messageIds, threadKey)
-        }
-    }
-
-    fun scheduleSms(
-        recipients: List<String>,
-        body: String,
-        scheduledAtMillis: Long,
-        onResult: (Result<Unit>) -> Unit
-    ) {
-        viewModelScope.launch {
-            val res = repository.scheduleSms(
-                recipients = recipients,
-                body = body,
-                scheduledAtMillis = scheduledAtMillis,
-                subscriptionId = _selectedSubscriptionId.value
-            )
-            onResult(res.map { Unit })
-        }
-    }
-
-    fun scheduleSmsWithThread(
-        recipients: List<String>,
-        body: String,
-        scheduledAtMillis: Long,
-        onResult: (Result<String>) -> Unit
-    ) {
-        viewModelScope.launch {
-            val res = repository.scheduleSms(
-                recipients = recipients,
-                body = body,
-                scheduledAtMillis = scheduledAtMillis,
-                subscriptionId = _selectedSubscriptionId.value
-            )
-            onResult(res.map { it.threadKey })
-        }
-    }
-
-    /** Weekly / monthly repeating schedule; reports the conversation's thread key so Compose can open it. */
-    fun scheduleRepeatingSms(
-        recipients: List<String>,
-        body: String,
-        scheduledAtMillis: Long,
-        repeatRule: String,
-        onResult: (Result<String>) -> Unit
-    ) {
-        viewModelScope.launch {
-            val res = repository.scheduleSms(
-                recipients = recipients,
-                body = body,
-                scheduledAtMillis = scheduledAtMillis,
-                subscriptionId = _selectedSubscriptionId.value,
-                repeatRule = repeatRule
-            )
-            onResult(res.map { it.threadKey })
-        }
-    }
-
-    fun cancelScheduledSms(scheduledId: Long) {
-        viewModelScope.launch {
-            repository.cancelScheduledSms(scheduledId)
         }
     }
 

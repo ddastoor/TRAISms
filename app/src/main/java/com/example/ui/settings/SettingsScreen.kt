@@ -1395,7 +1395,7 @@ fun SettingsScreen(
                 SettingsGroupCard(
                     icon = Icons.Outlined.BatteryChargingFull,
                     title = "Background Reliability & Battery",
-                    subtitle = "Doze-proof Scheduled SMS, Reminders & Daily Digest",
+                    subtitle = "Doze-proof Reminders & Daily Digest",
                     modifier = Modifier.testTag("settings_battery_optimization_card")
                 ) {
                     Row(
@@ -1434,9 +1434,9 @@ fun SettingsScreen(
                     }
                     Text(
                         text = if (isBatteryUnrestricted) {
-                            "Unrestricted battery mode is active. Incoming SMS/MMS, per-SMS Reminders, Scheduled SMS, and Daily Digest run without Doze delays."
+                            "Unrestricted battery mode is active. Incoming SMS/MMS, per-SMS Reminders and Daily Digest run without Doze delays."
                         } else {
-                            "Incoming SMS/MMS & per-SMS Reminders run reliably as your Default SMS App. Set MySms to Unrestricted in Android battery settings for exact-minute Scheduled SMS and Daily Digest on aggressive battery savers (Samsung, Xiaomi, OnePlus, Vivo)."
+                            "Incoming SMS/MMS & per-SMS Reminders run reliably as your Default SMS App. Set MySms to Unrestricted in Android battery settings for exact-minute Reminders and Daily Digest on aggressive battery savers (Samsung, Xiaomi, OnePlus, Vivo)."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

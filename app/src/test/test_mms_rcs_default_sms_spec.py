@@ -680,7 +680,9 @@ class RcsInteropAndRichUxSpecTest(unittest.TestCase):
 
         self.assertEqual(fields.get("rcsChatsEnabled"), "true")
         self.assertEqual(fields.get("autoDownloadMms"), "true")
-        self.assertEqual(fields.get("sendReadReceipts"), "true")
+        # v1.0.79: off by default for new installs (a read report is an MMS sent without a tap); existing
+        # installs keep their stored value because settings are written with encodeDefaults.
+        self.assertEqual(fields.get("sendReadReceipts"), "false")
         self.assertRegex(store_code, r"ignoreUnknownKeys\s*=\s*true")
         self.assertRegex(store_code, r"encodeDefaults\s*=\s*true")
 
@@ -694,14 +696,14 @@ class RcsInteropAndRichUxSpecTest(unittest.TestCase):
             }
         )
         decoded = json.loads(legacy_json)
-        defaults = {"rcsChatsEnabled": True, "autoDownloadMms": True, "sendReadReceipts": True}
+        defaults = {"rcsChatsEnabled": True, "autoDownloadMms": True, "sendReadReceipts": False}
         migrated = {k: decoded[k] for k in fields if k in decoded}
         for k, v in defaults.items():
             migrated.setdefault(k, v)
         self.assertNotIn("legacyRemovedFlag", migrated)
         self.assertTrue(migrated["rcsChatsEnabled"])
         self.assertTrue(migrated["autoDownloadMms"])
-        self.assertTrue(migrated["sendReadReceipts"])
+        self.assertFalse(migrated["sendReadReceipts"])
 
         backup_raw = read_text("app/src/main/java/com/example/data/crypto/BackupCryptoEngine.kt")
         backup_fields = parse_kotlin_data_class_fields(backup_raw, "BackupMessageRecord")

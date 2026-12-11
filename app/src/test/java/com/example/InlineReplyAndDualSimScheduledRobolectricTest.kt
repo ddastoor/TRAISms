@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import androidx.compose.runtime.getValue
@@ -30,7 +32,6 @@ import com.example.data.sms.SmsNotificationActionReceiver
 import com.example.data.sms.SmsNotificationHelper
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
-import com.example.worker.ScheduledSmsWorker
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -166,7 +167,7 @@ class InlineReplyAndDualSimScheduledRobolectricTest {
     }
 
     @Test
-    fun `dual sim pill toggles subscription and scheduled sms worker sends due pending messages`() = runBlocking {
+    fun `dual sim pill toggles subscription and compose has no schedule-send button`() {
         val slots = listOf(
             SimSlotInfo(subscriptionId = 11, simSlotIndex = 0, displayName = "Jio", carrierName = "Jio 4G"),
             SimSlotInfo(subscriptionId = 22, simSlotIndex = 1, displayName = "Airtel", carrierName = "Airtel")
@@ -183,8 +184,7 @@ class InlineReplyAndDualSimScheduledRobolectricTest {
                     onSendSms = { _, _, cb -> cb(Result.success("NUM_9876543210")) },
                     activeSimSlots = slots,
                     selectedSubscriptionId = selectedSub,
-                    onSelectSubscriptionId = { selectedSub = it },
-                    onScheduleSms = { _, _, _, cb -> cb(Result.success(Unit)) }
+                    onSelectSubscriptionId = { selectedSub = it }
                 )
             }
         }
@@ -194,51 +194,53 @@ class InlineReplyAndDualSimScheduledRobolectricTest {
         composeTestRule.waitForIdle()
         assertEquals(22, selectedSub)
 
-        composeTestRule.onNodeWithTag("compose_body_input").performTextInput("Scheduled check")
-        composeTestRule.onNodeWithTag("schedule_sms_button").performClick()
-        composeTestRule.onNodeWithTag("schedule_sms_dialog").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("schedule_preset_15m").performClick()
-        composeTestRule.onNodeWithTag("schedule_confirm_button").performClick()
+        // v1.0.79: no sending at a set time (Play Protect flags background SMS sending as SMS fraud).
+        composeTestRule.onNodeWithTag("compose_body_input").performTextInput("Hello")
+        composeTestRule.onAllNodesWithTag("schedule_sms_button").assertCountEquals(0)
+    }
 
+    @Test
+    fun `scheduled messages left by an older version are cancelled, never sent, and reported`() = runBlocking {
         val dao = app.container.database.scheduledSmsDao()
         val dueId = dao.insert(
             ScheduledSmsEntity(
                 threadKey = "NUM_9876543210",
                 recipientsJson = "[\"+919876543210\"]",
-                body = "Due scheduled ping",
+                body = "Rent transferred for December",
                 subscriptionId = 22,
                 scheduledAtMillis = System.currentTimeMillis() - 1000L,
-                status = ScheduledSmsStatus.PENDING
+                status = ScheduledSmsStatus.PENDING,
+                repeatRule = "MONTHLY@1"
             )
         )
-
-        val wm = runCatching { WorkManager.getInstance(context) }.getOrNull()
-            ?: run {
-                WorkManager.initialize(context, Configuration.Builder().build())
-                WorkManager.getInstance(context)
-            }
-        val futureId = dao.insert(
+        val alreadySentId = dao.insert(
             ScheduledSmsEntity(
                 threadKey = "NUM_9876543210",
                 recipientsJson = "[\"+919876543210\"]",
-                body = "Future scheduled ping",
-                subscriptionId = 22,
-                scheduledAtMillis = System.currentTimeMillis() + 120_000L,
-                status = ScheduledSmsStatus.PENDING
+                body = "Old sent one",
+                scheduledAtMillis = System.currentTimeMillis() - 86_400_000L,
+                status = ScheduledSmsStatus.SENT
             )
         )
-        wm.cancelUniqueWork(ScheduledSmsWorker.UNIQUE_WORK_NAME).result.get()
-        app.container.smsRepository.syncPendingScheduledSmsWork()
-        val workInfos = wm.getWorkInfosForUniqueWork(ScheduledSmsWorker.UNIQUE_WORK_NAME).get()
-        assertTrue(workInfos.any { !it.state.isFinished })
 
-        val sentCount = ScheduledSmsWorker.dispatchDueMessages(app)
-        assertEquals(1, sentCount)
+        val cancelled = app.container.smsRepository.retireScheduledSending()
 
-        val remainingPending = dao.getAllPending()
-        assertTrue(remainingPending.none { it.id == dueId })
-        assertTrue(remainingPending.any { it.id == futureId })
-        val sentMessages = app.container.database.smsDao().getMessagesInThreadSnapshot("NUM_9876543210")
-        assertTrue(sentMessages.any { it.body == "Due scheduled ping" })
+        assertEquals(1, cancelled)
+        assertTrue(dao.getAllPending().isEmpty())
+        assertEquals(ScheduledSmsStatus.CANCELED, dao.getAll().single { it.id == dueId }.status)
+        assertEquals(ScheduledSmsStatus.SENT, dao.getAll().single { it.id == alreadySentId }.status)
+        val thread = app.container.database.smsDao().getMessagesInThreadSnapshot("NUM_9876543210")
+        assertTrue("A retired scheduled message must never be sent", thread.none { it.body == "Rent transferred for December" })
+
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val notice = Shadows.shadowOf(notificationManager).getNotification(
+            SmsNotificationHelper.NOTIFICATION_ID_SCHEDULED_SENDING_REMOVED
+        )
+        assertNotNull(notice)
+        assertEquals("1 scheduled message was not sent", notice.extras.getString(Notification.EXTRA_TITLE))
+        assertTrue(notice.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString().contains("Rent transferred"))
+
+        // Second start-up: nothing pending, nothing re-posted.
+        assertEquals(0, app.container.smsRepository.retireScheduledSending())
     }
 }

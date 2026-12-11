@@ -1,4 +1,4 @@
-# MySms v1.0.78 — Nothing Cut Off: Large Fonts, Small Phones & Landscape (Zero Internet Permission)
+# MySms v1.0.79 — No More Background Sending: MySms Only Sends When You Tap (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.78-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.79-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.78-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.79-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -39,6 +39,8 @@ On Android 15 and 16 (including Google Pixel devices), Android's **Enhanced Conf
 - **Pause Play Protect scanning just for the install:** Play Store → profile icon → **Play Protect** → ⚙️ → turn off **Scan apps with Play Protect**, install the APK, then turn scanning back on; or
 - **Install from a computer over USB:** `adb install MySms-v<version>-release.apk` (ADB installs are not blocked).
 
+**If it shows _"Harmful app blocked"_ instead:** Play Protect's scanner has judged this particular APK potentially harmful. Apps that read and send SMS look like SMS-stealing malware to it, even with no internet access. Tap **More details** first (some phones offer **Install anyway**), or install over USB as above. Make an encrypted backup (**Backup & Restore**) before relying on a sideloaded build, because Play Protect may later offer to remove it. The app's owner can ask Google to re-check a wrong verdict with the [Play Protect appeal form](https://support.google.com/googleplay/android-developer/contact/protectappeals), using the APK's SHA-256 from `SHA256SUMS.txt`.
+
 To unlock Default SMS access in 3 steps:
 
 1. **Open MySms App info** — Tap **Open App Info** inside MySms (or go to **Settings → Apps → MySms**).
@@ -46,6 +48,19 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.79 (versionCode 80)
+
+Google Play Protect blocked v1.0.77 as a **"Harmful app"**. MySms has never had internet access, but sending SMS without a tap at the moment of sending is what Google's scanner associates with SMS-fraud apps. This release removes all such sending. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+
+- **Scheduled and repeating messages removed:** MySms now sends only when you tap **Send**, or reply from a notification.
+  - Any scheduled message still waiting from an earlier version is **cancelled, not sent**. A notification lists what didn't go out, so you can send it yourself.
+  - Backups no longer include scheduled messages, and restoring an older backup skips them.
+- **MMS read reports are off by default on new installs.** When on, MySms sends one only if the sender asked for it. Existing installs keep their current setting (Settings → **Send read receipts**).
+- **Not built:** the planned busy auto-reply and one-tap STOP opt-out would also have sent SMS without a tap at send time.
+- **Play Protect may still warn about this version.** Google doesn't say what triggered its verdict, and any app that reads and sends SMS can be flagged when installed from outside Google Play. See **Download & Install** above for what to do.
 
 ---
 

@@ -411,7 +411,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 val bodyText = listOfNotNull(
                     snapshot.nextReminderSender?.takeIf { it.isNotBlank() },
                     snapshot.nextReminderNote?.takeIf { it.isNotBlank() }
-                ).joinToString(": ").ifBlank { "Scheduled SMS follow-up" }
+                ).joinToString(": ").ifBlank { "SMS follow-up reminder" }
                 views.setTextViewText(R.id.widget_reminder_title, titleText)
                 views.setTextViewText(R.id.widget_reminder_body, bodyText)
             } else {

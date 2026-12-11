@@ -443,7 +443,8 @@ class ApkUpgradeAndMigrationRobolectricTest {
             assertFalse(upgradedSnapshot.smsFontBold)
             assertTrue(upgradedSnapshot.rcsChatsEnabled)
             assertTrue(upgradedSnapshot.autoDownloadMms)
-            assertTrue(upgradedSnapshot.sendReadReceipts)
+            // v1.0.79: a payload from before the field existed gets the new default (read reports off).
+            assertFalse(upgradedSnapshot.sendReadReceipts)
             assertTrue(upgradedSnapshot.isCategoryUnreadOnly(SmsCategory.PERSONAL))
 
             // 2. Forward compatibility: future-version payload with unknown keys deserializes cleanly

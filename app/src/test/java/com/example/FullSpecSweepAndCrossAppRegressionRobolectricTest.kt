@@ -341,7 +341,7 @@ class FullSpecSweepAndCrossAppRegressionRobolectricTest {
     )
 
     @Test
-    fun quotedReply_survivesStateRestoration_respectsMetadataAlignment_andKeepsScheduledOnlyThreadOpen() {
+    fun quotedReply_survivesStateRestoration_respectsMetadataAlignment_andClosesWhenEmptied() {
         val restorationTester = StateRestorationTester(composeRule)
         val m1 = sampleMsg(101L, body = "Are we still on for dinner?", category = SmsCategory.UNKNOWN)
         val m2 = sampleMsg(102L, body = "Urgent KYC link http://198.51.100.2/verify", category = SmsCategory.UNKNOWN)
@@ -355,17 +355,6 @@ class FullSpecSweepAndCrossAppRegressionRobolectricTest {
             replyToSnippet = "Are we still on for dinner?"
         )
         var msgs by mutableStateOf(listOf(m1, m2, m3))
-        var scheduledList by mutableStateOf(
-            listOf(
-                ScheduledSmsEntity(
-                    id = 901L,
-                    threadKey = "NUM_9892046247",
-                    recipientsJson = "[\"+919892046247\"]",
-                    body = "Scheduled follow-up",
-                    scheduledAtMillis = System.currentTimeMillis() + 3_600_000L
-                )
-            )
-        )
         var backCalls by mutableIntStateOf(0)
 
         restorationTester.setContent {
@@ -374,7 +363,6 @@ class FullSpecSweepAndCrossAppRegressionRobolectricTest {
                     ThreadDetailScreen(
                         threadKey = "NUM_9892046247",
                         messages = msgs,
-                        pendingScheduledMessages = scheduledList,
                         onBack = { backCalls++ },
                         onMarkThreadRead = {},
                         onSendReply = { _, _, cb -> cb(Result.success("NUM_9892046247")) },
@@ -412,11 +400,10 @@ class FullSpecSweepAndCrossAppRegressionRobolectricTest {
         composeRule.onNodeWithTag("quoted_reply_preview_103", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
 
-        // 4. Clearing historical messages while a pending scheduled SMS exists does NOT auto-exit
+        // 4. A conversation emptied while open closes itself (no scheduled messages keep it open since v1.0.79)
         msgs = emptyList()
         composeRule.waitForIdle()
-        assertEquals(0, backCalls)
-        composeRule.onNodeWithTag("scheduled_sms_banner_901").assertIsDisplayed()
+        assertEquals(1, backCalls)
     }
 
     @Test
@@ -653,7 +640,15 @@ class FullSpecSweepAndCrossAppRegressionRobolectricTest {
 
         // 2. Thread delete cleans up muted_threads & scheduled_messages + >550 threads chunked delete never hits 999 bind limit
         repo.setThreadMuted("NUM_9892046247", true)
-        repo.scheduleSms(listOf("+919892046247"), "Later msg", System.currentTimeMillis() + 600_000L)
+        // A scheduled row left by an older version (scheduled sending was removed in v1.0.79).
+        db.scheduledSmsDao().insert(
+            ScheduledSmsEntity(
+                threadKey = "NUM_9892046247",
+                recipientsJson = "[\"+919892046247\"]",
+                body = "Later msg",
+                scheduledAtMillis = System.currentTimeMillis() + 600_000L
+            )
+        )
         repo.deleteThreadPermanently("NUM_9892046247")
         assertFalse(db.mutedThreadDao().isMuted("NUM_9892046247"))
         assertTrue(db.scheduledSmsDao().getAllPending().isEmpty())
