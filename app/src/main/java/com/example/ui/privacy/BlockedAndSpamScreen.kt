@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.PhoneDisabled
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.db.BlockedSenderEntity
 import com.example.data.db.SmsMessageEntity
+import com.example.data.sms.SystemBlockList
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.security.PrivacyAndFocusPolicy
@@ -139,6 +142,22 @@ fun BlockedAndSpamScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back"
+                        )
+                    }
+                },
+                actions = {
+                    val ctx = LocalContext.current
+                    IconButton(
+                        onClick = {
+                            if (!SystemBlockList.openSystemBlockedNumbers(ctx)) {
+                                scope.launch { snackbarHostState.showSnackbar("Your phone's block list isn't available") }
+                            }
+                        },
+                        modifier = Modifier.testTag("blocked_spam_phone_block_list")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PhoneDisabled,
+                            contentDescription = "Phone's call block list"
                         )
                     }
                 },

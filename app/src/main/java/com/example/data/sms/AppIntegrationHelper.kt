@@ -466,6 +466,15 @@ object AppIntegrationHelper {
         }
     }
 
+    /** "Add to existing contact": the contacts app's picker, then the chosen contact opens with this number added. */
+    fun launchAddToExistingContact(context: Context, phone: String): Boolean {
+        val intent = Intent(Intent.ACTION_INSERT_OR_EDIT).apply {
+            type = android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE
+            putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, phone.trim())
+        }.also { applyNewTaskIfNeeded(context, it) }
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
     /**
      * "Search image": hands a photo to Google Lens (or the Google app that hosts it on most phones), else to any app
      * that accepts a shared image (Samsung Bixby Vision, Microsoft Lens, a browser...). Nothing is uploaded by MySms.

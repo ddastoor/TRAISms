@@ -440,6 +440,62 @@ object MessageExportEngine {
         messages.size
     }
 
+    /**
+     * Prints messages through Android's print service (any printer app, or "Save as PDF"): renders the same PDF as
+     * the export, then hands it to the print dialog. Needs an Activity context.
+     */
+    fun printAsPdf(activityContext: Context, jobName: String, title: String, messages: List<ExportableMessage>): Boolean {
+        val printManager = activityContext.getSystemService(Context.PRINT_SERVICE) as? android.print.PrintManager
+            ?: return false
+        return runCatching {
+            val exportDir = File(activityContext.cacheDir, "exports").apply { mkdirs() }
+            val pdf = File(exportDir, buildSuggestedFileName("print_${System.currentTimeMillis()}", ExportFormat.PDF))
+            FileOutputStream(pdf).use { stream -> exportToPdf(title, messages, stream) }
+            printManager.print(jobName, PdfFilePrintAdapter(pdf, jobName), null)
+            true
+        }.getOrDefault(false)
+    }
+
+    private class PdfFilePrintAdapter(private val pdf: File, private val name: String) : android.print.PrintDocumentAdapter() {
+        override fun onLayout(
+            oldAttributes: android.print.PrintAttributes?,
+            newAttributes: android.print.PrintAttributes?,
+            cancellationSignal: android.os.CancellationSignal?,
+            callback: LayoutResultCallback,
+            extras: android.os.Bundle?
+        ) {
+            if (cancellationSignal?.isCanceled == true) {
+                callback.onLayoutCancelled()
+                return
+            }
+            val info = android.print.PrintDocumentInfo.Builder("$name.pdf")
+                .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                .build()
+            callback.onLayoutFinished(info, oldAttributes != newAttributes)
+        }
+
+        override fun onWrite(
+            pages: Array<out android.print.PageRange>?,
+            destination: android.os.ParcelFileDescriptor,
+            cancellationSignal: android.os.CancellationSignal?,
+            callback: WriteResultCallback
+        ) {
+            runCatching {
+                pdf.inputStream().use { input ->
+                    FileOutputStream(destination.fileDescriptor).use { output -> input.copyTo(output) }
+                }
+            }.onSuccess {
+                callback.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
+            }.onFailure {
+                callback.onWriteFailed(it.message)
+            }
+        }
+
+        override fun onFinish() {
+            runCatching { pdf.delete() }
+        }
+    }
+
     fun stageExportForShare(
         context: Context,
         format: ExportFormat,

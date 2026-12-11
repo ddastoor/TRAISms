@@ -10,10 +10,12 @@ import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
 import android.provider.CalendarContract
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -27,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
@@ -37,12 +40,14 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -69,6 +74,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -80,6 +86,7 @@ import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.SendToDestination
 import com.example.data.sms.SimSlotInfo
+import com.example.data.sms.SmsReminderScheduler
 import com.example.domain.classifier.SmartActionChip
 import com.example.domain.classifier.SmartEntityKind
 import com.example.domain.classifier.TraiDndReporter
@@ -136,6 +143,8 @@ fun smartChipIconOverride(kind: SmartEntityKind): ImageVector? = when (kind) {
     SmartEntityKind.DIAL_NUMBER -> Icons.Outlined.Call
     SmartEntityKind.UPI_PAY -> Icons.Outlined.Payments
     SmartEntityKind.OPEN_MAPS -> Icons.Outlined.LocationOn
+    SmartEntityKind.SET_ALARM -> Icons.Outlined.Alarm
+    SmartEntityKind.SET_TIMER -> Icons.Outlined.Timer
     else -> null
 }
 
@@ -163,6 +172,21 @@ fun executeSmartActionChip(context: Context, chip: SmartActionChip): String? {
             val geoUri = chip.actionUri.orEmpty()
             if (AppIntegrationHelper.launchOpenInMaps(context, geoUri)) null
             else "No maps app available"
+        }
+        SmartEntityKind.SET_ALARM -> {
+            val at = chip.alarmAtMillis ?: return null
+            if (SmsReminderScheduler.launchSystemClockAlarm(context, at, chip.calendarTitle ?: "MySms")) null
+            else "No clock app available"
+        }
+        SmartEntityKind.SET_TIMER -> {
+            val minutes = chip.reminderMinutes ?: return null
+            val timer = Intent(android.provider.AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60)
+                putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, chip.calendarTitle ?: "MySms")
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { context.startActivity(timer) }.isSuccess) null else "No clock app available"
         }
         else -> {
             when {
@@ -227,7 +251,8 @@ fun SmartActionChipPill(
 @Composable
 fun ScamShieldBanner(
     assessments: List<ScamAssessment>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onReportFraud: (() -> Unit)? = null
 ) {
     val reasons = remember(assessments) {
         assessments.flatMap { it.reasons }.distinct().take(3)
@@ -276,9 +301,82 @@ fun ScamShieldBanner(
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
                 }
+                if (onReportFraud != null) {
+                    TextButton(
+                        onClick = onReportFraud,
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                        modifier = Modifier.testTag("scam_shield_report_fraud")
+                    ) {
+                        Text("Report fraud", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
         }
     }
+}
+
+/** Government fraud reporting: Chakshu (Sanchar Saathi) for suspected fraud SMS, 1930 if money was already lost. */
+const val CHAKSHU_REPORT_URL = "https://sancharsaathi.gov.in/sfc/"
+const val CYBER_FRAUD_HELPLINE = "1930"
+
+/** Text to paste into the Chakshu form: who sent it, when, and the exact message. */
+fun buildFraudReportDetails(sender: String, timestampMillis: Long, body: String): String {
+    val time = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(timestampMillis))
+    return "Sender: $sender\nReceived: $time\nMessage: $body"
+}
+
+/**
+ * "Report fraud": copies the message details and opens Chakshu on the Sanchar Saathi portal in the browser (MySms
+ * itself stays offline), or dials 1930 when money has already been lost.
+ */
+@Composable
+fun ReportFraudDialog(
+    reportDetails: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Security, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text("Report fraud") },
+        text = {
+            Text(
+                "Report this suspicious message to the government's Chakshu service (Sanchar Saathi). MySms copies the " +
+                    "sender, time and text so you can paste them into the form.\n\nAlready lost money? Call the cyber " +
+                    "fraud helpline $CYBER_FRAUD_HELPLINE right away."
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    copyPlainTextToClipboard(context, "Fraud report", reportDetails)
+                    val opened = runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(CHAKSHU_REPORT_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }.isSuccess
+                    if (!opened) {
+                        Toast.makeText(context, "No browser to open Chakshu. Details are copied.", Toast.LENGTH_LONG).show()
+                    }
+                    onDismiss()
+                },
+                modifier = Modifier.testTag("report_fraud_open_chakshu")
+            ) { Text("Copy & open Chakshu") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(
+                    onClick = {
+                        AppIntegrationHelper.launchDialer(context, CYBER_FRAUD_HELPLINE)
+                        onDismiss()
+                    },
+                    modifier = Modifier.testTag("report_fraud_call_1930")
+                ) { Text("Call 1930") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+        modifier = Modifier.testTag("report_fraud_dialog")
+    )
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -619,7 +717,8 @@ fun ExportOptionsDialog(
     onOpenInSheets: (() -> Unit)? = null,
     onCopyTsv: (() -> Unit)? = null,
     onOpenInDocs: (() -> Unit)? = null,
-    onExportIcsCalendar: (() -> Unit)? = null
+    onExportIcsCalendar: (() -> Unit)? = null,
+    onPrint: (() -> Unit)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -719,6 +818,18 @@ fun ExportOptionsDialog(
                         Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Copy Ledger Table (TSV)")
+                    }
+                }
+                if (onPrint != null) {
+                    OutlinedButton(
+                        onClick = onPrint,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("export_print_button")
+                    ) {
+                        Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Print")
                     }
                 }
                 if (onOpenInDocs != null) {

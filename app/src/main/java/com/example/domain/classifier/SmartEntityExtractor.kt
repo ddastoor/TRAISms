@@ -18,7 +18,11 @@ enum class SmartEntityKind {
     UPI_PAY,
     OPEN_MAPS,
     /** One-tap copy of an identifier the user often has to paste elsewhere (UPI ID, UTR / reference, order, ticket). */
-    COPY_TEXT
+    COPY_TEXT,
+    /** Clock app alarm 1 hour before a departure / show (eventStartMillis holds the alarm time). */
+    SET_ALARM,
+    /** Clock app countdown timer for "arriving in 25 mins" (reminderMinutes holds the length). */
+    SET_TIMER
 }
 
 data class SmartActionChip(
@@ -33,7 +37,9 @@ data class SmartActionChip(
     val actionUri: String? = null,
     val requiresScamConfirmation: Boolean = false,
     val eventLocation: String? = null,
-    val reminderMinutes: Int? = null
+    val reminderMinutes: Int? = null,
+    /** SET_ALARM only: when the Clock alarm should ring (kept apart from eventStartMillis, which means a calendar event). */
+    val alarmAtMillis: Long? = null
 )
 
 /**
@@ -460,7 +466,39 @@ object SmartEntityExtractor {
             extractDialChips(trimmedBody).forEach { chips.add(it) }
         }
 
-        // 12. More copy buttons: UPI ID, UTR / reference / order / ticket / tracking numbers (only on non-scam messages)
+        // 12. Alarm before a departure / show, timer for "arriving in N mins" (Clock app; only on non-scam messages)
+        if (!isSuspiciousScam) {
+            chips.firstOrNull {
+                (it.kind == SmartEntityKind.FLIGHT_TRAVEL || it.kind == SmartEntityKind.TRAIN_IRCTC ||
+                    it.kind == SmartEntityKind.MOVIE_EVENT) &&
+                    (it.eventStartMillis ?: 0L) - ALARM_LEAD_MILLIS > System.currentTimeMillis()
+            }?.let { travel ->
+                chips.add(
+                    SmartActionChip(
+                        kind = SmartEntityKind.SET_ALARM,
+                        label = "Set alarm 1 h before",
+                        alarmAtMillis = travel.eventStartMillis!! - ALARM_LEAD_MILLIS,
+                        calendarTitle = travel.calendarTitle ?: travel.label
+                    )
+                )
+            }
+            if (category != SmsCategory.OTP) {
+                countdownTimerRegex.find(trimmedBody)?.groupValues?.get(1)?.toIntOrNull()
+                    ?.takeIf { it in 1..180 }
+                    ?.let { minutes ->
+                        chips.add(
+                            SmartActionChip(
+                                kind = SmartEntityKind.SET_TIMER,
+                                label = "Set $minutes-min timer",
+                                reminderMinutes = minutes,
+                                calendarTitle = senderDisplay
+                            )
+                        )
+                    }
+            }
+        }
+
+        // 13. More copy buttons: UPI ID, UTR / reference / order / ticket / tracking numbers (only on non-scam messages)
         if (!isSuspiciousScam && category != SmsCategory.OTP) {
             val alreadyCopyable = chips.mapNotNull { it.copyValue }.toMutableSet()
             extractCopyChips(trimmedBody).forEach { chip ->
@@ -470,6 +508,14 @@ object SmartEntityExtractor {
 
         return chips
     }
+
+    private const val ALARM_LEAD_MILLIS = 60L * 60L * 1000L
+
+    // "arriving in 25 mins", "will reach in 10 minutes", "be there within 15 min" (not OTP validity: OTPs are skipped
+    // and "valid for N min" is not matched).
+    private val countdownTimerRegex = Regex(
+        """(?i)\b(?:arriv(?:e|es|ing)|reach(?:es|ing)?|deliver(?:ed|y)?|ready|there|pick\s*up|leaving|start(?:s|ing)?)\b[^.!?]{0,30}?\b(?:in|within)\s+(\d{1,3})\s*(?:mins?|minutes?)\b"""
+    )
 
     private val referenceNumberRegex = Regex(
         """(?i)\b(upi\s*ref(?:erence)?(?:\s*no\.?)?|utr(?:\s*no\.?)?|ref(?:erence)?\s*(?:no\.?|number|id)|txn\s*(?:id|no\.?)|transaction\s*(?:id|no\.?)|order\s*(?:id|no\.?|number)|booking\s*(?:id|no\.?|ref)|complaint\s*(?:no\.?|number|id)|ticket\s*(?:no\.?|number|id)|request\s*(?:no\.?|id)|sr\s*no\.?|tracking\s*(?:id|no\.?|number)|consignment\s*(?:no\.?|number))\s*(?:is)?\s*[:#.-]?\s*([A-Z0-9][A-Z0-9-]{5,24})\b"""

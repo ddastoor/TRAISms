@@ -28,6 +28,23 @@ object ConversationShortcuts {
     fun recipientFromShortcutId(shortcutId: String?): String? =
         shortcutId?.takeIf { it.startsWith(ID_PREFIX) }?.removePrefix(ID_PREFIX)?.trim()?.takeIf { it.isNotEmpty() }
 
+    /** "Add to home screen": asks the launcher to pin a shortcut that opens this conversation. */
+    fun requestPinConversation(context: Context, threadKey: String, title: String): Boolean {
+        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) return false
+        val intent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            putExtra(SmsNotificationHelper.EXTRA_OPEN_THREAD_KEY, threadKey)
+        }
+        val label = title.ifBlank { threadKey }
+        val shortcut = ShortcutInfoCompat.Builder(context, "pin:$threadKey")
+            .setShortLabel(label.take(24))
+            .setLongLabel(label)
+            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+            .setIntent(intent)
+            .build()
+        return runCatching { ShortcutManagerCompat.requestPinShortcut(context, shortcut, null) }.getOrDefault(false)
+    }
+
     /** Publishes (or refreshes) the share target for a person you just texted. Phone numbers only. */
     fun pushConversation(context: Context, rawAddress: String, title: String) {
         val address = rawAddress.trim()

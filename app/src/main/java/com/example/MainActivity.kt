@@ -1370,6 +1370,7 @@ fun TraiSmsPrimaryApp(
                         onUpdateTravelDayCard = viewModel::updateTravelDayCardEnabled,
                         onUpdateUndoSend = viewModel::updateUndoSendEnabled,
                         onUpdateBirthdayWishes = viewModel::updateBirthdayWishesEnabled,
+                        onUpdateAlsoBlockCalls = viewModel::updateAlsoBlockCalls,
                         storageCleanupSummary = storageCleanupSummary,
                         onRequestStorageCleanupSummary = viewModel::refreshStorageCleanupSummary,
                         onTrashOldPromotions = viewModel::trashOldPromotions,

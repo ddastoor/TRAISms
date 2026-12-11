@@ -189,7 +189,7 @@ class ThreadDetailMessageActionsRobolectricTest {
 
         val promptNode = composeTestRule.onNodeWithTag("message_actions_prompt").fetchSemanticsNode()
         val actionOptionNodes = collectClickableTextNodes(promptNode)
-        assertEquals(5, actionOptionNodes.size)
+        assertEquals(6, actionOptionNodes.size)
         val optionLabels = actionOptionNodes.flatMap { node ->
             node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
         }
@@ -198,6 +198,7 @@ class ThreadDetailMessageActionsRobolectricTest {
         assertTrue(optionLabels.contains("Show large (Big Screen)"))
         assertTrue(optionLabels.contains("Pin message"))
         assertTrue(optionLabels.contains("Forward"))
+        assertTrue(optionLabels.contains("Show as QR code"))
 
         composeTestRule.onNodeWithTag("message_action_copy").performClick()
 

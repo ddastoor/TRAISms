@@ -1010,10 +1010,17 @@ class SmsRepository(
         pauseRemindersForMessageIds(msgIds)
         TraiSmsWidgetUpdater.requestUpdate(appContext)
         QuickSettingsTileUpdater.requestCopyOtpTileUpdate(appContext)
+        // "Block calls too": a person's number also goes on Android's own block list (calls and SMS).
+        val alsoBlockCalls = runCatching { settingsStore.getSettingsSnapshot().alsoBlockCalls }.getOrDefault(false)
+        if (alsoBlockCalls) SystemBlockList.block(appContext, rawAddress)
     }
 
     suspend fun unblockSender(threadKey: String) = withContext(Dispatchers.IO) {
+        val blockedAddress = runCatching {
+            database?.blockedSenderDao()?.getAllBlockedSenders()?.firstOrNull { it.threadKey == threadKey }?.rawAddress
+        }.getOrNull()
         database?.blockedSenderDao()?.unblockSender(threadKey)
+        blockedAddress?.let { SystemBlockList.unblock(appContext, it) }
         val msgIds = smsDao.getActiveMessageIdsForThread(threadKey)
         resumeRemindersForMessageIds(msgIds)
         TraiSmsWidgetUpdater.requestUpdate(appContext)
@@ -5194,6 +5201,7 @@ class SmsRepository(
                     conversationNotes = s.conversationNotes,
                     monthlyBudgets = s.monthlyBudgets,
                     birthdayWishesEnabled = s.birthdayWishesEnabled,
+                    alsoBlockCalls = s.alsoBlockCalls,
                     quickReplyTemplates = s.quickReplyTemplates,
                     trashAutoDeleteDays = s.effectiveTrashAutoDeleteDays(),
                     dailyDigestEnabled = s.dailyDigestEnabled,
@@ -5726,6 +5734,7 @@ class SmsRepository(
                             conversationNotes = snap.conversationNotes,
                             monthlyBudgets = snap.monthlyBudgets,
                             birthdayWishesEnabled = snap.birthdayWishesEnabled,
+                            alsoBlockCalls = snap.alsoBlockCalls,
                             quickReplyTemplates = snap.quickReplyTemplates,
                             trashAutoDeleteDays = AppSettings.sanitizeAutoDeleteDays(snap.trashAutoDeleteDays),
                             dailyDigestEnabled = snap.dailyDigestEnabled,
