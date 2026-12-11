@@ -239,7 +239,7 @@ fun StarredVaultScreen(
                     key = { it.id }
                 ) { msg ->
                     val baseSenderTitle = msg.contactName
-                        ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                        ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
                     val nickname = (nicknamesBySender[PowerSearchMatcher.canonicalKey(msg.threadKey)]
                         ?: nicknamesBySender[PowerSearchMatcher.canonicalKey(msg.rawAddress)])
                         ?.trim()

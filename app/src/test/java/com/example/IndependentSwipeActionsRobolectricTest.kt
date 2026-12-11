@@ -40,6 +40,7 @@ import com.example.data.db.SmsCategory
 import com.example.data.db.ThreadSummary
 import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.ui.MainViewModel
 import com.example.ui.archive.ArchiveScreen
 import com.example.ui.messages.MessagesScreen
@@ -130,7 +131,8 @@ class IndependentSwipeActionsRobolectricTest {
                 LeftSwipeAction.DELETE,
                 LeftSwipeAction.ASSIGN_CATEGORY,
                 LeftSwipeAction.MARK_UNREAD,
-                LeftSwipeAction.SNOOZE
+                LeftSwipeAction.SNOOZE,
+                LeftSwipeAction.CALL
             ),
             LeftSwipeAction.entries
         )
@@ -147,12 +149,12 @@ class IndependentSwipeActionsRobolectricTest {
         assertEquals(LeftSwipeAction.ARCHIVE, defaultSettings.leftSwipeAction)
         assertEquals(LeftSwipeAction.ASSIGN_CATEGORY, defaultSettings.rightSwipeAction)
 
-        // 2. Exercise all 5 x 5 = 25 (leftSwipeAction, rightSwipeAction) combinations via EncryptedSettingsStore + cold reload
+        // 2. Exercise all 6 x 6 = 36 (leftSwipeAction, rightSwipeAction) combinations via EncryptedSettingsStore + cold reload
         val allNinePairs: List<Pair<LeftSwipeAction, LeftSwipeAction>> =
             LeftSwipeAction.entries.flatMap { left ->
                 LeftSwipeAction.entries.map { right -> left to right }
             }
-        assertEquals(25, allNinePairs.size)
+        assertEquals(36, allNinePairs.size)
         assertTrue((LeftSwipeAction.ASSIGN_CATEGORY to LeftSwipeAction.ARCHIVE) in allNinePairs)
         assertTrue((LeftSwipeAction.DELETE to LeftSwipeAction.ARCHIVE) in allNinePairs)
         assertTrue((LeftSwipeAction.DELETE to LeftSwipeAction.DELETE) in allNinePairs)
@@ -521,9 +523,10 @@ class IndependentSwipeActionsRobolectricTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("move_category_bottom_sheet").assertIsDisplayed()
+        // Known DLT headers read as the business name (e.g. VM-HDFCBK-T -> HDFC Bank).
         composeTestRule.onNodeWithTag("move_category_sender_title")
             .assertIsDisplayed()
-            .assertTextContains(threadKey)
+            .assertTextContains(PhoneAndSenderNormalizer.formatSenderTitle(threadKey))
         assertTrue(recordedArchiveCalls.isEmpty())
         assertTrue(recordedDeleteCalls.isEmpty())
 
@@ -540,7 +543,14 @@ class IndependentSwipeActionsRobolectricTest {
                 .fetchSemanticsNodes().isEmpty()
         }
         assertEquals(
-            listOf(RecordedAssignCategoryCall(threadKey, threadKey, SmsCategory.SERVICE, true)),
+            listOf(
+                RecordedAssignCategoryCall(
+                    threadKey,
+                    PhoneAndSenderNormalizer.formatSenderTitle(threadKey),
+                    SmsCategory.SERVICE,
+                    true
+                )
+            ),
             recordedAssignCalls
         )
         composeTestRule.mainClock.advanceTimeBy(15_000)
@@ -725,9 +735,10 @@ class IndependentSwipeActionsRobolectricTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("move_category_bottom_sheet").assertIsDisplayed()
+        // Known DLT headers read as the business name (e.g. VM-HDFCBK-T -> HDFC Bank).
         composeTestRule.onNodeWithTag("move_category_sender_title")
             .assertIsDisplayed()
-            .assertTextContains(threadKey)
+            .assertTextContains(PhoneAndSenderNormalizer.formatSenderTitle(threadKey))
 
         composeTestRule.onNodeWithTag("sheet_option_transactional")
             .performScrollTo()
@@ -741,7 +752,14 @@ class IndependentSwipeActionsRobolectricTest {
                 .fetchSemanticsNodes().isEmpty()
         }
         assertEquals(
-            listOf(RecordedAssignCategoryCall(threadKey, threadKey, SmsCategory.TRANSACTIONAL, true)),
+            listOf(
+                RecordedAssignCategoryCall(
+                    threadKey,
+                    PhoneAndSenderNormalizer.formatSenderTitle(threadKey),
+                    SmsCategory.TRANSACTIONAL,
+                    true
+                )
+            ),
             recordedAssignCalls
         )
         composeTestRule.mainClock.advanceTimeBy(15_000)

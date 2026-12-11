@@ -242,6 +242,20 @@ class SmsNotificationHelper(private val context: Context) {
                 pendingIntentFlags
             )
 
+            // Slot 6: notification swiped away -> marks the message read when the user turned that on (receiver checks).
+            val dismissedIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
+                action = ACTION_DISMISSED
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(EXTRA_MESSAGE_ID, messageId)
+                putExtra(EXTRA_THREAD_KEY, threadKey)
+            }
+            val dismissedPendingIntent = PendingIntent.getBroadcast(
+                appContext,
+                requestCodeForSlot(notificationId, SLOT_DISMISSED),
+                dismissedIntent,
+                pendingIntentFlags
+            )
+
             // Slot 5: Inline Reply (Personal & full numeric phone threads when unlocked and non-OTP/non-RBM/non-group)
             val canInlineReply = isInlineReplyEligible(
                 rawAddress = rawAddress,
@@ -323,6 +337,7 @@ class SmsNotificationHelper(private val context: Context) {
                         else NotificationCompat.PRIORITY_DEFAULT
                     )
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setDeleteIntent(dismissedPendingIntent)
                     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                     .setPublicVersion(publicNotification)
                     .setAutoCancel(true)
@@ -741,6 +756,7 @@ class SmsNotificationHelper(private val context: Context) {
         const val ACTION_COPY_OTP = "com.traisms.app.action.NOTIF_COPY_OTP"
         const val ACTION_ARCHIVE = "com.traisms.app.action.NOTIF_ARCHIVE"
         const val ACTION_DELETE = "com.traisms.app.action.NOTIF_DELETE"
+        const val ACTION_DISMISSED = "com.traisms.app.action.NOTIF_DISMISSED"
         const val ACTION_ASSIGN_CATEGORY = "com.traisms.app.action.NOTIF_ASSIGN_CATEGORY"
         const val ACTION_INLINE_REPLY = "com.example.action.NOTIFICATION_INLINE_REPLY"
         const val KEY_TEXT_REPLY = "key_text_reply"
@@ -764,6 +780,8 @@ class SmsNotificationHelper(private val context: Context) {
         const val EXTRA_REMINDER_AT_MILLIS = "extra_reminder_at_millis"
 
         private const val SLOT_INLINE_REPLY = 5
+
+        private const val SLOT_DISMISSED = 6
         private const val REMINDER_NOTIF_BASE_ID = 500_000_000
         private const val REMINDER_NOTIF_SPAN = 100_000_000L
 

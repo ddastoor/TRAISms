@@ -157,6 +157,7 @@ data class BackupSettingsSnapshot(
     val markOtpReadOnCopy: Boolean = true,
     val autoClearOtpClipboard: Boolean = false,
     val autoMarkMutedRead: Boolean = false,
+    val notificationSwipeMarksRead: Boolean = false,
     val quickReplyTemplates: List<String> = AppSettings.DEFAULT_QUICK_REPLY_TEMPLATES,
     val trashAutoDeleteDays: Int = AppSettings.DEFAULT_TRASH_AUTO_DELETE_DAYS,
     val dailyDigestEnabled: Boolean = false,

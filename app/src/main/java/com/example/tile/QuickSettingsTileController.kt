@@ -156,7 +156,7 @@ object QuickSettingsTileController {
         }
 
         val sender = latestOtp.contactName?.takeIf { it.isNotBlank() }
-            ?: PhoneAndSenderNormalizer.formatDisplaySender(latestOtp.rawAddress)
+            ?: PhoneAndSenderNormalizer.formatSenderTitle(latestOtp.rawAddress)
         val compactSender = sender.take(12).trim()
         val subtitle = if (compactSender.isNotEmpty()) "$compactSender • $code" else "OTP $code"
 

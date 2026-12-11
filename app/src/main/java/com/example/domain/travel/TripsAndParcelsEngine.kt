@@ -458,7 +458,7 @@ object TripsAndParcelsEngine {
             ?: nicknamesBySender[PowerSearchMatcher.canonicalKey(msg.rawAddress)]
         return nick?.takeIf { it.isNotBlank() }
             ?: msg.contactName?.takeIf { it.isNotBlank() }
-            ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+            ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
     }
 
     private fun canonicalSenderKey(label: String, fallbackThreadKey: String): String {

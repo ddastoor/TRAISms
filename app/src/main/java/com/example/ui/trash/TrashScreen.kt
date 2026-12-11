@@ -369,7 +369,7 @@ private fun TrashItemCard(
 ) {
     val smsTextPrefs = LocalSmsTextPreferences.current
     val baseSender = item.contactName?.takeIf { it.isNotBlank() }
-        ?: PhoneAndSenderNormalizer.formatDisplaySender(item.rawAddress)
+        ?: PhoneAndSenderNormalizer.formatSenderTitle(item.rawAddress)
     val displayTitle = item.customNickname?.takeIf { it.isNotBlank() } ?: baseSender
 
     val cardTag = when (item) {

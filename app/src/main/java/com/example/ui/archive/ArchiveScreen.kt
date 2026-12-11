@@ -67,6 +67,7 @@ import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.ThreadRowItem
 import com.example.ui.common.copyOtpToClipboard
+import com.example.ui.common.swipeToCall
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -122,7 +123,7 @@ fun ArchiveScreen(
     }
 
     fun executeArchiveSwipeAction(action: LeftSwipeAction, swiped: ThreadSummary) {
-        val senderTitle = swiped.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(swiped.rawAddress)
+        val senderTitle = swiped.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(swiped.rawAddress)
         when (action) {
             LeftSwipeAction.ARCHIVE -> {
                 selectedThreadKeys = selectedThreadKeys - swiped.threadKey
@@ -172,6 +173,7 @@ fun ArchiveScreen(
             LeftSwipeAction.SNOOZE -> {
                 showReplacingSnackbar("Unarchive conversation first to snooze it")
             }
+            LeftSwipeAction.CALL -> swipeToCall(context, swiped) { message -> showReplacingSnackbar(message) }
         }
     }
 
@@ -181,7 +183,7 @@ fun ArchiveScreen(
             if (q.isEmpty()) archivedThreads
             else archivedThreads.filter {
                 it.rawAddress.lowercase(Locale.ROOT).contains(q) ||
-                    PhoneAndSenderNormalizer.formatDisplaySender(it.rawAddress).lowercase(Locale.ROOT).contains(q) ||
+                    PhoneAndSenderNormalizer.formatSenderTitle(it.rawAddress).lowercase(Locale.ROOT).contains(q) ||
                     (it.contactName?.lowercase(Locale.ROOT)?.contains(q) == true) ||
                     (it.customNickname?.lowercase(Locale.ROOT)?.contains(q) == true) ||
                     // Locked-in-Inbox threads show a hidden snippet; matching their text would reveal it.
@@ -391,7 +393,7 @@ fun ArchiveScreen(
     }
 
     moveSheetTarget?.let { target ->
-        val senderTitle = target.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(target.rawAddress)
+        val senderTitle = target.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(target.rawAddress)
         MoveSenderCategoryBottomSheet(
             senderTitle = senderTitle,
             currentCategory = target.category,

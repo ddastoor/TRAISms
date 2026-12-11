@@ -192,7 +192,7 @@ object SubscriptionAndAutoPayEngine {
                 extractedMerchant.isNotBlank() -> extractedMerchant
                 !nickname.isNullOrBlank() -> nickname
                 !msg.contactName.isNullOrBlank() -> msg.contactName
-                else -> PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                else -> PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
             }.trim().ifEmpty { "Subscription" }
 
             val billerKey = merchantNormalizeRegex.replace(displayBiller.lowercase(Locale.ROOT), "_")

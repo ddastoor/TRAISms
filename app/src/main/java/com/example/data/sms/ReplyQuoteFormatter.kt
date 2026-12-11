@@ -206,6 +206,42 @@ object ReplyQuoteFormatter {
         return SmsSegmentMetrics(charCount = count, segmentCount = segments, isUnicode = isUnicode)
     }
 
+    /** True when [text] has at least one emoji (pictographs, flags, keycaps), which forces 70-character SMS parts. */
+    fun containsEmoji(text: String): Boolean {
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            if (isEmojiCodePoint(cp)) return true
+            i += Character.charCount(cp)
+        }
+        return false
+    }
+
+    /**
+     * Removes emoji (and their joiners, skin tones and variation selectors) so a message can go back to the cheaper
+     * GSM-7 encoding (160 characters per SMS instead of 70). Other text, including Indian scripts, is left alone.
+     */
+    fun stripEmoji(text: String): String {
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            if (!isEmojiCodePoint(cp) && !isEmojiModifierCodePoint(cp)) out.appendCodePoint(cp)
+            i += Character.charCount(cp)
+        }
+        return out.toString().replace(Regex(" {2,}"), " ").trim()
+    }
+
+    private fun isEmojiCodePoint(cp: Int): Boolean =
+        cp in 0x1F000..0x1FAFF || // pictographs, emoticons, transport, flags (regional indicators), extended-A
+            cp in 0x2600..0x27BF || // misc symbols and dingbats
+            cp in 0x2B00..0x2BFF || // arrows and stars used as emoji (e.g. U+2B50)
+            cp == 0x00A9 || cp == 0x00AE || cp == 0x203C || cp == 0x2049 || cp == 0x2122 || cp == 0x2139 ||
+            cp in 0x2190..0x21FF || cp in 0x2300..0x23FF || cp in 0x25A0..0x25FF || cp == 0x3030 || cp == 0x303D
+
+    private fun isEmojiModifierCodePoint(cp: Int): Boolean =
+        cp == 0x200D || cp == 0x20E3 || cp in 0xFE00..0xFE0F || cp in 0x1F3FB..0x1F3FF || cp in 0xE0020..0xE007F
+
     private fun sanitizeQuotedContent(text: String): String {
         return text.replace('"', '\'')
     }

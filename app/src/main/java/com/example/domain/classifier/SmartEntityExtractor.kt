@@ -240,7 +240,7 @@ object SmartEntityExtractor {
         val trimmedBody = body.trim()
         if (trimmedBody.isEmpty()) return emptyList()
 
-        val senderDisplay = PhoneAndSenderNormalizer.formatDisplaySender(rawAddress)
+        val senderDisplay = PhoneAndSenderNormalizer.formatSenderTitle(rawAddress)
         val chips = ArrayList<SmartActionChip>()
 
         if (!isSuspiciousScam) {

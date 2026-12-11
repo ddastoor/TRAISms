@@ -1235,6 +1235,7 @@ fun TraiSmsPrimaryApp(
                         onSetSenderNickname = viewModel::setSenderNickname,
                         onClearSenderNickname = viewModel::clearSenderNickname,
                         onToggleMuteThread = viewModel::toggleMuteThread,
+                        onMuteThreadUntil = viewModel::muteThreadUntil,
                         onRequestExportCategory = viewModel::getExportableMessagesForCategory,
                         onWriteExportToUri = viewModel::writeExportToUri,
                         onShareExport = viewModel::shareExport,
@@ -1362,6 +1363,7 @@ fun TraiSmsPrimaryApp(
                         onUpdateMarkOtpReadOnCopy = viewModel::updateMarkOtpReadOnCopy,
                         onUpdateAutoClearOtpClipboard = viewModel::updateAutoClearOtpClipboard,
                         onUpdateAutoMarkMutedRead = viewModel::updateAutoMarkMutedRead,
+                        onUpdateNotificationSwipeMarksRead = viewModel::updateNotificationSwipeMarksRead,
                         onAddQuickReplyTemplate = viewModel::addQuickReplyTemplate,
                         onUpdateQuickReplyTemplate = viewModel::updateQuickReplyTemplate,
                         onMoveQuickReplyTemplateUp = viewModel::moveQuickReplyTemplateUp,
@@ -1795,6 +1797,7 @@ fun TraiSmsPrimaryApp(
                         onClearSenderNickname = { viewModel.clearSenderNickname(route.threadKey) },
                         isMuted = resolvedMemberKeys.all { it in mutedThreadKeys },
                         onToggleMute = { viewModel.toggleMuteThread(route.threadKey) },
+                        onMuteUntil = { until -> viewModel.muteThreadUntil(route.threadKey, until) },
                         quickReplyTemplates = settings.quickReplyTemplates,
                         onReportDnd1909 = { complaintBody, onResult ->
                             viewModel.sendSms(TraiDndReporter.TRAI_DND_SHORTCODE, complaintBody, onResult)

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DriveFileMove
@@ -70,6 +71,7 @@ import com.example.data.db.ThreadSummary
 import com.example.data.sms.ReplyQuoteFormatter
 import com.example.domain.classifier.OtpDetector
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.domain.classifier.SenderDirectory
 import com.example.domain.classifier.SmartActionChip
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.security.ScamShieldDetector
@@ -143,6 +145,12 @@ private fun resolveSwipeActionVisualSpec(
         bgColor = MaterialTheme.colorScheme.tertiaryContainer,
         label = "Snooze",
         icon = Icons.Outlined.Snooze,
+        tint = MaterialTheme.colorScheme.onTertiaryContainer
+    )
+    LeftSwipeAction.CALL -> SwipeActionVisualSpec(
+        bgColor = MaterialTheme.colorScheme.tertiaryContainer,
+        label = "Call",
+        icon = Icons.Outlined.Call,
         tint = MaterialTheme.colorScheme.onTertiaryContainer
     )
 }
@@ -276,7 +284,13 @@ fun ThreadRowItem(
             val hasUnread = thread.unreadCount > 0
             val isRbmSender = PhoneAndSenderNormalizer.isRbmAgentAddress(thread.rawAddress)
             val customNickname = thread.customNickname?.trim()?.takeIf { it.isNotEmpty() }
-            val baseSenderDisplay = thread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
+            // Known DLT headers read as the business ("VM-HDFCBK-T" -> "HDFC Bank"); the header itself stays visible below.
+            val directoryName = remember(thread.rawAddress, thread.contactName) {
+                if (thread.contactName == null) SenderDirectory.readableName(thread.rawAddress) else null
+            }
+            val baseSenderDisplay = thread.contactName
+                ?: directoryName
+                ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
             val senderDisplay = customNickname ?: baseSenderDisplay
             val style = thread.category.visualStyle(isDark)
             val scamAssessment = remember(thread.rawAddress, thread.latestBody, thread.contactName, thread.category) {
@@ -448,7 +462,7 @@ fun ThreadRowItem(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("thread_nickname_subtitle_${thread.threadKey}")
                             )
-                        } else if (thread.contactName != null) {
+                        } else if (thread.contactName != null || directoryName != null) {
                             Text(
                                 text = thread.rawAddress,
                                 style = MaterialTheme.typography.labelSmall,
@@ -712,4 +726,20 @@ fun ThreadRowItem(
             }
         }
     )
+}
+
+/**
+ * "Call" swipe action: opens the dialer with the conversation's number for a person (the user still taps Call; no
+ * CALL_PHONE permission). Business headers, short codes and groups cannot be called, so the user gets a message.
+ */
+fun swipeToCall(context: android.content.Context, thread: ThreadSummary, onMessage: (String) -> Unit) {
+    val isPhone = !thread.threadKey.startsWith("GRP_") &&
+        com.example.data.sms.AppIntegrationHelper.isNumericPhoneAddress(thread.rawAddress, thread.threadKey)
+    if (!isPhone) {
+        onMessage("Only phone numbers can be called")
+        return
+    }
+    if (!com.example.data.sms.AppIntegrationHelper.launchDialer(context, thread.rawAddress)) {
+        onMessage("No phone app found to make the call")
+    }
 }

@@ -215,7 +215,7 @@ fun BlockedAndSpamScreen(
                     ) {
                         items(blockedSenders, key = { it.threadKey }) { sender ->
                             val title = sender.displayName?.takeIf { it.isNotBlank() }
-                                ?: PhoneAndSenderNormalizer.formatDisplaySender(sender.rawAddress)
+                                ?: PhoneAndSenderNormalizer.formatSenderTitle(sender.rawAddress)
                             val count = blockedCountByThread[sender.threadKey] ?: 0
                             val blockedDate = remember(sender.blockedAtMillis) {
                                 SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
@@ -375,7 +375,7 @@ fun BlockedAndSpamScreen(
                                     PrivacyAndFocusPolicy.isEligibleForTrai1909(msg.timestampMillis, effectiveNowMillis)
                                 val hoursLeft = PrivacyAndFocusPolicy.remainingTraiWindowHours(msg.timestampMillis, effectiveNowMillis)
                                 val checked = msg.id in selectedFor1909Ids
-                                val senderLabel = PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                                val senderLabel = PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
                                 Surface(
                                     color = if (checked) {
                                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)

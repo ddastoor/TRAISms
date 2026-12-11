@@ -177,7 +177,7 @@ object PendingRefundTrackerEngine {
 
             val merchant = nicknamesBySender[msg.threadKey]
                 ?: msg.contactName?.takeIf { it.isNotBlank() }
-                ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
             val orderRef = orderRefRegex.find(msg.body)?.groupValues?.getOrNull(1)
 
             items += PendingRefundItem(

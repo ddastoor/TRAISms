@@ -177,6 +177,7 @@ fun SettingsScreen(
     onUpdateMarkOtpReadOnCopy: (Boolean) -> Unit = {},
     onUpdateAutoClearOtpClipboard: (Boolean) -> Unit = {},
     onUpdateAutoMarkMutedRead: (Boolean) -> Unit = {},
+    onUpdateNotificationSwipeMarksRead: (Boolean) -> Unit = {},
     onAddQuickReplyTemplate: (String) -> Unit = {},
     onUpdateQuickReplyTemplate: (Int, String) -> Unit = { _, _ -> },
     onMoveQuickReplyTemplateUp: (Int) -> Unit = {},
@@ -799,6 +800,12 @@ fun SettingsScreen(
                             label = { Text("Snooze") },
                             modifier = Modifier.testTag("swipe_left_snooze_chip")
                         )
+                        FilterChip(
+                            selected = settings.leftSwipeAction == LeftSwipeAction.CALL,
+                            onClick = { onUpdateLeftSwipeAction(LeftSwipeAction.CALL) },
+                            label = { Text("Call") },
+                            modifier = Modifier.testTag("swipe_left_call_chip")
+                        )
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -840,6 +847,12 @@ fun SettingsScreen(
                             onClick = { onUpdateRightSwipeAction(LeftSwipeAction.SNOOZE) },
                             label = { Text("Snooze") },
                             modifier = Modifier.testTag("swipe_right_snooze_chip")
+                        )
+                        FilterChip(
+                            selected = settings.rightSwipeAction == LeftSwipeAction.CALL,
+                            onClick = { onUpdateRightSwipeAction(LeftSwipeAction.CALL) },
+                            label = { Text("Call") },
+                            modifier = Modifier.testTag("swipe_right_call_chip")
                         )
                     }
 
@@ -1163,6 +1176,14 @@ fun SettingsScreen(
                         checked = settings.autoMarkMutedRead,
                         onCheckedChange = onUpdateAutoMarkMutedRead,
                         testTag = "toggle_auto_mark_muted_read"
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsToggleRow(
+                        title = "Swiping a notification away marks it read",
+                        subtitle = "Dismiss a message notification to mark that message as read, without opening MySms.",
+                        checked = settings.notificationSwipeMarksRead,
+                        onCheckedChange = onUpdateNotificationSwipeMarksRead,
+                        testTag = "toggle_notification_swipe_marks_read"
                     )
                 }
 

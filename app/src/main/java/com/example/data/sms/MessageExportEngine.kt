@@ -155,7 +155,7 @@ object MessageExportEngine {
         writer.write("timestamp_millis,iso_datetime,sender,nickname,category,direction,extracted_amount,extracted_otp,body\r\n")
         for (msg in messages) {
             val senderRaw = msg.contactName?.takeIf { it.isNotBlank() }
-                ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
             val fullBody = buildString {
                 if (!msg.mmsSubject.isNullOrBlank()) {
                     append("[Subject: ")
@@ -198,7 +198,7 @@ object MessageExportEngine {
                 val raw = msg.contactName?.takeIf { it.isNotBlank() } ?: msg.rawAddress
                 "$nick ($raw)"
             } ?: msg.contactName?.takeIf { it.isNotBlank() }
-            ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+            ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
             val direction = if (msg.isIncoming) "IN" else "OUT"
             val amount = SmartEntityExtractor.extractPrimaryAmount(msg.body)
             writer.write("[${dtFormatter.format(Date(msg.timestampMillis))}] [$direction] $sender • ${msg.category.title}\n")
@@ -292,7 +292,7 @@ object MessageExportEngine {
         for (msg in messages) {
             val sender = msg.nickname?.takeIf { it.isNotBlank() }?.let { "$it (${msg.rawAddress})" }
                 ?: msg.contactName?.takeIf { it.isNotBlank() }
-                ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
             val dir = if (msg.isIncoming) "IN" else "OUT"
             val amountTag = SmartEntityExtractor.extractPrimaryAmount(msg.body)?.let { " | Amt: $it" }.orEmpty()
             val otpTag = msg.extractedOtp?.takeIf { it.isNotBlank() }?.let { " | OTP: $it" }.orEmpty()
@@ -513,7 +513,7 @@ object MessageExportEngine {
             if (!includeRow) continue
 
             val sender = msg.contactName?.takeIf { it.isNotBlank() }
-                ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
             val direction = when {
                 isDebit -> "Debit"
                 isCredit -> "Credit"
@@ -768,7 +768,7 @@ object MessageExportEngine {
                     val raw = msg.contactName?.takeIf { it.isNotBlank() } ?: msg.rawAddress
                     "$nick ($raw)"
                 } ?: msg.contactName?.takeIf { it.isNotBlank() }
-                ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
                 val direction = if (msg.isIncoming) "INCOMING" else "OUTGOING"
                 val amount = SmartEntityExtractor.extractPrimaryAmount(msg.body)
                 writer.write("<article class=\"card\">\n<div class=\"card-head\">\n")
