@@ -164,6 +164,7 @@ data class BackupSettingsSnapshot(
     val conversationNotes: Map<String, String> = emptyMap(),
     val monthlyBudgets: Map<String, Double> = emptyMap(),
     val birthdayWishesEnabled: Boolean = true,
+    val alsoBlockCalls: Boolean = true,
     val quickReplyTemplates: List<String> = AppSettings.DEFAULT_QUICK_REPLY_TEMPLATES,
     val trashAutoDeleteDays: Int = AppSettings.DEFAULT_TRASH_AUTO_DELETE_DAYS,
     val dailyDigestEnabled: Boolean = false,

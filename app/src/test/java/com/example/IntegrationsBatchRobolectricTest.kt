@@ -109,7 +109,8 @@ class IntegrationsBatchRobolectricTest {
                     onSendReply = { _, _, _ -> },
                     onDeleteSingleMessage = {},
                     onToggleArchive = { _, _ -> },
-                    onAssignCategory = { _, _, _, _ -> }
+                    onAssignCategory = { _, _, _, _ -> },
+                    quickReplyTemplates = listOf("On my way!")
                 )
             }
         }

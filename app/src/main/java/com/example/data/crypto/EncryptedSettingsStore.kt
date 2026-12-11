@@ -124,6 +124,8 @@ data class AppSettings(
     val budgetAlertsSent: Map<String, Int> = emptyMap(),
     /** Morning birthday notification with a ready wish (never sent automatically). */
     val birthdayWishesEnabled: Boolean = true,
+    /** Blocking a phone number in MySms also adds it to Android's block list, which blocks calls too. */
+    val alsoBlockCalls: Boolean = true,
     /** "Mute for a while": thread key -> epoch millis when the mute ends (the mute row itself is in muted_threads). */
     val timedMuteUntil: Map<String, Long> = emptyMap(),
     val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,

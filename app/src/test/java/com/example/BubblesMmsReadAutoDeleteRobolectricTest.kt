@@ -459,7 +459,8 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
                 composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
             }
             val actionNodes = collectClickableTextNodes(composeTestRule.onNodeWithTag("message_actions_prompt").fetchSemanticsNode())
-            assertEquals(5, actionNodes.size)
+            // Copy, Select text, Show as QR code, Big Screen, Pin, Forward.
+            assertEquals(6, actionNodes.size)
             composeTestRule.onNodeWithTag("message_action_copy").performClick()
             composeTestRule.waitForIdle()
         }

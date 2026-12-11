@@ -71,6 +71,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.AddReaction
+import androidx.compose.material.icons.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CalendarToday
@@ -96,10 +97,13 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.NotificationsPaused
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.StarOutline
@@ -192,6 +196,7 @@ import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsReminderEntity
 import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ContactLookupCache
+import com.example.data.sms.ConversationShortcuts
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.MessageExportEngine
@@ -231,6 +236,9 @@ import com.example.ui.common.MuteForAWhileDialog
 import com.example.ui.common.OtpCountdownLabel
 import com.example.ui.common.PartialTextSelectDialog
 import com.example.ui.common.PinnedMessagesBanner
+import com.example.ui.common.QrCodeDialog
+import com.example.ui.common.QrContent
+import com.example.ui.common.ReportFraudDialog
 import com.example.ui.common.ScamLinkConfirmDialog
 import com.example.ui.common.ScamShieldBanner
 import com.example.ui.common.SendMessageToDialog
@@ -240,6 +248,7 @@ import com.example.ui.common.SmartActionChipPill
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.common.ThreadActiveRemindersBanner
 import com.example.ui.common.WhatsAppFormatChoiceDialog
+import com.example.ui.common.buildFraudReportDetails
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.executeSmartActionChip
@@ -428,6 +437,8 @@ fun ThreadDetailScreen(
     var replyText by rememberSaveable { mutableStateOf("") }
     var showTimedMuteDialog by rememberSaveable { mutableStateOf(false) }
     var showPrivateNoteDialog by rememberSaveable { mutableStateOf(false) }
+    var showReportFraudDialog by rememberSaveable { mutableStateOf(false) }
+    var qrCodeRequest by remember { mutableStateOf<QrContent?>(null) }
     var messageTextZoom by rememberSaveable(threadKey) { mutableFloatStateOf(1f) }
     // Undo Send: the tapped message waits UNDO_SEND_MILLIS with a "Sending… Undo" bar; leaving the chat sends it at once.
     var pendingUndoSend by remember { mutableStateOf<PendingGuardedSend?>(null) }
@@ -1691,6 +1702,29 @@ fun ThreadDetailScreen(
                                     },
                                     modifier = Modifier.testTag("thread_mute_toggle_action")
                                 )
+                                if (latestMessage?.contactName == null && messages.any { it.isIncoming }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Report fraud") },
+                                        leadingIcon = { Icon(Icons.Outlined.Security, contentDescription = null) },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            showReportFraudDialog = true
+                                        },
+                                        modifier = Modifier.testTag("thread_report_fraud_action")
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Add to home screen") },
+                                    leadingIcon = { Icon(Icons.Outlined.AddToHomeScreen, contentDescription = null) },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        val requested = ConversationShortcuts.requestPinConversation(context, threadKey, displayHeaderTitle)
+                                        if (!requested) {
+                                            scope.launch { snackbarHostState.showSnackbar("Your home screen app doesn't support pinned shortcuts") }
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("thread_pin_home_action")
+                                )
                                 if (onSavePrivateNote != null) {
                                     DropdownMenuItem(
                                         text = { Text(if (privateNote.isNullOrBlank()) "Add private note" else "Edit private note") },
@@ -1891,6 +1925,21 @@ fun ThreadDetailScreen(
                                             }
                                         },
                                         modifier = Modifier.testTag("thread_add_contact_action")
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Add to existing contact") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.PersonAddAlt, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            if (AppIntegrationHelper.launchAddToExistingContact(context, rawAddress)) {
+                                                refreshContactsOnResume = true
+                                            } else {
+                                                scope.launch { snackbarHostState.showSnackbar("No contacts app available") }
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("thread_add_existing_contact_action")
                                     )
                                 }
                                 if (onDeleteConversation != null) {
@@ -2312,8 +2361,7 @@ fun ThreadDetailScreen(
                         val replySuggestions = remember(suggestionSource?.id, suggestionSource?.body) {
                             suggestionSource?.let { ReplySuggestionEngine.suggest(it.body) }.orEmpty()
                         }
-                        val showRunningLate = canReply && groupRecipients.size <= 1
-                        if ((replySuggestions.isNotEmpty() || showRunningLate) && replyText.isEmpty() && replyTarget == null) {
+                        if (replySuggestions.isNotEmpty() && replyText.isEmpty() && replyTarget == null) {
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
@@ -2343,6 +2391,19 @@ fun ThreadDetailScreen(
                                         )
                                     }
                                 }
+                            }
+                        }
+
+                        // "Running late…" rides in the quick-reply row (no extra row above the message box).
+                        val showRunningLate = canReply && groupRecipients.size <= 1
+                        if (quickReplyTemplates.isNotEmpty()) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("quick_reply_strip")
+                            ) {
                                 if (showRunningLate) {
                                     item(key = "running_late") {
                                         var runningLateMenu by remember { mutableStateOf(false) }
@@ -2382,17 +2443,6 @@ fun ThreadDetailScreen(
                                         }
                                     }
                                 }
-                            }
-                        }
-
-                        if (quickReplyTemplates.isNotEmpty()) {
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("quick_reply_strip")
-                            ) {
                                 itemsIndexed(quickReplyTemplates) { index, template ->
                                     Surface(
                                         onClick = {
@@ -2776,7 +2826,10 @@ fun ThreadDetailScreen(
             ) {
             if (flaggedAssessments.isNotEmpty()) {
                 item(key = "scam_shield_banner") {
-                    ScamShieldBanner(assessments = flaggedAssessments)
+                    ScamShieldBanner(
+                        assessments = flaggedAssessments,
+                        onReportFraud = { showReportFraudDialog = true }
+                    )
                 }
             }
             if (threadReminders.isNotEmpty()) {
@@ -3354,6 +3407,8 @@ fun ThreadDetailScreen(
                                             chip.kind == SmartEntityKind.DIAL_NUMBER -> "smart_dial_chip_${msg.id}_$idx"
                                             chip.kind == SmartEntityKind.UPI_PAY -> "smart_upi_chip_${msg.id}_$idx"
                                             chip.kind == SmartEntityKind.OPEN_MAPS -> "smart_maps_chip_${msg.id}_$idx"
+                                            chip.kind == SmartEntityKind.SET_ALARM -> "smart_alarm_chip_${msg.id}_$idx"
+                                            chip.kind == SmartEntityKind.SET_TIMER -> "smart_timer_chip_${msg.id}_$idx"
                                             isCalendar -> "smart_calendar_chip_${msg.id}_$idx"
                                             else -> "smart_copy_chip_${msg.id}_$idx"
                                         }
@@ -3863,6 +3918,22 @@ fun ThreadDetailScreen(
         )
     }
 
+    qrCodeRequest?.let { request ->
+        QrCodeDialog(content = request, onDismiss = { qrCodeRequest = null })
+    }
+
+    if (showReportFraudDialog) {
+        val reported = messages.lastOrNull { it.isIncoming }
+        ReportFraudDialog(
+            reportDetails = buildFraudReportDetails(
+                sender = reported?.rawAddress ?: rawAddress,
+                timestampMillis = reported?.timestampMillis ?: System.currentTimeMillis(),
+                body = reported?.body.orEmpty()
+            ),
+            onDismiss = { showReportFraudDialog = false }
+        )
+    }
+
     if (showPrivateNoteDialog && onSavePrivateNote != null) {
         PrivateNoteDialog(
             initialText = privateNote.orEmpty(),
@@ -4005,6 +4076,49 @@ fun ThreadDetailScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "Select partial text",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = optionShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(optionShape)
+                        .clickable {
+                            actionMenuMessage = null
+                            qrCodeRequest = QrContent.forMessage(resolveActionableMessageText(selectedMsg), selectedMsg)
+                        }
+                        .testTag("message_action_show_qr")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.tertiaryContainer)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.QrCode2,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Show as QR code",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -4626,6 +4740,16 @@ fun ThreadDetailScreen(
             title = displayHeaderTitle,
             includeTxt = true,
             onDismiss = { showExportDialog = false },
+            onPrint = {
+                showExportDialog = false
+                val printed = MessageExportEngine.printAsPdf(
+                    activityContext = context,
+                    jobName = "MySms - $displayHeaderTitle",
+                    title = "MySms Conversation: $displayHeaderTitle",
+                    messages = exportableThreadMessages
+                )
+                if (!printed) scope.launch { snackbarHostState.showSnackbar("Printing isn't available on this phone") }
+            },
             onSaveFormat = { fmt ->
                 showExportDialog = false
                 pendingExportFormat = fmt

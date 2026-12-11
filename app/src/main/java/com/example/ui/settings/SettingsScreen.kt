@@ -185,6 +185,7 @@ fun SettingsScreen(
     onUpdateTravelDayCard: (Boolean) -> Unit = {},
     onUpdateUndoSend: (Boolean) -> Unit = {},
     onUpdateBirthdayWishes: (Boolean) -> Unit = {},
+    onUpdateAlsoBlockCalls: (Boolean) -> Unit = {},
     storageCleanupSummary: StorageCleanupSummary? = null,
     onRequestStorageCleanupSummary: () -> Unit = {},
     onTrashOldPromotions: () -> Unit = {},
@@ -1262,6 +1263,14 @@ fun SettingsScreen(
                         checked = settings.autoMarkMutedRead,
                         onCheckedChange = onUpdateAutoMarkMutedRead,
                         testTag = "toggle_auto_mark_muted_read"
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsToggleRow(
+                        title = "Blocking a number also blocks its calls",
+                        subtitle = "Blocked phone numbers go on your phone's own block list too, so they can't call you either.",
+                        checked = settings.alsoBlockCalls,
+                        onCheckedChange = onUpdateAlsoBlockCalls,
+                        testTag = "toggle_also_block_calls"
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsToggleRow(

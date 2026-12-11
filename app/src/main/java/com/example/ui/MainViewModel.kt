@@ -1554,6 +1554,10 @@ class MainViewModel(
         }
     }
 
+    fun updateAlsoBlockCalls(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.updateSettings { it.copy(alsoBlockCalls = enabled) } }
+    }
+
     fun updateBirthdayWishesEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(birthdayWishesEnabled = enabled) }

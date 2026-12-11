@@ -1,4 +1,4 @@
-# MySms v1.0.88 — Direct Share, Camera & Voice Notes, Image Search, Birthday Wishes & "Running Late" (Zero Internet Permission)
+# MySms v1.0.89 — Report Fraud, Block Calls Too, Alarms & Timers, QR Codes, Print & Home-Screen Chats (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.88-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.89-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.88-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.89-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,20 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.89 (versionCode 90)
+
+Seven more connections to the rest of your phone. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**, no new permissions, and nothing is sent without your tap.
+
+- **Report fraud:** suspicious messages (the red Scam Shield banner) and chats from unknown senders now have **Report fraud**. **Copy & open Chakshu** copies the sender, time and text, and opens the government's Chakshu page on Sanchar Saathi (sancharsaathi.gov.in/sfc) in your browser so you can paste them in. If you've already lost money, **Call 1930** dials the national cyber-fraud helpline.
+- **Block calls too:** blocking a phone number in MySms now also puts it on your phone's own block list, so that number can't call you either. Unblocking in MySms removes it from both. Business senders are never added. **Blocked & Spam** has a button that opens your phone's call block list. Turn it off in **Settings → Muted Senders & TRAI 1909 DND**.
+- **Alarms and timers from messages:** train, flight and show bookings get **Set alarm 1 h before**. Messages like *"arriving in 25 mins"* get **Set 25-min timer**. Both open your Clock app, and OTP messages never get a timer.
+- **Add to home screen:** **⋮ → Add to home screen** pins a chat to your home screen, so it opens in one tap.
+- **Add to existing contact:** unknown numbers now also offer **Add to existing contact**, alongside **Add to Contacts**.
+- **Print:** a conversation's **Export** dialog has **Print**, which sends it to any printer app or **Save as PDF**.
+- **Show as QR code:** long-press a message → **Show as QR code**. It shows the message's UPI payment link (scan with any UPI app), else its phone number, else the text, as a QR code made on your phone.
 
 ---
 
