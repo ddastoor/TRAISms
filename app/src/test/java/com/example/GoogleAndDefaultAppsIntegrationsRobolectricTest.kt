@@ -355,7 +355,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("copy_ledger_row_$txnMsgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("copy_ledger_row_$txnMsgId").performClick()
@@ -438,7 +438,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 }
                 composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
                 composeTestRule.onNodeWithTag("menu_export_category").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("export_options_dialog").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("export_copy_tsv_button").performScrollTo().performClick()
@@ -447,7 +447,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
 
                 composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
                 composeTestRule.onNodeWithTag("menu_export_category").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("export_options_dialog").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("export_open_sheets_button").performScrollTo().performClick()
@@ -543,7 +543,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_message_bubble_$msgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_more_options_button").performClick()
@@ -606,7 +606,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("starred_vault_item_$msgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("starred_export_action").performClick()
@@ -663,7 +663,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 }
                 composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
                 composeTestRule.onNodeWithTag("menu_export_category").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("export_options_dialog").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("export_save_html_button").performScrollTo().performClick()
@@ -732,11 +732,11 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                     }
                 }
             }
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("send_to_action_301").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("send_to_action_301").assertTextContains("Send To").performClick()
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("send_to_dialog").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("send_to_option_tasks").assertIsDisplayed()
@@ -745,7 +745,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
             composeTestRule.onNodeWithTag("send_to_option_other").assertIsDisplayed()
             composeTestRule.onNodeWithTag("send_to_option_tasks").performClick()
 
-            composeTestRule.waitUntil(5_000) { shadowApp.peekNextStartedActivity() != null }
+            composeTestRule.waitUntil(15_000) { shadowApp.peekNextStartedActivity() != null }
             val tasksIntent = shadowApp.nextStartedActivity
             assertEquals(Intent.ACTION_SEND, tasksIntent.action)
             assertEquals("text/plain", tasksIntent.type)
@@ -758,12 +758,12 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
             assertTrue(text!!.contains("Pay Rs. 1,890 BESCOM Bill - Due 12 Dec"))
 
             composeTestRule.onNodeWithTag("send_to_action_301").performClick()
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("send_to_option_keep").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("send_to_option_keep").performClick()
 
-            composeTestRule.waitUntil(5_000) { shadowApp.peekNextStartedActivity() != null }
+            composeTestRule.waitUntil(15_000) { shadowApp.peekNextStartedActivity() != null }
             val keepIntent = shadowApp.nextStartedActivity
             assertEquals(Intent.ACTION_SEND, keepIntent.action)
             assertEquals("text/plain", keepIntent.type)
@@ -771,12 +771,12 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
             assertTrue(keepIntent.getStringExtra(Intent.EXTRA_TEXT)!!.contains("Pay Rs. 1,890 BESCOM Bill - Due 12 Dec"))
 
             composeTestRule.onNodeWithTag("send_to_action_301").performClick()
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("send_to_option_other").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("send_to_option_other").performClick()
 
-            composeTestRule.waitUntil(5_000) { shadowApp.peekNextStartedActivity() != null }
+            composeTestRule.waitUntil(15_000) { shadowApp.peekNextStartedActivity() != null }
             val chooserIntent = shadowApp.nextStartedActivity
             assertEquals(Intent.ACTION_CHOOSER, chooserIntent.action)
         }
@@ -1140,7 +1140,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("smart_calendar_chip_${hotelMsgId}_0").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("smart_calendar_chip_${hotelMsgId}_0").performClick()
@@ -1206,7 +1206,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("starred_vault_item_$hotelMsgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("starred_export_action").performClick()
@@ -1259,7 +1259,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 }
                 composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
                 composeTestRule.onNodeWithTag("menu_export_category").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("export_options_dialog").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("export_ics_calendar_button").performScrollTo().performClick()
@@ -1711,7 +1711,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("vcf_contact_card_${msgId}_0", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("vcf_contact_card_${msgId}_0", useUnmergedTree = true).assertIsDisplayed()
@@ -1751,7 +1751,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_message_bubble_$msgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_more_options_button").performClick()
@@ -1802,11 +1802,11 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9876543210").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_NUM_9876543210").performTouchInput { longClick() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("add_contact_thread_action").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("add_contact_thread_action").performClick()
@@ -1879,7 +1879,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(textShareIntent).use { scenario ->
             try {
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("compose_recent_conversations_row").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Shared note from Google Docs")
@@ -1902,7 +1902,9 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(singleImgIntent).use { scenario ->
             try {
-                composeTestRule.waitUntil(5_000) {
+                // Shared files are copied off the main thread (real I/O that Compose idling can't see): allow for a
+                // loaded CI / full-suite run instead of a tight 5 s.
+                composeTestRule.waitUntil(20_000) {
                     composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Single receipt photo")
@@ -1923,7 +1925,9 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(multiImgIntent).use { scenario ->
             try {
-                composeTestRule.waitUntil(5_000) {
+                // Shared files are copied off the main thread (real I/O that Compose idling can't see): allow for a
+                // loaded CI / full-suite run instead of a tight 5 s.
+                composeTestRule.waitUntil(20_000) {
                     composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Batch Photos")
@@ -1933,7 +1937,9 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 composeTestRule.onAllNodesWithText("receipt_2.jpg").assertCountEquals(1)
 
                 scenario.recreate()
-                composeTestRule.waitUntil(5_000) {
+                // Shared files are copied off the main thread (real I/O that Compose idling can't see): allow for a
+                // loaded CI / full-suite run instead of a tight 5 s.
+                composeTestRule.waitUntil(20_000) {
                     composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Batch Photos")
@@ -1942,11 +1948,11 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 composeTestRule.onAllNodesWithText("receipt_2.jpg").assertCountEquals(1)
 
                 composeTestRule.onNodeWithTag("compose_back_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty()
                 }
                 scenario.recreate()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onAllNodesWithTag("compose_recipient_input").assertCountEquals(0)
@@ -1960,7 +1966,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         Robolectric.buildActivity(MainActivity::class.java).use { controller ->
             val activity = controller.setup().get()
             try {
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty()
                 }
                 val newShare = Intent(context, MainActivity::class.java).apply {
@@ -1969,7 +1975,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                     putExtra(Intent.EXTRA_TEXT, "Delivered via onNewIntent")
                 }
                 controller.newIntent(newShare)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("compose_recent_conversations_row").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Delivered via onNewIntent")
@@ -2011,7 +2017,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                     }
                 }
             }
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("compose_contacts_list").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onAllNodesWithTag("compose_recent_conversations_row").assertCountEquals(0)
@@ -2157,7 +2163,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

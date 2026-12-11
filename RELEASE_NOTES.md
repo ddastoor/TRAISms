@@ -1,4 +1,4 @@
-# MySms v1.0.77 — Real Bold Typography, Repeating Scheduled Messages & Safer SMS Delivery (Zero Internet Permission)
+# MySms v1.0.78 — Nothing Cut Off: Large Fonts, Small Phones & Landscape (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.77-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.78-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.77-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.78-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -46,6 +46,20 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.78 (versionCode 79)
+
+A layout robustness release: every screen now fits at large font sizes, on small phones and in landscape. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+
+- **Screen headers grow with your font size:** Money & Bills, Blocked & Spam, Reminders, Starred, Trash, Locked Vault, Trips & Parcels, Automation and the conversation header used a fixed-height bar. At large font sizes the title was cut and the subtitle disappeared. They now grow just enough, and long titles end in "…" instead of wrapping.
+- **Contact names have room in conversations:** in a chat with a person, **Mark as read** and **Move sender category** moved into the **⋮** menu on phones, so the name and number show instead of "Raju Car …" and "+…". Call, WhatsApp and Archive stay as buttons. Business and group chats, and tablets, keep all buttons.
+- **No more vanishing buttons at large font sizes:** Money's price-hike badge and Pack & Split's **All** / **Clear** buttons were squeezed to nothing. They now keep their size and the text next to them wraps.
+- **Onboarding** step numbers are no longer clipped at large font sizes.
+- **Checked automatically from now on:** every screen and dialog in the app's 43 screenshot scenarios is now checked at its normal size, on a small 320dp phone at Android's largest (200%) font size, and in landscape. The check fails the build on any clipped text, cut-off element, missing scroll or squeezed-out button.
+- **Steadier tests:** UI tests now wait for background work (sharing files, saving redacted screenshots) instead of assuming it finished. Waits allow for a busy machine, so the test suite no longer fails at random.
+- **Release notes:** notes for v1.0.71 and earlier moved to `docs/RELEASE_HISTORY.md`. The full history had grown past GitHub's 125,000-character limit for a release description, which made the first v1.0.77 publish fail.
 
 ---
 

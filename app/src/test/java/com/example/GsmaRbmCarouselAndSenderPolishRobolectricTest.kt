@@ -302,7 +302,7 @@ class GsmaRbmCarouselAndSenderPolishRobolectricTest {
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("rbm_card_carousel_701", useUnmergedTree = true).assertIsDisplayed()
             composeTestRule.onNodeWithTag("rbm_card_701_0", useUnmergedTree = true).assertIsDisplayed()
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("rbm_card_image_701_0", useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty()

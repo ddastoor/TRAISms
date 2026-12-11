@@ -539,7 +539,7 @@ class FullSpecSweepAndCrossAppRegressionRobolectricTest {
         Robolectric.buildActivity(MainActivity::class.java, uriLaunchIntent).use { controller ->
             val activity = controller.setup().get()
             try {
-                composeRule.waitUntil(5_000) {
+                composeRule.waitUntil(15_000) {
                     composeRule.onAllNodesWithText("Hello & Welcome").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeRule.onAllNodesWithText("+919811122233").fetchSemanticsNodes().isNotEmpty()

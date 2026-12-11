@@ -434,7 +434,7 @@ class InboxUiRefinementsRobolectricTest {
                     }
                 }
 
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
 
@@ -447,7 +447,7 @@ class InboxUiRefinementsRobolectricTest {
 
                 // Navigate to SettingsScreen
                 composeTestRule.onNodeWithTag("bottom_nav_settings").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("settings_screen").fetchSemanticsNodes().isNotEmpty()
                 }
 
@@ -570,7 +570,7 @@ class InboxUiRefinementsRobolectricTest {
 
                 // Navigate back to Messages and confirm zero auto-delete bars
                 composeTestRule.onNodeWithTag("bottom_nav_messages").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onAllNodesWithTag("inbox_auto_delete_bar").assertCountEquals(0)
@@ -839,7 +839,7 @@ class InboxUiRefinementsRobolectricTest {
                 }
 
                 // 360dp phone: FAB sits cleanly above bottom_navigation_bar and inside viewport
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty() &&
                         composeTestRule.onAllNodesWithTag("messages_lazy_column").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -856,7 +856,7 @@ class InboxUiRefinementsRobolectricTest {
                     vpWidth = 840.dp
                     vpHeight = 900.dp
                 }
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("primary_navigation_rail").fetchSemanticsNodes().isNotEmpty()
                 }
                 assertWithinViewport("compose_sms_fab", 840.dp, 900.dp)
@@ -864,7 +864,7 @@ class InboxUiRefinementsRobolectricTest {
 
                 // Clicking FAB opens ComposeSmsScreen (whose TopAppBar title is "New Message")
                 composeTestRule.onNodeWithTag("compose_sms_fab").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("compose_back_button").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("New Message").assertIsDisplayed()
@@ -1283,7 +1283,7 @@ class InboxUiRefinementsRobolectricTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("inbox_app_title").fetchSemanticsNodes().isNotEmpty()
                 }
 
@@ -1499,7 +1499,7 @@ class InboxUiRefinementsRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

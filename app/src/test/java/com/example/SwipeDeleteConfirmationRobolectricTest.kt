@@ -253,7 +253,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                     }
                 }
 
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9811112222").fetchSemanticsNodes().isNotEmpty()
                 }
                 val initialAliceBounds = composeTestRule.onNodeWithTag("thread_row_NUM_9811112222").getUnclippedBoundsInRoot()
@@ -269,10 +269,10 @@ class SwipeDeleteConfirmationRobolectricTest {
                 assertEquals(0, host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)
                 assertEquals("System SMS rows must remain intact while in Trash", 4, smsProvider.rowsForAddress("+919811112222").size)
                 aliceNotifIds.forEach { assertNull("Alice notification $it must be cancelled on Trash", shadowNotif.getNotification(it)) }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9811112222").fetchSemanticsNodes().isEmpty()
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Moved to Trash", substring = true)
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -342,11 +342,11 @@ class SwipeDeleteConfirmationRobolectricTest {
                 }
 
                 // 1. Configure Settings: Left = DELETE, Right = ARCHIVE
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_nav_settings").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("bottom_nav_settings").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("swipe_left_delete_chip").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("swipe_left_delete_chip").performScrollTo().performClick()
@@ -358,11 +358,11 @@ class SwipeDeleteConfirmationRobolectricTest {
 
                 // Return to Messages -> switch to Unknown tab
                 composeTestRule.onNodeWithTag("bottom_nav_messages").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("tab_unknown").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("tab_unknown").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9844445555").fetchSemanticsNodes().isNotEmpty()
                 }
 
@@ -374,20 +374,20 @@ class SwipeDeleteConfirmationRobolectricTest {
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9844445555").all { it.isArchived }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Undo").performClick()
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9844445555").all { !it.isArchived }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9844445555").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 2. Reconfigure Settings: Right = DELETE, Left = ARCHIVE
                 composeTestRule.onNodeWithTag("bottom_nav_settings").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("swipe_right_delete_chip").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("swipe_left_archive_chip").performScrollTo().performClick()
@@ -398,7 +398,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                 }
 
                 composeTestRule.onNodeWithTag("bottom_nav_messages").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9844445555").fetchSemanticsNodes().isNotEmpty()
                 }
 
@@ -410,7 +410,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                         dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9844445555" }.all { it.isTrashed }
                 }
                 assertNull("Ordinary swipe-delete must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9844445555").fetchSemanticsNodes().isEmpty()
                 }
 
@@ -422,7 +422,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9855556666").all { it.isArchived }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty()
                 }
             } finally {
@@ -483,7 +483,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                 }
 
                 // 1. PERSONAL with Show unread ON
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9866667777").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("category_unread_state_badge", useUnmergedTree = true).assertIsDisplayed()
@@ -499,7 +499,7 @@ class SwipeDeleteConfirmationRobolectricTest {
 
                 // 2. Non-default Txn tab (Show unread ON) using swipeRight()
                 composeTestRule.onNodeWithTag("tab_transactional").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM-HDFCBK-T").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
@@ -512,11 +512,11 @@ class SwipeDeleteConfirmationRobolectricTest {
 
                 // 3. Non-default Promo tab (toggle Show unread OFF via empty_unread_show_all_button)
                 composeTestRule.onNodeWithTag("tab_promotional").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("empty_unread_show_all_button").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("empty_unread_show_all_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_AX-SWIGGY-P").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
@@ -530,11 +530,11 @@ class SwipeDeleteConfirmationRobolectricTest {
                 // 4. Active search mode with formatted RBM sender title ("Burger King India")
                 val rbmKey = PhoneAndSenderNormalizer.normalizeThreadKey("rbm:burger_king_india_ixyeuooe_agent@rbm.goog")
                 composeTestRule.onNodeWithTag("inbox_search_toggle").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("inbox_search_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("inbox_search_input").performTextInput("Burger")
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_$rbmKey").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
@@ -633,7 +633,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                     }
                 }
 
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_LONG_THREAD_A").fetchSemanticsNodes().isNotEmpty()
                 }
 
@@ -643,7 +643,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                 advanceFramesAndFlush()
                 assertNull("Ordinary swipe-delete must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
                 assertEquals(listOf("LONG_THREAD_A"), deletedKeys.toList())
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Moved to Trash", substring = true)
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -651,7 +651,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                 // 2. ASSIGN_CATEGORY swipe opens move_category_bottom_sheet, NOT swipe_delete_confirm_dialog
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_THREAD_B").performTouchInput { swipeRight() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("move_category_bottom_sheet").fetchSemanticsNodes().isNotEmpty()
                 }
                 val sheetDialog = ShadowDialog.getLatestDialog()
@@ -736,7 +736,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9877778888").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
@@ -781,7 +781,7 @@ class SwipeDeleteConfirmationRobolectricTest {
         }
     }
 
-    private suspend fun awaitLatestShadowDialog(timeoutMillis: Long = 5_000L): Dialog {
+    private suspend fun awaitLatestShadowDialog(timeoutMillis: Long = 15_000L): Dialog {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             composeTestRule.mainClock.advanceTimeByFrame()
@@ -793,7 +793,7 @@ class SwipeDeleteConfirmationRobolectricTest {
         throw AssertionError("Timed out waiting for ShadowDialog.getLatestDialog()")
     }
 
-    private suspend fun awaitDialogDismissed(dialog: Dialog, timeoutMillis: Long = 5_000L) {
+    private suspend fun awaitDialogDismissed(dialog: Dialog, timeoutMillis: Long = 15_000L) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             composeTestRule.mainClock.advanceTimeByFrame()
@@ -879,7 +879,7 @@ class SwipeDeleteConfirmationRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

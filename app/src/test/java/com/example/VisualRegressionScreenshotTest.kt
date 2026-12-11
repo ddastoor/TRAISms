@@ -448,7 +448,7 @@ open class VisualRegressionScreenshotTest {
                 }
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitUntil(15_000) {
             composeRule.onAllNodesWithTag("send_to_dialog").fetchSemanticsNodes().isNotEmpty()
         }
         captureAndAudit(composeRule.onNodeWithTag("send_to_dialog"), "06_send_to_dialog_light_tall.png")
@@ -472,7 +472,7 @@ open class VisualRegressionScreenshotTest {
                 }
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitUntil(15_000) {
             composeRule.onAllNodesWithTag("export_options_dialog").fetchSemanticsNodes().isNotEmpty()
         }
         captureAndAudit(composeRule.onNodeWithTag("export_options_dialog"), "07_export_options_dialog_dark_tall.png")

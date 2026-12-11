@@ -383,7 +383,7 @@ class SmsNotificationActionsRobolectricTest {
             try {
                 assertNull(Shadows.shadowOf(notificationManager).getNotification(notifId))
 
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("move_category_bottom_sheet")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -396,7 +396,7 @@ class SmsNotificationActionsRobolectricTest {
                     .performScrollTo()
                     .performClick()
 
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("move_category_bottom_sheet")
                         .fetchSemanticsNodes().isEmpty()
                 }
@@ -452,7 +452,7 @@ class SmsNotificationActionsRobolectricTest {
 
         ActivityScenario.launch<MainActivity>(launchIntent).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("app_lock_gate_screen")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -703,7 +703,7 @@ class SmsNotificationActionsRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

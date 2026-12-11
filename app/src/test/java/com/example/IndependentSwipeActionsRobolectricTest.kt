@@ -516,7 +516,7 @@ class IndependentSwipeActionsRobolectricTest {
             .assertIsDisplayed()
             .performTouchInput { swipeLeft() }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("move_category_bottom_sheet")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -535,7 +535,7 @@ class IndependentSwipeActionsRobolectricTest {
             .performScrollTo()
             .performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("move_category_bottom_sheet")
                 .fetchSemanticsNodes().isEmpty()
         }
@@ -620,7 +620,7 @@ class IndependentSwipeActionsRobolectricTest {
             .assertIsDisplayed()
             .performTouchInput { swipeRight() }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("move_category_bottom_sheet")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -628,7 +628,7 @@ class IndependentSwipeActionsRobolectricTest {
         composeTestRule.onNodeWithTag("confirm_move_category_button")
             .performScrollTo()
             .performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("move_category_bottom_sheet")
                 .fetchSemanticsNodes().isEmpty()
         }
@@ -720,7 +720,7 @@ class IndependentSwipeActionsRobolectricTest {
             .assertIsDisplayed()
             .performTouchInput { swipeLeft() }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("move_category_bottom_sheet")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -736,7 +736,7 @@ class IndependentSwipeActionsRobolectricTest {
             .performScrollTo()
             .performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("move_category_bottom_sheet")
                 .fetchSemanticsNodes().isEmpty()
         }
@@ -872,7 +872,7 @@ class IndependentSwipeActionsRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

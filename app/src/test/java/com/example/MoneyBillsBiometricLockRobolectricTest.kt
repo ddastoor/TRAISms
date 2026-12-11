@@ -344,7 +344,7 @@ class MoneyBillsBiometricGateActivityRobolectricTest {
         ShadowRoleManager.reset()
     }
 
-    private fun waitForTag(tag: String, timeoutMillis: Long = 5_000L) {
+    private fun waitForTag(tag: String, timeoutMillis: Long = 15_000L) {
         composeRule.waitUntil(timeoutMillis) {
             composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }

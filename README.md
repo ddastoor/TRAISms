@@ -2,7 +2,7 @@
 
 **Production-grade, security-hardened, 100% offline Android SMS organizer** *(formerly TRAISms — same internal package ID `com.traisms.app` and permanent signing key for seamless in-place upgrades)* built with Kotlin, Jetpack Compose, Material Design 3, SQLCipher, Google Tink, Jetpack DataStore, LiteRT, and WorkManager.
 
-> **Latest Release & APK Download (`v1.0.77`):** Visit the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) (GitHub Pages) or [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) to download `MySms-v1.0.77-release.apk` (pattern: `MySms-v<version>-release.apk`) and `SHA256SUMS.txt`.
+> **Latest Release & APK Download (`v1.0.78`):** Visit the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) (GitHub Pages) or [**GitHub Releases**](https://github.com/ddastoor/TRAISms/releases/latest) to download `MySms-v1.0.78-release.apk` (pattern: `MySms-v<version>-release.apk`) and `SHA256SUMS.txt`.
 >
 > **Permanent Release Signing Certificate SHA-256:**
 > - Hex: `d28e0087a0a1b08f1e5e4ce9eb39f6b8894468c5ba21cb8bdadc1aa02b6484e6`

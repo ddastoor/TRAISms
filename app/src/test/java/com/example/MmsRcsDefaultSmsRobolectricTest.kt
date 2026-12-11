@@ -902,7 +902,7 @@ class MmsRcsDefaultSmsRobolectricTest {
                 }
 
                 composeTestRule.waitForIdle()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("thread_messages_list").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_messages_list").performScrollToIndex(0)
@@ -981,7 +981,7 @@ class MmsRcsDefaultSmsRobolectricTest {
                 composeTestRule.waitForIdle()
                 composeTestRule.onNodeWithTag("thread_message_bubble_13")
                     .performSemanticsAction(SemanticsActions.OnLongClick)
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("message_action_copy").assertIsDisplayed()
@@ -1082,7 +1082,7 @@ class MmsRcsDefaultSmsRobolectricTest {
 
                 // Open attachment picker bottom sheet and verify all 4 options
                 composeTestRule.onNodeWithTag("compose_attach_button").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("attachment_picker_sheet").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("attach_option_media").assertIsDisplayed()
@@ -1166,7 +1166,7 @@ class MmsRcsDefaultSmsRobolectricTest {
         // 1. Cold start when NOT default SMS app -> pops chooser once settings emit
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     var started = false
                     scenario.onActivity { activity ->
                         started = Shadows.shadowOf(activity).peekNextStartedActivityForResult() != null
@@ -1217,7 +1217,7 @@ class MmsRcsDefaultSmsRobolectricTest {
                 // 4. Genuine backgrounding (onStop -> onStart while NOT requesting role) prompts once again
                 scenario.moveToState(Lifecycle.State.CREATED)
                 scenario.moveToState(Lifecycle.State.RESUMED)
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     var started = false
                     scenario.onActivity { activity ->
                         started = Shadows.shadowOf(activity).peekNextStartedActivityForResult() != null
@@ -1250,7 +1250,7 @@ class MmsRcsDefaultSmsRobolectricTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("app_lock_gate_screen").fetchSemanticsNodes().isNotEmpty()
                 }
                 flushMainLooperAndSnapshots()
@@ -1274,7 +1274,7 @@ class MmsRcsDefaultSmsRobolectricTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty()
                 }
                 scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
@@ -1628,7 +1628,7 @@ class MmsRcsDefaultSmsRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

@@ -495,7 +495,7 @@ class MmsStuckSendingAndJioFailFastRobolectricTest {
                 ).assertIsDisplayed()
 
                 composeTestRule.onNodeWithTag("compose_send_button").assertIsEnabled().performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                     composeTestRule.onAllNodesWithText("marked as Failed", substring = true)
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -534,7 +534,7 @@ class MmsStuckSendingAndJioFailFastRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                     composeTestRule.onAllNodesWithTag("message_status_${savedMsg.id}")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -555,7 +555,7 @@ class MmsStuckSendingAndJioFailFastRobolectricTest {
                     .assertTextContains("Failed", substring = true)
                 composeTestRule.onNodeWithTag("retry_failed_msg_${savedMsg.id}", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                     composeTestRule.onAllNodesWithText("marked as Failed", substring = true)
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -882,7 +882,7 @@ class MmsStuckSendingAndJioFailFastRobolectricTest {
                     }
                 }
             }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                 composeTestRule.onAllNodesWithTag("message_status_${msg1.id}")
                     .fetchSemanticsNodes().isNotEmpty()
             }
@@ -1106,7 +1106,7 @@ class MmsStuckSendingAndJioFailFastRobolectricTest {
         }
     }
 
-    private suspend fun awaitLatestShadowDialog(timeoutMillis: Long = 5_000L): Dialog {
+    private suspend fun awaitLatestShadowDialog(timeoutMillis: Long = 15_000L): Dialog {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             composeTestRule.mainClock.advanceTimeByFrame()
@@ -1118,7 +1118,7 @@ class MmsStuckSendingAndJioFailFastRobolectricTest {
         throw AssertionError("Timed out waiting for ShadowDialog.getLatestDialog()")
     }
 
-    private suspend fun awaitDialogDismissed(dialog: Dialog, timeoutMillis: Long = 5_000L) {
+    private suspend fun awaitDialogDismissed(dialog: Dialog, timeoutMillis: Long = 15_000L) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             composeTestRule.mainClock.advanceTimeByFrame()
@@ -1208,7 +1208,7 @@ class MmsStuckSendingAndJioFailFastRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

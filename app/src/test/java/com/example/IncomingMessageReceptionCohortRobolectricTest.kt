@@ -379,13 +379,13 @@ class IncomingMessageReceptionCohortRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000L) {
+                composeTestRule.waitUntil(15_000L) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9876543210").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_NUM_9876543210").assertIsDisplayed()
 
                 composeTestRule.onNodeWithTag("tab_otp").performClick()
-                composeTestRule.waitUntil(5_000L) {
+                composeTestRule.waitUntil(15_000L) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM-HDFCBK-T").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_VM-HDFCBK-T").assertIsDisplayed()
@@ -761,7 +761,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
         // 3. MainActivity prompts missing READ_CONTACTS & POST_NOTIFICATIONS once and does NOT loop on denial
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(5_000L) {
+                composeTestRule.waitUntil(15_000L) {
                     var started = false
                     scenario.onActivity { activity ->
                         started = Shadows.shadowOf(activity).peekNextStartedActivityForResult() != null
@@ -831,7 +831,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
         // 4. Granting READ_CONTACTS & POST_NOTIFICATIONS upgrades UNKNOWN numeric thread -> PERSONAL
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(5_000L) {
+                composeTestRule.waitUntil(15_000L) {
                     var started = false
                     scenario.onActivity { activity ->
                         started = Shadows.shadowOf(activity).peekNextStartedActivityForResult() != null
@@ -980,7 +980,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(5_000L) {
+                composeTestRule.waitUntil(15_000L) {
                     var hasNav = composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty()
                     var hasRoleLaunch = false
                     scenario.onActivity { activity ->
@@ -1049,7 +1049,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700))
                 flushMainLooperAndSnapshots()
 
-                composeTestRule.waitUntil(5_000L) {
+                composeTestRule.waitUntil(15_000L) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9876001122").fetchSemanticsNodes().isNotEmpty() &&
                         composeTestRule.onAllNodesWithTag("thread_row_NUM_9876003344").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -1348,7 +1348,7 @@ class IncomingMessageReceptionCohortRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

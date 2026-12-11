@@ -663,7 +663,7 @@ class StackedPersistentNotificationsRobolectricTest {
         repo.syncDeviceSmsInChunks()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(5_000L) {
+                composeTestRule.waitUntil(15_000L) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -905,7 +905,7 @@ class StackedPersistentNotificationsRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

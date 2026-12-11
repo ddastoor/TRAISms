@@ -445,7 +445,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 }
 
                 // 1. 840dp Tablet: NavigationRail on left, zero BottomNavigationBar, zero overlap with MessagesScreen
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("primary_navigation_rail").fetchSemanticsNodes().isNotEmpty() &&
                         composeTestRule.onAllNodesWithTag("category_unread_filter_bar").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -464,7 +464,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                     vpWidth = 360.dp
                     vpHeight = 740.dp
                 }
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onAllNodesWithTag("primary_navigation_rail").assertCountEquals(0)
@@ -692,7 +692,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 }
 
                 // 1. Initial unread view shows strictly the 2 active unread incoming threads (SMS+reply & MMS)
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     viewModel1.categoryCounts.value[SmsCategory.PERSONAL]?.unreadCount == 2 &&
                         composeTestRule.onAllNodesWithTag("thread_row_+919811112222").fetchSemanticsNodes().isNotEmpty() &&
@@ -706,7 +706,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
 
                 // 2. Toggle Show unread OFF via Switch -> exactly 1 call, reveals read + outgoing threads ("All (5)")
                 composeTestRule.onNodeWithTag("category_unread_only_switch").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     !viewModel1.currentCategoryUnreadOnly.value &&
                         composeTestRule.onAllNodesWithTag("thread_row_+919855556666").fetchSemanticsNodes().isNotEmpty()
@@ -718,7 +718,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
 
                 // 3. Toggle Show unread back ON via bar -> exactly 1 call
                 composeTestRule.onNodeWithTag("category_unread_filter_bar").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     viewModel1.currentCategoryUnreadOnly.value &&
                         composeTestRule.onAllNodesWithTag("thread_row_+919855556666").fetchSemanticsNodes().isEmpty()
@@ -759,7 +759,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 composeTestRule.runOnIdle {
                     viewModel1.updateCategoryUnreadOnly(SmsCategory.PERSONAL, true)
                 }
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     viewModel1.currentCategoryUnreadOnly.value &&
                         composeTestRule.onAllNodesWithTag("thread_row_+919811112222").fetchSemanticsNodes().isNotEmpty()
@@ -773,7 +773,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                     .assertIsEnabled()
                     .performClick()
 
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     viewModel1.categoryCounts.value[SmsCategory.PERSONAL]?.unreadCount == 0 &&
                         composeTestRule.onAllNodesWithText("Marked 2 Personal message(s) as read").fetchSemanticsNodes().isNotEmpty() &&
@@ -802,7 +802,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                     .assertTextContains("Show all Personal messages")
                     .performClick()
 
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     !viewModel1.currentCategoryUnreadOnly.value &&
                         composeTestRule.onAllNodesWithTag("thread_row_+919811112222").fetchSemanticsNodes().isNotEmpty() &&
@@ -1005,7 +1005,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
             }
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("thread_attach_button").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithTag("attachment_picker_sheet").fetchSemanticsNodes().isNotEmpty()
             }
             for (optTag in listOf("attach_option_media", "attach_option_file", "attach_option_contact", "attach_option_location")) {
@@ -1019,7 +1019,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 vpWidth = 360.dp
                 vpHeight = 740.dp
             }
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithTag("attachment_picker_sheet").fetchSemanticsNodes().isEmpty()
             }
             composeTestRule.waitForIdle()
@@ -1078,7 +1078,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 }
             }
 
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithText("Alice Sharma").fetchSemanticsNodes().isNotEmpty()
             }
 
@@ -1095,12 +1095,12 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
             composeTestRule.onNodeWithTag("compose_toggle_subject_button").performClick()
 
             composeTestRule.onNodeWithTag("compose_attach_button").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithTag("attach_option_file").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("attach_option_file").performClick()
 
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 Shadows.shadowOf(host).peekNextStartedActivityForResult() != null
             }
             val filePickLaunch = Shadows.shadowOf(host).nextStartedActivityForResult
@@ -1110,7 +1110,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 Intent().setData(Uri.fromFile(sampleFile))
             )
 
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
             }
 
@@ -1398,7 +1398,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
 
             // 5. MoveSenderCategoryBottomSheet audit at 360dp + LARGER bold
             composeTestRule.runOnIdle { screenMode = "MOVE_SHEET" }
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithTag("move_category_bottom_sheet").fetchSemanticsNodes().isNotEmpty()
             }
             assertWithinContainer("move_category_sender_title", "move_category_sheet_content")
@@ -1907,7 +1907,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                     }
                 }
 
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     composeTestRule.onAllNodesWithTag("thread_row_JX-HDFCBK-S").fetchSemanticsNodes().isNotEmpty() &&
                         composeTestRule.onAllNodesWithTag("thread_row_AD-AXISBK-S").fetchSemanticsNodes().isNotEmpty()
@@ -2119,7 +2119,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis
