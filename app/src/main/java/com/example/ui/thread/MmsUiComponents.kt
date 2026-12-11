@@ -52,8 +52,10 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Public
@@ -130,7 +132,9 @@ fun AttachmentPickerBottomSheet(
     onPickMedia: () -> Unit,
     onPickFile: () -> Unit,
     onPickContact: () -> Unit,
-    onPickLocation: () -> Unit
+    onPickLocation: () -> Unit,
+    onTakePhoto: (() -> Unit)? = null,
+    onRecordVoiceNote: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -164,6 +168,30 @@ fun AttachmentPickerBottomSheet(
                     onPickMedia()
                 }
             )
+            if (onTakePhoto != null) {
+                AttachmentOptionRow(
+                    icon = Icons.Outlined.PhotoCamera,
+                    label = "Camera",
+                    subtitle = "Take a photo with your camera app",
+                    testTag = "attach_option_camera",
+                    onClick = {
+                        onDismiss()
+                        onTakePhoto()
+                    }
+                )
+            }
+            if (onRecordVoiceNote != null) {
+                AttachmentOptionRow(
+                    icon = Icons.Outlined.Mic,
+                    label = "Voice note",
+                    subtitle = "Record with your voice recorder app",
+                    testTag = "attach_option_voice",
+                    onClick = {
+                        onDismiss()
+                        onRecordVoiceNote()
+                    }
+                )
+            }
             AttachmentOptionRow(
                 icon = Icons.Outlined.AttachFile,
                 label = stringResource(R.string.attach_file_label),
@@ -550,12 +578,30 @@ fun MmsAttachmentBubbleContent(
                                     .testTag("mms_image_fullscreen_dialog")
                             ) {
                                 Column(horizontalAlignment = Alignment.End) {
-                                    IconButton(onClick = { showFullScreenImage = false }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Close",
-                                            tint = Color.White
-                                        )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        val imagePath = attachment.localFilePath
+                                        if (imagePath != null && systemSmsHelper != null) {
+                                            TextButton(
+                                                onClick = {
+                                                    val uri = runCatching {
+                                                        systemSmsHelper.buildExternalShareUri(java.io.File(imagePath))
+                                                    }.getOrNull()
+                                                    if (uri != null) {
+                                                        AppIntegrationHelper.launchImageSearch(context, uri, attachment.contentType)
+                                                    }
+                                                },
+                                                modifier = Modifier.testTag("mms_image_search_${attachment.id}")
+                                            ) {
+                                                Text("Search image", color = Color.White)
+                                            }
+                                        }
+                                        IconButton(onClick = { showFullScreenImage = false }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = "Close",
+                                                tint = Color.White
+                                            )
+                                        }
                                     }
                                     Image(
                                         bitmap = bitmap!!.asImageBitmap(),

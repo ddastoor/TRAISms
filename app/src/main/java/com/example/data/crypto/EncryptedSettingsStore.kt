@@ -122,6 +122,8 @@ data class AppSettings(
     val monthlyBudgets: Map<String, Double> = emptyMap(),
     /** Budget alerts already shown: "2026-12|FUEL" -> 80 or 100, so each threshold notifies once a month. */
     val budgetAlertsSent: Map<String, Int> = emptyMap(),
+    /** Morning birthday notification with a ready wish (never sent automatically). */
+    val birthdayWishesEnabled: Boolean = true,
     /** "Mute for a while": thread key -> epoch millis when the mute ends (the mute row itself is in muted_threads). */
     val timedMuteUntil: Map<String, Long> = emptyMap(),
     val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,

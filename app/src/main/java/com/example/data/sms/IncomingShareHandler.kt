@@ -65,6 +65,7 @@ object IncomingShareHandler {
     ): IncomingShareResult? {
         if (intent == null) return null
         if (intent.getBooleanExtra(EXTRA_SHARE_CONSUMED, false)) return null
+        val directShareShortcutId = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)
 
         val action = intent.action
         if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) {
@@ -101,8 +102,12 @@ object IncomingShareHandler {
         intent.removeExtra(Intent.EXTRA_SUBJECT)
         intent.removeExtra(Intent.EXTRA_STREAM)
 
+        // Direct share: the user picked a person in the share sheet (dynamic shortcut "convo:<number>").
+        val directShareRecipient = ConversationShortcuts.recipientFromShortcutId(
+            directShareShortcutId ?: intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)
+        )
         return IncomingShareResult(
-            recipient = "",
+            recipient = directShareRecipient.orEmpty(),
             body = sharedText,
             attachments = stagedAttachments,
             isShareTarget = true,

@@ -27,6 +27,7 @@ import com.example.data.db.SmsReminderEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.db.TrashItem
 import com.example.data.db.VipSenderEntity
+import com.example.data.sms.ConversationShortcuts
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.MessageExportEngine
@@ -58,6 +59,7 @@ import com.example.domain.travel.TripsParcelsStripSummary
 import com.example.ui.common.SnoozedThreadEntry
 import com.example.ui.privacy.NoisySender
 import com.example.ui.privacy.NoisySenderAction
+import com.example.worker.WorkScheduler
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -956,6 +958,12 @@ class MainViewModel(
         }
     }
 
+    /** Keeps the person you just texted in Android's share sheet (direct share). */
+    private fun refreshDirectShare(destination: String) {
+        val title = runCatching { container.contactCache.resolveContactName(destination) }.getOrNull() ?: destination
+        ConversationShortcuts.pushConversation(container.appContext, destination, title)
+    }
+
     fun sendSms(
         recipient: String,
         body: String,
@@ -967,6 +975,7 @@ class MainViewModel(
                 body = body,
                 subscriptionId = _selectedSubscriptionId.value
             )
+            if (result.isSuccess) refreshDirectShare(recipient)
             onResult(result)
         }
     }
@@ -984,6 +993,7 @@ class MainViewModel(
                 replyToMessageId = replyToMessageId,
                 subscriptionId = _selectedSubscriptionId.value
             )
+            if (result.isSuccess) refreshDirectShare(recipient)
             onResult(result)
         }
     }
@@ -1541,6 +1551,13 @@ class MainViewModel(
                 }
             }
             refreshNoisySenders()
+        }
+    }
+
+    fun updateBirthdayWishesEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(birthdayWishesEnabled = enabled) }
+            WorkScheduler.syncBirthdayWishSchedule(container.appContext, enabled)
         }
     }
 

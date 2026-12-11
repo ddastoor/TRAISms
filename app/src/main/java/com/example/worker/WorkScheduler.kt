@@ -154,6 +154,23 @@ class WorkScheduler(context: Context) {
             )
         }
 
+        /** Daily birthday check at about 9 AM (or cancelled when the user turned it off). */
+        fun syncBirthdayWishSchedule(context: Context, enabled: Boolean) {
+            val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            if (!enabled) {
+                workManager.cancelUniqueWork(BirthdayWishWorker.UNIQUE_WORK_NAME)
+                return
+            }
+            val request = PeriodicWorkRequestBuilder<BirthdayWishWorker>(24, TimeUnit.HOURS)
+                .setInitialDelay(computeDailyDigestInitialDelayMillis(9, 0), TimeUnit.MILLISECONDS)
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                BirthdayWishWorker.UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        }
+
         /** Runs [TimedUnmuteWorker] at [atMillis] (replacing any earlier pending run; it reschedules the next one). */
         fun scheduleTimedUnmute(context: Context, atMillis: Long) {
             val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
