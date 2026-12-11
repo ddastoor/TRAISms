@@ -958,10 +958,16 @@ class MainViewModel(
         }
     }
 
-    /** Keeps the person you just texted in Android's share sheet (direct share). */
+    /**
+     * Keeps the person you just texted in Android's share sheet (direct share). Never for a locked or hidden chat, nor
+     * while App Lock is on. Runs off the main thread: the contact lookup can hit the contacts database.
+     */
     private fun refreshDirectShare(destination: String) {
-        val title = runCatching { container.contactCache.resolveContactName(destination) }.getOrNull() ?: destination
-        ConversationShortcuts.pushConversation(container.appContext, destination, title)
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!repository.mayShowInDirectShare(destination)) return@launch
+            val title = runCatching { container.contactCache.resolveContactName(destination) }.getOrNull() ?: destination
+            ConversationShortcuts.pushConversation(container.appContext, destination, title)
+        }
     }
 
     fun sendSms(
@@ -1424,6 +1430,7 @@ class MainViewModel(
     fun updateAppLockEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(appLockEnabled = enabled) }
+            if (enabled) ConversationShortcuts.removeAllConversations(container.appContext)
             com.example.widget.TraiSmsWidgetUpdater.requestUpdate(container.appContext)
         }
     }

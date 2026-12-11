@@ -744,6 +744,13 @@ class SmsRepository(
         }
     }
 
+    /** Direct share may list this person: App Lock is off and their chat isn't locked or hidden. */
+    suspend fun mayShowInDirectShare(rawAddress: String): Boolean = withContext(Dispatchers.IO) {
+        if (settingsStore.getSettingsSnapshot().appLockEnabled) return@withContext false
+        val threadKey = PhoneAndSenderNormalizer.normalizeThreadKey(rawAddress)
+        database?.lockedThreadDao()?.isThreadLocked(threadKey) != true
+    }
+
     private suspend fun resolveOrInheritThreadLock(
         threadKey: String,
         rawAddress: String,
@@ -790,6 +797,7 @@ class SmsRepository(
                 .distinct()
 
             if (mode != null) {
+                ConversationShortcuts.removeConversationsForThreads(appContext, memberKeys)
                 memberKeys.forEach { key ->
                     dao.lockThread(LockedThreadEntity(threadKey = key, lockedAtMillis = now))
                     if (mode == ChatLockMode.HIDDEN_VAULT) {
@@ -829,6 +837,7 @@ class SmsRepository(
             }
         } else {
             if (mode != null) {
+                ConversationShortcuts.removeConversationsForThreads(appContext, listOf(threadKey))
                 dao.lockThread(LockedThreadEntity(threadKey = threadKey, lockedAtMillis = now))
                 if (mode == ChatLockMode.HIDDEN_VAULT) {
                     database.pinnedThreadDao().unpinThread(threadKey)
@@ -1012,7 +1021,9 @@ class SmsRepository(
         QuickSettingsTileUpdater.requestCopyOtpTileUpdate(appContext)
         // "Block calls too": a person's number also goes on Android's own block list (calls and SMS).
         val alsoBlockCalls = runCatching { settingsStore.getSettingsSnapshot().alsoBlockCalls }.getOrDefault(false)
-        if (alsoBlockCalls) SystemBlockList.block(appContext, rawAddress)
+        if (alsoBlockCalls && SystemBlockList.block(appContext, rawAddress)) {
+            settingsStore.updateSettings { it.copy(systemBlockAddedThreadKeys = it.systemBlockAddedThreadKeys + threadKey) }
+        }
     }
 
     suspend fun unblockSender(threadKey: String) = withContext(Dispatchers.IO) {
@@ -1020,7 +1031,14 @@ class SmsRepository(
             database?.blockedSenderDao()?.getAllBlockedSenders()?.firstOrNull { it.threadKey == threadKey }?.rawAddress
         }.getOrNull()
         database?.blockedSenderDao()?.unblockSender(threadKey)
-        blockedAddress?.let { SystemBlockList.unblock(appContext, it) }
+        // Only undo a block MySms added itself; a number the user blocked in the Phone app stays blocked there.
+        val addedByMySms = runCatching {
+            threadKey in settingsStore.getSettingsSnapshot().systemBlockAddedThreadKeys
+        }.getOrDefault(false)
+        if (addedByMySms) {
+            blockedAddress?.let { SystemBlockList.unblock(appContext, it) }
+            settingsStore.updateSettings { it.copy(systemBlockAddedThreadKeys = it.systemBlockAddedThreadKeys - threadKey) }
+        }
         val msgIds = smsDao.getActiveMessageIdsForThread(threadKey)
         resumeRemindersForMessageIds(msgIds)
         TraiSmsWidgetUpdater.requestUpdate(appContext)
@@ -2222,22 +2240,6 @@ class SmsRepository(
             }
         }
 
-        // Delivery-day / travel-day cards (quiet notification; never sends anything).
-        if (insertedMessageId > 0L && !folded && !isSenderBlocked && !isThreadLocked) {
-            runCatching {
-                smsDao.getMessageById(insertedMessageId)?.let { inserted ->
-                    DayCardNotifier.onIncomingMessage(appContext, inserted, settings)
-                }
-            }
-        }
-
-        // Monthly budgets: a bank debit may push a category past 80% / 100% (one notification per threshold a month).
-        if (insertedMessageId > 0L && !folded && outcome.category == SmsCategory.TRANSACTIONAL &&
-            settings.monthlyBudgets.isNotEmpty()
-        ) {
-            runCatching { checkBudgetAlerts() }
-        }
-
         // Auto-unsnooze thread if a brand-new incoming SMS arrives before wake-up time
         if (threadKey in settings.snoozedThreads) {
             runCatching { unsnoozeThread(threadKey, markLatestUnread = false) }
@@ -2273,6 +2275,31 @@ class SmsRepository(
                     redactForLockedVault = notifDecision == IncomingNotificationDecision.POST_LOCKED_REDACTED,
                     silentAlert = silentAlert
                 )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+            }
+        }
+
+        // After the message's own notification, so these extras can never delay or lose it.
+        // Delivery-day / travel-day cards (quiet notification; never sends anything).
+        if (insertedMessageId > 0L && !folded && !isSenderBlocked && !isThreadLocked) {
+            try {
+                smsDao.getMessageById(insertedMessageId)?.let { inserted ->
+                    DayCardNotifier.onIncomingMessage(appContext, inserted, settings)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+            }
+        }
+
+        // Monthly budgets: a bank debit may push a category past 80% / 100% (one notification per threshold a month).
+        if (insertedMessageId > 0L && !folded && outcome.category == SmsCategory.TRANSACTIONAL &&
+            settings.monthlyBudgets.isNotEmpty()
+        ) {
+            try {
+                checkBudgetAlerts()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
@@ -4272,7 +4299,9 @@ class SmsRepository(
         val spend = MoneyAndBillAnalyticsEngine.analyze(
             messages = smsDao.getNonTrashedMessagesSince(monthStart),
             paymentStates = emptyMap(),
-            nowMillis = nowMillis
+            nowMillis = nowMillis,
+            // Same exclusions as the Money screen, so the alert never disagrees with the budget card.
+            excludedMessageIds = settings.excludedMoneyMessageIds.toSet()
         ).thisMonthBudgetSpend
         val monthKey = BudgetEngine.monthKey(nowMillis)
         for ((name, limit) in settings.monthlyBudgets) {
