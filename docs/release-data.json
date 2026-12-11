@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.91",
-  "versionCode": 92,
-  "tag": "v1.0.91",
-  "headline": "MySms v1.0.91 — Safer Sending & Fewer False Alarms (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T22:59:56Z",
-  "commit": "82de5bdf6e0f537fc6f7c9402355abfd28aa9eb9",
+  "version": "1.0.92",
+  "versionCode": 93,
+  "tag": "v1.0.92",
+  "headline": "MySms v1.0.92 — Money Cards Polish (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T23:21:58Z",
+  "commit": "fdc616a7189d308dcc69710b9ef7910f85f49b88",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,90 +17,59 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.91",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.92",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.91-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.91/MySms-v1.0.91-release.apk",
+      "name": "MySms-v1.0.92-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.92/MySms-v1.0.92-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.91-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.91/MySms-v1.0.91-debug.apk",
+      "name": "MySms-v1.0.92-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.92/MySms-v1.0.92-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.91/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.92/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Undo Send never loses a message",
+      "heading": "Large text looks right",
       "bullets": [
-        "if you send a second message during the 5-second Undo window, the first one goes out at once instead of being dropped. Messages always go out in the order you sent them."
+        "with a bigger font size, the Renewals & Returns rows put their Open and Remind buttons under the title instead of squeezing it to a few letters. The gas cylinder and complaint buttons wrap to a new line instead of disappearing or getting cut off."
       ]
     },
     {
-      "heading": "\"Call bank\" only uses your real bank's number",
+      "heading": "Clearer names",
       "bullets": [
-        "on \"Was this you?\", the call button now only takes a helpline from your bank's registered sender (for example `VM-HDFCBK-T`), never from a message sent by an ordinary mobile number or one flagged as a possible scam."
+        "a renewal from a business MySms doesn't have a name for shows its short code (for example \"HDFCLI\") instead of the full header, and \"FASTag • FASTAG\" is just \"FASTag\"."
       ]
     },
     {
-      "heading": "No QR codes for scams",
+      "heading": "Budget warning colour",
       "bullets": [
-        "\"Show as QR\" on a message flagged as a possible scam shows only the text, never a scannable payment link or number."
-      ]
-    },
-    {
-      "heading": "Fewer false \"fake bank\" warnings",
-      "bullets": [
-        "a friend writing \"send it to my bank account\" is no longer flagged. The warning now needs a named bank, a threat or reward, and a link or a number to call."
-      ]
-    },
-    {
-      "heading": "Bank alerts notify first",
-      "bullets": [
-        "the monthly budget check now runs after the bank SMS notification is shown, so it can never delay it. Budget alerts also skip the transactions you excluded on the Money screen, matching the budget card."
-      ]
-    },
-    {
-      "heading": "Unblocking is careful",
-      "bullets": [
-        "unblocking someone in MySms only removes them from the phone's own block list if MySms put them there. Numbers you blocked in the Phone app stay blocked."
-      ]
-    },
-    {
-      "heading": "Private chats stay out of the share sheet",
-      "bullets": [
-        "locked and hidden chats are never offered as direct-share targets, nor is anyone while App Lock is on. Turning on App Lock or locking a chat removes them."
-      ]
-    },
-    {
-      "heading": "Camera photos survive",
-      "bullets": [
-        "a photo taken from the chat's camera button is kept even if Android closes MySms while the camera is open."
-      ]
-    },
-    {
-      "heading": "Tickets aren't complaints",
-      "bullets": [
-        "bus, train, flight and movie tickets no longer appear in Complaints & Tickets."
-      ]
-    },
-    {
-      "heading": "Gas cylinder status is accurate",
-      "bullets": [
-        "a booking SMS that says \"will be delivered\" or \"cash memo generated\" is no longer shown as delivered."
+        "a budget past 80% now shows in amber (it was green, which looked like \"all good\"); over budget stays red."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.91",
+      "tag": "v1.0.91",
+      "title": "Undo Send never loses a message",
+      "highlights": [
+        "Undo Send never loses a message",
+        "\"Call bank\" only uses your real bank's number",
+        "No QR codes for scams"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.91"
+    },
     {
       "version": "1.0.90",
       "tag": "v1.0.90",
@@ -144,17 +113,6 @@
         "Complaints & tickets"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.87"
-    },
-    {
-      "version": "1.0.86",
-      "tag": "v1.0.86",
-      "title": "Renewals & expiries",
-      "highlights": [
-        "Renewals & expiries",
-        "Return-window reminder",
-        "Gas cylinder tracker"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.86"
     }
   ]
 }
