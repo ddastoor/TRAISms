@@ -718,7 +718,7 @@ class RoomMigrationAndDefaultSmsChooserSpecTest(unittest.TestCase):
         self.assertRegex(db_code, r"version\s*=\s*10")
         self.assertRegex(db_code, r"exportSchema\s*=\s*true")
         self.assertIn("LazySqlCipherOpenHelperFactory", db_code)
-        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)", db_code)
+        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)", db_code)
         self.assertNotIn("fallbackToDestructiveMigration", db_code)
 
         # Extract every db.execSQL(...) SQL string inside MIGRATION_1_2 and run against real sqlite3

@@ -44,7 +44,7 @@ class NewFeaturesOfflineContractSpecTest(unittest.TestCase):
         db_raw = read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt")
         db_code = strip_kotlin_comments(db_raw)
         self.assertRegex(db_code, r"version\s*=\s*10")
-        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)", db_code)
+        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)", db_code)
 
         mig_match = re.search(
             r"val\s+MIGRATION_2_3\s*:\s*Migration\s*=\s*object\s*:\s*Migration\s*\(\s*2\s*,\s*3\s*\)\s*\{([\s\S]*?)\n\s{8}\}",

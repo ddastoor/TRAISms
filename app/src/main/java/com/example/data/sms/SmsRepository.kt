@@ -1975,6 +1975,26 @@ class SmsRepository(
         val threadKey = PhoneAndSenderNormalizer.normalizeThreadKey(cleanAddress)
         val bodySha = BackupCryptoEngine.sha256Hex(displayBody)
 
+        // As the default SMS app we are the only writer of this SMS. Put it in the system provider FIRST: before
+        // settings decryption, contact lookup, categorisation and SQLCipher opens (seconds on a cold start of a slow
+        // phone) and before waiting on livePersistMutex (a restore or sync batch can hold it far longer than the
+        // receiver's 8.5 s timeout). A cancelled handler would otherwise lose the message for good; if we time out
+        // after this point, the next sync imports the provider row.
+        val isDefaultApp = systemSmsHelper.isDefaultSmsApp()
+        val earlySystemId = if (isDefaultApp) {
+            systemSmsHelper.insertIntoSystemProvider(
+                address = cleanAddress,
+                body = displayBody,
+                timestampMillis = safeTimestamp,
+                isIncoming = true,
+                isRead = false,
+                subscriptionId = subscriptionId,
+                dateSentMillis = sentTimestampMillis
+            )
+        } else {
+            null
+        }
+
         val settings = runCatching { settingsStore.getSettingsSnapshot() }.getOrDefault(AppSettings())
         val contactName = try {
             contactCache.resolveContactName(cleanAddress)
@@ -2032,23 +2052,9 @@ class SmsRepository(
         var folded = false
         var shouldNotify = false
 
-        // As the default SMS app we are the only writer of this SMS. Put it in the system provider BEFORE waiting
-        // on livePersistMutex: a backup restore or sync batch can hold the mutex far longer than the receiver's
-        // 8.5 s timeout, and a cancelled handler would otherwise lose the message for good. If we time out after
-        // this point, the next sync imports the provider row.
-        val isDefaultApp = systemSmsHelper.isDefaultSmsApp()
-        val earlySystemId = if (isDefaultApp) {
-            systemSmsHelper.insertIntoSystemProvider(
-                address = cleanAddress,
-                body = displayBody,
-                timestampMillis = safeTimestamp,
-                isIncoming = true,
-                isRead = autoMarkRead,
-                subscriptionId = subscriptionId,
-                dateSentMillis = sentTimestampMillis
-            )
-        } else {
-            null
+        // Auto-read (promo / blocked / muted) is only known after categorising; fix up the early provider row.
+        if (autoMarkRead && earlySystemId != null) {
+            runCatching { systemSmsHelper.markSystemMessagesRead(listOf(earlySystemId)) }
         }
 
         livePersistMutex.withLock {

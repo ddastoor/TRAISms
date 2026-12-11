@@ -1,5 +1,6 @@
 package com.example.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -14,6 +15,55 @@ object ScheduledSmsStatus {
     const val SENT = "SENT"
     const val FAILED = "FAILED"
     const val CANCELED = "CANCELED"
+}
+
+/** How a scheduled SMS repeats after it is sent (stored as text in `scheduled_messages.repeatRule`). */
+object ScheduledRepeatRule {
+    const val NONE = "NONE"
+    const val WEEKLY = "WEEKLY"
+    const val MONTHLY = "MONTHLY"
+
+    fun normalize(raw: String?): String = when (raw?.trim()?.uppercase(java.util.Locale.ROOT)) {
+        WEEKLY -> WEEKLY
+        MONTHLY -> MONTHLY
+        else -> NONE
+    }
+
+    /**
+     * The first occurrence after [afterMillis], stepping from [scheduledAtMillis] by the rule. Missed occurrences
+     * (phone off, app killed) are skipped rather than sent in a burst. Monthly keeps the original day of month,
+     * clamped to shorter months (31 Jan -> 28/29 Feb -> 31 Mar). Returns null for [NONE].
+     */
+    fun nextOccurrenceMillis(
+        rule: String,
+        scheduledAtMillis: Long,
+        afterMillis: Long,
+        timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+    ): Long? {
+        val normalized = normalize(rule)
+        if (normalized == NONE) return null
+        val origin = java.util.Calendar.getInstance(timeZone).apply { timeInMillis = scheduledAtMillis }
+        val dayOfMonth = origin.get(java.util.Calendar.DAY_OF_MONTH)
+        var step = 1
+        while (step < 10_000) {
+            val candidate = java.util.Calendar.getInstance(timeZone).apply {
+                timeInMillis = scheduledAtMillis
+                if (normalized == WEEKLY) {
+                    add(java.util.Calendar.WEEK_OF_YEAR, step)
+                } else {
+                    set(java.util.Calendar.DAY_OF_MONTH, 1)
+                    add(java.util.Calendar.MONTH, step)
+                    set(
+                        java.util.Calendar.DAY_OF_MONTH,
+                        minOf(dayOfMonth, getActualMaximum(java.util.Calendar.DAY_OF_MONTH))
+                    )
+                }
+            }.timeInMillis
+            if (candidate > afterMillis) return candidate
+            step++
+        }
+        return null
+    }
 }
 
 @Entity(tableName = "pinned_threads")
@@ -51,7 +101,9 @@ data class ScheduledSmsEntity(
     val scheduledAtMillis: Long,
     val status: String = ScheduledSmsStatus.PENDING,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val failureReason: String? = null
+    val failureReason: String? = null,
+    @ColumnInfo(defaultValue = ScheduledRepeatRule.NONE)
+    val repeatRule: String = ScheduledRepeatRule.NONE
 )
 
 @Dao
