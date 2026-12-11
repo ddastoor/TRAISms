@@ -233,8 +233,10 @@ class ScreenshotRedactorRobolectricTest {
             )
         }
         composeRule.onNodeWithTag("redactor_apply_button").performClick()
-        composeRule.waitForIdle()
-        assertTrue(composeRule.onAllNodesWithTag("screenshot_redactor_dialog").fetchSemanticsNodes().isEmpty())
+        // Apply renders the redacted bitmap off the main thread before the dialog closes: wait for it under load.
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithTag("screenshot_redactor_dialog").fetchSemanticsNodes().isEmpty()
+        }
 
         // Now tapping "Submit on GitHub" auto-saves the redacted copy to Photos/MySms and opens GitHub directly
         composeRule.onNodeWithTag("feedback_submit_github_button").performClick()

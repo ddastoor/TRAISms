@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
@@ -300,10 +301,34 @@ class SmsNotificationHelper(private val context: Context) {
                 )
                     .addRemoteInput(remoteInput)
                     .setAllowGeneratedReplies(false)
+                    // Android Auto / Wear OS read these: a reply that needs no screen.
+                    .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+                    .setShowsUserInterface(false)
                     .build()
             } else {
                 null
             }
+
+            // Slot 7: "Mark as read" for Android Auto / Wear OS (invisible on the phone itself).
+            val markReadIntent = Intent(appContext, SmsNotificationActionReceiver::class.java).apply {
+                action = ACTION_MARK_READ
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(EXTRA_MESSAGE_ID, messageId)
+                putExtra(EXTRA_THREAD_KEY, threadKey)
+            }
+            val markReadAction = NotificationCompat.Action.Builder(
+                0,
+                "Mark as read",
+                PendingIntent.getBroadcast(
+                    appContext,
+                    requestCodeForSlot(notificationId, SLOT_MARK_READ),
+                    markReadIntent,
+                    pendingIntentFlags
+                )
+            )
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+                .setShowsUserInterface(false)
+                .build()
 
             val displayTitle = when {
                 redactForLockedVault -> "New message"
@@ -430,7 +455,14 @@ class SmsNotificationHelper(private val context: Context) {
                     applyStandardActions(newBaseBuilder())
                 }
             } else if (replyAction != null) {
+                // A personal message you can reply to: conversation style (one message per notification, never
+                // merged) so Android Auto can read it aloud and Wear OS shows it as a chat, plus mark-as-read.
+                val sender = Person.Builder().setName(displayTitle).setKey(threadKey).build()
+                val conversation = NotificationCompat.MessagingStyle(Person.Builder().setName("You").build())
+                    .addMessage(displayBody, timestampMillis, sender)
                 applyStandardActions(newBaseBuilder().addAction(replyAction))
+                    .setStyle(conversation)
+                    .addInvisibleAction(markReadAction)
             } else {
                 applyStandardActions(newBaseBuilder())
             }
@@ -762,6 +794,7 @@ class SmsNotificationHelper(private val context: Context) {
         const val ACTION_ARCHIVE = "com.traisms.app.action.NOTIF_ARCHIVE"
         const val ACTION_DELETE = "com.traisms.app.action.NOTIF_DELETE"
         const val ACTION_DISMISSED = "com.traisms.app.action.NOTIF_DISMISSED"
+        const val ACTION_MARK_READ = "com.traisms.app.action.NOTIF_MARK_READ"
         const val ACTION_ASSIGN_CATEGORY = "com.traisms.app.action.NOTIF_ASSIGN_CATEGORY"
         const val ACTION_INLINE_REPLY = "com.example.action.NOTIFICATION_INLINE_REPLY"
         const val KEY_TEXT_REPLY = "key_text_reply"
@@ -787,6 +820,7 @@ class SmsNotificationHelper(private val context: Context) {
         private const val SLOT_INLINE_REPLY = 5
 
         private const val SLOT_DISMISSED = 6
+        private const val SLOT_MARK_READ = 7
         private const val REMINDER_NOTIF_BASE_ID = 500_000_000
         private const val REMINDER_NOTIF_SPAN = 100_000_000L
 

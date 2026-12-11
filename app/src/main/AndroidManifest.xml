@@ -120,6 +120,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Android Auto: message notifications use MessagingStyle with reply / mark-as-read actions. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
         <!-- Internal FileProvider for OS-brokered MMS PDU staging (non-exported) -->
         <provider
             android:name="androidx.core.content.FileProvider"

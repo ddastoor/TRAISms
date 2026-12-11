@@ -94,6 +94,33 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
         }
     }
 
+    /** Android Auto / Wear OS "Mark as read": marks the message read and clears its notification. */
+    private fun handleMarkRead(context: Context, intent: Intent) {
+        val app = context.applicationContext as? TraiSmsApp ?: return
+        val messageId = intent.getLongExtra(SmsNotificationHelper.EXTRA_MESSAGE_ID, -1L)
+        val threadKey = intent.getStringExtra(SmsNotificationHelper.EXTRA_THREAD_KEY)?.trim()
+        if (intent.hasExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID)) {
+            SmsNotificationHelper.cancelNotification(context, intent.getIntExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID, 0))
+        }
+        val pendingResult: PendingResult? = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                withTimeout(8_500L) {
+                    if (messageId > 0L) {
+                        app.container.smsRepository.markMessageAsRead(messageId)
+                    } else if (!threadKey.isNullOrEmpty()) {
+                        app.container.smsRepository.markThreadAsRead(threadKey)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+            } finally {
+                runCatching { pendingResult?.finish() }
+            }
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         if (
@@ -101,13 +128,18 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
             action != SmsNotificationHelper.ACTION_ARCHIVE &&
             action != SmsNotificationHelper.ACTION_DELETE &&
             action != SmsNotificationHelper.ACTION_INLINE_REPLY &&
-            action != SmsNotificationHelper.ACTION_DISMISSED
+            action != SmsNotificationHelper.ACTION_DISMISSED &&
+            action != SmsNotificationHelper.ACTION_MARK_READ
         ) {
             return
         }
 
         if (action == SmsNotificationHelper.ACTION_DISMISSED) {
             handleNotificationDismissed(context, intent)
+            return
+        }
+        if (action == SmsNotificationHelper.ACTION_MARK_READ) {
+            handleMarkRead(context, intent)
             return
         }
 

@@ -85,10 +85,14 @@ class StackedPersistentNotificationsSpecTest(unittest.TestCase):
         self.assertIn("OtpDetector.expiresAtMillis(body, timestampMillis)", helper_code)
         for forbidden in (
             "setGroupSummary(true)",
-            "MessagingStyle",
             "InboxStyle",
         ):
             self.assertNotIn(forbidden, helper_code)
+        # v1.0.90: replyable personal messages use MessagingStyle for Android Auto / Wear OS, but still exactly one
+        # message per notification (never merged across a conversation).
+        self.assertEqual(helper_code.count(".addMessage("), 1)
+        self.assertIn("SEMANTIC_ACTION_REPLY", helper_code)
+        self.assertIn("SEMANTIC_ACTION_MARK_AS_READ", helper_code)
 
         # Layouts: compact collapsed view (no buttons) + expanded OTP view with all 4 clickable buttons
         collapsed_xml = read_text("app/src/main/res/layout/notification_sms_otp_collapsed.xml")

@@ -1,5 +1,6 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.io.StringReader
+import java.time.Duration
 import java.util.Properties
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoReport
@@ -136,8 +137,11 @@ android {
           isIncludeNoLocationClasses = true
           excludes = listOf("jdk.internal.*")
         }
+        // A hung test should fail the build, not stall CI for hours.
+        it.timeout.set(Duration.ofMinutes(25))
         it.testLogging {
-          events("failed")
+          // On CI, log each test as it starts so a stall names the test that hung.
+          if (System.getenv("CI") != null) events("started", "failed") else events("failed")
           exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
           showCauses = true
           showStackTraces = true

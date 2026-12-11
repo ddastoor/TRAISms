@@ -217,7 +217,8 @@ class TrashSystemRobolectricTest {
         )
 
         // Delete individual incoming SMS -> leaves other 2 messages in thread intact
-        val trashTime = 1_736_100_000_000L
+        // Trashed "now" so the app-start purge of trash older than 30 days can never race this test.
+        val trashTime = System.currentTimeMillis()
         assertTrue(repo.moveSingleMessageToTrash(inId, trashTime))
         // Repeated delete on already-trashed message must be a no-op (no duplicates)
         assertFalse(repo.moveSingleMessageToTrash(inId, trashTime + 5_000L))
@@ -293,6 +294,8 @@ class TrashSystemRobolectricTest {
         val t2 = 1_736_010_002_000L
         val t3 = 1_736_010_003_000L
         val t4 = 1_736_010_004_000L
+        // Trashed "now" so the app-start purge of trash older than 30 days can never race this test.
+        val trashBase = System.currentTimeMillis()
 
         val m1 = dao.insertMessage(seedMsg(key, "+919822220002", "Priya", "Msg 1", t1, true, false, SmsCategory.PERSONAL))
         val m2 = dao.insertMessage(seedMsg(key, "+919822220002", "Priya", "Msg 2", t2, false, true, SmsCategory.PERSONAL))
@@ -300,14 +303,14 @@ class TrashSystemRobolectricTest {
         val m4 = dao.insertMessage(seedMsg(key, "+919822220002", "Priya", "Msg 4", t4, true, false, SmsCategory.PERSONAL))
 
         // Mixed Scenario A: m1 individually trashed while m2, m3, m4 remain in inbox
-        assertTrue(repo.moveSingleMessageToTrash(m1, 1_736_200_001_000L))
+        assertTrue(repo.moveSingleMessageToTrash(m1, trashBase + 1_000L))
         assertEquals(listOf(m2, m3, m4), dao.observeThreadMessages(key).first().map { it.id })
 
         // Then entire conversation is deleted -> only m2, m3, m4 move as ONE Conversation TrashItem!
-        val movedConvCount = repo.moveThreadToTrash(key, 1_736_200_002_000L)
+        val movedConvCount = repo.moveThreadToTrash(key, trashBase + 2_000L)
         assertEquals(3, movedConvCount)
         // Repeated conversation delete is a no-op (zero duplicate Trash entries)
-        assertEquals(0, repo.moveThreadToTrash(key, 1_736_200_003_000L))
+        assertEquals(0, repo.moveThreadToTrash(key, trashBase + 3_000L))
         assertTrue(dao.observeThreadMessages(key).first().isEmpty())
 
         val trashNow = repo.observeTrashItems().first()
@@ -336,7 +339,7 @@ class TrashSystemRobolectricTest {
         assertEquals(0, repo.observeTrashItems().first().size)
 
         // Respect permanent SenderCategoryRule created while conversation was in Trash
-        val moveAgain = repo.moveThreadToTrash(key, 1_736_200_005_000L)
+        val moveAgain = repo.moveThreadToTrash(key, trashBase + 5_000L)
         assertEquals(3, moveAgain)
         val groupId2 = repo.observeTrashItems().first().filterIsInstance<TrashItem.Conversation>().single().trashGroupId
         app.container.database.senderRuleDao().upsertRule(

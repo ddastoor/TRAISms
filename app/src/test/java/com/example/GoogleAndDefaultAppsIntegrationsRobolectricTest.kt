@@ -2143,6 +2143,10 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
     private fun waitForPendingAttachmentsStrip() {
         try {
             composeTestRule.waitUntil(20_000) {
+                // A freshly launched activity's window can miss Choreographer frames under Robolectric's paused looper
+                // (the dump showed MainViewModel ready while the screen never redrew), so pump frames ourselves.
+                flushMainLooperAndSnapshots()
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(FRAME_PUMP_MILLIS))
                 composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
             }
         } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
@@ -2169,6 +2173,16 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                         ?.let { list -> "$stage=" + list.joinToString { it.javaClass.simpleName } }
                 }.joinToString("; ")
             }.getOrElse { "lifecycle dump failed: $it" }
+            val vmProbe = runCatching {
+                val registry = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                val resumed = registry.getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                    .filterIsInstance<MainActivity>().firstOrNull() ?: return@runCatching "no resumed MainActivity"
+                val store = resumed.viewModelStore
+                val keys = store.keys()
+                val vm = keys.mapNotNull { store[it] }.filterIsInstance<com.example.ui.MainViewModel>().firstOrNull()
+                    ?: return@runCatching "no MainViewModel (keys=$keys)"
+                "isSettingsReady=${vm.isSettingsReady.value}, onboardingDismissed=${vm.settings.value.onboardingDismissed}"
+            }.getOrElse { "vm probe failed: $it" }
             val staged = runCatching {
                 java.io.File(context.noBackupFilesDir, "mms_media").listFiles()?.map { "${it.name}:${it.length()}" }
             }.getOrNull()
@@ -2177,6 +2191,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 appendLine("Staged MMS files: $staged")
                 appendLine("Settings read: $settingsProbe")
                 appendLine("Activities: $activities")
+                appendLine("MainViewModel: $vmProbe")
                 appendLine("DefaultDispatcher workers: ${workers.size}")
                 workers.entries
                     .filterNot { (_, frames) -> frames.any { it.methodName == "tryPark" } }
@@ -2401,3 +2416,5 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
     }
 }
+
+private const val FRAME_PUMP_MILLIS = 20L
