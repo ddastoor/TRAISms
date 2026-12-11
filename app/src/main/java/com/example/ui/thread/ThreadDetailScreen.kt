@@ -159,6 +159,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
@@ -226,7 +227,9 @@ import com.example.ui.common.WhatsAppFormatChoiceDialog
 import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.executeSmartActionChip
-import com.example.ui.common.formatFullDateTime
+import com.example.ui.common.formatChatDayHeader
+import com.example.ui.common.formatMessageTime
+import com.example.ui.common.localDayKey
 import com.example.ui.common.highlightLinkDomains
 import com.example.ui.common.launchLocalCalendarInsert
 import com.example.ui.common.linkDestinationLabel
@@ -771,6 +774,20 @@ fun ThreadDetailScreen(
                 }
             }
         }
+    }
+    // The first message of each calendar day carries a centred day header ("Today", "Yesterday", "Thu, 20 Feb").
+    // It is drawn inside that message's list item so item indices (search jumps, scroll-to-message) are unchanged.
+    val dayHeaderMessageIds = remember(displayedMessageRows) {
+        val ids = HashSet<Long>()
+        var previousDay = Long.MIN_VALUE
+        for ((rowMsg, _) in displayedMessageRows) {
+            val day = localDayKey(rowMsg.timestampMillis)
+            if (day != previousDay) {
+                ids += rowMsg.id
+                previousDay = day
+            }
+        }
+        ids
     }
     fun findDisplayIndexForMessageId(targetMessageId: Long): Int {
         val directIdx = displayedMessageRows.indexOfFirst { it.first.id == targetMessageId }
@@ -2567,6 +2584,12 @@ fun ThreadDetailScreen(
                         // New messages fade in; the rest of the chat glides when one is deleted or collapses.
                         .animateItem(fadeInSpec = tween(durationMillis = 200), fadeOutSpec = null)
                 ) {
+                    if (msg.id in dayHeaderMessageIds) {
+                        ChatDayHeader(
+                            epochMillis = msg.timestampMillis,
+                            modifier = Modifier.testTag("thread_day_header_${msg.id}")
+                        )
+                    }
                     if (isActiveSearchMatch && !isSelectedInMultiSelect) {
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer,
@@ -3028,7 +3051,7 @@ fun ThreadDetailScreen(
                     ) {
                         Text(
                             // The internal classifier source (RULE, PIPELINE, SAVED_CONTACT...) is not user-facing.
-                            text = formatFullDateTime(msg.timestampMillis),
+                            text = formatMessageTime(msg.timestampMillis),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -4406,4 +4429,32 @@ private fun resolveActionableMessageText(msg: SmsMessageEntity): String {
     return msg.body.takeIf { it.isNotBlank() }
         ?: msg.mmsSubject?.takeIf { it.isNotBlank() }
         ?: "Forwarded MMS message"
+}
+
+/** Centred day divider pill shown above the first message of each calendar day. */
+@Composable
+private fun ChatDayHeader(epochMillis: Long, modifier: Modifier = Modifier) {
+    val label = remember(epochMillis) { formatChatDayHeader(epochMillis) }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 8.dp)
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            shape = RoundedCornerShape(999.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .semantics { heading() }
+            )
+        }
+    }
 }

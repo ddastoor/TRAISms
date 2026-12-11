@@ -102,6 +102,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -2117,6 +2118,9 @@ fun TraiSmsPrimaryApp(
     }
 }
 
+/** Below this width five bottom-nav labels at 12sp no longer fit whole ("Messages" ellipsised at 360dp). */
+private const val NARROW_NAV_WIDTH_DP = 400
+
 @Composable
 fun BottomNavigationBar(
     currentDestination: NavDestination?,
@@ -2126,6 +2130,12 @@ fun BottomNavigationBar(
     onNavigate: (Any) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isNarrowPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < NARROW_NAV_WIDTH_DP
+    val navLabelStyle = if (isNarrowPhone) {
+        MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
+    } else {
+        MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp)
+    }
     Column(modifier = modifier) {
         androidx.compose.material3.HorizontalDivider(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
@@ -2159,6 +2169,9 @@ fun BottomNavigationBar(
                     label = {
                         Text(
                             text = stringResource(item.labelRes),
+                            // Five tabs share a 360dp phone: 12sp "Messages" ran ~2dp over its slot and showed
+                            // "Messag…". Narrow phones get 11sp with neutral tracking so every label fits whole.
+                            style = navLabelStyle,
                             fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold
                             else androidx.compose.ui.text.font.FontWeight.Medium,
                             maxLines = 1,

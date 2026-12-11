@@ -165,6 +165,39 @@ fun formatFullDateTime(epochMillis: Long): String {
     return SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(epochMillis))
 }
 
+/** Clock time shown under a chat bubble; the day itself is carried by the [formatChatDayHeader] above the group. */
+fun formatMessageTime(epochMillis: Long): String {
+    if (epochMillis <= 0L) return ""
+    return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epochMillis))
+}
+
+/** Calendar-day key (local time zone) used to group chat messages under one day header. */
+fun localDayKey(epochMillis: Long): Long {
+    val cal = Calendar.getInstance().apply { timeInMillis = epochMillis }
+    return cal.get(Calendar.YEAR) * 1_000L + cal.get(Calendar.DAY_OF_YEAR)
+}
+
+/** Chat day header: "Today", "Yesterday", "Thu, 20 Feb" this year, or "Thu, 20 Feb 2025" for older days. */
+fun formatChatDayHeader(epochMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
+    if (epochMillis <= 0L) return ""
+    val today = localDayKey(nowMillis)
+    val yesterday = localDayKey(
+        Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            add(Calendar.DAY_OF_YEAR, -1)
+        }.timeInMillis
+    )
+    val day = localDayKey(epochMillis)
+    val sameYear = Calendar.getInstance().apply { timeInMillis = nowMillis }.get(Calendar.YEAR) ==
+        Calendar.getInstance().apply { timeInMillis = epochMillis }.get(Calendar.YEAR)
+    return when {
+        day == today -> "Today"
+        day == yesterday -> "Yesterday"
+        sameYear -> SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date(epochMillis))
+        else -> SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(epochMillis))
+    }
+}
+
 fun copyOtpToClipboard(context: Context, otpCode: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     val clip = ClipData.newPlainText("OTP", otpCode)
