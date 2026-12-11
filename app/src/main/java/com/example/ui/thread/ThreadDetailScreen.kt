@@ -225,7 +225,9 @@ import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.executeSmartActionChip
 import com.example.ui.common.formatFullDateTime
+import com.example.ui.common.highlightLinkDomains
 import com.example.ui.common.launchLocalCalendarInsert
+import com.example.ui.common.linkDestinationLabel
 import com.example.ui.common.openVerifiedHttpUrl
 import com.example.ui.common.rememberOtpRemainingMillis
 import com.example.ui.common.smartChipIconOverride
@@ -2794,8 +2796,11 @@ fun ThreadDetailScreen(
                                 else -> true
                             }
                             if (shouldRenderBodyText) {
+                                val highlightedBody = remember(displayMessageBody) {
+                                    highlightLinkDomains(displayMessageBody)
+                                }
                                 Text(
-                                    text = displayMessageBody,
+                                    text = highlightedBody,
                                     color = IphoneBubbleTextBlack,
                                     style = smsMessageBodyStyle(
                                         MaterialTheme.typography.bodyLarge,
@@ -2905,9 +2910,10 @@ fun ThreadDetailScreen(
                                                 )
                                                 Spacer(modifier = Modifier.width(5.dp))
                                                 Text(
-                                                    text = detectedUrl,
+                                                    // The real destination, not the start of the URL (which a scam
+                                                    // fills with a bank's name).
+                                                    text = "Goes to ${linkDestinationLabel(detectedUrl)}",
                                                     style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontFamily = JetBrainsMonoFamily,
                                                         fontWeight = FontWeight.SemiBold
                                                     ),
                                                     maxLines = 1,
