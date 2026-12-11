@@ -91,7 +91,6 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Report
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.StarOutline
@@ -172,8 +171,6 @@ import com.example.data.crypto.ChatLockMode
 import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.db.MmsAttachmentEntity
-import com.example.data.db.ScheduledRepeatRule
-import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsReminderEntity
@@ -215,8 +212,6 @@ import com.example.ui.common.PartialTextSelectDialog
 import com.example.ui.common.PinnedMessagesBanner
 import com.example.ui.common.ScamLinkConfirmDialog
 import com.example.ui.common.ScamShieldBanner
-import com.example.ui.common.ScheduleSmsDialog
-import com.example.ui.common.ScheduledSmsBannerCard
 import com.example.ui.common.SendMessageToDialog
 import com.example.ui.common.SenderNicknameDialog
 import com.example.ui.common.SimSelectorPill
@@ -293,10 +288,6 @@ fun ThreadDetailScreen(
     activeSimSlots: List<SimSlotInfo> = emptyList(),
     selectedSubscriptionId: Int = -1,
     onSelectSubscriptionId: (Int) -> Unit = {},
-    pendingScheduledMessages: List<ScheduledSmsEntity> = emptyList(),
-    onScheduleSms: (recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
-    onScheduleRepeatingSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, repeatRule: String, onResult: (Result<String>) -> Unit) -> Unit)? = null,
-    onCancelScheduledSms: (Long) -> Unit = {},
     onMarkMessageRead: (Long) -> Unit = {},
     onSaveAttachmentToUri: (MmsAttachmentEntity, Uri, (Result<Long>) -> Unit) -> Unit = { _, _, cb ->
         cb(Result.failure(UnsupportedOperationException("Save unavailable")))
@@ -549,7 +540,6 @@ fun ThreadDetailScreen(
     var showAttachmentSheet by remember(threadKey) { mutableStateOf(false) }
     var showContactVCardDialog by remember(threadKey) { mutableStateOf(false) }
     var showLocationDialog by remember(threadKey) { mutableStateOf(false) }
-    var showScheduleDialog by remember(threadKey) { mutableStateOf(false) }
     var moreMenuExpanded by remember(threadKey) { mutableStateOf(false) }
     var showNicknameDialog by remember(threadKey) { mutableStateOf(false) }
     var showLockModeDialog by remember(threadKey) { mutableStateOf(false) }
@@ -636,31 +626,17 @@ fun ThreadDetailScreen(
     }
 
     val latestMessage = messages.lastOrNull()
-    val scheduledRecipients = remember(pendingScheduledMessages) {
-        val rawJson = pendingScheduledMessages.lastOrNull()?.recipientsJson
-        if (rawJson.isNullOrBlank()) {
-            emptyList()
-        } else {
-            runCatching {
-                Json.decodeFromString(ListSerializer(String.serializer()), rawJson)
-            }.getOrDefault(emptyList())
-        }
-    }
-    val groupRecipients = remember(messages, scheduledRecipients) {
+    val groupRecipients = remember(messages) {
         val rawJson = messages.lastOrNull { !it.groupRecipientsJson.isNullOrBlank() }?.groupRecipientsJson
         if (!rawJson.isNullOrBlank()) {
             runCatching {
                 Json.decodeFromString(ListSerializer(String.serializer()), rawJson)
             }.getOrDefault(emptyList())
-        } else if (scheduledRecipients.size > 1) {
-            scheduledRecipients
         } else {
             emptyList()
         }
     }
-    val rawAddress = latestMessage?.rawAddress
-        ?: scheduledRecipients.firstOrNull()
-        ?: threadKey
+    val rawAddress = latestMessage?.rawAddress ?: threadKey
     val formattedAddress = remember(rawAddress) {
         PhoneAndSenderNormalizer.formatDisplaySender(rawAddress)
     }
@@ -847,7 +823,6 @@ fun ThreadDetailScreen(
     }
     val headerItemCount = (if (flaggedAssessments.isNotEmpty()) 1 else 0) +
         (if (threadReminders.isNotEmpty()) 1 else 0) +
-        pendingScheduledMessages.size +
         (if (isRcsBusinessThread) 1 else 0)
 
     val inThreadSearchMatchIndices = remember(messages, inThreadSearchQuery) {
@@ -942,8 +917,6 @@ fun ThreadDetailScreen(
         }
         if (messages.isNotEmpty()) {
             hadNonEmptyMessages = true
-        } else if (pendingScheduledMessages.isNotEmpty()) {
-            // Keep conversation open while pending scheduled messages exist
         } else if (hadNonEmptyMessages && !didInvokeBack) {
             didInvokeBack = true
             onBack()
@@ -975,16 +948,6 @@ fun ThreadDetailScreen(
             hasCompletedInitialScroll = true
             lastObservedMessageId = latestId
             listState.animateScrollToItem(headerItemCount + displayedMessageRows.lastIndex.coerceAtLeast(0))
-        }
-    }
-
-    var hadNonEmptyScheduled by remember(threadKey) { mutableStateOf(false) }
-    LaunchedEffect(threadKey, pendingScheduledMessages.size, messages.size) {
-        if (pendingScheduledMessages.isNotEmpty()) {
-            hadNonEmptyScheduled = true
-        } else if (hadNonEmptyScheduled && messages.isEmpty() && !didInvokeBack) {
-            didInvokeBack = true
-            onBack()
         }
     }
 
@@ -2288,32 +2251,6 @@ fun ThreadDetailScreen(
                             val canSend = replyText.isNotBlank() ||
                                 pendingAttachments.isNotEmpty() ||
                                 mmsSubject.isNotBlank()
-                            val canSchedule = replyText.isNotBlank()
-                            IconButton(
-                                onClick = {
-                                    // Scheduling only sends the text; don't silently drop staged attachments/subject.
-                                    if (pendingAttachments.isNotEmpty() || mmsSubject.isNotBlank()) {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar(
-                                                "Scheduled messages are text-only. Remove the attachments and subject, or send now."
-                                            )
-                                        }
-                                    } else {
-                                        showScheduleDialog = true
-                                    }
-                                },
-                                enabled = canSchedule,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .testTag("schedule_sms_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Schedule,
-                                    contentDescription = "Schedule send later",
-                                    tint = if (canSchedule) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                )
-                            }
                             OutlinedTextField(
                                 value = replyText,
                                 onValueChange = { replyText = it },
@@ -2477,17 +2414,6 @@ fun ThreadDetailScreen(
                                 snackbarHostState.showSnackbar("Reminder marked done")
                             }
                         }
-                    )
-                }
-            }
-            if (pendingScheduledMessages.isNotEmpty()) {
-                items(
-                    items = pendingScheduledMessages,
-                    key = { "scheduled_${it.id}" }
-                ) { scheduledItem ->
-                    ScheduledSmsBannerCard(
-                        item = scheduledItem,
-                        onCancel = onCancelScheduledSms
                     )
                 }
             }
@@ -3442,7 +3368,7 @@ fun ThreadDetailScreen(
                                         )
                                     }
                                 }
-                                if (messages.size <= 1 && pendingScheduledMessages.isEmpty() && !didInvokeBack) {
+                                if (messages.size <= 1 && !didInvokeBack) {
                                     didInvokeBack = true
                                     onBack()
                                 }
@@ -4025,55 +3951,6 @@ fun ThreadDetailScreen(
                     )
                     pendingAttachments.add(staged)
                 }
-            }
-        )
-    }
-
-    if (showScheduleDialog) {
-        fun submitSchedule(scheduledAtMillis: Long, repeatRule: String) {
-            val outgoing = replyText.trim()
-            val targetRecipients = if (groupRecipients.size > 1) {
-                groupRecipients
-            } else {
-                listOf(rawAddress)
-            }
-            if (outgoing.isEmpty()) {
-                showScheduleDialog = false
-                scope.launch { snackbarHostState.showSnackbar("Enter a message before scheduling.") }
-                return
-            }
-            showScheduleDialog = false
-            val wireOutgoing = formatReplyForSend(outgoing)
-            val onScheduled: (Result<*>) -> Unit = { result ->
-                if (result.isSuccess) {
-                    replyText = ""
-                    mmsSubject = ""
-                    showSubjectInput = false
-                    replyTargetId = null
-                    keyboardController?.hide()
-                    scope.launch { snackbarHostState.showSnackbar("Message scheduled offline") }
-                } else {
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            result.exceptionOrNull()?.message ?: "Failed to schedule message"
-                        )
-                    }
-                }
-            }
-            val repeating = onScheduleRepeatingSms
-            if (repeatRule != ScheduledRepeatRule.NONE && repeating != null) {
-                repeating(targetRecipients, wireOutgoing, scheduledAtMillis, repeatRule) { onScheduled(it) }
-            } else {
-                onScheduleSms(targetRecipients, wireOutgoing, scheduledAtMillis) { onScheduled(it) }
-            }
-        }
-        ScheduleSmsDialog(
-            onDismiss = { showScheduleDialog = false },
-            onConfirmSchedule = { submitSchedule(it, ScheduledRepeatRule.NONE) },
-            onConfirmRepeating = if (onScheduleRepeatingSms != null) {
-                { at, rule -> submitSchedule(at, rule) }
-            } else {
-                null
             }
         )
     }

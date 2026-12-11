@@ -141,11 +141,6 @@
             android:name=".data.sms.SmsReminderReceiver"
             android:exported="false" />
 
-        <!-- Internal BroadcastReceiver for Doze-proof Scheduled SMS (Send Later) alarms -->
-        <receiver
-            android:name=".data.sms.ScheduledSmsAlarmReceiver"
-            android:exported="false" />
-
         <!-- Reschedules active SMS Reminders across reboot, app updates, clock/timezone, and exact-alarm grant changes -->
         <receiver
             android:name=".data.sms.SmsReminderBootReceiver"

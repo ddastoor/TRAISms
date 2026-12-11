@@ -1724,15 +1724,10 @@ fun TraiSmsPrimaryApp(
                     val threadMessagesFlow = remember(route.threadKey) {
                         viewModel.observeThreadMessagesWithAttachments(route.threadKey)
                     }
-                    val pendingScheduledFlow = remember(route.threadKey) {
-                        viewModel.observePendingScheduledForThread(route.threadKey)
-                    }
                     val threadRemindersFlow = remember(route.threadKey) {
                         viewModel.observeThreadReminders(route.threadKey)
                     }
                     val threadMessagesWithAttachments by threadMessagesFlow
-                        .collectAsStateWithLifecycle(initialValue = emptyList())
-                    val pendingScheduledMessages by pendingScheduledFlow
                         .collectAsStateWithLifecycle(initialValue = emptyList())
                     val threadReminders by threadRemindersFlow
                         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -1785,10 +1780,6 @@ fun TraiSmsPrimaryApp(
                         activeSimSlots = activeSimSlots,
                         selectedSubscriptionId = selectedSubscriptionId,
                         onSelectSubscriptionId = viewModel::selectSubscriptionId,
-                        pendingScheduledMessages = pendingScheduledMessages,
-                        onScheduleSms = viewModel::scheduleSms,
-                        onScheduleRepeatingSms = viewModel::scheduleRepeatingSms,
-                        onCancelScheduledSms = viewModel::cancelScheduledSms,
                         onMarkMessageRead = viewModel::markMessageAsRead,
                         onMarkThreadUnread = viewModel::markThreadUnread,
                         onMarkMessageUnread = viewModel::markMessageAsUnread,
@@ -1949,24 +1940,6 @@ fun TraiSmsPrimaryApp(
                         activeSimSlots = activeSimSlots,
                         selectedSubscriptionId = selectedSubscriptionId,
                         onSelectSubscriptionId = viewModel::selectSubscriptionId,
-                        onScheduleSmsWithThread = { recipients, body, scheduledAtMillis, onResult ->
-                            viewModel.scheduleSmsWithThread(recipients, body, scheduledAtMillis) { res ->
-                                onResult(res)
-                                res.onSuccess { newThreadKey ->
-                                    safePopBackStack()
-                                    navController.openThreadDetail(newThreadKey)
-                                }
-                            }
-                        },
-                        onScheduleRepeatingSms = { recipients, body, scheduledAtMillis, repeatRule, onResult ->
-                            viewModel.scheduleRepeatingSms(recipients, body, scheduledAtMillis, repeatRule) { res ->
-                                onResult(res)
-                                res.onSuccess { newThreadKey ->
-                                    safePopBackStack()
-                                    navController.openThreadDetail(newThreadKey)
-                                }
-                            }
-                        },
                         initialAttachments = decodedInitialAttachments,
                         recentConversations = if (route.isFromShareTarget) allActiveThreads else emptyList(),
                         isFromShareTarget = route.isFromShareTarget

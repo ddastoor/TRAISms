@@ -97,7 +97,8 @@ data class AppSettings(
     val rightSwipeAction: LeftSwipeAction = LeftSwipeAction.ASSIGN_CATEGORY,
     val rcsChatsEnabled: Boolean = true,
     val autoDownloadMms: Boolean = true,
-    val sendReadReceipts: Boolean = true,
+    // Off by default (v1.0.79): a read report is an MMS MySms would send without a tap.
+    val sendReadReceipts: Boolean = false,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
     val sectionAutoDeleteDays: Map<String, Int> = emptyMap(),
     val markOtpReadOnCopy: Boolean = true,

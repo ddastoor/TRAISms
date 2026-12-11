@@ -12,9 +12,14 @@ def read_text(rel_path: str) -> str:
 
 
 class ScheduledSmsAlarmAndBatteryOptimizationSpecTest(unittest.TestCase):
-    """Static & security contracts for Doze-proof Scheduled SMS alarms and Settings battery guidance."""
+    """Scheduled sending is gone (v1.0.79) and stays gone; Settings battery guidance contracts.
 
-    def test_manifest_registers_non_exported_scheduled_sms_receiver_with_zero_extra_permissions(self):
+    Google Play Protect blocked MySms v1.0.77 as a "Harmful app": sending SMS without a tap at send time (scheduled
+    and repeating messages) is the pattern it associates with SMS-fraud apps, so the app no longer sends in the
+    background.
+    """
+
+    def test_manifest_has_no_scheduled_sms_receiver_and_no_extra_permissions(self):
         manifest_text = read_text("app/src/main/AndroidManifest.xml")
         root = ET.fromstring(manifest_text)
 
@@ -28,33 +33,38 @@ class ScheduledSmsAlarmAndBatteryOptimizationSpecTest(unittest.TestCase):
         app = root.find("application")
         self.assertIsNotNone(app)
         receivers = {r.attrib.get(f"{ANDROID_NS}name"): r for r in app.findall("receiver")}
-        self.assertIn(".data.sms.ScheduledSmsAlarmReceiver", receivers)
-        self.assertEqual(
-            receivers[".data.sms.ScheduledSmsAlarmReceiver"].attrib.get(f"{ANDROID_NS}exported"),
-            "false",
-        )
+        self.assertNotIn(".data.sms.ScheduledSmsAlarmReceiver", receivers)
 
-    def test_scheduler_receiver_worker_and_boot_resync_contracts(self):
-        scheduler = read_text("app/src/main/java/com/example/data/sms/ScheduledSmsAlarmScheduler.kt")
-        self.assertIn("PendingIntent.FLAG_IMMUTABLE", scheduler)
-        self.assertNotIn("FLAG_MUTABLE", scheduler)
-        self.assertIn("setExactAndAllowWhileIdle", scheduler)
-        self.assertIn("setAndAllowWhileIdle", scheduler)
+    def test_scheduled_sending_is_removed_and_leftovers_are_retired(self):
+        for removed in (
+            "app/src/main/java/com/example/data/sms/ScheduledSmsAlarmScheduler.kt",
+            "app/src/main/java/com/example/data/sms/ScheduledSmsAlarmReceiver.kt",
+            "app/src/main/java/com/example/worker/ScheduledSmsWorker.kt",
+        ):
+            self.assertFalse((ROOT / removed).exists(), f"{removed} must stay deleted")
 
-        receiver = read_text("app/src/main/java/com/example/data/sms/ScheduledSmsAlarmReceiver.kt")
-        self.assertIn("withTimeout(", receiver)
-        self.assertIn("runCatching { pendingResult?.finish() }", receiver)
-        self.assertIn("ScheduledSmsWorker.dispatchDueMessages(app)", receiver)
+        for screen in ("ThreadDetailScreen.kt", "ComposeSmsScreen.kt"):
+            ui = read_text(f"app/src/main/java/com/example/ui/thread/{screen}")
+            self.assertNotIn("schedule_sms_button", ui)
+            self.assertNotIn("ScheduleSmsDialog", ui)
 
-        worker = read_text("app/src/main/java/com/example/worker/ScheduledSmsWorker.kt")
-        self.assertIn("dispatchMutex.withLock", worker)
-
-        boot = read_text("app/src/main/java/com/example/data/sms/SmsReminderBootReceiver.kt")
-        self.assertIn("syncPendingScheduledSmsWork()", boot)
+        repo = read_text("app/src/main/java/com/example/data/sms/SmsRepository.kt")
+        self.assertNotIn("suspend fun scheduleSms(", repo)
+        self.assertIn("suspend fun retireScheduledSending()", repo)
+        self.assertIn("ScheduledSmsStatus.CANCELED", repo)
+        self.assertIn("postScheduledSendingRemovedNotification(previews)", repo)
+        self.assertIn("container.smsRepository.retireScheduledSending()", read_text("app/src/main/java/com/example/TraiSmsApp.kt"))
 
         work_sched = read_text("app/src/main/java/com/example/worker/WorkScheduler.kt")
-        self.assertIn("ScheduledSmsAlarmScheduler.scheduleNextAlarm", work_sched)
-        self.assertIn("ScheduledSmsAlarmScheduler.cancelScheduledAlarm", work_sched)
+        self.assertIn("fun cancelLegacyScheduledSms(context: Context)", work_sched)
+        self.assertIn("PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE", work_sched)
+        self.assertNotIn("FLAG_MUTABLE", work_sched)
+
+        # No background worker may send an SMS or MMS: every send starts from a user's tap.
+        for worker in (ROOT / "app/src/main/java/com/example/worker").glob("*.kt"):
+            code = worker.read_text(encoding="utf-8")
+            for send in ("sendOutgoingSms(", "sendOutgoingMms(", "sendTextMessage(", "sendMultipartTextMessage("):
+                self.assertNotIn(send, code, f"{worker.name} must not send messages in the background")
 
     def test_battery_helper_and_settings_ui_contracts(self):
         helper = read_text("app/src/main/java/com/example/data/sms/BatteryOptimizationHelper.kt")

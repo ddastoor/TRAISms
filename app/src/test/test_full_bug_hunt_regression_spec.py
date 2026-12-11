@@ -47,7 +47,6 @@ class FullBugHuntRegressionSpecTest(unittest.TestCase):
             "val headerItemCount =",
             "listState.animateScrollToItem(headerItemCount + targetIdx)",
             "LocalMinimumInteractiveComponentSize provides 28.dp",
-            "pendingScheduledMessages.isNotEmpty()",
             "if (replyText.isEmpty()) keyboardController?.hide()",
         ):
             # keyboardController?.hide() may span lines

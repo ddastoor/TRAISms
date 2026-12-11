@@ -39,8 +39,6 @@ import com.example.data.db.MutedThreadEntity
 import com.example.data.db.ParcelDeliveryStateEntity
 import com.example.data.db.ParcelDeliveryStatus
 import com.example.data.db.PinnedThreadEntity
-import com.example.data.db.ScheduledRepeatRule
-import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.ScheduledSmsStatus
 import com.example.data.db.SenderCategoryRuleEntity
 import com.example.data.db.SenderNicknameEntity
@@ -598,76 +596,29 @@ class SmsRepository(
         count
     }
 
-    fun observePendingScheduledForThread(threadKey: String): Flow<List<ScheduledSmsEntity>> {
-        val scheduledDao = database?.scheduledSmsDao() ?: return flowOf(emptyList())
-        return scheduledDao.observePendingForThread(threadKey)
-    }
-
-    fun observeAllPendingScheduled(): Flow<List<ScheduledSmsEntity>> {
-        val scheduledDao = database?.scheduledSmsDao() ?: return flowOf(emptyList())
-        return scheduledDao.observeAllPending()
-    }
-
-    suspend fun scheduleSms(
-        recipients: List<String>,
-        body: String,
-        scheduledAtMillis: Long,
-        subscriptionId: Int = -1,
-        repeatRule: String = ScheduledRepeatRule.NONE
-    ): Result<ScheduledSmsEntity> = withContext(Dispatchers.IO) {
-        val scheduledDao = database?.scheduledSmsDao()
-            ?: return@withContext Result.failure(IllegalStateException("Database unavailable for scheduled SMS."))
-        val cleanRecipients = recipients.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val trimmedBody = body.trim()
-        if (cleanRecipients.isEmpty() || trimmedBody.isEmpty()) {
-            return@withContext Result.failure(IllegalArgumentException("Recipient and message body are required."))
+    /**
+     * v1.0.79 removed scheduled / repeating SMS: sending without a tap at send time is the pattern Google Play Protect
+     * associates with SMS-fraud apps. Anything an older version left waiting is never sent: it is cancelled, the old
+     * alarm and WorkManager job are cleared, and the user is told which messages did not go out. Cheap no-op once
+     * nothing is pending; runs at app start.
+     */
+    suspend fun retireScheduledSending(): Int = withContext(Dispatchers.IO) {
+        WorkScheduler.cancelLegacyScheduledSms(appContext)
+        val scheduledDao = database?.scheduledSmsDao() ?: return@withContext 0
+        val pending = scheduledDao.getAllPending()
+        if (pending.isEmpty()) return@withContext 0
+        pending.forEach {
+            scheduledDao.updateStatus(it.id, ScheduledSmsStatus.CANCELED, "Scheduled sending was removed in v1.0.79")
         }
-        val now = System.currentTimeMillis()
-        if (scheduledAtMillis <= now) {
-            return@withContext Result.failure(IllegalArgumentException("Scheduled time must be in the future."))
+        val previews = pending.sortedBy { it.scheduledAtMillis }.map { item ->
+            val to = decodeRecipientsList(item.recipientsJson)
+                .joinToString(", ") { PhoneAndSenderNormalizer.formatDisplaySender(it) }
+                .ifBlank { item.threadKey }
+            val text = item.body.replace(Regex("\\s+"), " ").trim()
+            "To $to: \"${if (text.length > 60) text.take(59) + "…" else text}\""
         }
-        val threadKey = if (cleanRecipients.size > 1) {
-            buildGroupThreadKey(cleanRecipients)
-        } else {
-            PhoneAndSenderNormalizer.normalizeThreadKey(cleanRecipients.first())
-        }
-        val entity = ScheduledSmsEntity(
-            threadKey = threadKey,
-            recipientsJson = encodeRecipientsList(cleanRecipients) ?: "[]",
-            body = trimmedBody,
-            subscriptionId = subscriptionId,
-            scheduledAtMillis = scheduledAtMillis,
-            status = ScheduledSmsStatus.PENDING,
-            createdAtMillis = now,
-            repeatRule = ScheduledRepeatRule.forNewSchedule(repeatRule, scheduledAtMillis)
-        )
-        val insertedId = scheduledDao.insert(entity)
-        val saved = entity.copy(id = insertedId)
-        val nextMillis = scheduledDao.getNextPendingScheduledAtMillis() ?: scheduledAtMillis
-        WorkScheduler.scheduleScheduledSms(appContext, nextMillis)
-        Result.success(saved)
-    }
-
-    suspend fun cancelScheduledSms(scheduledId: Long): Result<Unit> = withContext(Dispatchers.IO) {
-        val scheduledDao = database?.scheduledSmsDao()
-            ?: return@withContext Result.failure(IllegalStateException("Database unavailable for scheduled SMS."))
-        scheduledDao.updateStatus(scheduledId, ScheduledSmsStatus.CANCELED, null)
-        val nextMillis = scheduledDao.getNextPendingScheduledAtMillis()
-        if (nextMillis != null) {
-            WorkScheduler.scheduleScheduledSms(appContext, nextMillis)
-        } else {
-            WorkScheduler.cancelScheduledSms(appContext)
-        }
-        Result.success(Unit)
-    }
-
-    suspend fun syncPendingScheduledSmsWork() = withContext(Dispatchers.IO) {
-        val nextMillis = database?.scheduledSmsDao()?.getNextPendingScheduledAtMillis()
-        if (nextMillis != null) {
-            WorkScheduler.scheduleScheduledSms(appContext, nextMillis)
-        } else {
-            WorkScheduler.cancelScheduledSms(appContext)
-        }
+        notificationHelper.postScheduledSendingRemovedNotification(previews)
+        pending.size
     }
 
     fun observeArchivedThreads(): Flow<List<ThreadSummary>> =
@@ -4378,7 +4329,6 @@ class SmsRepository(
                 SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
             }
         }
-        syncPendingScheduledSmsWork()
         return deletedCount
     }
 
@@ -4416,7 +4366,6 @@ class SmsRepository(
         database?.smsReminderDao()?.deleteForThread(threadKey)
         database?.billPaymentStateDao()?.deleteForThread(threadKey)
         database?.parcelDeliveryStateDao()?.deleteForThread(threadKey)
-        syncPendingScheduledSmsWork()
         smsDao.deleteThread(threadKey)
     }
 
@@ -4457,7 +4406,6 @@ class SmsRepository(
             smsDao.deleteAttachmentsForThreads(chunk)
             smsDao.deleteThreads(chunk)
         }
-        syncPendingScheduledSmsWork()
     }
 
     suspend fun countActiveMessagesInCategory(category: SmsCategory): Int = withContext(Dispatchers.IO) {
@@ -4714,7 +4662,6 @@ class SmsRepository(
             }
         }
         smsDao.deleteAllMessages()
-        runCatching { syncPendingScheduledSmsWork() }
         TraiSmsWidgetUpdater.requestUpdate(appContext)
         QuickSettingsTileUpdater.requestAllTilesUpdate(appContext)
     }
@@ -4952,19 +4899,8 @@ class SmsRepository(
                         starredAtMillis = starred.starredAtMillis
                     )
                 }
-            val scheduledRecords = database?.scheduledSmsDao()?.getAllPending().orEmpty()
-                .map { sch ->
-                    ScheduledBackupRecord(
-                        threadKey = sch.threadKey,
-                        recipientsJson = sch.recipientsJson,
-                        body = sch.body,
-                        subscriptionId = sch.subscriptionId,
-                        scheduledAtMillis = sch.scheduledAtMillis,
-                        status = sch.status,
-                        createdAtMillis = sch.createdAtMillis,
-                        repeatRule = sch.repeatRule
-                    )
-                }
+            // Scheduled sending was removed in v1.0.79: backups no longer carry scheduled messages.
+            val scheduledRecords = emptyList<ScheduledBackupRecord>()
 
             val nicknameRecords = database?.senderNicknameDao()?.getAllNicknames().orEmpty()
                 .map { n ->
@@ -5439,41 +5375,7 @@ class SmsRepository(
                     }
                 }
 
-                if (payload.scheduledMessages.isNotEmpty()) {
-                    database?.scheduledSmsDao()?.let { scheduledDao ->
-                        val nowRestore = System.currentTimeMillis()
-                        // Dedupe against every local row, not just PENDING ones: a message the user cancelled (or
-                        // that was already sent) after the backup was made must not come back and send again.
-                        val existingPending = scheduledDao.getAll()
-                            .mapTo(HashSet()) { "${it.threadKey}|${it.scheduledAtMillis}|${it.body}" }
-                        for (sch in payload.scheduledMessages) {
-                            if (sch.status != ScheduledSmsStatus.PENDING) continue
-                            val rule = ScheduledRepeatRule.normalize(sch.repeatRule)
-                            // A repeating message whose slot passed while the backup sat unused resumes at its next
-                            // occurrence instead of being dropped (or sent late).
-                            val restoreAt = if (sch.scheduledAtMillis > nowRestore) {
-                                sch.scheduledAtMillis
-                            } else {
-                                ScheduledRepeatRule.nextOccurrenceMillis(rule, sch.scheduledAtMillis, nowRestore)
-                            } ?: continue
-                            val dedupKey = "${sch.threadKey}|$restoreAt|${sch.body}"
-                            if (dedupKey !in existingPending) {
-                                scheduledDao.insert(
-                                    ScheduledSmsEntity(
-                                        threadKey = sch.threadKey,
-                                        recipientsJson = sch.recipientsJson,
-                                        body = sch.body,
-                                        subscriptionId = sch.subscriptionId,
-                                        scheduledAtMillis = restoreAt,
-                                        status = ScheduledSmsStatus.PENDING,
-                                        createdAtMillis = sch.createdAtMillis,
-                                        repeatRule = rule
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
+                // Scheduled messages in older backups are not restored: MySms no longer sends at a set time (v1.0.79).
 
                 if (payload.senderNicknames.isNotEmpty()) {
                     database?.senderNicknameDao()?.let { nicknameDao ->
@@ -5693,7 +5595,6 @@ class SmsRepository(
                 }
             }
             // Re-sync offline schedulers, widgets, and Quick Settings tiles AFTER restore commits
-            runCatching { syncPendingScheduledSmsWork() }
             runCatching { syncPendingReminders() }
             runCatching { syncPendingSnoozedThreads() }
             updatedSettingsSnapshot?.let { restoredSettings ->

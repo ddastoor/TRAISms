@@ -298,7 +298,6 @@ class ProductivityConvenienceSuiteSpecTest(unittest.TestCase):
         self.assertIn('testTag("quick_reply_send_$index")', detail)
         self.assertIn('testTag("thread_reply_input")', detail)
         self.assertIn('testTag("thread_send_button")', detail)
-        self.assertIn('testTag("schedule_sms_button")', detail)
 
         settings_ui = strip_kotlin_comments(read_text("app/src/main/java/com/example/ui/settings/SettingsScreen.kt"))
         for tag in (

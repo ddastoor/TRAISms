@@ -27,7 +27,6 @@ class SmsReminderBootReceiver : BroadcastReceiver() {
             try {
                 withTimeout(8_500L) {
                     app.container.smsRepository.syncPendingReminders()
-                    app.container.smsRepository.syncPendingScheduledSmsWork()
                     app.container.smsRepository.syncPendingSnoozedThreads()
                     val settings = runCatching { app.container.settingsStore.getSettingsSnapshot() }.getOrNull()
                     if (settings != null) {

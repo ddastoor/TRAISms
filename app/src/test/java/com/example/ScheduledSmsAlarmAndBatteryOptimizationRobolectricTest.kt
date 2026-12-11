@@ -3,10 +3,11 @@ package com.example
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.ui.test.assertTextContains
@@ -15,27 +16,20 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
-import androidx.work.WorkInfo
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.data.crypto.AppSettings
 import com.example.data.crypto.AppThemeMode
-import com.example.data.db.ScheduledSmsEntity
-import com.example.data.db.ScheduledSmsStatus
 import com.example.data.sms.BatteryOptimizationHelper
 import com.example.data.sms.BatteryOptimizationStatus
-import com.example.data.sms.ScheduledSmsAlarmReceiver
-import com.example.data.sms.ScheduledSmsAlarmScheduler
-import com.example.data.sms.SmsReminderBootReceiver
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.theme.TraiSmsTheme
-import com.example.worker.ScheduledSmsWorker
+import com.example.worker.TrashCleanupWorker
 import com.example.worker.WorkScheduler
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -72,128 +66,44 @@ class ScheduledSmsAlarmAndBatteryOptimizationRobolectricTest {
             app.container.smsRepository.deleteAllMessagesInApp()
             app.container.database.scheduledSmsDao().deleteAllScheduledMessages()
         }
-        ScheduledSmsAlarmScheduler.cancelScheduledAlarm(context)
+        WorkScheduler.cancelLegacyScheduledSms(context)
     }
 
     @Test
-    fun `01 WorkScheduler schedules both Doze-aware AlarmManager exact wake-up and WorkManager safety net`() {
-        val alarmManager = context.getSystemService(AlarmManager::class.java)!!
-        val shadowAlarm = Shadows.shadowOf(alarmManager)
-        val triggerAt = System.currentTimeMillis() + 600_000L
-
-        WorkScheduler.scheduleScheduledSms(context, triggerAt)
-
-        val scheduled = shadowAlarm.scheduledAlarms.firstOrNull { alarm ->
-            Shadows.shadowOf(alarm.operation).savedIntent.action == ScheduledSmsAlarmScheduler.ACTION_SCHEDULED_SMS_TRIGGER
-        }
-        assertNotNull("Expected AlarmManager wake-up for Scheduled SMS", scheduled)
-        assertEquals(AlarmManager.RTC_WAKEUP, scheduled!!.type)
-        assertTrue(scheduled.allowWhileIdle)
-
-        val workInfos = WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWork(ScheduledSmsWorker.UNIQUE_WORK_NAME)
-            .get()
-        assertTrue(workInfos.any { it.state == WorkInfo.State.ENQUEUED })
-
-        WorkScheduler.cancelScheduledSms(context)
-
-        val remaining = shadowAlarm.scheduledAlarms.firstOrNull { alarm ->
-            Shadows.shadowOf(alarm.operation).savedIntent.action == ScheduledSmsAlarmScheduler.ACTION_SCHEDULED_SMS_TRIGGER
-        }
-        assertNull("Expected AlarmManager wake-up to be cancelled", remaining)
-    }
-
-    @Test
-    fun `02 ScheduledSmsAlarmReceiver dispatches due scheduled SMS and mutex prevents duplicate sends`() = runBlocking {
-        val dao = app.container.database.scheduledSmsDao()
-        val now = System.currentTimeMillis()
-        val id = dao.insert(
-            ScheduledSmsEntity(
-                threadKey = "NUM_9876501234",
-                recipientsJson = """["+919876501234"]""",
-                body = "Happy Birthday! Sent on time even in Doze.",
-                subscriptionId = -1,
-                scheduledAtMillis = now - 5_000L,
-                status = ScheduledSmsStatus.PENDING,
-                createdAtMillis = now - 60_000L
-            )
+    fun `01 v1_0_79 clears the scheduled-SMS alarm and WorkManager job an older version left behind`() {
+        val packageName = context.packageName
+        val legacyIntent = Intent("com.traisms.app.action.SCHEDULED_SMS_TRIGGER")
+            .setComponent(ComponentName(packageName, "com.example.data.sms.ScheduledSmsAlarmReceiver"))
+            .setPackage(packageName)
+        val legacyPending = PendingIntent.getBroadcast(
+            context,
+            760_000_001,
+            legacyIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60_000L, legacyPending)
+        assertTrue(Shadows.shadowOf(alarmManager).scheduledAlarms.any { it.operation == legacyPending })
 
-        val results = listOf(
-            async { ScheduledSmsWorker.dispatchDueMessages(app) },
-            async { ScheduledSmsWorker.dispatchDueMessages(app) }
-        ).awaitAll()
-        assertEquals("Only one concurrent dispatcher may send the due message", 1, results.sum())
+        val wm = WorkManager.getInstance(context)
+        wm.enqueueUniqueWork(
+            "trai_scheduled_sms_dispatch",
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<TrashCleanupWorker>().setInitialDelay(1, TimeUnit.HOURS).build()
+        ).result.get()
 
-        val updated = dao.getAllPending()
-        assertTrue("Due scheduled SMS must no longer be PENDING", updated.none { it.id == id })
+        WorkScheduler.cancelLegacyScheduledSms(context)
 
-        val persisted = app.container.database.smsDao().getMessagesInThreadSnapshot("NUM_9876501234")
-        assertEquals(1, persisted.count { it.body == "Happy Birthday! Sent on time even in Doze." })
-
-        // Verify receiver entry point handles trigger broadcast cleanly
-        val id2 = dao.insert(
-            ScheduledSmsEntity(
-                threadKey = "NUM_9876505678",
-                recipientsJson = """["+919876505678"]""",
-                body = "Receiver triggered scheduled SMS",
-                subscriptionId = -1,
-                scheduledAtMillis = now - 2_000L,
-                status = ScheduledSmsStatus.PENDING,
-                createdAtMillis = now - 30_000L
-            )
+        assertTrue(
+            "Legacy scheduled-SMS alarm must be cancelled",
+            Shadows.shadowOf(alarmManager).scheduledAlarms.none { it.operation == legacyPending }
         )
-        val triggerIntent = Intent(context, ScheduledSmsAlarmReceiver::class.java).apply {
-            action = ScheduledSmsAlarmScheduler.ACTION_SCHEDULED_SMS_TRIGGER
-        }
-        ScheduledSmsAlarmReceiver().onReceive(context, triggerIntent)
-
-        var dispatched = false
-        for (attempt in 0 until 50) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-            if (dao.getAllPending().none { it.id == id2 }) {
-                dispatched = true
-                break
-            }
-            Thread.sleep(30)
-        }
-        assertTrue("ScheduledSmsAlarmReceiver must dispatch due scheduled SMS", dispatched)
-    }
-
-    @Test
-    fun `03 SmsReminderBootReceiver reschedules pending Scheduled SMS alarms after BOOT_COMPLETED`() = runBlocking {
-        val dao = app.container.database.scheduledSmsDao()
-        val futureTime = System.currentTimeMillis() + 3_600_000L
-        dao.insert(
-            ScheduledSmsEntity(
-                threadKey = "NUM_9812345678",
-                recipientsJson = """["+919812345678"]""",
-                body = "Survives reboot",
-                subscriptionId = -1,
-                scheduledAtMillis = futureTime,
-                status = ScheduledSmsStatus.PENDING,
-                createdAtMillis = System.currentTimeMillis()
-            )
+        assertTrue(
+            "Legacy scheduled-SMS work must be cancelled",
+            wm.getWorkInfosForUniqueWork("trai_scheduled_sms_dispatch").get().all { it.state.isFinished }
         )
-        ScheduledSmsAlarmScheduler.cancelScheduledAlarm(context)
-
-        SmsReminderBootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
-
-        val alarmManager = context.getSystemService(AlarmManager::class.java)!!
-        val shadowAlarm = Shadows.shadowOf(alarmManager)
-        var rearmed = false
-        for (attempt in 0 until 50) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-            if (shadowAlarm.scheduledAlarms.any {
-                    Shadows.shadowOf(it.operation).savedIntent.action == ScheduledSmsAlarmScheduler.ACTION_SCHEDULED_SMS_TRIGGER
-                }
-            ) {
-                rearmed = true
-                break
-            }
-            Thread.sleep(30)
-        }
-        assertTrue("BOOT_COMPLETED must re-arm pending Scheduled SMS AlarmManager wake-up", rearmed)
+        // Safe to call when nothing is left.
+        WorkScheduler.cancelLegacyScheduledSms(context)
     }
 
     @Test
