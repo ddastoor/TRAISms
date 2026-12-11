@@ -135,6 +135,7 @@ import com.example.domain.finance.SubscriptionKind
 import com.example.domain.finance.SubscriptionRadarSnapshot
 import com.example.data.crypto.ReminderDestination
 import com.example.ui.common.SmsReminderDialog
+import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.twoLineTopAppBarHeight
 import com.example.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.Dispatchers
@@ -196,6 +197,7 @@ fun MoneyAndBillsScreen(
     var pendingSaveFormat by rememberSaveable { mutableStateOf<ExportFormat?>(null) }
     var remindBillTarget by remember { mutableStateOf<BillRadarItem?>(null) }
     var remindSubscriptionTarget by remember { mutableStateOf<DetectedSubscriptionItem?>(null) }
+    var remindLifeAdminTarget by remember { mutableStateOf<LifeAdminReminderRequest?>(null) }
     var remindRefundTarget by remember { mutableStateOf<PendingRefundItem?>(null) }
 
     fun showNotice(message: String) {
@@ -430,6 +432,11 @@ fun MoneyAndBillsScreen(
                 onSelectPeriod = onSelectPeriod,
                 onSelectAccount = onSelectAccount,
                 onOpenThreadMessage = onOpenThreadMessage,
+                onRemindLifeAdmin = { remindLifeAdminTarget = it },
+                onCopyText = { value ->
+                    copyPlainTextToClipboard(context, "MySms", value)
+                    showNotice("Copied $value")
+                },
                 onOpenPackSplit = { showPackSplitDialog = true },
                 onOpenGoogleSheets = {
                     val res = MessageExportEngine.launchOpenInGoogleSheets(
@@ -736,6 +743,33 @@ fun MoneyAndBillsScreen(
         )
     }
 
+    remindLifeAdminTarget?.let { request ->
+        SmsReminderDialog(
+            senderDisplay = request.title,
+            messagePreview = request.message.body,
+            existingReminder = null,
+            defaultNote = request.note,
+            initialDestination = reminderDestination,
+            onDestinationChanged = onUpdateReminderDestination,
+            onDismiss = { remindLifeAdminTarget = null },
+            onConfirm = { remindAtMillis, noteText, alsoSetClockAlarm ->
+                remindLifeAdminTarget = null
+                val finalNote = noteText.ifBlank { request.note }
+                onSetSmsReminder(request.message, request.title, finalNote, remindAtMillis) { result ->
+                    if (result.isSuccess && alsoSetClockAlarm) {
+                        val label = SmsReminderScheduler.buildReminderSummaryLabel(request.title, request.message.body, finalNote)
+                        SmsReminderScheduler.launchSystemClockAlarm(context, remindAtMillis, label)
+                    }
+                    showNotice(
+                        if (result.isSuccess) "Reminder set for ${SmsReminderScheduler.formatCompactPillTime(remindAtMillis)}"
+                        else result.exceptionOrNull()?.message ?: "Could not save reminder"
+                    )
+                }
+            },
+            suggestedRemindAtMillis = request.suggestedRemindAtMillis
+        )
+    }
+
     remindSubscriptionTarget?.let { sub ->
         val amtStr = MoneyAndBillAnalyticsEngine.formatMoney(sub.latestAmount, sub.currencyCode, sub.symbol)
         val defaultSubNote = "Review ${sub.billerTitle} (${sub.kind.label} • $amtStr)"
@@ -986,6 +1020,8 @@ private fun MoneyOverviewTab(
     onEmailGmail: () -> Unit,
     onExcludeTransaction: ((MoneyTransactionItem) -> Unit)? = null,
     onOpenExcludedDialog: (() -> Unit)? = null,
+    onRemindLifeAdmin: (LifeAdminReminderRequest) -> Unit = {},
+    onCopyText: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -1024,6 +1060,28 @@ private fun MoneyOverviewTab(
                 AccountBalancesCard(
                     balances = snapshot.accountBalances,
                     onOpenBalanceMessage = { onOpenThreadMessage(it.threadKey, it.messageId) }
+                )
+            }
+        }
+
+        val lifeAdmin = snapshot.lifeAdmin
+        if (lifeAdmin.renewals.isNotEmpty() || lifeAdmin.returnWindows.isNotEmpty()) {
+            item(key = "renewals_and_returns") {
+                RenewalsAndReturnsCard(
+                    renewals = lifeAdmin.renewals,
+                    returnWindows = lifeAdmin.returnWindows,
+                    onOpenMessage = { msg -> onOpenThreadMessage(msg.threadKey, msg.id) },
+                    onRemind = onRemindLifeAdmin
+                )
+            }
+        }
+        lifeAdmin.gasCylinder?.let { gas ->
+            item(key = "gas_cylinder") {
+                GasCylinderCard(
+                    status = gas,
+                    onOpenMessage = { msg -> onOpenThreadMessage(msg.threadKey, msg.id) },
+                    onCopyBookingNumber = onCopyText,
+                    onRemind = onRemindLifeAdmin
                 )
             }
         }

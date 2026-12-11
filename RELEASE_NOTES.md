@@ -1,4 +1,4 @@
-# MySms v1.0.85 — Undo Send, OTP-Sharing Warning, Fake-Bank Alerts & Reply Suggestions (Zero Internet Permission)
+# MySms v1.0.86 — Renewals, Return Windows, Gas Cylinder Tracker & a "Today" Widget (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.85-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.86-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.85-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.86-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.86 (versionCode 87)
+
+Never miss a deadline. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**, no new permissions, and nothing is sent or scheduled without your tap.
+
+- **Renewals & expiries:** **Money & Bills → Overview** now has a **Renewals & returns** card. It lists mobile plans about to expire, DTH and FASTag low-balance alerts, and insurance policies due for renewal, read from your own SMS. A plan you've already recharged drops off the list. **Remind** suggests 9 AM, 2 days before the due date.
+- **Return-window reminder:** online orders delivered in the last 30 days (Amazon, Flipkart, Myntra, Meesho, AJIO, Nykaa and others) show until when they can be returned. MySms uses the date in the SMS, or "within N days" if the SMS says so, and otherwise the usual 7 days. **Remind** suggests the morning of the day before the window closes.
+- **Gas cylinder tracker:** Indane, HP Gas and Bharat Gas bookings and deliveries are followed in a **Gas cylinder** card, with one-tap **Copy booking no.** After two or more refills, MySms learns how often you rebook, shows *"You usually rebook around 12 Jan"*, and offers a reminder 3 days before.
+- **"Today" on the home-screen widget:** the widget now has a line like **"Today • 1 parcel arriving • 2 bills due"**, next to the latest OTP and your next reminder.
+- **Reminder dialog:** when it's opened from these cards, it now pre-selects the suggested date and time. You can still change it.
 
 ---
 

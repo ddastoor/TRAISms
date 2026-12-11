@@ -20,6 +20,7 @@ import com.example.data.db.TraiSmsDatabase
 import com.example.data.sms.OtpClipboardHelper
 import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SmsReminderScheduler
+import com.example.domain.automation.DailyDigestEngine
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,8 +42,20 @@ data class WidgetDashboardSnapshot(
     val nextReminderAtMillis: Long? = null,
     val pendingReminderCount: Int = 0,
     val unreadPersonalCount: Int = 0,
-    val appLockEnabled: Boolean = false
+    val appLockEnabled: Boolean = false,
+    /** "Today" line: parcels out for delivery today and bills due / overdue. */
+    val parcelsArrivingToday: Int = 0,
+    val billsDueCount: Int = 0
 )
+
+/** "Today • 1 parcel arriving • 2 bills due" (or "Today • Nothing due"). */
+fun formatWidgetTodayLine(parcels: Int, bills: Int): String {
+    val parts = buildList {
+        if (parcels > 0) add(if (parcels == 1) "1 parcel arriving" else "$parcels parcels arriving")
+        if (bills > 0) add(if (bills == 1) "1 bill due" else "$bills bills due")
+    }
+    return if (parts.isEmpty()) "Today • Nothing due" else "Today • " + parts.joinToString(" • ")
+}
 
 /**
  * 100% offline Home-Screen Widget showing:
@@ -249,11 +262,27 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                     .filterNot { it.threadKey in hiddenKeys }
             }.getOrDefault(emptyList())
 
+            // Today: reuse the Daily Digest maths on the last 45 days (counts only, so it is fine under App Lock).
+            val today = runCatching {
+                val since = System.currentTimeMillis() - TODAY_LOOKBACK_MILLIS
+                val recent = database.smsDao().getNonTrashedMessagesSince(since).filterNot { it.threadKey in hiddenKeys }
+                DailyDigestEngine.buildDigest(
+                    messages = recent,
+                    billStates = database.billPaymentStateDao().getAllStates().associateBy { it.messageId },
+                    parcelStates = database.parcelDeliveryStateDao().getAllStates().associateBy { it.messageId },
+                    pendingReminders = pendingReminders
+                )
+            }.getOrNull()
+            val parcelsToday = today?.outForDeliveryCount ?: 0
+            val billsDue = today?.billsAttentionCount ?: 0
+
             if (settings.appLockEnabled) {
                 return WidgetDashboardSnapshot(
                     pendingReminderCount = pendingReminders.size,
                     unreadPersonalCount = unreadPersonal,
-                    appLockEnabled = true
+                    appLockEnabled = true,
+                    parcelsArrivingToday = parcelsToday,
+                    billsDueCount = billsDue
                 )
             }
 
@@ -280,7 +309,9 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 nextReminderAtMillis = nextRem?.remindAtMillis,
                 pendingReminderCount = pendingReminders.size,
                 unreadPersonalCount = unreadPersonal,
-                appLockEnabled = false
+                appLockEnabled = false,
+                parcelsArrivingToday = parcelsToday,
+                billsDueCount = billsDue
             )
         }
 
@@ -313,6 +344,10 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                 "Personal • Caught up"
             }
             views.setTextViewText(R.id.widget_personal_badge, personalBadgeText)
+            views.setTextViewText(
+                R.id.widget_today_summary,
+                formatWidgetTodayLine(snapshot.parcelsArrivingToday, snapshot.billsDueCount)
+            )
 
             // Root click opens Messages
             views.setOnClickPendingIntent(
@@ -481,3 +516,5 @@ object TraiSmsWidgetUpdater {
         }
     }
 }
+
+private const val TODAY_LOOKBACK_MILLIS = 45L * 24L * 60L * 60L * 1000L

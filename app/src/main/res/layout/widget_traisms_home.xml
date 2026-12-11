@@ -57,6 +57,18 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Today: parcels arriving and bills due -->
+    <TextView
+        android:id="@+id/widget_today_summary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:text="Today • Nothing due"
+        android:textColor="@color/widget_text_secondary"
+        android:textSize="12sp" />
+
     <!-- Latest OTP tile with 1-tap Copy -->
     <LinearLayout
         android:id="@+id/widget_otp_container"
