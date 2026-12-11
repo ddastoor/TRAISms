@@ -1,4 +1,4 @@
-# MySms v1.0.79 — No More Background Sending: MySms Only Sends When You Tap (Zero Internet Permission)
+# MySms v1.0.80 — Bank Balances, OTP Countdown, Real Link Destinations & Better on Every Phone (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.79-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.80-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.79-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.80-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,25 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.80 (versionCode 81)
+
+New conveniences plus fixes for non-Pixel phones. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**, and nothing is ever sent without your tap.
+
+- **Bank balances at a glance:** Money & Bills → Overview shows the latest balance for each account from your bank (and wallet / FASTag) SMS, with how old it is. Tap a row to open the SMS. Minimum, average, outstanding, loan and reward-points balances are ignored.
+- **OTP countdown:** OTP chips show **"4:32 left"**, then **"Expired"**. On Android 8 and later, an OTP notification counts down in its header and disappears when the code expires, so old codes don't pile up.
+- **See where links really go:** the real website in every link is shown in **bold**. Scam links put a bank's name at the front, such as `sbi.co.in.verify-kyc.top`, but only the bold part decides where you land. If an unregistered number mentions SBI, HDFC, Amazon, IRCTC and others but links somewhere else, MySms warns you: *"Mentions SBI, but the link goes to verify-kyc.top"*.
+- **Works the same on every phone:**
+  - **UPI:** payments now open your own UPI app (PhonePe, Paytm, BHIM, your bank or Google Pay) instead of always forcing Google Pay. **Pay UPI** appears only when the bill SMS has a payment link.
+  - **Labels:** buttons now say what they do (Tasks, Notes, Document, Email, Translate, Spreadsheet) rather than naming a Google app, and open whatever app you use.
+  - **Translate and Maps:** Translate works with Samsung, Xiaomi, Microsoft or DeepL translators. Maps falls back to maps.google.com when no maps app is installed.
+  - **App Lock:** if your phone's fingerprint or face unlock reports an error, MySms asks for your screen lock instead of locking you out.
+  - **Autostart:** on Xiaomi, Oppo, Vivo, Realme, OnePlus, Samsung and similar phones, Settings has an **Allow Autostart** button, so reminders and the Daily Digest keep working after a restart. MySms also recognises fast-boot restarts.
+  - **Notifications:** if notifications are turned off for MySms, the inbox now says so, with a one-tap **Turn on**.
+  - **Dark mode:** phone-wide "force dark" no longer recolours MySms, and there's no white flash when opening it in dark mode.
+  - **No more crash:** tapping "Set as default SMS app" no longer crashes on devices without an SMS role, such as Wi-Fi tablets.
 
 ---
 
