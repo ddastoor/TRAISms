@@ -193,6 +193,7 @@ import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SmsReminderScheduler
 import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.suggestedSaveFileName
+import com.example.domain.classifier.OtpDetector
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderAddressType
 import com.example.domain.classifier.SmartActionChip
@@ -208,6 +209,7 @@ import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.Dnd1909ConfirmDialog
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.common.OtpCountdownLabel
 import com.example.ui.common.PartialTextSelectDialog
 import com.example.ui.common.PinnedMessagesBanner
 import com.example.ui.common.ScamLinkConfirmDialog
@@ -225,6 +227,7 @@ import com.example.ui.common.executeSmartActionChip
 import com.example.ui.common.formatFullDateTime
 import com.example.ui.common.launchLocalCalendarInsert
 import com.example.ui.common.openVerifiedHttpUrl
+import com.example.ui.common.rememberOtpRemainingMillis
 import com.example.ui.common.smartChipIconOverride
 import com.example.ui.common.twoLineTopAppBarHeight
 import com.example.ui.privacy.LockConversationModeDialog
@@ -2808,6 +2811,10 @@ fun ThreadDetailScreen(
                                 val otpFg = CategoryOtpFg
                                 Spacer(modifier = Modifier.height(8.dp))
                                 val otpChipShape = RoundedCornerShape(8.dp)
+                                val otpExpiresAt = remember(msg.id, msg.body) {
+                                    OtpDetector.expiresAtMillis(msg.body, msg.timestampMillis)
+                                }
+                                val otpRemaining = rememberOtpRemainingMillis(otpExpiresAt)
                                 Surface(
                                     color = otpBg,
                                     contentColor = otpFg,
@@ -2855,6 +2862,13 @@ fun ThreadDetailScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         )
+                                        if (otpRemaining != null) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            OtpCountdownLabel(
+                                                remainingMillis = otpRemaining,
+                                                color = otpFg.copy(alpha = 0.8f)
+                                            )
+                                        }
                                     }
                                 }
                             }

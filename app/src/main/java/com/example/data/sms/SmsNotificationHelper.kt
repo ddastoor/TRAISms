@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.db.SmsCategory
+import com.example.domain.classifier.OtpDetector
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderAddressType
 import java.util.concurrent.atomic.AtomicInteger
@@ -412,6 +413,21 @@ class SmsNotificationHelper(private val context: Context) {
                 applyStandardActions(newBaseBuilder().addAction(replyAction))
             } else {
                 applyStandardActions(newBaseBuilder())
+            }
+
+            // OTP countdown: Android 8+ shows the time left in the header and removes the notification when the code
+            // expires, so stale codes don't pile up. Older versions keep the normal notification.
+            val otpExpiresAt = actionableOtp?.let { OtpDetector.expiresAtMillis(body, timestampMillis) }
+            if (otpExpiresAt != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val remaining = otpExpiresAt - System.currentTimeMillis()
+                if (remaining > 0L) {
+                    builder
+                        .setTimeoutAfter(remaining)
+                        .setWhen(otpExpiresAt)
+                        .setShowWhen(true)
+                        .setUsesChronometer(true)
+                        .setChronometerCountDown(true)
+                }
             }
 
             NotificationManagerCompat.from(appContext)
