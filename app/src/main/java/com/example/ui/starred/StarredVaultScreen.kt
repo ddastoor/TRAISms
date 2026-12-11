@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +86,8 @@ fun StarredVaultScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showExportDialog by remember { mutableStateOf(false) }
-    var pendingSaveFormat by remember { mutableStateOf<ExportFormat?>(null) }
+    // Saveable: rotating/theme change while the system "Save as" picker is open must not write an empty file.
+    var pendingSaveFormat by rememberSaveable { mutableStateOf<ExportFormat?>(null) }
 
     val exportableMessages = remember(starredMessages, nicknamesBySender) {
         starredMessages.map { msg ->
@@ -153,7 +155,9 @@ fun StarredVaultScreen(
                             Text(
                                 text = "Protected from OTP & Promotional auto-delete",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -363,8 +367,11 @@ fun StarredVaultScreen(
                 )
                 scope.launch {
                     snackbarHostState.showSnackbar(
-                        if (copied > 0) "Copied $copied ledger row(s) as TSV"
-                        else "No transactional rows found to copy"
+                        when {
+                            copied > 0 -> "Copied $copied ledger row(s) as TSV"
+                            copied < 0 -> "Too many rows for the clipboard. Use Open in Sheets or CSV export."
+                            else -> "No transactional rows found to copy"
+                        }
                     )
                 }
             },

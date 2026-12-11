@@ -339,6 +339,13 @@ class SmsNotificationHelper(private val context: Context) {
                         }
                     )
                     .setContentIntent(openPendingIntent)
+                    .apply {
+                        // Android 7.x has no channels: sound/vibration come from the builder, otherwise every
+                        // message notification arrived silently (and without heads-up).
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !silentAlert && channelId != CHANNEL_PROMO) {
+                            setDefaults(NotificationCompat.DEFAULT_ALL)
+                        }
+                    }
 
             fun applyStandardActions(target: NotificationCompat.Builder): NotificationCompat.Builder =
                 target

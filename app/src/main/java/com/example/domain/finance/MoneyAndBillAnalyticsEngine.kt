@@ -368,7 +368,9 @@ object MoneyAndBillAnalyticsEngine {
             val isHardFailed = hardFailedTxnGuardRegex.containsMatchIn(msg.body)
             if (isHardFailed || (failedTxnGuardRegex.containsMatchIn(msg.body) && !hasCreditEarly)) continue
             val parsedAmount = parsePrimaryAmount(msg.body) ?: continue
-            val isOtpMsg = msg.category == SmsCategory.OTP || otpOnlyGuardRegex.containsMatchIn(msg.body)
+            // "Never share OTP" footers on real debit alerts don't make them OTP messages.
+            val isOtpMsg = msg.category == SmsCategory.OTP ||
+                otpOnlyGuardRegex.containsMatchIn(secrecyClauseRegex.replace(msg.body, " "))
             val hasDebit = debitSignalRegex.containsMatchIn(msg.body) && !isFuturePreDebit && !isMandateSetup
             val hasCredit = creditSignalRegex.containsMatchIn(msg.body) && !isFuturePreCredit
             val isPaymentConfirm = paymentConfirmationRegex.containsMatchIn(msg.body) && !isFuturePreDebit

@@ -133,6 +133,10 @@ data class AppSettings(
     val chatLockPinLockoutUntilMillis: Long = 0L,
     // Message id -> when it was reported to TRAI 1909 (pruned once past the 7-day complaint window).
     val reported1909MessageIds: Map<Long, Long> = emptyMap(),
+    // App Lock grace period: re-lock only after the app was in the background at least this long (0 = always).
+    val appLockGraceMinutes: Int = 0,
+    // One-time copy of brand-lock rules from the v1.0.75 brand tokens to the corrected tokens.
+    val brandLockRulesMigratedV2: Boolean = false,
     val excludedMoneyMessageIds: List<Long> = emptyList()
 ) {
     fun hasCustomChatLockPin(): Boolean =

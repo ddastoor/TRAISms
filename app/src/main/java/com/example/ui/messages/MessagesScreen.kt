@@ -727,7 +727,7 @@ fun MessagesScreen(
                         ) {
                             Icon(
                                 imageVector = if (isSearchExpanded) Icons.Outlined.Close else Icons.Outlined.Search,
-                                contentDescription = "Search messages"
+                                contentDescription = if (isSearchExpanded) "Close search" else "Search messages"
                             )
                         }
 
@@ -2216,8 +2216,11 @@ fun MessagesScreen(
                         includeHeader = true
                     )
                     showReplacingSnackbar(
-                        if (copied > 0) "Copied $copied ledger row(s) as TSV"
-                        else "No transactional rows found to copy"
+                        when {
+                            copied > 0 -> "Copied $copied ledger row(s) as TSV"
+                            copied < 0 -> "Too many rows for the clipboard. Use Open in Sheets or CSV export."
+                            else -> "No transactional rows found to copy"
+                        }
                     )
                 },
                 onOpenInDocs = {

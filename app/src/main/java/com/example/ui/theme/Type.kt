@@ -38,6 +38,14 @@ val TraiSmsTypography = Typography(
         lineHeight = 28.sp,
         letterSpacing = (-0.3).sp
     ),
+    // AlertDialog titles default to headlineSmall; without this ~18 dialogs fell back to 24sp Roboto.
+    headlineSmall = TextStyle(
+        fontFamily = PlusJakartaFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.2).sp
+    ),
     titleLarge = TextStyle(
         fontFamily = PlusJakartaFamily,
         fontWeight = FontWeight.Bold,

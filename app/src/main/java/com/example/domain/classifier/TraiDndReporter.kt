@@ -35,7 +35,7 @@ object TraiDndReporter {
         // Whole-word matching: plain substrings mislabelled "Premium" as an EMI offer and "Better" as betting.
         // "flat" is not used: "Flat 50% off" is a discount, not real estate ("3 BHK flat" still matches "bhk").
         fun mentionsAny(vararg words: String): Boolean = words.any { word ->
-            Regex("(?<![a-z])${Regex.escape(word)}(?![a-z])").containsMatchIn(lower)
+            Regex("(?<![a-z])${Regex.escape(word)}(?:e?s)?(?![a-z])").containsMatchIn(lower)
         }
         return when {
             mentionsAny("loan", "credit card", "emi", "pre-approved", "personal loan") ->

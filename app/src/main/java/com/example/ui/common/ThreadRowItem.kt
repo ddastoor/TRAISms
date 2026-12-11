@@ -45,7 +45,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -534,17 +533,22 @@ fun ThreadRowItem(
                             Spacer(modifier = Modifier.height(8.dp))
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 if (showCategoryPill) {
-                                    CategoryBadgePill(category = thread.category)
+                                    CategoryBadgePill(
+                                        category = thread.category,
+                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                    )
                                 }
                                 if (thread.isMuted) {
                                     Surface(
                                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         shape = RoundedCornerShape(6.dp),
-                                        modifier = Modifier.testTag("thread_muted_badge_${thread.threadKey}")
+                                        modifier = Modifier
+                                            .align(Alignment.CenterVertically)
+                                            .testTag("thread_muted_badge_${thread.threadKey}")
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -552,7 +556,7 @@ fun ThreadRowItem(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.NotificationsOff,
-                                                contentDescription = "Muted",
+                                                contentDescription = null,
                                                 modifier = Modifier.size(12.dp)
                                             )
                                             Spacer(modifier = Modifier.width(3.dp))
@@ -576,7 +580,9 @@ fun ThreadRowItem(
                                             1.dp,
                                             MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
                                         ),
-                                        modifier = Modifier.testTag("scam_warning_badge_${thread.threadKey}")
+                                        modifier = Modifier
+                                            .align(Alignment.CenterVertically)
+                                            .testTag("scam_warning_badge_${thread.threadKey}")
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -584,7 +590,7 @@ fun ThreadRowItem(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.WarningAmber,
-                                                contentDescription = "Suspected Scam",
+                                                contentDescription = null,
                                                 modifier = Modifier.size(12.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
@@ -603,7 +609,9 @@ fun ThreadRowItem(
                                         color = MaterialTheme.colorScheme.tertiaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                                         shape = RoundedCornerShape(6.dp),
-                                        modifier = Modifier.testTag("thread_transport_badge_${thread.threadKey}")
+                                        modifier = Modifier
+                                            .align(Alignment.CenterVertically)
+                                            .testTag("thread_transport_badge_${thread.threadKey}")
                                     ) {
                                         Text(
                                             text = thread.transportType,
@@ -621,6 +629,7 @@ fun ThreadRowItem(
                                         contentDescription = "Has attachments",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier
+                                            .align(Alignment.CenterVertically)
                                             .size(16.dp)
                                             .testTag("thread_attachment_icon_${thread.threadKey}")
                                     )
@@ -631,15 +640,13 @@ fun ThreadRowItem(
                                         color = otpBg,
                                         contentColor = otpFg,
                                         shape = RoundedCornerShape(8.dp),
+                                        // Border on the Surface itself: a .border() modifier wrapped the 48dp touch
+                                        // box and drew a second, larger outline around the pill.
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, otpFg.copy(alpha = 0.35f)),
                                         modifier = Modifier
-                                            .minimumInteractiveComponentSize()
+                                            .align(Alignment.CenterVertically)
                                             .testTag("copy_otp_chip_${thread.threadKey}")
                                             .defaultMinSize(minHeight = 32.dp)
-                                            .border(
-                                                width = 1.dp,
-                                                color = otpFg.copy(alpha = 0.35f),
-                                                shape = RoundedCornerShape(8.dp)
-                                            )
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -647,7 +654,7 @@ fun ThreadRowItem(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.ContentCopy,
-                                                contentDescription = "Copy OTP $otpCode",
+                                                contentDescription = null,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Spacer(modifier = Modifier.width(5.dp))

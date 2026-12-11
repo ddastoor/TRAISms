@@ -184,7 +184,8 @@ fun ArchiveScreen(
                     PhoneAndSenderNormalizer.formatDisplaySender(it.rawAddress).lowercase(Locale.ROOT).contains(q) ||
                     (it.contactName?.lowercase(Locale.ROOT)?.contains(q) == true) ||
                     (it.customNickname?.lowercase(Locale.ROOT)?.contains(q) == true) ||
-                    it.latestBody.lowercase(Locale.ROOT).contains(q)
+                    // Locked-in-Inbox threads show a hidden snippet; matching their text would reveal it.
+                    (!it.isLockedInInbox && it.latestBody.lowercase(Locale.ROOT).contains(q))
             }
         }
     }

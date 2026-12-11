@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -549,7 +550,8 @@ fun ThreadDetailScreen(
     var showNicknameDialog by remember(threadKey) { mutableStateOf(false) }
     var showLockModeDialog by remember(threadKey) { mutableStateOf(false) }
     var showExportDialog by remember(threadKey) { mutableStateOf(false) }
-    var pendingExportFormat by remember(threadKey) { mutableStateOf<ExportFormat?>(null) }
+    // Saveable: rotating/theme change while the system "Save as" picker is open must not write an empty file.
+    var pendingExportFormat by rememberSaveable(threadKey) { mutableStateOf<ExportFormat?>(null) }
     var dndReportCandidate by remember(threadKey) { mutableStateOf<SmsMessageEntity?>(null) }
     var pendingScamLinkUrl by remember(threadKey) { mutableStateOf<String?>(null) }
     var pendingScamChipAction by remember(threadKey) { mutableStateOf<SmartActionChip?>(null) }
@@ -1936,7 +1938,9 @@ fun ThreadDetailScreen(
             ) {
                 if (canReply) {
                     Column(
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize()
                     ) {
                         replyTarget?.let { target ->
                             Row(
@@ -2876,7 +2880,7 @@ fun ThreadDetailScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.ContentCopy,
-                                            contentDescription = "Copy OTP $otpCode",
+                                            contentDescription = null, // label text is adjacent
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -2948,10 +2952,11 @@ fun ThreadDetailScreen(
                                 )
                             }
                             if (smartChips.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(8.dp))
+                                // Chips already carry 48dp touch boxes; extra spacing produced ~25dp visual gaps.
+                                Spacer(modifier = Modifier.height(if (msg.extractedOtp != null) 0.dp else 8.dp))
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(0.dp)
                                 ) {
                                     smartChips.forEachIndexed { idx, chip ->
                                         val isCalendar = chip.eventStartMillis != null
@@ -3023,7 +3028,8 @@ fun ThreadDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = "${formatFullDateTime(msg.timestampMillis)} • ${msg.classificationSource}",
+                            // The internal classifier source (RULE, PIPELINE, SAVED_CONTACT...) is not user-facing.
+                            text = formatFullDateTime(msg.timestampMillis),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -3055,7 +3061,7 @@ fun ThreadDetailScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Stop,
-                                        contentDescription = "Stop reading aloud",
+                                        contentDescription = null, // label text is adjacent
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
@@ -3102,7 +3108,7 @@ fun ThreadDetailScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Done,
-                                        contentDescription = "Mark read",
+                                        contentDescription = null, // label text is adjacent
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
@@ -3255,7 +3261,7 @@ fun ThreadDetailScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.TableChart,
-                                        contentDescription = "Copy Ledger Row",
+                                        contentDescription = null, // label text is adjacent
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
@@ -3286,7 +3292,7 @@ fun ThreadDetailScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.OpenInNew,
-                                        contentDescription = "Send To",
+                                        contentDescription = null, // label text is adjacent
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
@@ -3334,7 +3340,7 @@ fun ThreadDetailScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.NotificationsActive,
-                                    contentDescription = "Remind",
+                                    contentDescription = null, // label text is adjacent
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
@@ -4239,8 +4245,11 @@ fun ThreadDetailScreen(
                 )
                 scope.launch {
                     snackbarHostState.showSnackbar(
-                        if (copied > 0) "Copied $copied ledger row(s) as TSV"
-                        else "No transactional rows found to copy"
+                        when {
+                            copied > 0 -> "Copied $copied ledger row(s) as TSV"
+                            copied < 0 -> "Too many rows for the clipboard. Use Open in Sheets or CSV export."
+                            else -> "No transactional rows found to copy"
+                        }
                     )
                 }
             },

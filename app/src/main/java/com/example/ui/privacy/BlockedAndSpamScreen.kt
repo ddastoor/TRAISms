@@ -119,7 +119,9 @@ fun BlockedAndSpamScreen(
                         Text(
                             text = "${blockedSenders.size} blocked • ${eligibleCandidates.size} eligible for 1909",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 },

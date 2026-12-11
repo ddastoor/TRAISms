@@ -1884,6 +1884,12 @@ class MainViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     /** Remembers messages already reported to 1909 so the batch screen doesn't offer them a second time. */
+    fun updateAppLockGraceMinutes(minutes: Int) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(appLockGraceMinutes = minutes.coerceIn(0, 60)) }
+        }
+    }
+
     fun markReportedTo1909(messageIds: List<Long>) {
         if (messageIds.isEmpty()) return
         viewModelScope.launch {

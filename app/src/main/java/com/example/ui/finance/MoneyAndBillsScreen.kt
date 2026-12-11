@@ -188,7 +188,8 @@ fun MoneyAndBillsScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var showPackSplitDialog by remember { mutableStateOf(initialShowPackDialog) }
     var showExcludedDialog by remember { mutableStateOf(false) }
-    var pendingSaveFormat by remember { mutableStateOf<ExportFormat?>(null) }
+    // Saveable: rotating/theme change while the system "Save as" picker is open must not write an empty file.
+    var pendingSaveFormat by rememberSaveable { mutableStateOf<ExportFormat?>(null) }
     var remindBillTarget by remember { mutableStateOf<BillRadarItem?>(null) }
     var remindSubscriptionTarget by remember { mutableStateOf<DetectedSubscriptionItem?>(null) }
     var remindRefundTarget by remember { mutableStateOf<PendingRefundItem?>(null) }
@@ -320,7 +321,9 @@ fun MoneyAndBillsScreen(
                             Text(
                                 text = "100% offline • SQLCipher vault",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -649,8 +652,11 @@ fun MoneyAndBillsScreen(
                                 includeHeader = true
                             )
                             showNotice(
-                                if (copied > 0) "Copied $copied ledger row(s) as TSV"
-                                else "No transactional rows found to copy"
+                                when {
+                                    copied > 0 -> "Copied $copied ledger row(s) as TSV"
+                                    copied < 0 -> "Too many rows for the clipboard. Use Open in Sheets or CSV export."
+                                    else -> "No transactional rows found to copy"
+                                }
                             )
                         },
                         modifier = Modifier

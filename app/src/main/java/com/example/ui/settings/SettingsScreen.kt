@@ -97,6 +97,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -195,7 +196,8 @@ fun SettingsScreen(
     onToggleChatLockAllowBiometric: (Boolean) -> Unit = {},
     onRequestDeviceLockResetForChatPin: (onVerified: () -> Unit) -> Unit = {},
     onRequestDeviceLockForNewChatPin: ((onVerified: () -> Unit) -> Unit)? = null,
-    chatLockPinLockoutRemainingMillis: () -> Long = { 0L }
+    chatLockPinLockoutRemainingMillis: () -> Long = { 0L },
+    onUpdateAppLockGraceMinutes: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -987,6 +989,12 @@ fun SettingsScreen(
                         testTag = "app_lock_switch",
                         leadingIcon = Icons.Outlined.Fingerprint
                     )
+                    if (settings.appLockEnabled) {
+                        AppLockGraceSelector(
+                            selectedMinutes = settings.appLockGraceMinutes,
+                            onSelect = onUpdateAppLockGraceMinutes
+                        )
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsToggleRow(
                         title = "Money & Bills Biometric Lock",
@@ -1743,7 +1751,41 @@ private fun SettingsToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(testTag)
+            // TalkBack: give the switch its row title instead of a bare "On, switch".
+            modifier = Modifier
+                .testTag(testTag)
+                .semantics { contentDescription = title }
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppLockGraceSelector(
+    selectedMinutes: Int,
+    onSelect: (Int) -> Unit
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, bottom = 4.dp)
+            .testTag("app_lock_grace_selector")
+    ) {
+        Text(
+            text = "Re-lock after leaving the app",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0 to "Immediately", 1 to "After 1 min", 5 to "After 5 min").forEach { (minutes, label) ->
+                FilterChip(
+                    selected = selectedMinutes == minutes,
+                    onClick = { onSelect(minutes) },
+                    label = { Text(label) },
+                    modifier = Modifier.testTag("app_lock_grace_$minutes")
+                )
+            }
+        }
     }
 }

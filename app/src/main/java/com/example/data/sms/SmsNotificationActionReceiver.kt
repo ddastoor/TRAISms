@@ -19,7 +19,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Handles background SMS notification actions (`Copy OTP`, `Archive`, `Delete`, `Inline Reply`).
@@ -153,8 +155,7 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
         // first: that lost the notification while the action itself never ran.
         val isLockGuardedAction = action == SmsNotificationHelper.ACTION_ARCHIVE ||
             action == SmsNotificationHelper.ACTION_DELETE
-        val keepForAppLock = isLockGuardedAction &&
-            (context.applicationContext as? TraiSmsApp)?.container?.settingsStore?.cachedAppLockEnabledOrNull() == true
+        val keepForAppLock = isLockGuardedAction && isAppLockEnabledForAction(context)
         if ((hasNotificationId || !threadKey.isNullOrEmpty()) && !keepForAppLock) {
             SmsNotificationHelper.cancelNotification(context, notificationId)
         }
@@ -250,5 +251,21 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
                 runCatching { pendingResult?.finish() }
             }
         }
+    }
+
+    /**
+     * App Lock state for Archive/Delete. In a cold process the settings cache is empty, so read the (encrypted)
+     * settings with a short bound instead of guessing; when it can't be read, fail safe and keep the notification.
+     */
+    private fun isAppLockEnabledForAction(context: Context): Boolean {
+        val store = (context.applicationContext as? TraiSmsApp)?.container?.settingsStore ?: return false
+        store.cachedAppLockEnabledOrNull()?.let { return it }
+        return runBlocking {
+            withTimeoutOrNull(APP_LOCK_READ_TIMEOUT_MS) { runCatching { store.getSettingsSnapshot().appLockEnabled }.getOrNull() }
+        } ?: true
+    }
+
+    private companion object {
+        const val APP_LOCK_READ_TIMEOUT_MS = 1_500L
     }
 }

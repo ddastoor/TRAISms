@@ -761,7 +761,7 @@ class SystemSmsHelper(private val context: Context) {
             }
             val bytes = trimmed.toByteArray(Charsets.ISO_8859_1)
             val decoded = String(bytes, charset).trim()
-            if (decoded.isNotEmpty() && (subjectCharset > 0 || !decoded.contains('\uFFFD'))) {
+            if (decoded.isNotEmpty() && !decoded.contains('\uFFFD')) {
                 return decoded
             }
         }
@@ -850,7 +850,9 @@ class SystemSmsHelper(private val context: Context) {
         val charset = if (partCharset > 0) MmsPduCodec.charsetForMibEnum(partCharset) else Charsets.UTF_8
         val resolvedInline = inlineText?.takeIf { it.isNotEmpty() }?.let { raw ->
             if (partCharset == 106 && raw.all { it.code <= 0xFF } && raw.any { it.code >= 0x80 }) {
-                String(raw.toByteArray(Charsets.ISO_8859_1), charset)
+                // Only undo Latin-1-wrapped UTF-8; real text like "Café" or "25°C" must not become "Caf\uFFFD".
+                val redecoded = String(raw.toByteArray(Charsets.ISO_8859_1), charset)
+                if (redecoded.contains('\uFFFD')) raw else redecoded
             } else {
                 raw
             }
@@ -1154,7 +1156,8 @@ class SystemSmsHelper(private val context: Context) {
     fun isSafeIncomingShareUri(uri: Uri): Boolean {
         return when (uri.scheme?.lowercase(Locale.ROOT)) {
             ContentResolver.SCHEME_CONTENT -> {
-                val authority = uri.authority.orEmpty()
+                // "0@authority" (user-id prefix) resolves to the same provider; compare the real authority.
+                val authority = uri.authority.orEmpty().substringAfterLast('@')
                 val pkg = appContext.packageName
                 authority != pkg && !authority.startsWith("$pkg.")
             }
@@ -1780,6 +1783,21 @@ class SystemSmsHelper(private val context: Context) {
                 put(Telephony.Mms.CONTENT_TYPE, "application/vnd.wap.multipart.related")
                 subject?.takeIf { it.isNotBlank() }?.let { put(Telephony.Mms.SUBJECT, it) }
                 transactionId?.takeIf { it.isNotBlank() }?.let { put(Telephony.Mms.TRANSACTION_ID, it) }
+                // Unlike SMS, the MMS provider doesn't derive a conversation from the addr rows: without THREAD_ID
+                // every MMS written here is missing from other SMS apps' conversations (e.g. after switching back).
+                val threadAddresses = (
+                    if (!isIncoming) toAddresses
+                    else if (toAddresses.size <= 1) listOf(fromAddress)
+                    else listOf(fromAddress) + toAddresses
+                    )
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && it != "insert-address-token" && !PhoneAndSenderNormalizer.isPlaceholderSender(it) }
+                    .toSet()
+                if (threadAddresses.isNotEmpty()) {
+                    runCatching { Telephony.Threads.getOrCreateThreadId(appContext, threadAddresses) }
+                        .getOrNull()
+                        ?.let { put(Telephony.Mms.THREAD_ID, it) }
+                }
             }
             val mmsUri = appContext.contentResolver.insert(targetUri, values) ?: return null
             val mmsId = mmsUri.lastPathSegment?.toLongOrNull() ?: return null
@@ -2073,37 +2091,92 @@ class SystemSmsHelper(private val context: Context) {
         }
     }
 
-    // Provider row IDs (numbers only, no message content) deleted while MySms was not the default SMS app.
+    // Provider rows (id + date only, no message content) deleted while MySms was not the default SMS app. The date is
+    // kept because provider ids can be reused once the highest row is deleted: a record only applies while the row
+    // with that id still has the same date.
     private val deletedWhileNotDefaultLock = Any()
 
     private fun deletedWhileNotDefaultFile(kind: String): File =
-        File(appContext.noBackupFilesDir, "deleted_while_not_default_${kind}_ids.txt")
+        File(appContext.noBackupFilesDir, "deleted_while_not_default_${kind}_rows.txt")
+
+    private fun providerUriFor(kind: String): Uri =
+        if (kind == TOMBSTONE_KIND_SMS) Telephony.Sms.CONTENT_URI else Telephony.Mms.CONTENT_URI
+
+    private fun queryProviderDates(kind: String, ids: Collection<Long>): Map<Long, Long> {
+        val result = HashMap<Long, Long>()
+        for (chunk in ids.distinct().chunked(200)) {
+            runCatching {
+                appContext.contentResolver.query(
+                    providerUriFor(kind),
+                    arrayOf("_id", "date"),
+                    "_id IN (${chunk.joinToString(",") { "?" }})",
+                    chunk.map { it.toString() }.toTypedArray(),
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) result[cursor.getLong(0)] = cursor.getLong(1)
+                }
+            }
+        }
+        return result
+    }
 
     private fun addDeletedWhileNotDefault(kind: String, ids: Collection<Long>) {
         if (ids.isEmpty()) return
+        val dates = queryProviderDates(kind, ids)
+        val lines = ids.distinct().mapNotNull { id -> dates[id]?.let { date -> "$id:$date" } }
+        if (lines.isEmpty()) return
         synchronized(deletedWhileNotDefaultLock) {
             runCatching {
-                deletedWhileNotDefaultFile(kind).appendText(ids.joinToString(separator = "\n", postfix = "\n"))
+                deletedWhileNotDefaultFile(kind).appendText(lines.joinToString(separator = "\n", postfix = "\n"))
             }
         }
     }
 
-    private fun readDeletedWhileNotDefault(kind: String): Set<Long> = synchronized(deletedWhileNotDefaultLock) {
+    private fun readDeletedWhileNotDefault(kind: String): Map<Long, Long> = synchronized(deletedWhileNotDefaultLock) {
         runCatching {
             val file = deletedWhileNotDefaultFile(kind)
-            if (!file.exists()) emptySet() else file.readLines().mapNotNullTo(HashSet()) { it.trim().toLongOrNull() }
-        }.getOrDefault(emptySet())
+            if (!file.exists()) {
+                emptyMap()
+            } else {
+                file.readLines().mapNotNull { line ->
+                    val id = line.substringBefore(':').trim().toLongOrNull()
+                    val date = line.substringAfter(':', "").trim().toLongOrNull()
+                    if (id != null && date != null) id to date else null
+                }.toMap()
+            }
+        }.getOrDefault(emptyMap())
     }
 
-    /** System SMS IDs the user deleted while MySms was not the default app; sync must not re-import them. */
-    fun getSmsIdsDeletedWhileNotDefault(): Set<Long> = readDeletedWhileNotDefault(TOMBSTONE_KIND_SMS)
+    /** Recorded rows that still exist with the same date; stale records (row gone or id reused) are pruned. */
+    private fun liveDeletedWhileNotDefault(kind: String): Set<Long> {
+        val recorded = readDeletedWhileNotDefault(kind)
+        if (recorded.isEmpty()) return emptySet()
+        val current = queryProviderDates(kind, recorded.keys)
+        val live = recorded.filter { (id, date) -> current[id] == date }
+        if (live.size != recorded.size) {
+            synchronized(deletedWhileNotDefaultLock) {
+                runCatching {
+                    val file = deletedWhileNotDefaultFile(kind)
+                    if (live.isEmpty()) {
+                        file.delete()
+                    } else {
+                        file.writeText(live.entries.joinToString(separator = "\n", postfix = "\n") { "${it.key}:${it.value}" })
+                    }
+                }
+            }
+        }
+        return live.keys
+    }
 
-    /** System MMS IDs the user deleted while MySms was not the default app; sync must not re-import them. */
-    fun getMmsIdsDeletedWhileNotDefault(): Set<Long> = readDeletedWhileNotDefault(TOMBSTONE_KIND_MMS)
+    /** System SMS rows the user deleted while MySms was not the default app; sync must not re-import them. */
+    fun getSmsIdsDeletedWhileNotDefault(): Set<Long> = liveDeletedWhileNotDefault(TOMBSTONE_KIND_SMS)
+
+    /** System MMS rows the user deleted while MySms was not the default app; sync must not re-import them. */
+    fun getMmsIdsDeletedWhileNotDefault(): Set<Long> = liveDeletedWhileNotDefault(TOMBSTONE_KIND_MMS)
 
     /**
      * Once MySms holds the default SMS role, completes deletions the user made earlier while it could not delete
-     * provider rows, then forgets those IDs.
+     * provider rows (only rows whose id and date still match), then forgets them.
      */
     fun flushDeletionsMadeWhileNotDefault() {
         if (!isDefaultSmsApp()) return

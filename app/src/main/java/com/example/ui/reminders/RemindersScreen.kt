@@ -124,7 +124,9 @@ fun RemindersScreen(
                                     "${reminders.size} active reminder${if (reminders.size == 1) "" else "s"}"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -173,7 +175,14 @@ fun RemindersScreen(
             // Flip the next pending reminder to "overdue" when it comes due while the screen stays open.
             // One finite wait per upcoming reminder; `now` never moves backwards, so this cannot spin.
             LaunchedEffect(reminders, now) {
-                val nextDue = reminders.asSequence().map { it.remindAtMillis }.filter { it > now }.minOrNull()
+                val current = System.currentTimeMillis()
+                // `now` only advances when a reminder comes due; refresh it first (e.g. a reminder added later).
+                val nextDue = if (current - now > 1_000L) {
+                    now = current
+                    null
+                } else {
+                    reminders.asSequence().map { it.remindAtMillis }.filter { it > now }.minOrNull()
+                }
                 if (nextDue != null) {
                     delay(nextDue - now)
                     now = maxOf(System.currentTimeMillis(), nextDue)

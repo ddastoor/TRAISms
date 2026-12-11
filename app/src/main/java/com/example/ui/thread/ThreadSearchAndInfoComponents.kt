@@ -317,7 +317,8 @@ fun ThreadInfoAndMediaDialog(
             ) {
                 PrimaryScrollableTabRow(
                     selectedTabIndex = selectedTab,
-                    edgePadding = 0.dp
+                    edgePadding = 0.dp,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent
                 ) {
                     Tab(
                         selected = selectedTab == 0,

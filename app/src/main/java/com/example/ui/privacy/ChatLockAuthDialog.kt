@@ -506,6 +506,8 @@ fun ManageChatLockPinDialog(
                         if (!hasCustomPin && isDeviceSecure && requestDeviceLock != null) {
                             // The first custom PIN replaces device-lock protection for locked chats and the vault,
                             // so whoever sets it must prove they own the device first.
+                            // Stays visible only if the device-lock prompt is cancelled (on success the dialog closes).
+                            errorMessage = "Confirm your screen lock to set a Lock PIN."
                             requestDeviceLock { saveAndClose() }
                         } else {
                             saveAndClose()

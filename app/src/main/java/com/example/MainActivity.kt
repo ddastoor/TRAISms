@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Telephony
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -82,6 +83,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -321,9 +323,18 @@ class MainActivity : ComponentActivity() {
     // The default-SMS role and runtime-permission dialogs are translucent, so MainActivity only stops behind
     // them when the user leaves the task (Home/Recents). That must still re-lock App Lock on return.
     private var stoppedWhileSystemDialogUp = false
+    private var stoppedAtElapsedMillis = 0L
+
+    // How long the app was last in the background, for the App Lock grace period (MAX = unknown, always re-lock).
+    private var lastBackgroundDurationMillis by mutableLongStateOf(Long.MAX_VALUE)
 
     override fun onStart() {
         super.onStart()
+        lastBackgroundDurationMillis = if (stoppedAtElapsedMillis > 0L) {
+            SystemClock.elapsedRealtime() - stoppedAtElapsedMillis
+        } else {
+            Long.MAX_VALUE
+        }
         if (stoppedWhileSystemDialogUp && !hasEnteredStopped) {
             stoppedWhileSystemDialogUp = false
             // Re-lock only; keep promptedDefaultSmsThisForeground so the role prompt isn't re-shown in a loop.
@@ -339,6 +350,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) stoppedAtElapsedMillis = SystemClock.elapsedRealtime()
         if (!isRequestingCompanionPermissions && !isRequestingDeviceCredential && !isRequestingBiometricPrompt) {
             if (!isChangingConfigurations && !isRequestingDefaultSmsRole) {
                 hasEnteredStopped = true
@@ -536,6 +548,7 @@ class MainActivity : ComponentActivity() {
                     pendingExternalAction = pendingExternalAction,
                     onConsumeExternalAction = { pendingExternalAction = null },
                     foregroundEpoch = foregroundEpoch,
+                    lastBackgroundDurationMillis = lastBackgroundDurationMillis,
                     onRequestDefaultSmsPopup = { maybePromptDefaultSmsRoleOnLaunch(mainViewModel.systemSmsHelper) },
                     onRequestCompanionPermissionsIfNeeded = { maybePromptCompanionPermissions(mainViewModel.systemSmsHelper) }
                 )
@@ -768,6 +781,7 @@ fun TraiSmsPrimaryApp(
     pendingExternalAction: PendingExternalAction?,
     onConsumeExternalAction: () -> Unit,
     foregroundEpoch: Int = 0,
+    lastBackgroundDurationMillis: Long = Long.MAX_VALUE,
     onRequestDefaultSmsPopup: () -> Unit = {},
     onRequestCompanionPermissionsIfNeeded: () -> Unit = {}
 ) {
@@ -847,7 +861,12 @@ fun TraiSmsPrimaryApp(
         if (foregroundEpoch > 0) {
             isVaultUnlocked = false
             isMoneyBillsUnlocked = false
-            isSessionUnlocked = false
+            // App Lock grace period: a quick trip out (e.g. to paste an OTP) doesn't demand biometrics again.
+            // The Locked Vault and Money & Bills locks above still re-lock every time.
+            val graceMillis = settings.appLockGraceMinutes.coerceAtLeast(0) * 60_000L
+            if (graceMillis == 0L || lastBackgroundDurationMillis >= graceMillis) {
+                isSessionUnlocked = false
+            }
             unlockedSingleThreadKey = null
             pendingChatLockAuth = null
         }
@@ -1291,6 +1310,7 @@ fun TraiSmsPrimaryApp(
                         onUpdateRegionOverride = viewModel::updateRegionOverride,
                         onUpdateBackupSchedule = viewModel::updateBackupSchedule,
                         onNavigateToBackupTab = { navigateTopLevel(BackupRoute) },
+                        onUpdateAppLockGraceMinutes = viewModel::updateAppLockGraceMinutes,
                         onToggleAppLock = { enable ->
                             if (enable) {
                                 launchNativeBiometricUnlock(activity) { verified ->

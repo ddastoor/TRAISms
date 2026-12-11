@@ -1,5 +1,6 @@
 package com.example.data.sms
 
+import com.example.domain.classifier.PhoneAndSenderNormalizer
 import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 import java.util.Locale
@@ -219,7 +220,14 @@ object MmsPduCodec {
         0x03EB to "UTF-16LE",
         0x03F5 to "UTF-16BE",
         0x03F6 to "UTF-16LE",
-        0x03F7 to "UTF-16"
+        0x03F7 to "UTF-16",
+        // Less common IANA MIBenums seen from gateways and other regions.
+        0x05 to "ISO-8859-2", 0x06 to "ISO-8859-3", 0x07 to "ISO-8859-4", 0x08 to "ISO-8859-5",
+        0x09 to "ISO-8859-6", 0x0A to "ISO-8859-7", 0x0B to "ISO-8859-8", 0x0C to "ISO-8859-9",
+        0x11 to "Shift_JIS", 0x12 to "EUC-JP", 0x26 to "EUC-KR", 0x27 to "ISO-2022-JP",
+        0x6F to "ISO-8859-15", 0x71 to "GBK", 0x72 to "GB18030", 0x07E9 to "GB2312", 0x07EA to "Big5",
+        0x0824 to "KOI8-R", 0x08CA to "windows-1250", 0x08CB to "windows-1251", 0x08CC to "windows-1252",
+        0x08CD to "windows-1253", 0x08CE to "windows-1254", 0x08CF to "windows-1255", 0x08D0 to "windows-1256"
     )
 
     private val CHARSET_NAME_TO_MIB = mapOf(
@@ -847,7 +855,8 @@ object MmsPduCodec {
     }
 
     private fun formatMmsAddress(address: String): String {
-        val trimmed = address.trim()
+        // sip:+91...@ims... (RCS-bridged threads) must go out as a phone number, not as an e-mail address.
+        val trimmed = PhoneAndSenderNormalizer.unwrapTransportAddress(address).ifBlank { address.trim() }.trim()
         if (trimmed.contains("/TYPE=", ignoreCase = true) || trimmed.contains('@')) {
             return trimmed
         }
@@ -1125,8 +1134,10 @@ object MmsPduCodec {
                 charset == Charsets.UTF_16BE ||
                 charset == Charsets.UTF_16LE
             if (!isUtf16) {
+                // Only the 0x7F Quote is a Text-string prefix; a leading '"' is real text ("Hi" there). Quoted
+                // strings (Content-ID) trim their quotes at the call site.
                 val first = data[pos].toInt() and 0xFF
-                if (first == 0x7F || first == '"'.code) {
+                if (first == 0x7F) {
                     pos++
                 }
                 val start = pos

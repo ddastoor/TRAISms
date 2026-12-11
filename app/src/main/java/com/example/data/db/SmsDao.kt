@@ -267,6 +267,9 @@ interface SmsDao {
     @Query("SELECT * FROM sms_messages WHERE mmsTransactionId = :transactionId LIMIT 1")
     suspend fun getMessageByTransactionId(transactionId: String): SmsMessageEntity?
 
+    @Query("SELECT * FROM sms_messages WHERE mmsContentLocation = :contentLocation LIMIT 1")
+    suspend fun getMessageByContentLocation(contentLocation: String): SmsMessageEntity?
+
     @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0 AND isHiddenReaction = 0 ORDER BY timestampMillis DESC, id DESC")
     suspend fun getMessagesInThreadSnapshot(threadKey: String): List<SmsMessageEntity>
 
