@@ -17,13 +17,35 @@ data class ParsedVcfCard(
 object VcfCardParser {
 
     private val groupPrefixRegex = Regex("^item\\d+\\.", RegexOption.IGNORE_CASE)
-    private val qpSoftBreakRegex = Regex("=\\r?\\n")
     private val unfoldRegex = Regex("\\r?\\n[ \\t]")
+    private val lineBreakRegex = Regex("\\r?\\n")
+
+    /**
+     * Joins quoted-printable soft line breaks ("=" at end of line) only inside properties that declare
+     * QUOTED-PRINTABLE. A blanket replace also merged base64 PHOTO lines ending in "=" padding (or any value ending
+     * in "=") with the next property, so e.g. the TEL line after a photo was lost.
+     */
+    private fun joinQuotedPrintableSoftBreaks(text: String): String {
+        val out = StringBuilder(text.length)
+        var inQuotedPrintable = false
+        for (line in text.split(lineBreakRegex)) {
+            if (!inQuotedPrintable) {
+                inQuotedPrintable = line.substringBefore(':').contains("QUOTED-PRINTABLE", ignoreCase = true)
+            }
+            if (inQuotedPrintable && line.endsWith("=")) {
+                out.append(line, 0, line.length - 1)
+            } else {
+                out.append(line).append('\n')
+                inQuotedPrintable = false
+            }
+        }
+        return out.toString()
+    }
 
     fun parse(vCardText: String): ParsedVcfCard? {
         if (vCardText.isBlank()) return null
 
-        val normalizedBreaks = qpSoftBreakRegex.replace(vCardText, "")
+        val normalizedBreaks = joinQuotedPrintableSoftBreaks(vCardText)
         val unfolded = unfoldRegex.replace(normalizedBreaks, "")
 
         var fnName: String? = null

@@ -403,10 +403,11 @@ fun TripsAndParcelsScreen(
             if (selectedTab == 0) {
                 ParcelsTabContent(
                     parcels = snapshot.parcels,
+                    outTodayCount = snapshot.stripSummary.outForDeliveryCount,
                     showActiveOnly = showActiveParcelsOnly,
                     onToggleFilter = { showActiveParcelsOnly = it },
                     onCopyOtp = { otp ->
-                        copyPlainTextToClipboard(context, "Delivery OTP", otp)
+                        copyPlainTextToClipboard(context, "Delivery OTP", otp, sensitive = true)
                         showNotice("Copied delivery OTP $otp")
                     },
                     onCopyAwb = { awb ->
@@ -716,6 +717,7 @@ fun TripsAndParcelsScreen(
 @Composable
 private fun ParcelsTabContent(
     parcels: List<ParcelRadarItem>,
+    outTodayCount: Int,
     showActiveOnly: Boolean,
     onToggleFilter: (Boolean) -> Unit,
     onCopyOtp: (String) -> Unit,
@@ -731,9 +733,7 @@ private fun ParcelsTabContent(
     val activeCount = remember(parcels) {
         parcels.count { it.status != ParcelRadarStatus.DELIVERED }
     }
-    val outCount = remember(parcels) {
-        parcels.count { it.status == ParcelRadarStatus.OUT_FOR_DELIVERY }
-    }
+    val outCount = outTodayCount
     val deliveredCount = remember(parcels) {
         parcels.count { it.status == ParcelRadarStatus.DELIVERED }
     }

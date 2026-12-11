@@ -1,4 +1,4 @@
-# MySms v1.0.75 — On-Device LiteRT Semantic Intent Classifier, Bank ACH-DR Fix & Exact Upcoming Clock Check
+# MySms v1.0.76 — Reliability, Privacy & Accuracy Bug-Fix Release (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.75-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.76-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.75-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.76-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -34,6 +34,11 @@ Download **`MySms-v1.0.75-release.apk`** from the [**MySms Latest Release Page**
 
 On Android 15 and 16 (including Google Pixel devices), Android's **Enhanced Confirmation Mode** restricts APKs sideloaded outside the Play Store from becoming the Default SMS App, displaying *"App was denied access to be default SMS app ... restricted permissions"*. This is an OS sideloading safeguard — MySms meets all Android 14–16 `ROLE_SMS` requirements while maintaining zero network permissions.
 
+**If installing shows _"Google Play Protect — App blocked to protect your device"_ (Enhanced Fraud Protection, e.g. on Pixels in India):** Play Protect blocks *every* sideloaded app that requests SMS permissions when it is installed from a browser, chat app or file manager, and the dialog has no install option. Either:
+
+- **Pause Play Protect scanning just for the install:** Play Store → profile icon → **Play Protect** → ⚙️ → turn off **Scan apps with Play Protect**, install the APK, then turn scanning back on; or
+- **Install from a computer over USB:** `adb install MySms-v<version>-release.apk` (ADB installs are not blocked).
+
 To unlock Default SMS access in 3 steps:
 
 1. **Open MySms App info** — Tap **Open App Info** inside MySms (or go to **Settings → Apps → MySms**).
@@ -41,6 +46,51 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.76 (versionCode 77)
+
+A bug-fix and polish release from a full-app review, plus two small additions to existing features. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+
+- **Small additions to existing features:**
+  - **App Lock grace period** (Settings → App Lock): stay unlocked for 1 or 5 minutes after leaving MySms, or keep the default of locking immediately.
+  - **"Reported to 1909 ✓"**: messages you have reported to TRAI 1909 are marked, so you don't report the same spam twice.
+  - The 1909 report window now follows TRAI's current **7-day** limit (it was 3 days).
+  - Wrong Conversation Lock PINs: after 5 tries, MySms makes you wait before trying again, starting at 30 seconds and doubling with each further miss.
+
+- **Messages are no longer lost or resurrected:**
+  - Incoming SMS are written to Android's SMS store before any slow work, so an SMS arriving during a backup restore or large sync can't be dropped.
+  - Messages deleted while MySms is not the default SMS app no longer reappear (unread) on the next sync.
+  - Background re-classification and contact refresh no longer undo your read / archive / trash changes or a message's sent status.
+  - Unsent drafts from a previous SMS app are no longer imported as sent; its failed messages import as Failed so you can retry them.
+  - Multi-part SMS with a failed part now show Failed instead of Sent; retrying an older failed message no longer flips straight back to Failed.
+  - Scheduled SMS can't be sent twice, and one bad scheduled message no longer blocks the rest.
+- **Correct OTP, money and date detection:**
+  - Bank alerts with a "Never share OTP" footer or a toll-free number are no longer mistaken for OTPs (and auto-deleted by OTP cleanup); explicit codes such as "OTP is 2045" are detected.
+  - "OTP for purchase" messages no longer count as spending, and biller receipts ("we have received your payment") no longer count as income.
+  - "15 Dec, 10:30 AM" no longer becomes the year 2010; year-less due dates roll into next year; "6.30 PM" / "7 PM" times are recognised; delivery ranges like "3-5 days" are no longer dates.
+  - Brand threads such as Flipkart / Blue Dart now merge correctly; 1909 spam descriptions use whole words.
+- **Privacy & security hardening:**
+  - Setting the first Conversation Lock PIN and re-enabling the biometric shortcut now require proving it's you; lock PINs work on Android 7.0–7.1.
+  - App Lock re-locks if you leave the app while the default-SMS / permission dialog is open.
+  - OTPs copied from the thread, Big Screen, OTP tab or parcels are hidden from clipboard previews (Android 13+), and auto-clear also clears a second OTP.
+  - The Copy OTP quick-settings tile never shows a previous OTP on the lock screen.
+  - The share target refuses files from MySms' own private storage, and the encrypted database refuses to fall back to plaintext.
+  - A screenshot can't be marked "redacted" without blacking anything out.
+- **Fixes across the app:** opening another conversation keeps your unsent draft and attachments (also across rotation); no crash on "Set default SMS" on devices without the SMS role; correct SMS part counter in New Message; scheduling no longer silently drops attachments; the Money account filter can always be cleared; Daily Digest timing stays correct and tells you when notifications are off; correct MMS delivery-report statuses; audio clips resume after pause; vCard phone numbers after a photo are kept; and smaller fixes to reminders, trash, parcels and inbox selection.
+- **MMS fixes:** picture messages land in the right Android conversation, failed or duplicate MMS downloads no longer create empty or doubled messages, more character sets decode correctly (no more garbled non-English text), group MMS keep every participant, and MMS you have trashed no longer notify.
+- **More fixes:**
+  - Read Aloud finds your text-to-speech engine on Android 11+.
+  - Sent SMS now appear in Android's SMS store as Outbox → Sent / Failed, so other apps and backups see the right state.
+  - Incoming SMS show the time your phone received them (not the network's clock).
+  - Sharing large files to MySms no longer freezes the screen.
+  - Restoring a backup no longer overwrites newer reminders, bills, parcels or sender rules on the phone.
+  - With App Lock on, tapping Archive or Delete on a notification no longer makes the notification vanish without doing anything.
+  - Brand conversation locks set before this version keep working after the brand-merge fix.
+  - Copying a very large Money ledger to the clipboard now tells you to export to a file instead.
+- **UI polish:** cleaner message timestamps (internal classification codes removed), tighter chips, consistent dialog titles, one-line screen subtitles, tabs that blend with the background, and better TalkBack labels on switches and icons.
+- **Installing on non-Pixel phones:** on Xiaomi / Redmi / POCO, Oppo, Vivo, Realme and OnePlus, allow **Autostart** (or "Allow background activity") for MySms and set battery use to **No restrictions**, so scheduled messages, reminders and the Daily Digest fire on time.
 
 ---
 

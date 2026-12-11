@@ -83,7 +83,15 @@ object OtpClipboardHelper {
         val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val clipReplacedAfterSchedule = AtomicBoolean(false)
         val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
-            clipReplacedAfterSchedule.set(true)
+            // The change event for our own setPrimaryClip() can arrive after this listener is registered (while an
+            // earlier OTP's listener keeps the service listener alive). Only a clip that is no longer this OTP
+            // means the user replaced it; otherwise the background auto-clear would be skipped and the OTP kept.
+            val current = runCatching {
+                clipboard?.primaryClip?.getItemAt(0)?.coerceToText(appContext)?.toString()?.trim()
+            }.getOrNull()
+            if (current != null && current != trimmedOtp) {
+                clipReplacedAfterSchedule.set(true)
+            }
         }
         if (clipboard != null) {
             if (Looper.myLooper() == Looper.getMainLooper()) {

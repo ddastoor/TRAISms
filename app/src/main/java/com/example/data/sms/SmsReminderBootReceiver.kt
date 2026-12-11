@@ -34,7 +34,10 @@ class SmsReminderBootReceiver : BroadcastReceiver() {
                         app.container.workScheduler.syncDailyDigestSchedule(
                             enabled = settings.dailyDigestEnabled,
                             hourOfDay = settings.dailyDigestHour,
-                            minute = settings.dailyDigestMinute
+                            minute = settings.dailyDigestMinute,
+                            // Wall-clock/time-zone changes and app updates must re-anchor the digest time;
+                            // a plain reboot keeps the existing WorkManager schedule.
+                            realign = action != Intent.ACTION_BOOT_COMPLETED
                         )
                     }
                     com.example.widget.TraiSmsWidgetUpdater.requestUpdate(app.container.appContext)

@@ -1,6 +1,7 @@
 import pathlib
 import unittest
 import xml.etree.ElementTree as ET
+from manifest_queries_invariant import assert_only_tts_queries
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
@@ -22,7 +23,7 @@ class ScheduledSmsAlarmAndBatteryOptimizationSpecTest(unittest.TestCase):
             manifest_text,
             "Must NOT request privileged REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission",
         )
-        self.assertIsNone(root.find("queries"), "Manifest must remain 0 <queries>")
+        assert_only_tts_queries(self, root)
 
         app = root.find("application")
         self.assertIsNotNone(app)

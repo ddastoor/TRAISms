@@ -183,7 +183,7 @@ object MoneyAndBillAnalyticsEngine {
         """(?i)\b(?:on|by|date|due)\s*[:\-]?\s*(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\b"""
     )
     private val scheduledMonthNameDateRegex = Regex(
-        """(?i)\b(?:on|by|date|due)\s*[:\-]?\s*(\d{1,2})[\s\-/]*(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*[\s,\-/]*(\d{2,4})?\b"""
+        """(?i)\b(?:on|by|date|due)\s*[:\-]?\s*(\d{1,2})[\s\-/]*(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*[\s,\-/]*(\d{4}|\d{2}(?![:.]\d))?\b"""
     )
     private val creditSignalRegex = Regex(
         """(?i)\b(?:credited|received|refund(?:ed)?|cashback|deposited|reversed|reversal|salary\s+credited)\b"""
@@ -194,6 +194,21 @@ object MoneyAndBillAnalyticsEngine {
     private val billDueSignalRegex = Regex(
         """(?i)\b(?:bill\s+(?:for|of|is|generated|due)|statement\s+(?:for|generated|ready)|due\s+(?:date|on|by)|total\s+(?:amt|amount)?\s*due|payable\s+(?:by|on)|emi\s+(?:of|due)|sip\s+(?:installment|instalment)|electricity\s+bill|broadband\s+bill|postpaid\s+bill|gas\s+bill|water\s+bill|credit\s+card\s+bill)\b"""
     )
+    // OTP-bearing messages only count as money movement when they report money that actually moved; an OTP
+    // *for* a purchase ("OTP for txn of INR 2500 at FLIPKART") is not spending and would double count the
+    // real debit SMS. "OTP sent to your mobile" is not a payment either.
+    private val settledMoneyVerbRegex = Regex(
+        """(?i)\b(?:debited|credited|spent|withdrawn|deducted|refunded|reversed|paid|transferred|received\s+from|sent\s+to\s+(?!(?:your\s+)?(?:registered\s+)?(?:mobile|number|phone|e-?mail|device)))"""
+    )
+
+    // Biller acknowledgements ("we have received your payment of Rs 599") are the user's payments, not income.
+    private val billerPaymentAckRegex = Regex(
+        """(?i)\b(?:we\s+have\s+received\s+your\s+payment|thank\s+you\s+for\s+(?:your\s+)?pay(?:ment|ing)|payment\s+of\s+(?:rs\.?|inr|₹)\s*[0-9,.]+\s+(?:has\s+been\s+|was\s+)?received\b(?!\s+from))"""
+    )
+
+    // "Never share OTP/PIN with anyone" safety footers on statements and bills are not OTP messages.
+    private val secrecyClauseRegex = Regex("""(?i)(?:do\s+not|never|don'?t)\s+share[^.!\n]*""")
+
     private val otpOnlyGuardRegex = Regex(
         """(?i)\b(?:otp|one[\s-]*time[\s-]*password|verification\s+code|do\s+not\s+share\s+(?:this\s+)?(?:otp|code)|valid\s+for\s+\d+\s*(?:min|sec))\b"""
     )
@@ -353,14 +368,16 @@ object MoneyAndBillAnalyticsEngine {
             val isHardFailed = hardFailedTxnGuardRegex.containsMatchIn(msg.body)
             if (isHardFailed || (failedTxnGuardRegex.containsMatchIn(msg.body) && !hasCreditEarly)) continue
             val parsedAmount = parsePrimaryAmount(msg.body) ?: continue
-            val isOtpMsg = msg.category == SmsCategory.OTP || otpOnlyGuardRegex.containsMatchIn(msg.body)
+            // "Never share OTP" footers on real debit alerts don't make them OTP messages.
+            val isOtpMsg = msg.category == SmsCategory.OTP ||
+                otpOnlyGuardRegex.containsMatchIn(secrecyClauseRegex.replace(msg.body, " "))
             val hasDebit = debitSignalRegex.containsMatchIn(msg.body) && !isFuturePreDebit && !isMandateSetup
             val hasCredit = creditSignalRegex.containsMatchIn(msg.body) && !isFuturePreCredit
             val isPaymentConfirm = paymentConfirmationRegex.containsMatchIn(msg.body) && !isFuturePreDebit
             val isBillNotice = isFuturePreDebit || isMandateSetup ||
                 (billDueSignalRegex.containsMatchIn(msg.body) && !hasDebit && !isPaymentConfirm)
 
-            if (isOtpMsg && !hasDebit && !hasCredit) continue
+            if (isOtpMsg && !settledMoneyVerbRegex.containsMatchIn(msg.body)) continue
 
             val senderDisplay = resolveDisplaySender(msg, nicknamesBySender)
             val normalizedBillerKey = canonicalBillerKey(senderDisplay, msg.threadKey)
@@ -372,6 +389,7 @@ object MoneyAndBillAnalyticsEngine {
             if (isBillNotice) continue
 
             val direction = when {
+                billerPaymentAckRegex.containsMatchIn(msg.body) -> MoneyDirection.DEBIT
                 hasDebit && !hasCredit -> MoneyDirection.DEBIT
                 hasCredit && !hasDebit -> MoneyDirection.CREDIT
                 hasDebit && hasCredit -> {
@@ -427,7 +445,8 @@ object MoneyAndBillAnalyticsEngine {
             if (!msg.isIncoming) continue
             val isFuturePreDebit = isFuturePreDebitNotice(msg.body)
             if (paymentConfirmationRegex.containsMatchIn(msg.body) && !isFuturePreDebit) continue
-            val isOtpMsg = msg.category == SmsCategory.OTP || otpOnlyGuardRegex.containsMatchIn(msg.body)
+            val isOtpMsg = msg.category == SmsCategory.OTP ||
+                otpOnlyGuardRegex.containsMatchIn(secrecyClauseRegex.replace(msg.body, " "))
             if (isOtpMsg) continue
 
             val chips = SmartEntityExtractor.extract(
@@ -821,6 +840,7 @@ object MoneyAndBillAnalyticsEngine {
         val hasCredit = creditSignalRegex.containsMatchIn(body) && !isFutureCredit
         val isPaymentConfirm = paymentConfirmationRegex.containsMatchIn(body)
         return when {
+            billerPaymentAckRegex.containsMatchIn(body) -> MoneyDirection.DEBIT
             hasDebit && !hasCredit -> MoneyDirection.DEBIT
             hasCredit && !hasDebit -> MoneyDirection.CREDIT
             hasDebit && hasCredit -> {
@@ -872,7 +892,15 @@ object MoneyAndBillAnalyticsEngine {
                 rawYear < 100 -> 2000 + rawYear
                 else -> rawYear
             }
-            return buildMidnightMillis(year, month, day)
+            val built = buildMidnightMillis(year, month, day) ?: return@let
+            // "auto-debited on 02 Jan" sent on 28 Dec means next January, not 11 months ago (which would show
+            // the bill as overdue and hide the upcoming AutoPay debit).
+            val rolloverSlackMillis = 7L * DAY_MS
+            return if (rawYear == null && built < referenceTimestampMillis - rolloverSlackMillis) {
+                buildMidnightMillis(year + 1, month, day)
+            } else {
+                built
+            }
         }
         return null
     }

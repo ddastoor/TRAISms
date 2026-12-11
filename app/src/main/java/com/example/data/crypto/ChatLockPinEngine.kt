@@ -1,6 +1,7 @@
 package com.example.data.crypto
 
 import java.security.MessageDigest
+import java.security.NoSuchAlgorithmException
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
@@ -53,8 +54,19 @@ object ChatLockPinEngine {
         val chars = pin.toCharArray()
         val spec = PBEKeySpec(chars, salt, PBKDF2_ITERATIONS, HASH_BITS)
         return try {
-            val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            factory.generateSecret(spec).encoded
+            try {
+                val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                factory.generateSecret(spec).encoded
+            } catch (_: NoSuchAlgorithmException) {
+                // Android 7.0-7.1 (API 24-25) has no PBKDF2WithHmacSHA256; without this, setting a Lock PIN
+                // silently fails there. Same RFC 2898 output as the platform implementation.
+                BackupCryptoEngine.derivePbkdf2HmacSha256Fallback(
+                    passphraseBytes = pin.toByteArray(Charsets.UTF_8),
+                    salt = salt,
+                    iterations = PBKDF2_ITERATIONS,
+                    keyLengthBytes = HASH_BITS / 8
+                )
+            }
         } finally {
             chars.fill('\u0000')
             spec.clearPassword()

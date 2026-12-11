@@ -100,12 +100,14 @@ fun LockedVaultScreen(
                         )
                         Text(
                             text = if (isUnlocked) {
-                                "${lockedThreads.size} locked conversation(s)"
+                                "${lockedThreads.size} locked conversation${if (lockedThreads.size == 1) "" else "s"}"
                             } else {
                                 "Biometric or PIN required"
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 },

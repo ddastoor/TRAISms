@@ -62,7 +62,8 @@ fun ChatLockPinVerifyDialog(
     onVerifyPin: (String) -> Boolean,
     onRequestBiometricShortcut: () -> Unit,
     onVerified: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    lockoutRemainingMillis: () -> Long = { 0L }
 ) {
     var pinInput by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -140,7 +141,11 @@ fun ChatLockPinVerifyDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (!ChatLockPinEngine.isValidPinFormat(pinInput)) {
+                    val waitMillis = lockoutRemainingMillis()
+                    if (waitMillis > 0L) {
+                        errorMessage = lockoutMessage(waitMillis)
+                        pinInput = ""
+                    } else if (!ChatLockPinEngine.isValidPinFormat(pinInput)) {
                         errorMessage = "Enter a 4–6 digit numeric PIN"
                     } else if (onVerifyPin(pinInput)) {
                         onVerified()
@@ -312,7 +317,9 @@ fun ManageChatLockPinDialog(
     onClearCustomPin: () -> Unit,
     onToggleAllowBiometric: (Boolean) -> Unit,
     onRequestDeviceLockReset: (onVerified: () -> Unit) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onRequestDeviceLockForNewPin: ((onVerified: () -> Unit) -> Unit)? = null,
+    lockoutRemainingMillis: () -> Long = { 0L }
 ) {
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
@@ -371,7 +378,16 @@ fun ManageChatLockPinDialog(
                     }
                     Switch(
                         checked = allowBiometric,
-                        onCheckedChange = onToggleAllowBiometric,
+                        onCheckedChange = { enable ->
+                            // Re-enabling the biometric shortcut weakens the Lock PIN (any enrolled fingerprint opens
+                            // locked chats), so it needs the current PIN just like changing the PIN does.
+                            if (enable && hasCustomPin && !onVerifyCurrentPin(currentPin)) {
+                                errorMessage = "Enter your current Lock PIN below to turn on the biometric shortcut."
+                            } else {
+                                errorMessage = null
+                                onToggleAllowBiometric(enable)
+                            }
+                        },
                         modifier = Modifier.testTag("settings_chat_lock_biometric_toggle")
                     )
                 }
@@ -471,15 +487,31 @@ fun ManageChatLockPinDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (hasCustomPin && !onVerifyCurrentPin(currentPin)) {
+                    val waitMillis = if (hasCustomPin) lockoutRemainingMillis() else 0L
+                    if (waitMillis > 0L) {
+                        errorMessage = lockoutMessage(waitMillis)
+                    } else if (hasCustomPin && !onVerifyCurrentPin(currentPin)) {
                         errorMessage = "Current PIN is incorrect."
                     } else if (!ChatLockPinEngine.isValidPinFormat(newPin)) {
                         errorMessage = "PIN must be 4–6 numeric digits."
                     } else if (newPin != confirmPin) {
                         errorMessage = "PINs do not match."
                     } else {
-                        onSaveNewPin(newPin)
-                        onDismiss()
+                        val pinToSave = newPin
+                        val saveAndClose = {
+                            onSaveNewPin(pinToSave)
+                            onDismiss()
+                        }
+                        val requestDeviceLock = onRequestDeviceLockForNewPin
+                        if (!hasCustomPin && isDeviceSecure && requestDeviceLock != null) {
+                            // The first custom PIN replaces device-lock protection for locked chats and the vault,
+                            // so whoever sets it must prove they own the device first.
+                            // Stays visible only if the device-lock prompt is cancelled (on success the dialog closes).
+                            errorMessage = "Confirm your screen lock to set a Lock PIN."
+                            requestDeviceLock { saveAndClose() }
+                        } else {
+                            saveAndClose()
+                        }
                     }
                 },
                 enabled = newPin.length >= ChatLockPinEngine.MIN_PIN_LENGTH &&
@@ -499,4 +531,10 @@ fun ManageChatLockPinDialog(
         },
         modifier = Modifier.testTag("manage_chat_lock_pin_dialog")
     )
+}
+
+private fun lockoutMessage(waitMillis: Long): String {
+    val totalSeconds = ((waitMillis + 999L) / 1000L).coerceAtLeast(1L)
+    val wait = if (totalSeconds < 60L) "${totalSeconds}s" else "${(totalSeconds + 59L) / 60L} min"
+    return "Too many wrong PINs. Try again in $wait."
 }

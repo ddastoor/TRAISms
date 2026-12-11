@@ -1859,7 +1859,9 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
             it.copy(appLockEnabled = false, initialSyncCompleted = true, onboardingDismissed = true)
         }
 
-        val imgDir = createIsolatedDir("share_target_imgs")
+        // Shared files come from another app, so they must live outside MySms' private storage (the share
+        // target rejects URIs into its own data dir to prevent private-file exfiltration via MMS drafts).
+        val imgDir = createForeignShareSourceDir("share_target_imgs")
         val img1 = createTempJpegFile(imgDir, "receipt_1.jpg")
         val img2 = createTempJpegFile(imgDir, "receipt_2.jpg")
 
@@ -2161,6 +2163,12 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         flushMainLooperAndSnapshots()
         assertTrue("Condition was not satisfied within ${timeoutMillis}ms", predicate())
+    }
+
+    private fun createForeignShareSourceDir(prefix: String): File {
+        val dir = File(System.getProperty("java.io.tmpdir"), "${prefix}_${System.nanoTime()}").apply { mkdirs() }
+        tempStorageDirs.add(dir)
+        return dir
     }
 
     private fun createIsolatedDir(prefix: String): File {

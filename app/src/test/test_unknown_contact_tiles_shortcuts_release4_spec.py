@@ -2,6 +2,7 @@ import pathlib
 import re
 import unittest
 import xml.etree.ElementTree as ET
+from manifest_queries_invariant import assert_only_tts_queries
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
@@ -39,7 +40,7 @@ class UnknownContactTilesAndShortcutsRelease4SpecTest(unittest.TestCase):
     def test_manifest_preserves_security_invariants_and_binds_qs_tiles_with_system_permission(self) -> None:
         manifest_text = read_text("app/src/main/AndroidManifest.xml")
         self.assertEqual(len(re.findall(r"<activity\b", manifest_text)), 1)
-        self.assertNotIn("<queries", manifest_text)
+        assert_only_tts_queries(self, manifest_text)
         self.assertIn('android:name="android.permission.INTERNET" tools:node="remove"', manifest_text)
         self.assertIn('android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"', manifest_text)
 

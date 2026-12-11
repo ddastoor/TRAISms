@@ -19,11 +19,14 @@ enum class IncomingNotificationDecision {
  * - Locked Vault notification redaction
  * - Blocked sender silent quarantine
  * - Scheduled & manual Quiet Hours with VIP / Government / optional OTP bypass
- * - TRAI 1909 72-hour UCC spam reporting window eligibility
+ * - TRAI 1909 7-day UCC spam reporting window eligibility (TCCCPR amendment, Feb 2025)
  */
 object PrivacyAndFocusPolicy {
 
-    const val TRAI_1909_WINDOW_MILLIS: Long = 72L * 60L * 60L * 1000L
+    // TRAI's 12 Feb 2025 TCCCPR amendment (complaint provisions in force from 13 Apr 2025) extended the UCC
+    // complaint window from 3 days to 7 days.
+    const val TRAI_1909_WINDOW_MILLIS: Long = 7L * 24L * 60L * 60L * 1000L
+    private const val TRAI_1909_WINDOW_HOURS: Int = 7 * 24
 
     /**
      * Returns true if [hourOfDay]:[minute] falls within `[startHour:startMinute, endHour:endMinute)`.
@@ -97,7 +100,7 @@ object PrivacyAndFocusPolicy {
     }
 
     /**
-     * TRAI mandates UCC spam SMS reporting within 72 hours (3 days) of receiving the SMS.
+     * TRAI accepts UCC spam SMS complaints within 7 days of receiving the SMS.
      */
     fun isEligibleForTrai1909(
         messageTimestampMillis: Long,
@@ -114,7 +117,7 @@ object PrivacyAndFocusPolicy {
     ): Int {
         if (!isEligibleForTrai1909(messageTimestampMillis, nowMillis)) return 0
         val remainingMillis = (TRAI_1909_WINDOW_MILLIS - (nowMillis - messageTimestampMillis)).coerceAtLeast(0L)
-        return ((remainingMillis + 3_599_999L) / 3_600_000L).toInt().coerceIn(1, 72)
+        return ((remainingMillis + 3_599_999L) / 3_600_000L).toInt().coerceIn(1, TRAI_1909_WINDOW_HOURS)
     }
 
     fun formatClockTime(hour: Int, minute: Int): String {

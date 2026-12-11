@@ -70,8 +70,8 @@ class WorkScheduler(context: Context) {
         syncTrashCleanupSchedule(appContext, trashAutoDeleteDays)
     }
 
-    fun syncDailyDigestSchedule(enabled: Boolean, hourOfDay: Int, minute: Int) {
-        syncDailyDigestSchedule(appContext, enabled, hourOfDay, minute)
+    fun syncDailyDigestSchedule(enabled: Boolean, hourOfDay: Int, minute: Int, realign: Boolean = false) {
+        syncDailyDigestSchedule(appContext, enabled, hourOfDay, minute, realign)
     }
 
     fun syncBackupSchedule(schedule: BackupSchedule, customDays: Int) {
@@ -195,11 +195,18 @@ class WorkScheduler(context: Context) {
             return (target.timeInMillis - nowMillis).coerceAtLeast(60_000L)
         }
 
+        /**
+         * [realign] = true re-anchors the 24 h period to [hourOfDay]:[minute] (time setting changed, clock/time zone
+         * changed, app updated). Routine calls (every process start, boot) use KEEP: with UPDATE, WorkManager keeps
+         * the original enqueue time and adds the freshly computed delay to it, so a cold start fired the digest
+         * early, and after its first run hour/minute changes were ignored for good.
+         */
         fun syncDailyDigestSchedule(
             context: Context,
             enabled: Boolean,
             hourOfDay: Int,
-            minute: Int
+            minute: Int,
+            realign: Boolean = false
         ) {
             val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
             if (!enabled) {
@@ -216,7 +223,7 @@ class WorkScheduler(context: Context) {
                 .build()
             workManager.enqueueUniquePeriodicWork(
                 DailyDigestWorker.UNIQUE_WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
+                if (realign) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
         }

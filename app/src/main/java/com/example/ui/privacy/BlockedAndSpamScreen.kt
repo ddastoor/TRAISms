@@ -81,7 +81,9 @@ fun BlockedAndSpamScreen(
     onOpenThread: (String) -> Unit,
     onDeleteBlockedThread: (String) -> Unit,
     onReportBatchTo1909: (List<String>, (sentCount: Int, failedCount: Int) -> Unit) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    reported1909MessageIds: Set<Long> = emptySet(),
+    onMarkReportedTo1909: (List<Long>) -> Unit = {}
 ) {
     val effectiveNowMillis = nowMillis ?: remember { System.currentTimeMillis() }
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 1)) }
@@ -94,7 +96,10 @@ fun BlockedAndSpamScreen(
         blockedMessages.groupingBy { it.threadKey }.eachCount()
     }
     val eligibleCandidates = remember(spam1909Candidates, effectiveNowMillis) {
-        spam1909Candidates.filter { PrivacyAndFocusPolicy.isEligibleForTrai1909(it.timestampMillis, effectiveNowMillis) }
+        spam1909Candidates.filter {
+            it.id !in reported1909MessageIds &&
+                PrivacyAndFocusPolicy.isEligibleForTrai1909(it.timestampMillis, effectiveNowMillis)
+        }
     }
     LaunchedEffect(eligibleCandidates) {
         val validIds = eligibleCandidates.mapTo(HashSet()) { it.id }
@@ -114,7 +119,9 @@ fun BlockedAndSpamScreen(
                         Text(
                             text = "${blockedSenders.size} blocked • ${eligibleCandidates.size} eligible for 1909",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 },
@@ -309,7 +316,7 @@ fun BlockedAndSpamScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Select unsolicited SMS received within 72 hours to report to 1909 offline.",
+                                    text = "Select unsolicited SMS received within 7 days to report to 1909 offline.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -359,7 +366,9 @@ fun BlockedAndSpamScreen(
                                 .testTag("batch_1909_list")
                         ) {
                             items(spam1909Candidates, key = { it.id }) { msg ->
-                                val eligible = PrivacyAndFocusPolicy.isEligibleForTrai1909(msg.timestampMillis, effectiveNowMillis)
+                                val alreadyReported = msg.id in reported1909MessageIds
+                                val eligible = !alreadyReported &&
+                                    PrivacyAndFocusPolicy.isEligibleForTrai1909(msg.timestampMillis, effectiveNowMillis)
                                 val hoursLeft = PrivacyAndFocusPolicy.remainingTraiWindowHours(msg.timestampMillis, effectiveNowMillis)
                                 val checked = msg.id in selectedFor1909Ids
                                 val senderLabel = PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
@@ -426,7 +435,11 @@ fun BlockedAndSpamScreen(
                                                     shape = RoundedCornerShape(6.dp)
                                                 ) {
                                                     Text(
-                                                        text = if (eligible) "Eligible • ${hoursLeft}h left" else "Expired (>72h)",
+                                                        text = when {
+                                                            alreadyReported -> "Reported to 1909 ✓"
+                                                            eligible -> "Eligible • ${formatTraiTimeLeft(hoursLeft)} left"
+                                                            else -> "Expired (>7 days)"
+                                                        },
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = if (eligible) {
                                                             MaterialTheme.colorScheme.onSecondaryContainer
@@ -503,8 +516,11 @@ fun BlockedAndSpamScreen(
                 Button(
                     onClick = {
                         showBatchConfirmDialog = false
+                        val reportedIds = selectedFor1909Ids.toList()
                         selectedFor1909Ids.clear()
                         onReportBatchTo1909(complaints) { sent, failed ->
+                            // Only remember a fully sent batch; after a partial failure the user can resend it.
+                            if (failed == 0 && sent > 0) onMarkReportedTo1909(reportedIds)
                             scope.launch {
                                 val notice = if (failed == 0) {
                                     "Sent $sent TRAI 1909 spam complaint(s)"
@@ -526,3 +542,6 @@ fun BlockedAndSpamScreen(
         )
     }
 }
+
+private fun formatTraiTimeLeft(hoursLeft: Int): String =
+    if (hoursLeft < 24) "${hoursLeft}h" else "${hoursLeft / 24}d ${hoursLeft % 24}h"

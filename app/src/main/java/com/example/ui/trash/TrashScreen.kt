@@ -270,7 +270,9 @@ fun TrashScreen(
                                     is TrashItem.IndividualMessage -> {
                                         onRestoreMessage(item.message.id) { restored ->
                                             if (restored) {
-                                                showTransientFeedback("Restored message to ${item.category.title}")
+                                                // Restore keeps isArchived, so an archived message goes back to Archive.
+                                                val dest = if (item.wasArchived) "Archive" else item.category.title
+                                                showTransientFeedback("Restored message to $dest")
                                             }
                                         }
                                     }

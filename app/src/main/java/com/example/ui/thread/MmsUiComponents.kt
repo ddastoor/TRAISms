@@ -1151,6 +1151,8 @@ private fun AudioAttachmentPlayerCard(
 ) {
     var isPlaying by remember { mutableStateOf(false) }
     val player = remember(attachment.localFilePath) { MediaPlayer() }
+    // Once prepared, play/pause just resumes; re-preparing on every tap restarted the clip from 0:00 after pause.
+    var isPrepared by remember(attachment.localFilePath) { mutableStateOf(false) }
 
     DisposableEffect(attachment.localFilePath) {
         onDispose {
@@ -1192,15 +1194,22 @@ private fun AudioAttachmentPlayerCard(
                         if (isPlaying) {
                             player.pause()
                             isPlaying = false
+                        } else if (isPrepared) {
+                            player.start()
+                            isPlaying = true
                         } else {
                             player.reset()
                             player.setDataSource(path)
                             player.setOnCompletionListener { isPlaying = false }
                             player.prepare()
+                            isPrepared = true
                             player.start()
                             isPlaying = true
                         }
-                    }.onFailure { isPlaying = false }
+                    }.onFailure {
+                        isPlaying = false
+                        isPrepared = false
+                    }
                 },
                 modifier = Modifier
                     .size(36.dp)

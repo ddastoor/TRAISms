@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Telephony
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -19,6 +20,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -80,6 +83,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -101,10 +105,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -149,8 +156,11 @@ import com.example.ui.thread.ThreadDetailScreen
 import com.example.ui.trash.TrashScreen
 import com.example.ui.travel.TripsAndParcelsScreen
 import com.example.widget.TraiSmsHomeWidgetProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -231,9 +241,23 @@ data class PendingExternalAction(
  * `rememberLauncherForActivityResult` uses 32-bit `ActivityResultRegistry` request codes cleanly
  * without legacy FragmentActivity 16-bit requestCode restrictions.
  */
+/**
+ * Holds a deep link / share / notification action that is waiting for App Lock unlock. A ViewModel survives
+ * configuration changes, so rotating the phone at the lock prompt no longer drops the action (the intent extras
+ * were already consumed, so it could not be parsed again).
+ */
+class PendingExternalActionHolder : ViewModel() {
+    val actionState = mutableStateOf<PendingExternalAction?>(null)
+}
+
 class MainActivity : ComponentActivity() {
 
-    private var pendingExternalAction by mutableStateOf<PendingExternalAction?>(null)
+    private val pendingActionHolder: PendingExternalActionHolder by viewModels()
+    private var pendingExternalAction: PendingExternalAction?
+        get() = pendingActionHolder.actionState.value
+        set(value) {
+            pendingActionHolder.actionState.value = value
+        }
     private var isRequestingDefaultSmsRole = false
     private var isRequestingCompanionPermissions = false
     private var isRequestingDeviceCredential = false
@@ -296,8 +320,27 @@ class MainActivity : ComponentActivity() {
 
     internal var isRequestingBiometricPrompt: Boolean = false
 
+    // The default-SMS role and runtime-permission dialogs are translucent, so MainActivity only stops behind
+    // them when the user leaves the task (Home/Recents). That must still re-lock App Lock on return.
+    private var stoppedWhileSystemDialogUp = false
+    private var stoppedAtElapsedMillis = 0L
+
+    // How long the app was last in the background, for the App Lock grace period (MAX = unknown, always re-lock).
+    private var lastBackgroundDurationMillis by mutableLongStateOf(Long.MAX_VALUE)
+
     override fun onStart() {
         super.onStart()
+        lastBackgroundDurationMillis = if (stoppedAtElapsedMillis > 0L) {
+            SystemClock.elapsedRealtime() - stoppedAtElapsedMillis
+        } else {
+            Long.MAX_VALUE
+        }
+        if (stoppedWhileSystemDialogUp && !hasEnteredStopped) {
+            stoppedWhileSystemDialogUp = false
+            // Re-lock only; keep promptedDefaultSmsThisForeground so the role prompt isn't re-shown in a loop.
+            foregroundEpoch += 1
+        }
+        stoppedWhileSystemDialogUp = false
         if (hasEnteredStopped) {
             hasEnteredStopped = false
             promptedDefaultSmsThisForeground = false
@@ -307,10 +350,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) stoppedAtElapsedMillis = SystemClock.elapsedRealtime()
         if (!isRequestingCompanionPermissions && !isRequestingDeviceCredential && !isRequestingBiometricPrompt) {
             if (!isChangingConfigurations && !isRequestingDefaultSmsRole) {
                 hasEnteredStopped = true
             }
+        }
+        if (!isChangingConfigurations && (isRequestingDefaultSmsRole || isRequestingCompanionPermissions)) {
+            stoppedWhileSystemDialogUp = true
         }
     }
 
@@ -501,6 +548,7 @@ class MainActivity : ComponentActivity() {
                     pendingExternalAction = pendingExternalAction,
                     onConsumeExternalAction = { pendingExternalAction = null },
                     foregroundEpoch = foregroundEpoch,
+                    lastBackgroundDurationMillis = lastBackgroundDurationMillis,
                     onRequestDefaultSmsPopup = { maybePromptDefaultSmsRoleOnLaunch(mainViewModel.systemSmsHelper) },
                     onRequestCompanionPermissionsIfNeeded = { maybePromptCompanionPermissions(mainViewModel.systemSmsHelper) }
                 )
@@ -520,6 +568,9 @@ class MainActivity : ComponentActivity() {
         systemSmsHelper: SystemSmsHelper
     ): PendingExternalAction? {
         if (intent == null) return null
+        // Relaunched from Recents after the task's root was finished (Back on API <= 30): the task still carries
+        // the original notification/share/deep-link intent, which was already handled. Don't replay it.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
 
         val hadNotificationIdExtra = intent.hasExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID)
         if (hadNotificationIdExtra) {
@@ -638,14 +689,35 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        val shareResult = IncomingShareHandler.consumeIncomingShareIntent(intent, systemSmsHelper)
+        val shareResult = IncomingShareHandler.consumeIncomingShareIntent(
+            intent,
+            systemSmsHelper,
+            stageAttachments = false
+        )
         if (shareResult != null) {
-            return PendingExternalAction(
+            val shareAction = PendingExternalAction(
                 composeRecipient = shareResult.recipient,
                 composeBody = shareResult.body,
                 isShareTarget = shareResult.isShareTarget,
                 sharedAttachments = shareResult.attachments
             )
+            if (shareResult.pendingStreamUris.isEmpty()) return shareAction
+            // Copying shared files (several photos or a large video) on the UI thread risked an ANR. Stage them on
+            // IO in the retained holder (survives rotation) and open the composer once they are ready.
+            val holder = pendingActionHolder
+            holder.viewModelScope.launch {
+                val staged = withContext(Dispatchers.IO) {
+                    IncomingShareHandler.stageSharedAttachments(
+                        shareResult.pendingStreamUris,
+                        shareResult.pendingStreamMime,
+                        systemSmsHelper
+                    )
+                }
+                if (staged.isNotEmpty() || shareAction.composeBody?.isNotEmpty() == true) {
+                    holder.actionState.value = shareAction.copy(sharedAttachments = staged)
+                }
+            }
+            return null
         }
         return null
     }
@@ -709,6 +781,7 @@ fun TraiSmsPrimaryApp(
     pendingExternalAction: PendingExternalAction?,
     onConsumeExternalAction: () -> Unit,
     foregroundEpoch: Int = 0,
+    lastBackgroundDurationMillis: Long = Long.MAX_VALUE,
     onRequestDefaultSmsPopup: () -> Unit = {},
     onRequestCompanionPermissionsIfNeeded: () -> Unit = {}
 ) {
@@ -759,6 +832,7 @@ fun TraiSmsPrimaryApp(
     val blockedThreadKeys by viewModel.blockedThreadKeys.collectAsStateWithLifecycle()
     val blockedMessages by viewModel.blockedMessages.collectAsStateWithLifecycle()
     val spam1909Candidates by viewModel.spam1909Candidates.collectAsStateWithLifecycle()
+    val reported1909MessageIds by viewModel.reported1909MessageIds.collectAsStateWithLifecycle()
     val vipSenders by viewModel.vipSenders.collectAsStateWithLifecycle()
     val vipThreadKeys by viewModel.vipThreadKeys.collectAsStateWithLifecycle()
     val starredMessageIds by viewModel.starredMessageIds.collectAsStateWithLifecycle()
@@ -787,7 +861,12 @@ fun TraiSmsPrimaryApp(
         if (foregroundEpoch > 0) {
             isVaultUnlocked = false
             isMoneyBillsUnlocked = false
-            isSessionUnlocked = false
+            // App Lock grace period: a quick trip out (e.g. to paste an OTP) doesn't demand biometrics again.
+            // The Locked Vault and Money & Bills locks above still re-lock every time.
+            val graceMillis = settings.appLockGraceMinutes.coerceAtLeast(0) * 60_000L
+            if (graceMillis == 0L || lastBackgroundDurationMillis >= graceMillis) {
+                isSessionUnlocked = false
+            }
             unlockedSingleThreadKey = null
             pendingChatLockAuth = null
         }
@@ -939,9 +1018,7 @@ fun TraiSmsPrimaryApp(
                 }
             } else {
                 pendingFocusMessage = action.focusMessageId?.let { action.openThreadKey to it }
-                navController.navigate(ThreadDetailRoute(action.openThreadKey)) {
-                    launchSingleTop = true
-                }
+                navController.openThreadDetail(action.openThreadKey)
             }
             onConsumeExternalAction()
         } else if (!action.widgetDestination.isNullOrBlank()) {
@@ -1233,6 +1310,7 @@ fun TraiSmsPrimaryApp(
                         onUpdateRegionOverride = viewModel::updateRegionOverride,
                         onUpdateBackupSchedule = viewModel::updateBackupSchedule,
                         onNavigateToBackupTab = { navigateTopLevel(BackupRoute) },
+                        onUpdateAppLockGraceMinutes = viewModel::updateAppLockGraceMinutes,
                         onToggleAppLock = { enable ->
                             if (enable) {
                                 launchNativeBiometricUnlock(activity) { verified ->
@@ -1308,6 +1386,16 @@ fun TraiSmsPrimaryApp(
                                 activity = activity,
                                 title = "Reset Lock PIN",
                                 subtitle = "Verify your device screen lock to remove the Custom Lock PIN"
+                            ) { unlocked ->
+                                if (unlocked) onVerified()
+                            }
+                        },
+                        chatLockPinLockoutRemainingMillis = viewModel::chatLockPinLockoutRemainingMillis,
+                        onRequestDeviceLockForNewChatPin = { onVerified ->
+                            launchLockedVaultBiometricUnlock(
+                                activity = activity,
+                                title = "Set Lock PIN",
+                                subtitle = "Verify your device screen lock to set a Custom Lock PIN"
                             ) { unlocked ->
                                 if (unlocked) onVerified()
                             }
@@ -1598,6 +1686,8 @@ fun TraiSmsPrimaryApp(
                         },
                         onDeleteBlockedThread = { key -> viewModel.deleteThread(key) },
                         onReportBatchTo1909 = viewModel::reportBatchTo1909,
+                        reported1909MessageIds = reported1909MessageIds,
+                        onMarkReportedTo1909 = viewModel::markReportedTo1909,
                         onBack = safePopBackStack
                     )
                 }
@@ -1838,9 +1928,7 @@ fun TraiSmsPrimaryApp(
                                 onResult(res)
                                 res.onSuccess { newThreadKey ->
                                     safePopBackStack()
-                                    navController.navigate(ThreadDetailRoute(newThreadKey)) {
-                                        launchSingleTop = true
-                                    }
+                                    navController.openThreadDetail(newThreadKey)
                                 }
                             }
                         },
@@ -1852,9 +1940,7 @@ fun TraiSmsPrimaryApp(
                                     ?: (res.exceptionOrNull() as? CarrierMmsUnsupportedException)?.threadKey
                                 if (!targetThreadKey.isNullOrBlank()) {
                                     safePopBackStack()
-                                    navController.navigate(ThreadDetailRoute(targetThreadKey)) {
-                                        launchSingleTop = true
-                                    }
+                                    navController.openThreadDetail(targetThreadKey)
                                 }
                             }
                         },
@@ -1866,9 +1952,7 @@ fun TraiSmsPrimaryApp(
                                 onResult(res)
                                 res.onSuccess { newThreadKey ->
                                     safePopBackStack()
-                                    navController.navigate(ThreadDetailRoute(newThreadKey)) {
-                                        launchSingleTop = true
-                                    }
+                                    navController.openThreadDetail(newThreadKey)
                                 }
                             }
                         },
@@ -1955,6 +2039,7 @@ fun TraiSmsPrimaryApp(
                 allowBiometricShortcut = settings.chatLockAllowBiometric,
                 canUseBiometric = canUseBiometricShortcut,
                 onVerifyPin = viewModel::verifyCustomChatLockPin,
+                lockoutRemainingMillis = viewModel::chatLockPinLockoutRemainingMillis,
                 onRequestBiometricShortcut = {
                     launchBiometricOnlyShortcut(
                         activity = activity,
@@ -1982,9 +2067,7 @@ fun TraiSmsPrimaryApp(
                     foregroundDueReminder = null
                     SmsNotificationHelper.cancelSmsReminderNotification(activity, dueEvent.reminderId)
                     pendingFocusMessage = dueEvent.threadKey to dueEvent.messageId
-                    navController.navigate(ThreadDetailRoute(dueEvent.threadKey)) {
-                        launchSingleTop = true
-                    }
+                    navController.openThreadDetail(dueEvent.threadKey)
                 },
                 onSnooze15m = {
                     foregroundDueReminder = null
@@ -2016,6 +2099,8 @@ fun TraiSmsPrimaryApp(
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    // Edge-to-edge: clear the system navigation bar (3-button nav is ~48dp) as well as the bottom nav.
+                    .navigationBarsPadding()
                     .padding(bottom = if (isTopLevelDestination && !useNavigationRail) 92.dp else 28.dp)
                     .padding(horizontal = 24.dp)
                     .testTag("transient_notice_pill")
@@ -2669,5 +2754,19 @@ private fun launchMoneyBillsBiometricUnlock(
         } else {
             onResult(false)
         }
+    }
+}
+
+/**
+ * Opens [threadKey] on top of the back stack. `launchSingleTop` alone ignores route arguments, so opening thread B
+ * (from a notification, the reminder banner, or after sending from Compose) while thread A was on top *replaced*
+ * A's entry: A's unsent draft was wiped and Back skipped it. Re-opening the thread already on top is a no-op.
+ */
+internal fun NavController.openThreadDetail(threadKey: String) {
+    val top = currentBackStackEntry
+    val isSameThreadOnTop = top?.destination?.hasRoute<ThreadDetailRoute>() == true &&
+        runCatching { top.toRoute<ThreadDetailRoute>().threadKey }.getOrNull() == threadKey
+    if (!isSameThreadOnTop) {
+        navigate(ThreadDetailRoute(threadKey))
     }
 }

@@ -50,6 +50,7 @@ import com.example.domain.finance.PendingRefundSnapshot
 import com.example.domain.finance.PendingRefundTrackerEngine
 import com.example.domain.finance.SubscriptionAndAutoPayEngine
 import com.example.domain.finance.SubscriptionRadarSnapshot
+import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.domain.travel.TripsAndParcelsSnapshot
 import com.example.domain.travel.TripsParcelsStripSummary
@@ -68,6 +69,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -299,7 +301,9 @@ class MainViewModel(
     ) { query, filter ->
         query.trim() to filter
     }.distinctUntilChanged().flatMapLatest { (query, filter) ->
-        if (query.isEmpty() && !filter.hasActiveFilters()) {
+        // MessagesScreen only uses these results while a power filter chip is active; plain text search is served
+        // by the regular search flow, so don't run the heavy all-messages scan on every keystroke.
+        if (!filter.hasActiveFilters()) {
             kotlinx.coroutines.flow.flowOf(emptyList())
         } else {
             repository.searchActiveThreadsWithFilters(query, filter)
@@ -408,6 +412,13 @@ class MainViewModel(
             initialValue = emptyList()
         )
 
+    // One shared subscription to the full non-trashed message table. Each radar/digest flow used to open its own
+    // Room query, so every DB write (incoming SMS, mark-read, each sync batch) re-read and decrypted the whole
+    // table six times over.
+    private val nonTrashedMessages: Flow<List<SmsMessageEntity>> =
+        repository.observeNonTrashedMessagesForMoneyRadar()
+            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
     private val _moneyPeriod = MutableStateFlow(MoneyPeriod.THIS_MONTH)
     val moneyPeriod: StateFlow<MoneyPeriod> = _moneyPeriod.asStateFlow()
 
@@ -415,7 +426,7 @@ class MainViewModel(
     val selectedMoneyAccount: StateFlow<String?> = _selectedMoneyAccount.asStateFlow()
 
     val moneyRadarSnapshot: StateFlow<MoneyRadarSnapshot> = combine(
-        repository.observeNonTrashedMessagesForMoneyRadar(),
+        nonTrashedMessages,
         repository.observeBillPaymentStates(),
         senderNicknames,
         _moneyPeriod,
@@ -443,7 +454,7 @@ class MainViewModel(
     )
 
     val subscriptionRadarSnapshot: StateFlow<SubscriptionRadarSnapshot> = combine(
-        repository.observeNonTrashedMessagesForMoneyRadar(),
+        nonTrashedMessages,
         senderNicknames
     ) { messages, nicknames ->
         withContext(Dispatchers.Default) {
@@ -459,7 +470,7 @@ class MainViewModel(
     )
 
     val pendingRefundSnapshot: StateFlow<PendingRefundSnapshot> = combine(
-        repository.observeNonTrashedMessagesForMoneyRadar(),
+        nonTrashedMessages,
         settings.map { it.refundStatusOverrides }.distinctUntilChanged(),
         senderNicknames
     ) { messages, overrides, nicknames ->
@@ -477,7 +488,7 @@ class MainViewModel(
     )
 
     val needsReplyCandidates: StateFlow<List<NeedsReplyCandidate>> = combine(
-        repository.observeNonTrashedMessagesForMoneyRadar(),
+        nonTrashedMessages,
         settings.map { it.needsReplyDismissedMessageIds }.distinctUntilChanged(),
         senderNicknames
     ) { messages, dismissedIds, nicknames ->
@@ -510,7 +521,7 @@ class MainViewModel(
         )
 
     val tripsAndParcelsSnapshot: StateFlow<TripsAndParcelsSnapshot> = combine(
-        repository.observeNonTrashedMessagesForMoneyRadar(),
+        nonTrashedMessages,
         repository.observeParcelDeliveryStates(),
         senderNicknames
     ) { messages, deliveryStates, nicknames ->
@@ -549,7 +560,7 @@ class MainViewModel(
         )
 
     val dailyDigestSummary: StateFlow<DailyDigestSummary> = combine(
-        repository.observeNonTrashedMessagesForMoneyRadar(),
+        nonTrashedMessages,
         repository.observeBillPaymentStates(),
         repository.observeParcelDeliveryStates(),
         activeReminders
@@ -1487,7 +1498,7 @@ class MainViewModel(
                     dailyDigestMinute = safeMinute
                 )
             }
-            workScheduler.syncDailyDigestSchedule(enabled, safeHour, safeMinute)
+            workScheduler.syncDailyDigestSchedule(enabled, safeHour, safeMinute, realign = true)
         }
     }
 
@@ -1752,6 +1763,9 @@ class MainViewModel(
     fun verifyCustomChatLockPin(candidatePin: String): Boolean =
         repository.verifyCustomChatLockPin(candidatePin, settings.value)
 
+    fun chatLockPinLockoutRemainingMillis(): Long =
+        repository.chatLockPinLockoutRemainingMillis(settings.value)
+
     fun lockModeForConversation(
         threadKey: String,
         lockedKeys: Set<String> = lockedThreadKeys.value,
@@ -1860,6 +1874,30 @@ class MainViewModel(
                     .distinct()
                     .takeLast(200)
                 current.copy(needsReplyDismissedMessageIds = updated)
+            }
+        }
+    }
+
+    val reported1909MessageIds: StateFlow<Set<Long>> = settings
+        .map { it.reported1909MessageIds.keys }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** Remembers messages already reported to 1909 so the batch screen doesn't offer them a second time. */
+    fun updateAppLockGraceMinutes(minutes: Int) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(appLockGraceMinutes = minutes.coerceIn(0, 60)) }
+        }
+    }
+
+    fun markReportedTo1909(messageIds: List<Long>) {
+        if (messageIds.isEmpty()) return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val keepAfter = now - PrivacyAndFocusPolicy.TRAI_1909_WINDOW_MILLIS - 24L * 60L * 60L * 1000L
+            settingsStore.updateSettings { current ->
+                val pruned = current.reported1909MessageIds.filterValues { it >= keepAfter }
+                current.copy(reported1909MessageIds = pruned + messageIds.associateWith { now })
             }
         }
     }

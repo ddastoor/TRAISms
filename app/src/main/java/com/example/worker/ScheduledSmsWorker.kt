@@ -4,10 +4,15 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.TraiSmsApp
+import com.example.data.db.ScheduledSmsDao
+import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.ScheduledSmsStatus
+import com.example.data.sms.SmsRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -49,24 +54,55 @@ class ScheduledSmsWorker(
             val dueMessages = scheduledDao.getDuePendingMessages(nowMillis)
             var sentCount = 0
 
-            for (entity in dueMessages) {
-                val recipients = runCatching {
-                    workerJson.decodeFromString(ListSerializer(String.serializer()), entity.recipientsJson)
-                }.getOrDefault(emptyList())
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                    .distinct()
-
-                if (recipients.isEmpty()) {
-                    scheduledDao.updateStatus(
-                        id = entity.id,
-                        status = ScheduledSmsStatus.FAILED,
-                        failureReason = "No valid recipients"
-                    )
-                    continue
+            try {
+                for (entity in dueMessages) {
+                    // Send + status update run as one non-cancellable step: if the receiver's timeout cancelled us
+                    // after the radio accepted the SMS but before it was marked SENT, the WorkManager safety net
+                    // would send it a second time. A send that throws marks this row FAILED instead of aborting
+                    // the loop (and skipping every later scheduled message).
+                    val sent = withContext(NonCancellable) {
+                        dispatchOne(entity, scheduledDao, repository)
+                    }
+                    if (sent) sentCount++
                 }
+            } finally {
+                withContext(NonCancellable) {
+                    val nextScheduledAt = scheduledDao.getNextPendingScheduledAtMillis()
+                    if (nextScheduledAt != null) {
+                        app.container.workScheduler.scheduleScheduledSms(nextScheduledAt)
+                    } else if (fromWorker) {
+                        com.example.data.sms.ScheduledSmsAlarmScheduler.cancelScheduledAlarm(app)
+                    } else {
+                        app.container.workScheduler.cancelScheduledSms()
+                    }
+                }
+            }
+            sentCount
+        }
 
-                val sendResult = if (recipients.size == 1) {
+        private suspend fun dispatchOne(
+            entity: ScheduledSmsEntity,
+            scheduledDao: ScheduledSmsDao,
+            repository: SmsRepository
+        ): Boolean {
+            val recipients = runCatching {
+                workerJson.decodeFromString(ListSerializer(String.serializer()), entity.recipientsJson)
+            }.getOrDefault(emptyList())
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+
+            if (recipients.isEmpty()) {
+                scheduledDao.updateStatus(
+                    id = entity.id,
+                    status = ScheduledSmsStatus.FAILED,
+                    failureReason = "No valid recipients"
+                )
+                return false
+            }
+
+            val sendResult = try {
+                if (recipients.size == 1) {
                     repository.sendOutgoingSms(
                         destinationAddress = recipients.first(),
                         body = entity.body,
@@ -81,32 +117,25 @@ class ScheduledSmsWorker(
                         subscriptionId = entity.subscriptionId
                     )
                 }
-
-                if (sendResult.isSuccess) {
-                    scheduledDao.updateStatus(
-                        id = entity.id,
-                        status = ScheduledSmsStatus.SENT,
-                        failureReason = null
-                    )
-                    sentCount++
-                } else {
-                    scheduledDao.updateStatus(
-                        id = entity.id,
-                        status = ScheduledSmsStatus.FAILED,
-                        failureReason = sendResult.exceptionOrNull()?.message ?: "Send failed"
-                    )
-                }
+            } catch (t: Throwable) {
+                kotlin.Result.failure(t)
             }
 
-            val nextScheduledAt = scheduledDao.getNextPendingScheduledAtMillis()
-            if (nextScheduledAt != null) {
-                app.container.workScheduler.scheduleScheduledSms(nextScheduledAt)
-            } else if (fromWorker) {
-                com.example.data.sms.ScheduledSmsAlarmScheduler.cancelScheduledAlarm(app)
+            return if (sendResult.isSuccess) {
+                scheduledDao.updateStatus(
+                    id = entity.id,
+                    status = ScheduledSmsStatus.SENT,
+                    failureReason = null
+                )
+                true
             } else {
-                app.container.workScheduler.cancelScheduledSms()
+                scheduledDao.updateStatus(
+                    id = entity.id,
+                    status = ScheduledSmsStatus.FAILED,
+                    failureReason = sendResult.exceptionOrNull()?.message ?: "Send failed"
+                )
+                false
             }
-            sentCount
         }
     }
 }

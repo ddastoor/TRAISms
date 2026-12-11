@@ -2,6 +2,7 @@ import pathlib
 import re
 import unittest
 import xml.etree.ElementTree as ET
+from manifest_queries_invariant import assert_only_tts_queries
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 MAIN_DIR = REPO_ROOT / "app" / "src" / "main"
@@ -41,7 +42,7 @@ class MoneyAndBillsHubSpecTest(unittest.TestCase):
         }
         self.assertIn("android.permission.INTERNET", removed)
         self.assertIn("android.permission.ACCESS_NETWORK_STATE", removed)
-        self.assertIsNone(manifest_root.find("queries"))
+        assert_only_tts_queries(self, manifest_root)
 
         for rel in (
             "app/src/main/java/com/example/domain/finance/MoneyAndBillAnalyticsEngine.kt",

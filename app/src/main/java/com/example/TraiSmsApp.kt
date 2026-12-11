@@ -86,6 +86,7 @@ class TraiSmsApp : Application() {
                 container.smsRepository.syncPendingReminders()
                 container.smsRepository.syncPendingSnoozedThreads()
                 container.smsRepository.recoverStaleSendingMessages()
+                container.smsRepository.migrateLegacyBrandLockRuleKeys()
             }
         }
     }

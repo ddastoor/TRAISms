@@ -59,6 +59,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             val fragment = pduMsg.displayMessageBody ?: pduMsg.messageBody.orEmpty()
             groupedBodies.getOrPut(sender) { StringBuilder() }.append(fragment)
             if (sender !in groupedTimestamps) {
+                // The PDU carries the service centre's send time. It is kept as DATE_SENT only: messages queued
+                // while the phone was off (or an SMSC with a skewed clock) were otherwise filed hours in the past,
+                // and in non-default mode never matched the default app's receive-time copy (duplicates).
                 groupedTimestamps[sender] = PhoneAndSenderNormalizer.normalizeEpochMillis(
                     rawTimestamp = pduMsg.timestampMillis,
                     fallbackMillis = fallbackNow
@@ -83,8 +86,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                             app.container.smsRepository.handleIncomingSms(
                                 rawAddress = sender,
                                 body = fullBody,
-                                timestampMillis = groupedTimestamps[sender] ?: System.currentTimeMillis(),
-                                subscriptionId = subscriptionId
+                                timestampMillis = fallbackNow,
+                                subscriptionId = subscriptionId,
+                                sentTimestampMillis = groupedTimestamps[sender]
                             )
                         }
                     }

@@ -3,6 +3,7 @@ package com.example.data.sms
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.os.Build
+import android.os.PersistableBundle
 import androidx.core.content.FileProvider
 import com.example.data.db.SmsCategory
 import com.example.domain.classifier.PhoneAndSenderNormalizer
@@ -667,10 +670,20 @@ object MessageExportEngine {
         val rows = parseExpenseLedgerRows(messages)
         if (rows.isEmpty()) return 0
         val tsv = formatLedgerTsv(rows, includeHeader = includeHeader)
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("MySms Ledger TSV", tsv))
-        return rows.size
+        // A large ledger exceeds the ~1 MB binder limit and setPrimaryClip() throws (crash); callers get -1 and
+        // suggest Sheets/CSV export instead. Amounts and card digits are sensitive: hide them from previews.
+        if (tsv.length > MAX_CLIPBOARD_TSV_CHARS) return -1
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return -1
+        val clip = ClipData.newPlainText("MySms Ledger TSV", tsv)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        return if (runCatching { clipboard.setPrimaryClip(clip) }.isSuccess) rows.size else -1
     }
+
+    private const val MAX_CLIPBOARD_TSV_CHARS = 100_000
 
     fun buildOpenInGoogleSheetsIntent(
         context: Context,

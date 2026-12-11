@@ -86,6 +86,7 @@ import com.example.data.db.ThreadSummary
 import com.example.data.sms.ContactLookupCache
 import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RcsInteropCodec
+import com.example.data.sms.ReplyQuoteFormatter
 import com.example.data.sms.SharedAttachmentDraft
 import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimpleContact
@@ -102,7 +103,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-private val PendingAttachmentsStateSaver: Saver<SnapshotStateList<PendingMmsAttachment>, String> = Saver(
+internal val PendingAttachmentsStateSaver: Saver<SnapshotStateList<PendingMmsAttachment>, String> = Saver(
     save = { list ->
         val drafts = list.map { SharedAttachmentDraft.fromPendingMmsAttachment(it) }
         Json.encodeToString(ListSerializer(SharedAttachmentDraft.serializer()), drafts)
@@ -218,7 +219,10 @@ fun ComposeSmsScreen(
     val carrierMmsStatus = remember(systemSmsHelper, selectedSubscriptionId, activeSimSlots) {
         systemSmsHelper?.checkCarrierMmsSupport(selectedSubscriptionId)
     }
-    val segments = ((messageBody.length.coerceAtLeast(1) - 1) / 160) + 1
+    // Same carrier-accurate count as the thread reply box (GSM-7 160/153, UCS-2 70/67, extension chars).
+    val segments = remember(messageBody) {
+        ReplyQuoteFormatter.calculateSmsSegments(messageBody).segmentCount.coerceAtLeast(1)
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -390,7 +394,18 @@ fun ComposeSmsScreen(
                             if (onScheduleSms != null || onScheduleSmsWithThread != null) {
                                 val canSchedule = !isSending && allRecipients.isNotEmpty() && messageBody.isNotBlank()
                                 IconButton(
-                                    onClick = { showScheduleDialog = true },
+                                    onClick = {
+                                        // Scheduling only sends the text; don't silently drop attachments/subject.
+                                        if (pendingAttachments.isNotEmpty() || mmsSubject.isNotBlank()) {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    "Scheduled messages are text-only. Remove the attachments and subject, or send now."
+                                                )
+                                            }
+                                        } else {
+                                            showScheduleDialog = true
+                                        }
+                                    },
                                     enabled = canSchedule,
                                     modifier = Modifier
                                         .size(36.dp)

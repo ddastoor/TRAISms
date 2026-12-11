@@ -116,6 +116,9 @@ interface ScheduledSmsDao {
     @Query("SELECT * FROM scheduled_messages WHERE status = 'PENDING' ORDER BY scheduledAtMillis ASC")
     suspend fun getAllPending(): List<ScheduledSmsEntity>
 
+    @Query("SELECT * FROM scheduled_messages")
+    suspend fun getAll(): List<ScheduledSmsEntity>
+
     @Query("SELECT * FROM scheduled_messages WHERE status = 'PENDING' AND scheduledAtMillis <= :nowMillis ORDER BY scheduledAtMillis ASC")
     suspend fun getDuePendingMessages(nowMillis: Long): List<ScheduledSmsEntity>
 
@@ -130,6 +133,9 @@ interface ScheduledSmsDao {
 
     @Query("DELETE FROM scheduled_messages WHERE threadKey = :threadKey")
     suspend fun deleteForThread(threadKey: String)
+
+    @Query("DELETE FROM scheduled_messages WHERE threadKey = :threadKey AND status != 'PENDING'")
+    suspend fun deleteNonPendingForThread(threadKey: String)
 
     @Query("DELETE FROM scheduled_messages WHERE threadKey IN (:threadKeys)")
     suspend fun deleteForThreads(threadKeys: List<String>)

@@ -1,6 +1,7 @@
 import pathlib
 import re
 import unittest
+from manifest_queries_invariant import assert_only_tts_queries
 
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -26,7 +27,7 @@ class NavigationAndBatchRelease3SpecTest(unittest.TestCase):
         manifest = MANIFEST_PATH.read_text(encoding="utf-8")
         self.assertIn('<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />', manifest)
         self.assertIn('<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />', manifest)
-        self.assertNotIn("<queries>", manifest)
+        assert_only_tts_queries(self, manifest)
         self.assertEqual(len(re.findall(r"<activity\b", manifest)), 1)
 
         flag_secure_set_hits = []

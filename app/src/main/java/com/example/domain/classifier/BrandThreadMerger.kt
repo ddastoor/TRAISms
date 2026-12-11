@@ -16,9 +16,13 @@ object BrandThreadMerger {
 
     const val MERGED_THREAD_PREFIX = "MERGED_BRAND|"
 
-    private val traiPrefixRegex = Regex("^[A-Z]{2}[-_\\s]?")
-    private val traiSuffixRegex = Regex("[-_\\s]?[TSPG]$")
+    // Separators are required: without them "HDFCBK" lost "HD" and "VM-FLPKRT" lost its final "T", so the
+    // same brand produced different tokens and never merged.
+    private val traiPrefixRegex = Regex("^[A-Z]{2}[-_\\s]")
+    private val traiSuffixRegex = Regex("[-_\\s][TSPG]$")
     private val nonAlnumRegex = Regex("[^A-Z0-9]")
+    private val legacyPrefixRegex = Regex("^[A-Z]{2}[-_\\s]?")
+    private val legacySuffixRegex = Regex("[-_\\s]?[TSPG]$")
 
     data class MergedBrandSpec(
         val category: SmsCategory,
@@ -62,6 +66,24 @@ object BrandThreadMerger {
         rawAddress: String,
         threadKey: String,
         contactName: String? = null
+    ): String? = extractBrandTokenWith(rawAddress, threadKey, contactName, traiPrefixRegex, traiSuffixRegex)
+
+    /**
+     * Token produced by v1.0.75 and earlier (optional separators). Only used to migrate brand-lock rules saved under
+     * the old token, e.g. "FLPKR" for VM-FLPKRT, which is now "FLPKRT".
+     */
+    fun extractLegacyBrandToken(
+        rawAddress: String,
+        threadKey: String,
+        contactName: String? = null
+    ): String? = extractBrandTokenWith(rawAddress, threadKey, contactName, legacyPrefixRegex, legacySuffixRegex)
+
+    private fun extractBrandTokenWith(
+        rawAddress: String,
+        threadKey: String,
+        contactName: String?,
+        prefixRegex: Regex,
+        suffixRegex: Regex
     ): String? {
         if (!contactName.isNullOrBlank()) return null
         if (threadKey.startsWith("NUM_") || threadKey.startsWith("GRP_") || threadKey.startsWith(MERGED_THREAD_PREFIX)) {
@@ -75,15 +97,15 @@ object BrandThreadMerger {
 
         var core = trimmed
         // Strip standard 2-letter TRAI carrier/circle prefix (AD-, VM-, JX-, BZ-, etc.)
-        if (traiPrefixRegex.containsMatchIn(core)) {
-            val stripped = traiPrefixRegex.replaceFirst(core, "")
+        if (prefixRegex.containsMatchIn(core)) {
+            val stripped = prefixRegex.replaceFirst(core, "")
             if (stripped.count { it in 'A'..'Z' } >= 2) {
                 core = stripped
             }
         }
         // Strip trailing TRAI DLT suffix (-T, -S, -P, -G)
-        if (traiSuffixRegex.containsMatchIn(core)) {
-            val stripped = traiSuffixRegex.replace(core, "")
+        if (suffixRegex.containsMatchIn(core)) {
+            val stripped = suffixRegex.replace(core, "")
             if (stripped.count { it in 'A'..'Z' } >= 2) {
                 core = stripped
             }

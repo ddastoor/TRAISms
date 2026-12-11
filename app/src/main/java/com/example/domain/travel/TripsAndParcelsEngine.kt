@@ -138,7 +138,11 @@ object TripsAndParcelsEngine {
         val activeParcels = parcels.filter {
             it.status == ParcelRadarStatus.OUT_FOR_DELIVERY || it.status == ParcelRadarStatus.IN_TRANSIT
         }
-        val outForDeliveryCount = parcels.count { it.status == ParcelRadarStatus.OUT_FOR_DELIVERY }
+        // "Out today": an out-for-delivery parcel with no later "delivered" SMS keeps that status forever,
+        // so only count the ones whose out-for-delivery update arrived today.
+        val outForDeliveryCount = parcels.count {
+            it.status == ParcelRadarStatus.OUT_FOR_DELIVERY && it.timestampMillis >= startOfToday
+        }
         val upcomingTripsCount = trips.count { it.isUpcoming }
 
         return TripsAndParcelsSnapshot(

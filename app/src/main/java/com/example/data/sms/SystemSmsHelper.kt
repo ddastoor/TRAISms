@@ -3,6 +3,7 @@ package com.example.data.sms
 import android.Manifest
 import android.app.PendingIntent
 import android.app.role.RoleManager
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -42,7 +43,9 @@ data class RawSystemSms(
     val body: String,
     val timestampMillis: Long,
     val isIncoming: Boolean,
-    val isRead: Boolean
+    val isRead: Boolean,
+    /** Telephony.Sms.TYPE of the provider row (sent, outbox, failed, queued, ...). */
+    val smsType: Int = Telephony.Sms.MESSAGE_TYPE_INBOX
 )
 
 data class PendingMmsAttachment(
@@ -423,6 +426,9 @@ class SystemSmsHelper(private val context: Context) {
                 val rawDate = if (dateIdx >= 0) cursor.getLong(dateIdx) else 0L
                 val date = PhoneAndSenderNormalizer.normalizeEpochMillis(rawDate, System.currentTimeMillis())
                 val type = if (typeIdx >= 0) cursor.getInt(typeIdx) else Telephony.Sms.MESSAGE_TYPE_INBOX
+                // Unsent drafts (from this or a previous SMS app) are not messages; importing them showed them as
+                // sent bubbles.
+                if (type == Telephony.Sms.MESSAGE_TYPE_DRAFT) continue
                 val isIncoming = type == Telephony.Sms.MESSAGE_TYPE_INBOX || type == Telephony.Sms.MESSAGE_TYPE_ALL
                 val isRead = (if (readIdx >= 0) cursor.getInt(readIdx) == 1 else true) || !isIncoming
 
@@ -433,7 +439,8 @@ class SystemSmsHelper(private val context: Context) {
                         body = body,
                         timestampMillis = date,
                         isIncoming = isIncoming,
-                        isRead = isRead
+                        isRead = isRead,
+                        smsType = type
                     )
                 )
 
@@ -754,7 +761,7 @@ class SystemSmsHelper(private val context: Context) {
             }
             val bytes = trimmed.toByteArray(Charsets.ISO_8859_1)
             val decoded = String(bytes, charset).trim()
-            if (decoded.isNotEmpty() && (subjectCharset > 0 || !decoded.contains('\uFFFD'))) {
+            if (decoded.isNotEmpty() && !decoded.contains('\uFFFD')) {
                 return decoded
             }
         }
@@ -843,7 +850,9 @@ class SystemSmsHelper(private val context: Context) {
         val charset = if (partCharset > 0) MmsPduCodec.charsetForMibEnum(partCharset) else Charsets.UTF_8
         val resolvedInline = inlineText?.takeIf { it.isNotEmpty() }?.let { raw ->
             if (partCharset == 106 && raw.all { it.code <= 0xFF } && raw.any { it.code >= 0x80 }) {
-                String(raw.toByteArray(Charsets.ISO_8859_1), charset)
+                // Only undo Latin-1-wrapped UTF-8; real text like "Café" or "25°C" must not become "Caf\uFFFD".
+                val redecoded = String(raw.toByteArray(Charsets.ISO_8859_1), charset)
+                if (redecoded.contains('\uFFFD')) raw else redecoded
             } else {
                 raw
             }
@@ -1135,6 +1144,36 @@ class SystemSmsHelper(private val context: Context) {
         } catch (_: Throwable) {
             runCatching { destFile.delete() }
             null
+        }
+    }
+
+    /**
+     * Share-target guard. A URI handed to the exported share activity is opened with TRAISms' own privileges, so
+     * it must not point at our private data (our FileProvider authorities, or files in app-private storage such
+     * as the database, encrypted settings, MMS media or cached exports); otherwise any app could get those
+     * files staged into an MMS draft and sent with one tap.
+     */
+    fun isSafeIncomingShareUri(uri: Uri): Boolean {
+        return when (uri.scheme?.lowercase(Locale.ROOT)) {
+            ContentResolver.SCHEME_CONTENT -> {
+                // "0@authority" (user-id prefix) resolves to the same provider; compare the real authority.
+                val authority = uri.authority.orEmpty().substringAfterLast('@')
+                val pkg = appContext.packageName
+                authority != pkg && !authority.startsWith("$pkg.")
+            }
+            ContentResolver.SCHEME_FILE -> {
+                val target = uri.path?.let { path -> runCatching { File(path).canonicalPath }.getOrNull() }
+                    ?: return false
+                val privateRoots = listOfNotNull(
+                    appContext.applicationInfo?.dataDir?.let { File(it) },
+                    appContext.filesDir,
+                    appContext.noBackupFilesDir,
+                    appContext.cacheDir,
+                    appContext.codeCacheDir
+                ).mapNotNull { root -> runCatching { root.canonicalPath }.getOrNull() }
+                privateRoots.none { root -> target == root || target.startsWith("$root${File.separator}") }
+            }
+            else -> false
         }
     }
 
@@ -1658,17 +1697,24 @@ class SystemSmsHelper(private val context: Context) {
         timestampMillis: Long,
         isIncoming: Boolean,
         isRead: Boolean,
-        subscriptionId: Int = -1
+        subscriptionId: Int = -1,
+        outgoingType: Int = Telephony.Sms.MESSAGE_TYPE_SENT,
+        dateSentMillis: Long? = null
     ): Long? {
         if (!isDefaultSmsApp()) return null
         return runCatching {
-            val targetUri = if (isIncoming) Telephony.Sms.Inbox.CONTENT_URI else Telephony.Sms.Sent.CONTENT_URI
+            // The provider derives TYPE from the URI, so a not-yet-sent SMS must go to the Outbox URI.
+            val targetUri = when {
+                isIncoming -> Telephony.Sms.Inbox.CONTENT_URI
+                outgoingType == Telephony.Sms.MESSAGE_TYPE_OUTBOX -> Telephony.Sms.Outbox.CONTENT_URI
+                else -> Telephony.Sms.Sent.CONTENT_URI
+            }
             val values = ContentValues().apply {
                 put(Telephony.Sms.ADDRESS, address)
                 put(Telephony.Sms.BODY, body)
                 put(Telephony.Sms.DATE, timestampMillis)
                 if (isIncoming) {
-                    runCatching { put(Telephony.Sms.DATE_SENT, timestampMillis) }
+                    runCatching { put(Telephony.Sms.DATE_SENT, dateSentMillis ?: timestampMillis) }
                 }
                 if (subscriptionId >= 0) {
                     runCatching { put("sub_id", subscriptionId) }
@@ -1677,12 +1723,29 @@ class SystemSmsHelper(private val context: Context) {
                 put(Telephony.Sms.SEEN, 1)
                 put(
                     Telephony.Sms.TYPE,
-                    if (isIncoming) Telephony.Sms.MESSAGE_TYPE_INBOX else Telephony.Sms.MESSAGE_TYPE_SENT
+                    if (isIncoming) Telephony.Sms.MESSAGE_TYPE_INBOX else outgoingType
                 )
             }
             val insertedUri: Uri? = appContext.contentResolver.insert(targetUri, values)
             insertedUri?.lastPathSegment?.toLongOrNull()
         }.getOrNull()
+    }
+
+    /**
+     * Moves an outgoing provider SMS between Outbox, Sent and Failed so other SMS apps (and a re-import after
+     * reinstall) see the real outcome instead of every attempt looking sent.
+     */
+    fun updateSystemSmsType(systemSmsId: Long, type: Int) {
+        if (!isDefaultSmsApp()) return
+        runCatching {
+            val values = ContentValues().apply { put(Telephony.Sms.TYPE, type) }
+            appContext.contentResolver.update(
+                Telephony.Sms.CONTENT_URI,
+                values,
+                "${Telephony.Sms._ID} = ?",
+                arrayOf(systemSmsId.toString())
+            )
+        }
     }
 
     fun insertMmsIntoSystemProvider(
@@ -1720,6 +1783,21 @@ class SystemSmsHelper(private val context: Context) {
                 put(Telephony.Mms.CONTENT_TYPE, "application/vnd.wap.multipart.related")
                 subject?.takeIf { it.isNotBlank() }?.let { put(Telephony.Mms.SUBJECT, it) }
                 transactionId?.takeIf { it.isNotBlank() }?.let { put(Telephony.Mms.TRANSACTION_ID, it) }
+                // Unlike SMS, the MMS provider doesn't derive a conversation from the addr rows: without THREAD_ID
+                // every MMS written here is missing from other SMS apps' conversations (e.g. after switching back).
+                val threadAddresses = (
+                    if (!isIncoming) toAddresses
+                    else if (toAddresses.size <= 1) listOf(fromAddress)
+                    else listOf(fromAddress) + toAddresses
+                    )
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && it != "insert-address-token" && !PhoneAndSenderNormalizer.isPlaceholderSender(it) }
+                    .toSet()
+                if (threadAddresses.isNotEmpty()) {
+                    runCatching { Telephony.Threads.getOrCreateThreadId(appContext, threadAddresses) }
+                        .getOrNull()
+                        ?.let { put(Telephony.Mms.THREAD_ID, it) }
+                }
             }
             val mmsUri = appContext.contentResolver.insert(targetUri, values) ?: return null
             val mmsId = mmsUri.lastPathSegment?.toLongOrNull() ?: return null
@@ -1974,7 +2052,13 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     fun deleteFromSystemProvider(systemIds: List<Long>) {
-        if (!isDefaultSmsApp() || systemIds.isEmpty()) return
+        if (systemIds.isEmpty()) return
+        if (!isDefaultSmsApp()) {
+            // Only the default SMS app may delete provider rows. Remember the IDs so sync doesn't re-import the
+            // messages the user just deleted (they used to come back as new, often unread, on the next resume).
+            addDeletedWhileNotDefault(TOMBSTONE_KIND_SMS, systemIds)
+            return
+        }
         runCatching {
             for (chunk in systemIds.chunked(200)) {
                 val placeholders = chunk.joinToString(",") { "?" }
@@ -1989,7 +2073,11 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     fun deleteMmsFromSystemProvider(systemMmsIds: List<Long>) {
-        if (!isDefaultSmsApp() || systemMmsIds.isEmpty()) return
+        if (systemMmsIds.isEmpty()) return
+        if (!isDefaultSmsApp()) {
+            addDeletedWhileNotDefault(TOMBSTONE_KIND_MMS, systemMmsIds)
+            return
+        }
         runCatching {
             for (chunk in systemMmsIds.chunked(200)) {
                 val placeholders = chunk.joinToString(",") { "?" }
@@ -2000,6 +2088,105 @@ class SystemSmsHelper(private val context: Context) {
                     args
                 )
             }
+        }
+    }
+
+    // Provider rows (id + date only, no message content) deleted while MySms was not the default SMS app. The date is
+    // kept because provider ids can be reused once the highest row is deleted: a record only applies while the row
+    // with that id still has the same date.
+    private val deletedWhileNotDefaultLock = Any()
+
+    private fun deletedWhileNotDefaultFile(kind: String): File =
+        File(appContext.noBackupFilesDir, "deleted_while_not_default_${kind}_rows.txt")
+
+    private fun providerUriFor(kind: String): Uri =
+        if (kind == TOMBSTONE_KIND_SMS) Telephony.Sms.CONTENT_URI else Telephony.Mms.CONTENT_URI
+
+    private fun queryProviderDates(kind: String, ids: Collection<Long>): Map<Long, Long> {
+        val result = HashMap<Long, Long>()
+        for (chunk in ids.distinct().chunked(200)) {
+            runCatching {
+                appContext.contentResolver.query(
+                    providerUriFor(kind),
+                    arrayOf("_id", "date"),
+                    "_id IN (${chunk.joinToString(",") { "?" }})",
+                    chunk.map { it.toString() }.toTypedArray(),
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) result[cursor.getLong(0)] = cursor.getLong(1)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun addDeletedWhileNotDefault(kind: String, ids: Collection<Long>) {
+        if (ids.isEmpty()) return
+        val dates = queryProviderDates(kind, ids)
+        val lines = ids.distinct().mapNotNull { id -> dates[id]?.let { date -> "$id:$date" } }
+        if (lines.isEmpty()) return
+        synchronized(deletedWhileNotDefaultLock) {
+            runCatching {
+                deletedWhileNotDefaultFile(kind).appendText(lines.joinToString(separator = "\n", postfix = "\n"))
+            }
+        }
+    }
+
+    private fun readDeletedWhileNotDefault(kind: String): Map<Long, Long> = synchronized(deletedWhileNotDefaultLock) {
+        runCatching {
+            val file = deletedWhileNotDefaultFile(kind)
+            if (!file.exists()) {
+                emptyMap()
+            } else {
+                file.readLines().mapNotNull { line ->
+                    val id = line.substringBefore(':').trim().toLongOrNull()
+                    val date = line.substringAfter(':', "").trim().toLongOrNull()
+                    if (id != null && date != null) id to date else null
+                }.toMap()
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    /** Recorded rows that still exist with the same date; stale records (row gone or id reused) are pruned. */
+    private fun liveDeletedWhileNotDefault(kind: String): Set<Long> {
+        val recorded = readDeletedWhileNotDefault(kind)
+        if (recorded.isEmpty()) return emptySet()
+        val current = queryProviderDates(kind, recorded.keys)
+        val live = recorded.filter { (id, date) -> current[id] == date }
+        if (live.size != recorded.size) {
+            synchronized(deletedWhileNotDefaultLock) {
+                runCatching {
+                    val file = deletedWhileNotDefaultFile(kind)
+                    if (live.isEmpty()) {
+                        file.delete()
+                    } else {
+                        file.writeText(live.entries.joinToString(separator = "\n", postfix = "\n") { "${it.key}:${it.value}" })
+                    }
+                }
+            }
+        }
+        return live.keys
+    }
+
+    /** System SMS rows the user deleted while MySms was not the default app; sync must not re-import them. */
+    fun getSmsIdsDeletedWhileNotDefault(): Set<Long> = liveDeletedWhileNotDefault(TOMBSTONE_KIND_SMS)
+
+    /** System MMS rows the user deleted while MySms was not the default app; sync must not re-import them. */
+    fun getMmsIdsDeletedWhileNotDefault(): Set<Long> = liveDeletedWhileNotDefault(TOMBSTONE_KIND_MMS)
+
+    /**
+     * Once MySms holds the default SMS role, completes deletions the user made earlier while it could not delete
+     * provider rows (only rows whose id and date still match), then forgets them.
+     */
+    fun flushDeletionsMadeWhileNotDefault() {
+        if (!isDefaultSmsApp()) return
+        val smsIds = getSmsIdsDeletedWhileNotDefault()
+        val mmsIds = getMmsIdsDeletedWhileNotDefault()
+        if (smsIds.isNotEmpty()) deleteFromSystemProvider(smsIds.toList())
+        if (mmsIds.isNotEmpty()) deleteMmsFromSystemProvider(mmsIds.toList())
+        synchronized(deletedWhileNotDefaultLock) {
+            runCatching { deletedWhileNotDefaultFile(TOMBSTONE_KIND_SMS).delete() }
+            runCatching { deletedWhileNotDefaultFile(TOMBSTONE_KIND_MMS).delete() }
         }
     }
 
@@ -2039,6 +2226,8 @@ class SystemSmsHelper(private val context: Context) {
                             action = SmsMmsStatusReceiver.ACTION_SMS_SENT
                             putExtra(SmsMmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
                             putExtra(SmsMmsStatusReceiver.EXTRA_SUBSCRIPTION_ID, subscriptionId)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_PART_INDEX, idx)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_PART_COUNT, parts.size)
                         }
                         add(
                             PendingIntent.getBroadcast(
@@ -2059,6 +2248,8 @@ class SystemSmsHelper(private val context: Context) {
                             action = SmsMmsStatusReceiver.ACTION_SMS_DELIVERED
                             putExtra(SmsMmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
                             putExtra(SmsMmsStatusReceiver.EXTRA_SUBSCRIPTION_ID, subscriptionId)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_PART_INDEX, idx)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_PART_COUNT, parts.size)
                         }
                         add(
                             PendingIntent.getBroadcast(
@@ -2274,6 +2465,8 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     companion object {
+        private const val TOMBSTONE_KIND_SMS = "sms"
+        private const val TOMBSTONE_KIND_MMS = "mms"
         private const val REQ_SMS_SENT = 1
         private const val REQ_SMS_DELIVERED = 2
         private const val REQ_MMS_SENT = 3

@@ -114,6 +114,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -329,7 +330,11 @@ fun MessagesScreen(
     var isSearchExpanded by rememberSaveable { mutableStateOf(searchQuery.isNotEmpty()) }
     var showNeedsReplyOnly by rememberSaveable { mutableStateOf(false) }
     var isInboxMultiSelectMode by rememberSaveable { mutableStateOf(initialSelectedThreadKeys.isNotEmpty()) }
-    var selectedThreadKeys by remember { mutableStateOf(initialSelectedThreadKeys) }
+    // Saved together with isInboxMultiSelectMode; otherwise rotation/tab switches restored the mode with
+    // "0 selected" (search hidden, Back captured).
+    var selectedThreadKeys by rememberSaveable(stateSaver = ThreadKeySetSaver) {
+        mutableStateOf(initialSelectedThreadKeys)
+    }
     var showBatchCategoryDialog by remember { mutableStateOf(false) }
     var batchCategoryAlwaysRule by remember { mutableStateOf(true) }
     var internalSearchFilter by remember { mutableStateOf(searchFilter) }
@@ -722,7 +727,7 @@ fun MessagesScreen(
                         ) {
                             Icon(
                                 imageVector = if (isSearchExpanded) Icons.Outlined.Close else Icons.Outlined.Search,
-                                contentDescription = "Search messages"
+                                contentDescription = if (isSearchExpanded) "Close search" else "Search messages"
                             )
                         }
 
@@ -750,6 +755,9 @@ fun MessagesScreen(
                                     enabled = displayedThreads.isNotEmpty() || powerFilteredThreads.isNotEmpty(),
                                     onClick = {
                                         overflowExpanded = false
+                                        // "Select all" acts on displayedThreads, so leave the Needs Reply card view:
+                                        // selection must only ever cover conversations the user can see.
+                                        showNeedsReplyOnly = false
                                         isInboxMultiSelectMode = true
                                         selectedThreadKeys = emptySet()
                                     },
@@ -1915,7 +1923,7 @@ fun MessagesScreen(
                         }
                     }
                 }
-            } else if (showNeedsReplyOnly && selectedCategory == SmsCategory.PERSONAL && searchQuery.isBlank() && !isPowerFilterActive && needsReplyCandidates.isNotEmpty()) {
+            } else if (showNeedsReplyOnly && !isInboxMultiSelectMode && selectedCategory == SmsCategory.PERSONAL && searchQuery.isBlank() && !isPowerFilterActive && needsReplyCandidates.isNotEmpty()) {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2208,8 +2216,11 @@ fun MessagesScreen(
                         includeHeader = true
                     )
                     showReplacingSnackbar(
-                        if (copied > 0) "Copied $copied ledger row(s) as TSV"
-                        else "No transactional rows found to copy"
+                        when {
+                            copied > 0 -> "Copied $copied ledger row(s) as TSV"
+                            copied < 0 -> "Too many rows for the clipboard. Use Open in Sheets or CSV export."
+                            else -> "No transactional rows found to copy"
+                        }
                     )
                 },
                 onOpenInDocs = {
@@ -2856,3 +2867,8 @@ private fun MessagesThreadItemRow(
         }
     }
 }
+
+private val ThreadKeySetSaver: Saver<Set<String>, ArrayList<String>> = Saver(
+    save = { ArrayList(it) },
+    restore = { it.toSet() }
+)

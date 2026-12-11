@@ -2,6 +2,7 @@ package com.example.ui.onboarding
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -215,9 +216,15 @@ fun OnboardingScreen(
                 Button(
                     onClick = {
                         val roleIntent = systemSmsHelper.createDefaultSmsRequestIntent()
-                        if (roleIntent != null) {
+                        // Devices without the SMS role (Wi-Fi tablets, some OEM/work-profile builds) have no
+                        // activity for the role/fallback intent; fall back to runtime permissions instead of crashing.
+                        val roleLaunched = roleIntent != null && try {
                             roleLauncher.launch(roleIntent)
-                        } else {
+                            true
+                        } catch (_: ActivityNotFoundException) {
+                            false
+                        }
+                        if (!roleLaunched) {
                             val perms = buildList {
                                 add(Manifest.permission.READ_SMS)
                                 add(Manifest.permission.SEND_SMS)

@@ -3,17 +3,17 @@ package com.example.ui.thread
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -391,6 +391,7 @@ fun ThreadDetailScreen(
     val isDark = LocalIsDarkTheme.current
     val smsTextPrefs = LocalSmsTextPreferences.current
     val scope = rememberCoroutineScope()
+    var lastQuickReplySendAtMs by remember { mutableStateOf<Long?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
     val replyInputFocusRequester = remember { FocusRequester() }
@@ -549,12 +550,17 @@ fun ThreadDetailScreen(
     var showNicknameDialog by remember(threadKey) { mutableStateOf(false) }
     var showLockModeDialog by remember(threadKey) { mutableStateOf(false) }
     var showExportDialog by remember(threadKey) { mutableStateOf(false) }
-    var pendingExportFormat by remember(threadKey) { mutableStateOf<ExportFormat?>(null) }
+    // Saveable: rotating/theme change while the system "Save as" picker is open must not write an empty file.
+    var pendingExportFormat by rememberSaveable(threadKey) { mutableStateOf<ExportFormat?>(null) }
     var dndReportCandidate by remember(threadKey) { mutableStateOf<SmsMessageEntity?>(null) }
     var pendingScamLinkUrl by remember(threadKey) { mutableStateOf<String?>(null) }
     var pendingScamChipAction by remember(threadKey) { mutableStateOf<SmartActionChip?>(null) }
     var pendingSaveAttachment by remember(threadKey) { mutableStateOf<MmsAttachmentEntity?>(null) }
-    val pendingAttachments = remember(threadKey) { mutableStateListOf<PendingMmsAttachment>() }
+    // Saveable like replyText: after rotation/theme/font changes the typed text survived but staged attachments
+    // vanished, so the reply could go out without the photo.
+    val pendingAttachments = rememberSaveable(threadKey, saver = PendingAttachmentsStateSaver) {
+        mutableStateListOf<PendingMmsAttachment>()
+    }
 
     val carrierMmsStatus = remember(systemSmsHelper, selectedSubscriptionId, activeSimSlots) {
         systemSmsHelper?.checkCarrierMmsSupport(selectedSubscriptionId)
@@ -1035,8 +1041,12 @@ fun ThreadDetailScreen(
                                         selectedMessages = selectedMessagesList,
                                         senderDisplay = displayHeaderTitle
                                     )
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    cm?.setPrimaryClip(ClipData.newPlainText("SMS Messages", formatted))
+                                    copyPlainTextToClipboard(
+                                        context,
+                                        "SMS Messages",
+                                        formatted,
+                                        sensitive = selectedMessagesList.any { it.extractedOtp != null }
+                                    )
                                     val count = selectedMessagesList.size
                                     isMessageMultiSelectMode = false
                                     selectedMessageIds = emptySet()
@@ -1928,7 +1938,9 @@ fun ThreadDetailScreen(
             ) {
                 if (canReply) {
                     Column(
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize()
                     ) {
                         replyTarget?.let { target ->
                             Row(
@@ -2121,6 +2133,12 @@ fun ThreadDetailScreen(
                                             IconButton(
                                                 onClick = {
                                                     val outgoing = template.trim()
+                                                    // The tiny send icon gives no immediate feedback; ignore a second
+                                                    // tap within 1 s so a double tap doesn't send the template twice.
+                                                    val tapAt = SystemClock.elapsedRealtime()
+                                                    val lastTapAt = lastQuickReplySendAtMs
+                                                    if (lastTapAt != null && tapAt - lastTapAt < 1_000L) return@IconButton
+                                                    lastQuickReplySendAtMs = tapAt
                                                     if (outgoing.isNotEmpty()) {
                                                         val wireOutgoing = formatReplyForSend(outgoing)
                                                         val targetRecipients = if (groupRecipients.size > 1) groupRecipients else listOf(rawAddress)
@@ -2234,7 +2252,18 @@ fun ThreadDetailScreen(
                                 mmsSubject.isNotBlank()
                             val canSchedule = replyText.isNotBlank()
                             IconButton(
-                                onClick = { showScheduleDialog = true },
+                                onClick = {
+                                    // Scheduling only sends the text; don't silently drop staged attachments/subject.
+                                    if (pendingAttachments.isNotEmpty() || mmsSubject.isNotBlank()) {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                "Scheduled messages are text-only. Remove the attachments and subject, or send now."
+                                            )
+                                        }
+                                    } else {
+                                        showScheduleDialog = true
+                                    }
+                                },
                                 enabled = canSchedule,
                                 modifier = Modifier
                                     .size(36.dp)
@@ -2851,7 +2880,7 @@ fun ThreadDetailScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.ContentCopy,
-                                            contentDescription = "Copy OTP $otpCode",
+                                            contentDescription = null, // label text is adjacent
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -2923,10 +2952,11 @@ fun ThreadDetailScreen(
                                 )
                             }
                             if (smartChips.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(8.dp))
+                                // Chips already carry 48dp touch boxes; extra spacing produced ~25dp visual gaps.
+                                Spacer(modifier = Modifier.height(if (msg.extractedOtp != null) 0.dp else 8.dp))
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(0.dp)
                                 ) {
                                     smartChips.forEachIndexed { idx, chip ->
                                         val isCalendar = chip.eventStartMillis != null
@@ -2998,7 +3028,8 @@ fun ThreadDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = "${formatFullDateTime(msg.timestampMillis)} • ${msg.classificationSource}",
+                            // The internal classifier source (RULE, PIPELINE, SAVED_CONTACT...) is not user-facing.
+                            text = formatFullDateTime(msg.timestampMillis),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -3030,7 +3061,7 @@ fun ThreadDetailScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Stop,
-                                        contentDescription = "Stop reading aloud",
+                                        contentDescription = null, // label text is adjacent
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
@@ -3077,7 +3108,7 @@ fun ThreadDetailScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Done,
-                                        contentDescription = "Mark read",
+                                        contentDescription = null, // label text is adjacent
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
@@ -3230,7 +3261,7 @@ fun ThreadDetailScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.TableChart,
-                                        contentDescription = "Copy Ledger Row",
+                                        contentDescription = null, // label text is adjacent
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
@@ -3261,7 +3292,7 @@ fun ThreadDetailScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.OpenInNew,
-                                        contentDescription = "Send To",
+                                        contentDescription = null, // label text is adjacent
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
@@ -3309,7 +3340,7 @@ fun ThreadDetailScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.NotificationsActive,
-                                    contentDescription = "Remind",
+                                    contentDescription = null, // label text is adjacent
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
@@ -3442,8 +3473,12 @@ fun ThreadDetailScreen(
                         .clip(optionShape)
                         .clickable {
                             val bodyToCopy = resolveActionableMessageText(selectedMsg)
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("SMS", bodyToCopy))
+                            copyPlainTextToClipboard(
+                                context,
+                                "SMS",
+                                bodyToCopy,
+                                sensitive = selectedMsg.extractedOtp != null
+                            )
                             val copiedToast = context.getString(R.string.message_copied_toast)
                             actionMenuMessage = null
                             scope.launch {
@@ -4066,7 +4101,7 @@ fun ThreadDetailScreen(
             },
             messageText = candidateText,
             onCopyAll = {
-                copyPlainTextToClipboard(context, "SMS", candidateText)
+                copyPlainTextToClipboard(context, "SMS", candidateText, sensitive = candidate.extractedOtp != null)
                 partialTextSelectCandidate = null
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
@@ -4210,8 +4245,11 @@ fun ThreadDetailScreen(
                 )
                 scope.launch {
                     snackbarHostState.showSnackbar(
-                        if (copied > 0) "Copied $copied ledger row(s) as TSV"
-                        else "No transactional rows found to copy"
+                        when {
+                            copied > 0 -> "Copied $copied ledger row(s) as TSV"
+                            copied < 0 -> "Too many rows for the clipboard. Use Open in Sheets or CSV export."
+                            else -> "No transactional rows found to copy"
+                        }
                     )
                 }
             },
