@@ -143,7 +143,20 @@ data class MoneyRadarSnapshot(
     val bills: List<BillRadarItem>,
     val recurringSubscriptions: List<RecurringSubscriptionSummary>,
     val thisMonthStrip: MoneyStripSummary,
-    val excludedTransactions: List<MoneyTransactionItem> = emptyList()
+    val excludedTransactions: List<MoneyTransactionItem> = emptyList(),
+    val accountBalances: List<AccountBalanceSnapshot> = emptyList()
+)
+
+/** The latest "available balance" a bank (or wallet / FASTag) SMS reported for one account. */
+data class AccountBalanceSnapshot(
+    val bankLabel: String,
+    val accountLast4: String,
+    val currencyCode: String,
+    val currencySymbol: String,
+    val balance: Double,
+    val asOfMillis: Long,
+    val messageId: Long,
+    val threadKey: String
 )
 
 /**
@@ -211,6 +224,17 @@ object MoneyAndBillAnalyticsEngine {
 
     private val otpOnlyGuardRegex = Regex(
         """(?i)\b(?:otp|one[\s-]*time[\s-]*password|verification\s+code|do\s+not\s+share\s+(?:this\s+)?(?:otp|code)|valid\s+for\s+\d+\s*(?:min|sec))\b"""
+    )
+    // group1 = the balance phrase (for the exclusion window), group2 = currency, group3 = amount.
+    private val availableBalanceRegex = Regex(
+        """(?i)\b((?:(?:avl|avbl|avail|available|a/c|acct?|account|closing|clear|clr|current|curr|total|net|wallet)\.?\s*)?bal(?:ance)?\.?""" +
+            """(?:\s+(?:in|of|for)\s+(?:your\s+)?(?:a/?c|acct?|account|card)\.?\s*(?:no\.?\s*)?[x*•.]*\d{0,6})?)""" +
+            """\s*(?:is|was|:|-|=|of|now)?\s*(₹|rs\.?|inr)\s*(-?[0-9][0-9,]*(?:\.[0-9]{1,2})?)"""
+    )
+    // Only words directly in front of the balance phrase disqualify it: "minimum / average / outstanding / loan /
+    // reward-points balance". A low-balance or declined-payment alert still reports a real balance.
+    private val balanceExclusionRegex = Regex(
+        """(?:\bmin(?:imum)?\.?|\bavg\.?|average|outstanding|\bo/s|\bloan(?:\s+a/?c)?|points|reward|required|maintain(?:ed)?)\s*(?:monthly\s+|quarterly\s+)?(?:avl\.?\s*|available\s+)?bal"""
     )
     private val accountLast4Regex = Regex(
         """(?i)(?:(?:a/c|acct|account|ac|card)\s*(?:no\.?\s*)?(?:ending\s*(?:with|in)?\s*)?(?:[x*]{1,4}|\.{2,}|#)?(\d{4})\b|\b(?:xx|x{2,4}|\*{2,4})(\d{4})\b)"""
@@ -577,9 +601,66 @@ object MoneyAndBillAnalyticsEngine {
             bills = sortedBills,
             recurringSubscriptions = recurringSubscriptions,
             thisMonthStrip = stripSummary,
-            excludedTransactions = excludedTransactions
+            excludedTransactions = excludedTransactions,
+            // All-time (not period / account filtered): a balance is "latest known", whatever the selected month.
+            accountBalances = extractAccountBalances(eligible, nicknamesBySender, nowMillis)
         )
     }
+
+    /**
+     * Latest balance per bank + account, newest first. Skips OTP messages and anything older than
+     * [BALANCE_MAX_AGE_MS], so a closed account's months-old figure doesn't pose as current.
+     */
+    internal fun extractAccountBalances(
+        newestFirst: List<SmsMessageEntity>,
+        nicknamesBySender: Map<String, String>,
+        nowMillis: Long
+    ): List<AccountBalanceSnapshot> {
+        val latestByAccount = LinkedHashMap<String, AccountBalanceSnapshot>()
+        for (msg in newestFirst) {
+            if (msg.category == SmsCategory.OTP || nowMillis - msg.timestampMillis > BALANCE_MAX_AGE_MS) continue
+            val parsed = extractAvailableBalance(msg.body) ?: continue
+            val bankLabel = resolveDisplaySender(msg, nicknamesBySender)
+            val last4 = extractAccountLast4(msg.body)
+            val key = "${canonicalBillerKey(bankLabel, msg.threadKey)}|$last4|${parsed.currencyCode}"
+            if (key in latestByAccount) continue
+            latestByAccount[key] = AccountBalanceSnapshot(
+                bankLabel = bankLabel,
+                accountLast4 = last4,
+                currencyCode = parsed.currencyCode,
+                currencySymbol = parsed.symbol,
+                balance = parsed.amount,
+                asOfMillis = msg.timestampMillis,
+                messageId = msg.id,
+                threadKey = msg.threadKey
+            )
+            if (latestByAccount.size >= MAX_BALANCE_ACCOUNTS) break
+        }
+        return latestByAccount.values.toList()
+    }
+
+    /**
+     * "Avl Bal: INR 51,220.40", "Available balance in A/c XX1234 is Rs 5,000", "Clr Bal Rs.12,345.67",
+     * "FASTag balance is Rs 120". Ignores minimum-balance notices, dues, outstanding amounts, loans and card limits.
+     */
+    internal fun extractAvailableBalance(body: String): ParsedMoneyAmount? {
+        for (match in availableBalanceRegex.findAll(body)) {
+            val contextStart = (match.range.first - BALANCE_CONTEXT_CHARS).coerceAtLeast(0)
+            val context = body.substring(contextStart, match.range.first + match.groupValues[1].length)
+                .lowercase(Locale.ROOT)
+            if (balanceExclusionRegex.containsMatchIn(context)) continue
+            val amountText = match.groupValues[3]
+            if (amountText.startsWith("-")) continue
+            val amount = amountText.replace(",", "").toDoubleOrNull() ?: continue
+            val (code, symbol) = normalizeCurrency(match.groupValues[2])
+            return ParsedMoneyAmount(currencyCode = code, symbol = symbol, amount = amount, rawText = match.value)
+        }
+        return null
+    }
+
+    private const val BALANCE_MAX_AGE_MS = 120L * 24L * 60L * 60L * 1000L
+    private const val MAX_BALANCE_ACCOUNTS = 8
+    private const val BALANCE_CONTEXT_CHARS = 20
 
     private fun statusSortOrder(status: BillRadarStatus): Int = when (status) {
         BillRadarStatus.OVERDUE -> 0

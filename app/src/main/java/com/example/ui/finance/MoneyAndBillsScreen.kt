@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Autorenew
@@ -92,6 +93,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -111,6 +113,7 @@ import com.example.data.sms.ExportableMessage
 import com.example.data.sms.MessageExportEngine
 import com.example.data.sms.SmsReminderScheduler
 import com.example.domain.classifier.PowerSearchMatcher
+import com.example.domain.finance.AccountBalanceSnapshot
 import com.example.domain.finance.BillRadarItem
 import com.example.domain.finance.BillRadarStatus
 import com.example.domain.finance.CurrencyTotalSummary
@@ -1014,6 +1017,15 @@ private fun MoneyOverviewTab(
                 periodLabel = snapshot.period.label,
                 selectedAccount = snapshot.selectedAccountLast4
             )
+        }
+
+        if (snapshot.accountBalances.isNotEmpty()) {
+            item(key = "account_balances") {
+                AccountBalancesCard(
+                    balances = snapshot.accountBalances,
+                    onOpenBalanceMessage = { onOpenThreadMessage(it.threadKey, it.messageId) }
+                )
+            }
         }
 
         if (refundSnapshot.activeCount > 0) {
@@ -2980,5 +2992,105 @@ private fun MoneyRefundsTab(
                 }
             }
         }
+    }
+}
+
+/** Latest balance per account from bank / wallet / FASTag SMS; each row opens the SMS it came from. */
+@Composable
+private fun AccountBalancesCard(
+    balances: List<AccountBalanceSnapshot>,
+    onOpenBalanceMessage: (AccountBalanceSnapshot) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val nowMillis = remember(balances) { System.currentTimeMillis() }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("money_balances_card")
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.AccountBalance,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Balances",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                text = "Latest available balance from your bank SMS",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            balances.forEachIndexed { index, balance ->
+                Surface(
+                    onClick = { onOpenBalanceMessage(balance) },
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("money_balance_row_$index")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(vertical = 6.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = balance.bankLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val age = formatBalanceAge(balance.asOfMillis, nowMillis)
+                            Text(
+                                text = if (balance.accountLast4.isNotBlank()) "••${balance.accountLast4} • $age" else age,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = MoneyAndBillAnalyticsEngine.formatMoney(
+                                balance.balance,
+                                balance.currencyCode,
+                                balance.currencySymbol
+                            ),
+                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier.testTag("money_balance_amount_$index")
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "just now", "25 min ago", "3 h ago", "yesterday", "4 days ago", then a date ("3 Dec"). */
+internal fun formatBalanceAge(asOfMillis: Long, nowMillis: Long): String {
+    val minutes = ((nowMillis - asOfMillis).coerceAtLeast(0L) / 60_000L)
+    return when {
+        minutes < 2 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 24 * 60 -> "${minutes / 60} h ago"
+        minutes < 2 * 24 * 60 -> "yesterday"
+        minutes < 7 * 24 * 60 -> "${minutes / (24 * 60)} days ago"
+        else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(asOfMillis))
     }
 }
