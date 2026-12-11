@@ -43,7 +43,9 @@ data class RawSystemSms(
     val body: String,
     val timestampMillis: Long,
     val isIncoming: Boolean,
-    val isRead: Boolean
+    val isRead: Boolean,
+    /** Telephony.Sms.TYPE of the provider row (sent, outbox, failed, queued, ...). */
+    val smsType: Int = Telephony.Sms.MESSAGE_TYPE_INBOX
 )
 
 data class PendingMmsAttachment(
@@ -424,6 +426,9 @@ class SystemSmsHelper(private val context: Context) {
                 val rawDate = if (dateIdx >= 0) cursor.getLong(dateIdx) else 0L
                 val date = PhoneAndSenderNormalizer.normalizeEpochMillis(rawDate, System.currentTimeMillis())
                 val type = if (typeIdx >= 0) cursor.getInt(typeIdx) else Telephony.Sms.MESSAGE_TYPE_INBOX
+                // Unsent drafts (from this or a previous SMS app) are not messages; importing them showed them as
+                // sent bubbles.
+                if (type == Telephony.Sms.MESSAGE_TYPE_DRAFT) continue
                 val isIncoming = type == Telephony.Sms.MESSAGE_TYPE_INBOX || type == Telephony.Sms.MESSAGE_TYPE_ALL
                 val isRead = (if (readIdx >= 0) cursor.getInt(readIdx) == 1 else true) || !isIncoming
 
@@ -434,7 +439,8 @@ class SystemSmsHelper(private val context: Context) {
                         body = body,
                         timestampMillis = date,
                         isIncoming = isIncoming,
-                        isRead = isRead
+                        isRead = isRead,
+                        smsType = type
                     )
                 )
 
@@ -2123,6 +2129,8 @@ class SystemSmsHelper(private val context: Context) {
                             action = SmsMmsStatusReceiver.ACTION_SMS_SENT
                             putExtra(SmsMmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
                             putExtra(SmsMmsStatusReceiver.EXTRA_SUBSCRIPTION_ID, subscriptionId)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_PART_INDEX, idx)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_PART_COUNT, parts.size)
                         }
                         add(
                             PendingIntent.getBroadcast(
@@ -2143,6 +2151,8 @@ class SystemSmsHelper(private val context: Context) {
                             action = SmsMmsStatusReceiver.ACTION_SMS_DELIVERED
                             putExtra(SmsMmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
                             putExtra(SmsMmsStatusReceiver.EXTRA_SUBSCRIPTION_ID, subscriptionId)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_PART_INDEX, idx)
+                            putExtra(SmsMmsStatusReceiver.EXTRA_PART_COUNT, parts.size)
                         }
                         add(
                             PendingIntent.getBroadcast(

@@ -25,6 +25,9 @@ class SmsMmsStatusReceiver : BroadcastReceiver() {
         val messageId = intent.getLongExtra(EXTRA_MESSAGE_ID, -1L)
         val pduFilePath = intent.getStringExtra(EXTRA_PDU_FILE_PATH)
         val subscriptionId = intent.getIntExtra(EXTRA_SUBSCRIPTION_ID, -1)
+        // Multipart SMS: one callback per part (older in-flight intents carry neither extra -> single part).
+        val partCount = intent.getIntExtra(EXTRA_PART_COUNT, 1).coerceAtLeast(1)
+        val partIndex = intent.getIntExtra(EXTRA_PART_INDEX, partCount - 1)
         val responseData = intent.getByteArrayExtra(SmsManager.EXTRA_MMS_DATA)
         val resultCode = resultCode
 
@@ -37,14 +40,18 @@ class SmsMmsStatusReceiver : BroadcastReceiver() {
                             app.container.smsRepository.handleSmsDeliveryStatusCallback(
                                 messageId = messageId,
                                 isDeliveryReport = false,
-                                resultCode = resultCode
+                                resultCode = resultCode,
+                                partIndex = partIndex,
+                                partCount = partCount
                             )
                         }
                         ACTION_SMS_DELIVERED -> if (messageId > 0L) {
                             app.container.smsRepository.handleSmsDeliveryStatusCallback(
                                 messageId = messageId,
                                 isDeliveryReport = true,
-                                resultCode = resultCode
+                                resultCode = resultCode,
+                                partIndex = partIndex,
+                                partCount = partCount
                             )
                         }
                         ACTION_MMS_SENT -> if (messageId > 0L) {
@@ -88,5 +95,7 @@ class SmsMmsStatusReceiver : BroadcastReceiver() {
         const val EXTRA_PDU_FILE_PATH = "extra_pdu_file_path"
         const val EXTRA_THREAD_KEY = "extra_thread_key"
         const val EXTRA_SUBSCRIPTION_ID = "extra_subscription_id"
+        const val EXTRA_PART_INDEX = "extra_part_index"
+        const val EXTRA_PART_COUNT = "extra_part_count"
     }
 }

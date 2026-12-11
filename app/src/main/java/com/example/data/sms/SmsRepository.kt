@@ -136,6 +136,11 @@ class SmsRepository(
     private val watchdogScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pendingMmsWatchdogs = ConcurrentHashMap<Long, Job>()
 
+    // Message id -> when this process (re)started sending it. Stale-SENDING recovery targets rows orphaned by a
+    // process death; a retry keeps the message's original (old) timestamp and must not be failed right away by
+    // the next sync. Cleared by the send-status callbacks.
+    private val sendStartedAtMillis = ConcurrentHashMap<Long, Long>()
+
     private fun scheduleMmsSendWatchdog(messageId: Long) {
         if (messageId <= 0L) return
         pendingMmsWatchdogs.remove(messageId)?.cancel()
@@ -173,6 +178,9 @@ class SmsRepository(
         if (stale.isEmpty()) return@withContext 0
         var recoveredCount = 0
         for (msg in stale) {
+            val restartedAt = sendStartedAtMillis[msg.id]
+            if (restartedAt != null && restartedAt >= cutoffMillis) continue
+            sendStartedAtMillis.remove(msg.id)
             cancelMmsSendWatchdog(msg.id)
             smsDao.updateDeliveryStatus(msg.id, "FAILED")
             if (msg.transportType == "MMS") {
@@ -1500,7 +1508,15 @@ class SmsRepository(
                                 confidenceScore = outcome.confidenceScore,
                                 classificationSource = outcome.source,
                                 transportType = if ((parsedRbm != null || parsedReaction != null || isRcsTransportAddress(rawSender)) && settings.rcsChatsEnabled) "RCS" else "SMS",
-                                deliveryStatus = if (raw.isIncoming) "NONE" else "SENT",
+                                deliveryStatus = when {
+                                    raw.isIncoming -> "NONE"
+                                    // Failed / outbox / queued rows never went out: show them as FAILED so the
+                                    // user can retry instead of a "sent" bubble.
+                                    raw.smsType == Telephony.Sms.MESSAGE_TYPE_FAILED ||
+                                        raw.smsType == Telephony.Sms.MESSAGE_TYPE_OUTBOX ||
+                                        raw.smsType == Telephony.Sms.MESSAGE_TYPE_QUEUED -> "FAILED"
+                                    else -> "SENT"
+                                },
                                 isHiddenReaction = false
                             )
                             if (parsedRbm != null) {
@@ -1563,6 +1579,7 @@ class SmsRepository(
                             val existingIncomplete = incompleteMmsBySysId[rawMms.systemMmsId]
                             if (existingIncomplete == null) {
                                 if (!importedMmsIds.add(rawMms.systemMmsId) || smsDao.existsBySystemMmsId(rawMms.systemMmsId)) {
+                                    discardSyncCopiedMmsParts(rawMms)
                                     continue
                                 }
                             }
@@ -1574,6 +1591,7 @@ class SmsRepository(
                                 existingByTx.systemMmsId == null
                             ) {
                                 smsDao.updateMessage(existingByTx.copy(systemMmsId = rawMms.systemMmsId))
+                                discardSyncCopiedMmsParts(rawMms)
                                 continue
                             }
 
@@ -1606,6 +1624,7 @@ class SmsRepository(
                             if (existingIncomplete == null &&
                                 (!mmsBatchSeenKeys.add(mmsDedupKey) || smsDao.existsDuplicateForSync(threadKey, rawMms.timestampMillis, bodySha))
                             ) {
+                                discardSyncCopiedMmsParts(rawMms)
                                 continue
                             }
 
@@ -1615,6 +1634,7 @@ class SmsRepository(
                                 existingIncomplete.rawAddress == rawMms.fromAddress &&
                                 existingIncomplete.body == displayBody
                             ) {
+                                discardSyncCopiedMmsParts(rawMms)
                                 continue
                             }
 
@@ -3168,15 +3188,31 @@ class SmsRepository(
     suspend fun handleSmsDeliveryStatusCallback(
         messageId: Long,
         isDeliveryReport: Boolean,
-        resultCode: Int
+        resultCode: Int,
+        partIndex: Int = 0,
+        partCount: Int = 1
     ) = withContext(Dispatchers.IO) {
         val msg = smsDao.getMessageById(messageId) ?: return@withContext
-        val targetStatus = if (isDeliveryReport) {
-            if (resultCode == Activity.RESULT_OK) "DELIVERED" else return@withContext
-        } else {
-            if (resultCode == Activity.RESULT_OK) "SENT" else "FAILED"
+        val isLastPart = partIndex >= partCount - 1
+        if (isLastPart || resultCode != Activity.RESULT_OK) sendStartedAtMillis.remove(messageId)
+        if (isDeliveryReport) {
+            // One delivery report per part; the last part's report stands for the whole message.
+            if (resultCode == Activity.RESULT_OK && isLastPart) {
+                upgradeDeliveryStatus(msg.id, msg.deliveryStatus, "DELIVERED")
+            }
+            return@withContext
         }
-        upgradeDeliveryStatus(msg.id, msg.deliveryStatus, targetStatus)
+        if (resultCode != Activity.RESULT_OK) {
+            // Any failed part fails the whole message, even if another part already reported success.
+            if (statusRank(msg.deliveryStatus) <= statusRank("SENT")) {
+                smsDao.updateDeliveryStatus(msg.id, "FAILED")
+            }
+            return@withContext
+        }
+        // Only the last part's success completes the send, and never over an earlier part's failure.
+        if (isLastPart && msg.deliveryStatus != "FAILED") {
+            upgradeDeliveryStatus(msg.id, msg.deliveryStatus, "SENT")
+        }
     }
 
     suspend fun handleMmsSentResult(
@@ -3186,6 +3222,7 @@ class SmsRepository(
         responsePduBytes: ByteArray?
     ) = withContext(Dispatchers.IO) {
         cancelMmsSendWatchdog(messageId)
+        sendStartedAtMillis.remove(messageId)
         pduFilePath?.let { path -> runCatching { File(path).delete() } }
         systemSmsHelper.deleteSendPduFilesForMessage(messageId)
         val msg = smsDao.getMessageById(messageId) ?: return@withContext
@@ -3242,6 +3279,7 @@ class SmsRepository(
                 )
             }
             smsDao.updateDeliveryStatus(messageId, "SENDING")
+            sendStartedAtMillis[messageId] = System.currentTimeMillis()
             msg.systemMmsId?.let { sysMmsId ->
                 systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_OUTBOX)
             }
@@ -3340,6 +3378,7 @@ class SmsRepository(
             }
         } else {
             smsDao.updateDeliveryStatus(messageId, "SENDING")
+            sendStartedAtMillis[messageId] = System.currentTimeMillis()
             val carrierDest = PhoneAndSenderNormalizer.unwrapTransportAddress(msg.rawAddress).ifBlank { msg.rawAddress }
             systemSmsHelper.sendMultipartSms(carrierDest, msg.body, messageId = messageId).onFailure {
                 if (systemSmsHelper.isRunningOnEmulator()) {
@@ -4568,6 +4607,17 @@ class SmsRepository(
                 runInTransaction { chunk.forEach { writeClassificationFields(it) } }
             }
             updated.size
+        }
+    }
+
+    /**
+     * The MMS reader copies every part into mms_media before the importer decides whether to keep the message.
+     * When it is skipped (already imported, linked to an existing row, or a duplicate), delete those fresh copies;
+     * they were never referenced and piled up again on every sync.
+     */
+    private fun discardSyncCopiedMmsParts(rawMms: RawSystemMms) {
+        rawMms.parts.forEach { part ->
+            part.localFilePath?.let { path -> runCatching { File(path).delete() } }
         }
     }
 
