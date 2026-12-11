@@ -228,3 +228,10 @@ class SmsTypeConverters {
     fun toCategory(value: String): SmsCategory =
         runCatching { SmsCategory.valueOf(value) }.getOrDefault(SmsCategory.OTHER)
 }
+
+/** Row of [SmsDao.getAttachmentBytesByThread]. */
+data class ThreadAttachmentBytes(
+    val threadKey: String,
+    val totalBytes: Long,
+    val attachmentCount: Int
+)

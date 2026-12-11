@@ -1,4 +1,4 @@
-# MySms v1.0.83 — Readable Business Names, Mute for a While & Six More Conveniences (Zero Internet Permission)
+# MySms v1.0.84 — Dual-SIM Replies, Delivery & Travel Day Cards, Free Up Space (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.83-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.84-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.83-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.84-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,22 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.84 (versionCode 85)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**, no new permissions, and nothing is sent without your tap.
+
+- **Dual SIM:**
+  - On Android 10 and later, MySms now sees both SIMs without the phone-state permission, so the SIM picker in the message box appears on dual-SIM phones.
+  - Each received message remembers which SIM it arrived on, and a chat replies from that SIM by default (you can still switch).
+  - **Retry** now resends from the same SIM the message first went out on.
+- **Delivery-day card:** when a parcel is out for delivery, a quiet card in your notifications shows the **delivery OTP**, the **agent's number** with a **Call agent** button, and the **tracking ID**. It disappears when the "delivered" SMS arrives, or at midnight.
+- **Travel-day card:** for a train, flight or show booked by SMS, a quiet card appears at 6 AM on the day (or 3 hours before departure, if earlier) with the **PNR**, the details and the departure time. It clears 2 hours after departure.
+  - Both cards are on by default and can be turned off in **Settings → Delivery & Travel Day Cards**.
+  - Cards never appear for blocked senders or locked conversations, and the OTP is left off when App Lock is on.
+- **Free up space:** **Settings → Free Up Space** moves promotions older than 30 days and OTPs older than 7 days to Trash in one tap, and lists the chats with the biggest photos and files so you can open and tidy them. Starred, archived and locked messages are never included, and everything moved can be restored from Trash.
 
 ---
 

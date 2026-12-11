@@ -440,6 +440,23 @@ interface SmsDao {
     @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages) AND threadKey NOT IN (SELECT threadKey FROM locked_threads)")
     suspend fun getExpiredActiveUnstarredIdsByCategory(category: SmsCategory, cutoffMillis: Long): List<Long>
 
+    /** Storage cleanup: conversations ranked by the size of their (non-trashed) MMS attachments. */
+    @Query(
+        """
+        SELECT m.threadKey AS threadKey, SUM(a.sizeBytes) AS totalBytes, COUNT(a.id) AS attachmentCount
+        FROM mms_attachments a
+        INNER JOIN sms_messages m ON a.messageId = m.id
+        WHERE m.isTrashed = 0
+        GROUP BY m.threadKey
+        ORDER BY totalBytes DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getAttachmentBytesByThread(limit: Int): List<ThreadAttachmentBytes>
+
+    @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0 ORDER BY timestampMillis DESC LIMIT 1")
+    suspend fun getLatestMessageForThread(threadKey: String): SmsMessageEntity?
+
     @Query("UPDATE sms_messages SET isArchived = :archived WHERE threadKey = :threadKey AND isTrashed = 0")
     suspend fun setThreadArchived(threadKey: String, archived: Boolean)
 

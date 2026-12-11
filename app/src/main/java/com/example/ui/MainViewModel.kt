@@ -33,6 +33,7 @@ import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.RestoreSummary
 import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimSubscriptionHelper
+import com.example.data.sms.StorageCleanupSummary
 import com.example.data.sms.SyncProgressState
 import com.example.domain.automation.DailyDigestEngine
 import com.example.domain.automation.DailyDigestSummary
@@ -1467,6 +1468,40 @@ class MainViewModel(
             )
             container.notificationHelper.postDailyDigestNotification(title, body)
         }
+    }
+
+    private val _storageCleanupSummary = MutableStateFlow<StorageCleanupSummary?>(null)
+    val storageCleanupSummary: StateFlow<StorageCleanupSummary?> = _storageCleanupSummary.asStateFlow()
+
+    fun refreshStorageCleanupSummary() {
+        _storageCleanupSummary.value = null
+        viewModelScope.launch {
+            _storageCleanupSummary.value = runCatching { repository.buildStorageCleanupSummary() }.getOrNull()
+        }
+    }
+
+    fun trashOldPromotions() {
+        viewModelScope.launch {
+            val moved = runCatching { repository.trashOldPromotions() }.getOrDefault(0)
+            _mmsStatusMessage.value = "Moved $moved old promotions to Trash"
+            _storageCleanupSummary.value = runCatching { repository.buildStorageCleanupSummary() }.getOrNull()
+        }
+    }
+
+    fun trashOldOtps() {
+        viewModelScope.launch {
+            val moved = runCatching { repository.trashOldOtps() }.getOrDefault(0)
+            _mmsStatusMessage.value = "Moved $moved old OTPs to Trash"
+            _storageCleanupSummary.value = runCatching { repository.buildStorageCleanupSummary() }.getOrNull()
+        }
+    }
+
+    fun updateDeliveryDayCardEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.updateSettings { it.copy(deliveryDayCardEnabled = enabled) } }
+    }
+
+    fun updateTravelDayCardEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.updateSettings { it.copy(travelDayCardEnabled = enabled) } }
     }
 
     fun updateNotificationSwipeMarksRead(enabled: Boolean) {

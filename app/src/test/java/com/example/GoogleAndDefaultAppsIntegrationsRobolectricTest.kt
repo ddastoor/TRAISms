@@ -2147,9 +2147,26 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
             }
         } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
             val workers = Thread.getAllStackTraces().filterKeys { it.name.startsWith("DefaultDispatcher-worker") }
+            val screen = runCatching {
+                composeTestRule.onAllNodes(androidx.compose.ui.test.isRoot())
+                    .fetchSemanticsNodes()
+                    .joinToString("\n") { root -> root.config.toString().take(200) } +
+                    "\ncompose_body_input present=" +
+                    composeTestRule.onAllNodesWithTag("compose_body_input").fetchSemanticsNodes().isNotEmpty() +
+                    ", messages list present=" +
+                    composeTestRule.onAllNodesWithTag("messages_lazy_column").fetchSemanticsNodes().isNotEmpty()
+            }.getOrElse { "screen dump failed: $it" }
+            val staged = runCatching {
+                java.io.File(context.noBackupFilesDir, "mms_media").listFiles()?.map { "${it.name}:${it.length()}" }
+            }.getOrNull()
             val dump = buildString {
+                appendLine("Screen: $screen")
+                appendLine("Staged MMS files: $staged")
                 appendLine("DefaultDispatcher workers: ${workers.size}")
-                workers.entries.sortedBy { it.key.name }.forEach { (thread, frames) ->
+                workers.entries
+                    .filterNot { (_, frames) -> frames.any { it.methodName == "tryPark" } }
+                    .sortedBy { it.key.name }
+                    .forEach { (thread, frames) ->
                     appendLine("${thread.name} ${thread.state}")
                     frames.take(12).forEach { appendLine("    at $it") }
                 }

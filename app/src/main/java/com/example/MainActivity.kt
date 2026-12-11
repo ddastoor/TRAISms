@@ -828,6 +828,7 @@ fun TraiSmsPrimaryApp(
     val pinnedThreadKeys by viewModel.pinnedThreadKeys.collectAsStateWithLifecycle()
     val senderNicknames by viewModel.senderNicknames.collectAsStateWithLifecycle()
     val mutedThreadKeys by viewModel.mutedThreadKeys.collectAsStateWithLifecycle()
+    val storageCleanupSummary by viewModel.storageCleanupSummary.collectAsStateWithLifecycle()
     val lockedThreadKeys by viewModel.lockedThreadKeys.collectAsStateWithLifecycle()
     val lockedThreads by viewModel.lockedThreads.collectAsStateWithLifecycle()
     val blockedSenders by viewModel.blockedSenders.collectAsStateWithLifecycle()
@@ -1364,6 +1365,13 @@ fun TraiSmsPrimaryApp(
                         onUpdateAutoClearOtpClipboard = viewModel::updateAutoClearOtpClipboard,
                         onUpdateAutoMarkMutedRead = viewModel::updateAutoMarkMutedRead,
                         onUpdateNotificationSwipeMarksRead = viewModel::updateNotificationSwipeMarksRead,
+                        onUpdateDeliveryDayCard = viewModel::updateDeliveryDayCardEnabled,
+                        onUpdateTravelDayCard = viewModel::updateTravelDayCardEnabled,
+                        storageCleanupSummary = storageCleanupSummary,
+                        onRequestStorageCleanupSummary = viewModel::refreshStorageCleanupSummary,
+                        onTrashOldPromotions = viewModel::trashOldPromotions,
+                        onTrashOldOtps = viewModel::trashOldOtps,
+                        onOpenConversation = { key -> navController.openThreadDetail(key) },
                         onAddQuickReplyTemplate = viewModel::addQuickReplyTemplate,
                         onUpdateQuickReplyTemplate = viewModel::updateQuickReplyTemplate,
                         onMoveQuickReplyTemplateUp = viewModel::moveQuickReplyTemplateUp,

@@ -415,6 +415,19 @@ fun ThreadDetailScreen(
     var replyText by rememberSaveable { mutableStateOf("") }
     var showTimedMuteDialog by rememberSaveable { mutableStateOf(false) }
     var messageTextZoom by rememberSaveable(threadKey) { mutableFloatStateOf(1f) }
+    // Dual SIM: when a chat opens, reply from the SIM the latest message arrived on (once; the user can still switch).
+    var simDefaultApplied by rememberSaveable(threadKey) { mutableStateOf(false) }
+    val currentSelectedSubscriptionId by rememberUpdatedState(selectedSubscriptionId)
+    val currentOnSelectSubscriptionId by rememberUpdatedState(onSelectSubscriptionId)
+    LaunchedEffect(threadKey, activeSimSlots, messages.size) {
+        if (simDefaultApplied || activeSimSlots.size < 2) return@LaunchedEffect
+        val arrivedOn = messages.lastOrNull { it.isIncoming && it.subscriptionId >= 0 }?.subscriptionId
+            ?: return@LaunchedEffect
+        simDefaultApplied = true
+        if (arrivedOn != currentSelectedSubscriptionId && activeSimSlots.any { it.subscriptionId == arrivedOn }) {
+            currentOnSelectSubscriptionId(arrivedOn)
+        }
+    }
     var mmsSubject by rememberSaveable { mutableStateOf("") }
     var showSubjectInput by rememberSaveable { mutableStateOf(false) }
     var draftThreadKey by rememberSaveable { mutableStateOf(threadKey) }
