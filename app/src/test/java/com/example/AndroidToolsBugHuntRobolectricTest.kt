@@ -479,7 +479,7 @@ class AndroidToolsBugHuntRobolectricTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("inbox_search_toggle").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("inbox_search_toggle").performClick()
@@ -488,7 +488,7 @@ class AndroidToolsBugHuntRobolectricTest {
                 composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").assertCountEquals(0)
 
                 scenario.recreate()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("inbox_search_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("inbox_search_input").assertIsDisplayed().assertTextContains("HDFC")
@@ -656,11 +656,11 @@ class AndroidToolsBugHuntRobolectricTest {
 
             // Stage pending attachment in ThreadDetailScreen and fire OnClick twice before recomposition
             composeTestRule.onNodeWithTag("thread_attach_button").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithTag("attach_option_file").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("attach_option_file").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 Shadows.shadowOf(host).peekNextStartedActivityForResult() != null
             }
             val detailPick = Shadows.shadowOf(host).nextStartedActivityForResult
@@ -669,7 +669,7 @@ class AndroidToolsBugHuntRobolectricTest {
                 Activity.RESULT_OK,
                 Intent().setData(Uri.fromFile(sampleFile))
             )
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithTag("remove_pending_attachment_0").fetchSemanticsNodes().isNotEmpty()
             }
             val detailRemoveNode = composeTestRule.onNodeWithTag("remove_pending_attachment_0").fetchSemanticsNode()
@@ -702,11 +702,11 @@ class AndroidToolsBugHuntRobolectricTest {
             composeTestRule.onAllNodesWithTag("compose_remove_group_recipient_1", useUnmergedTree = true).assertCountEquals(0)
 
             composeTestRule.onNodeWithTag("compose_attach_button").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithTag("attach_option_file").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("attach_option_file").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 Shadows.shadowOf(host).peekNextStartedActivityForResult() != null
             }
             val composePick = Shadows.shadowOf(host).nextStartedActivityForResult
@@ -715,7 +715,7 @@ class AndroidToolsBugHuntRobolectricTest {
                 Activity.RESULT_OK,
                 Intent().setData(Uri.fromFile(sampleFile))
             )
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 composeTestRule.onAllNodesWithTag("remove_pending_attachment_0").fetchSemanticsNodes().isNotEmpty()
             }
             val composeAttRemove = composeTestRule.onNodeWithTag("remove_pending_attachment_0")
@@ -761,7 +761,7 @@ class AndroidToolsBugHuntRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(threadIntent).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("thread_reply_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_reply_input").performTextInput("Unsent reply draft")
@@ -770,7 +770,7 @@ class AndroidToolsBugHuntRobolectricTest {
                 composeTestRule.waitForIdle()
 
                 scenario.recreate()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("thread_reply_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_reply_input").assertTextContains("Unsent reply draft")
@@ -778,16 +778,16 @@ class AndroidToolsBugHuntRobolectricTest {
 
                 // Navigate back to top-level tabs -> BackupScreen rememberSaveable drafts
                 composeTestRule.onNodeWithTag("thread_back_button").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_nav_backup").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("bottom_nav_backup").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("backup_screen").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("backup_passphrase_input").performScrollTo().performTextInput("UnsavedPass")
                 composeTestRule.onNodeWithTag("backup_schedule_custom").performScrollTo().performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithText("Interval (Days, 1–365)").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Interval (Days, 1–365)").performScrollTo().performSemanticsAction(SemanticsActions.SetText) {
@@ -796,23 +796,23 @@ class AndroidToolsBugHuntRobolectricTest {
                 composeTestRule.waitForIdle()
 
                 scenario.recreate()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("backup_screen").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("backup_passphrase_input").performScrollTo()
                 composeTestRule.onNodeWithContentDescription("Toggle password visibility").performClick()
                 composeTestRule.onNodeWithTag("backup_passphrase_input").assertTextContains("UnsavedPass")
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithText("Interval (Days, 1–365)").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Interval (Days, 1–365)").performScrollTo().assertTextContains("45")
 
                 // SettingsScreen rememberSaveable customBackupDaysDraft
                 composeTestRule.onNodeWithTag("bottom_nav_settings").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("settings_screen").fetchSemanticsNodes().isNotEmpty()
                 }
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithText("Every N Days (1–365)").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Every N Days (1–365)").performScrollTo().performSemanticsAction(SemanticsActions.SetText) {
@@ -821,10 +821,10 @@ class AndroidToolsBugHuntRobolectricTest {
                 composeTestRule.waitForIdle()
 
                 scenario.recreate()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("settings_screen").fetchSemanticsNodes().isNotEmpty()
                 }
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithText("Every N Days (1–365)").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Every N Days (1–365)").performScrollTo().assertTextContains("90")
@@ -870,7 +870,7 @@ class AndroidToolsBugHuntRobolectricTest {
 
         ActivityScenario.launch<MainActivity>(deepLinkIntent).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("app_lock_gate_screen").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("app_lock_gate_screen").assertIsDisplayed()
@@ -879,7 +879,7 @@ class AndroidToolsBugHuntRobolectricTest {
                 // Unlock device and verify deferred deep link executes once settings & session are unlocked
                 Shadows.shadowOf(keyguard).setIsDeviceSecure(false)
                 composeTestRule.onNodeWithTag("unlock_biometric_button").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("thread_reply_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_reply_input").assertIsDisplayed()
@@ -887,7 +887,7 @@ class AndroidToolsBugHuntRobolectricTest {
 
                 // Single back step returns cleanly to MessagesScreen
                 composeTestRule.onNodeWithTag("thread_back_button").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("inbox_search_toggle").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onAllNodesWithTag("thread_reply_input").assertCountEquals(0)

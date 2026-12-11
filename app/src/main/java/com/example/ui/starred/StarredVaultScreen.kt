@@ -63,6 +63,7 @@ import com.example.domain.classifier.PowerSearchMatcher
 import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.formatFullDateTime
+import com.example.ui.common.twoLineTopAppBarHeight
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -131,6 +132,7 @@ fun StarredVaultScreen(
         topBar = {
             Column {
                 TopAppBar(
+                    expandedHeight = twoLineTopAppBarHeight(),
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -150,6 +152,8 @@ fun StarredVaultScreen(
                             Text(
                                 text = "Starred Vault",
                                 style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(

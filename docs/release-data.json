@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.77",
-  "versionCode": 78,
-  "tag": "v1.0.77",
-  "headline": "MySms v1.0.77 — Real Bold Typography, Repeating Scheduled Messages & Safer SMS Delivery (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T14:32:14Z",
-  "commit": "845d2eb132b639359d84221388f8723f01455136",
+  "version": "1.0.78",
+  "versionCode": 79,
+  "tag": "v1.0.78",
+  "headline": "MySms v1.0.78 — Nothing Cut Off: Large Fonts, Small Phones & Landscape (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T14:37:28Z",
+  "commit": "5192b6c2b9eaeddcdbc41ffe835cddbc274b0312",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,67 +17,83 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.77",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.78",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.77-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.77/MySms-v1.0.77-release.apk",
+      "name": "MySms-v1.0.78-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.78/MySms-v1.0.78-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.77-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.77/MySms-v1.0.77-debug.apk",
+      "name": "MySms-v1.0.78-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.78/MySms-v1.0.78-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.77/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.78/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Real bold text everywhere",
+      "heading": "Screen headers grow with your font size",
       "bullets": [
-        "earlier versions shipped one Regular font file for every weight, so every heading, sender name, unread conversation, button and OTP code that was meant to be bold actually rendered at regular weight. MySms now bundles the real Medium, SemiBold and Bold weights of Plus Jakarta Sans and JetBrains Mono, so titles and names stand out properly."
+        "Money & Bills, Blocked & Spam, Reminders, Starred, Trash, Locked Vault, Trips & Parcels, Automation and the conversation header used a fixed-height bar. At large font sizes the title was cut and the subtitle disappeared. They now grow just enough, and long titles end in \"…\" instead of wrapping."
       ]
     },
     {
-      "heading": "Cleaner labels and numbers",
+      "heading": "Contact names have room in conversations",
       "bullets": [
-        "Timestamps, sender IDs, counts and badges now use the app's own typeface instead of monospace, at a slightly larger 11–12sp. Codes such as OTPs and reference numbers stay monospace.",
-        "Amounts, times and counts use fixed-width digits so they line up in lists.",
-        "The ₹ sign and the time picker's clock digits now come from the app font.",
-        "In a squeezed conversation header (large font on a small phone), the category tag drops its icon instead of cutting off its name."
+        "in a chat with a person, **Mark as read** and **Move sender category** moved into the **⋮** menu on phones, so the name and number show instead of \"Raju Car …\" and \"+…\". Call, WhatsApp and Archive stay as buttons. Business and group chats, and tablets, keep all buttons."
       ]
     },
     {
-      "heading": "Repeating scheduled messages",
+      "heading": "No more vanishing buttons at large font sizes",
       "bullets": [
-        "in **Schedule**, choose **Repeat → Weekly** or **Monthly**, for example a rent reminder to your landlord. A new **Pick date & time** option sets the exact day.",
-        "A monthly message set for the 31st goes out on the last day of shorter months, then returns to the 31st.",
-        "If the phone was off when a repeat was due, it is skipped rather than sent late in a burst.",
-        "Cancel the upcoming message to stop the series. Backups keep repeating schedules."
+        "Money's price-hike badge and Pack & Split's **All** / **Clear** buttons were squeezed to nothing. They now keep their size and the text next to them wraps."
       ]
     },
     {
-      "heading": "Incoming SMS can't be lost on slow phones",
+      "heading": "Onboarding",
       "bullets": [
-        "MySms now writes each new SMS to Android's SMS store before decrypting settings, looking up contacts or sorting it. On a cold start of a budget phone that work could take longer than Android allows a message receiver, and the SMS was lost."
+        "step numbers are no longer clipped at large font sizes."
       ]
     },
     {
-      "heading": "Fixes",
+      "heading": "Checked automatically from now on",
       "bullets": [
-        "the Blocked & Spam header said \"72-Hour\" although TRAI's 1909 window is now 7 days.",
-        "Font licences (SIL Open Font License 1.1) now ship inside the app."
+        "every screen and dialog in the app's 43 screenshot scenarios is now checked at its normal size, on a small 320dp phone at Android's largest (200%) font size, and in landscape. The check fails the build on any clipped text, cut-off element, missing scroll or squeezed-out button."
+      ]
+    },
+    {
+      "heading": "Steadier tests",
+      "bullets": [
+        "UI tests now wait for background work (sharing files, saving redacted screenshots) instead of assuming it finished. Waits allow for a busy machine, so the test suite no longer fails at random."
+      ]
+    },
+    {
+      "heading": "Release notes",
+      "bullets": [
+        "notes for v1.0.71 and earlier moved to `docs/RELEASE_HISTORY.md`. The full history had grown past GitHub's 125,000-character limit for a release description, which made the first v1.0.77 publish fail."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.77",
+      "tag": "v1.0.77",
+      "title": "Real bold text everywhere",
+      "highlights": [
+        "Real bold text everywhere",
+        "Cleaner labels and numbers",
+        "Repeating scheduled messages"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.77"
+    },
     {
       "version": "1.0.76",
       "tag": "v1.0.76",
@@ -118,16 +134,6 @@
         "Built-In 100% Offline Screenshot Redactor"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.73"
-    },
-    {
-      "version": "1.0.72",
-      "tag": "v1.0.72",
-      "title": "Built-In 100% Offline Screenshot Redactor for Feedback & GitHub Issues",
-      "highlights": [
-        "Built-In 100% Offline Screenshot Redactor for Feedback & GitHub Issues",
-        "Fixed Feedback Dialog Layout Stability"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.72"
     }
   ]
 }

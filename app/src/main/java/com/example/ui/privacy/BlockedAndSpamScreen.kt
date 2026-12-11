@@ -64,6 +64,7 @@ import com.example.data.db.SmsMessageEntity
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.security.PrivacyAndFocusPolicy
+import com.example.ui.common.twoLineTopAppBarHeight
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -109,11 +110,14 @@ fun BlockedAndSpamScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = twoLineTopAppBarHeight(),
                 title = {
                     Column {
                         Text(
                             text = "Blocked & Spam (1909)",
                             style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Bold
                         )
                         Text(

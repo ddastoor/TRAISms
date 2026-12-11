@@ -175,7 +175,7 @@ class ThreadDetailMessageActionsRobolectricTest {
             .assertIsDisplayed()
             .performTouchInput { longClick() }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("message_actions_prompt")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -201,7 +201,7 @@ class ThreadDetailMessageActionsRobolectricTest {
 
         composeTestRule.onNodeWithTag("message_action_copy").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("message_actions_prompt")
                 .fetchSemanticsNodes().isEmpty()
         }
@@ -211,7 +211,7 @@ class ThreadDetailMessageActionsRobolectricTest {
         assertNotNull(clip)
         assertEquals(fullBody, clip!!.getItemAt(0).text.toString())
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithText("Message copied to clipboard")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -279,7 +279,7 @@ class ThreadDetailMessageActionsRobolectricTest {
             .assertIsDisplayed()
             .performTouchInput { longClick() }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("message_actions_prompt")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -287,7 +287,7 @@ class ThreadDetailMessageActionsRobolectricTest {
             .assertIsDisplayed()
             .performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("message_actions_prompt")
                 .fetchSemanticsNodes().isEmpty()
         }
@@ -299,7 +299,7 @@ class ThreadDetailMessageActionsRobolectricTest {
             composeInitialBody = forwardedPayloads.single()
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithText("Alice Sharma").fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -388,7 +388,7 @@ class ThreadDetailMessageActionsRobolectricTest {
             .assertIsDisplayed()
             .performTouchInput { longClick() }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("message_actions_prompt")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -396,7 +396,7 @@ class ThreadDetailMessageActionsRobolectricTest {
         composeTestRule.onNodeWithTag("message_action_forward").assertIsDisplayed()
         composeTestRule.onNodeWithTag("message_action_copy").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("message_actions_prompt")
                 .fetchSemanticsNodes().isEmpty()
         }
@@ -408,13 +408,13 @@ class ThreadDetailMessageActionsRobolectricTest {
         composeTestRule.onNodeWithTag("thread_message_bubble_301")
             .performTouchInput { longClick() }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("message_actions_prompt")
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("message_action_forward").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("message_actions_prompt")
                 .fetchSemanticsNodes().isEmpty()
         }

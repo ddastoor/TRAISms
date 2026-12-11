@@ -606,7 +606,7 @@ class PromotionalAutoReadRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

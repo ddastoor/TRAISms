@@ -443,61 +443,61 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 }
 
                 // Wait for inbox to render
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 1. Verify Category tabs including Promotional (auto-read -> toggle Show unread off)
                 composeTestRule.onNodeWithTag("tab_transactional").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM_HDFCBK_T").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_VM-HDFCBK-T").assertIsDisplayed()
 
                 composeTestRule.onNodeWithTag("tab_promotional").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("empty_unread_show_all_button").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("empty_unread_show_all_button").performScrollTo().performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_JD_MYNTRA_P").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 composeTestRule.onNodeWithTag("tab_unknown").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9988776655").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 composeTestRule.onNodeWithTag("tab_other").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM_BRAND_X").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 composeTestRule.onNodeWithTag("tab_government").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_AX_NDMAEW_G").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 2. Search by literal '_' TRAI header, phone number, and OTP copy
                 composeTestRule.onNodeWithTag("inbox_search_toggle").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("inbox_search_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("inbox_search_input").performTextInput("VM_HDFC")
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM_HDFCBK_T").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onAllNodesWithTag("thread_row_VM-HDFCBK-T").assertCountEquals(0)
 
                 composeTestRule.onNodeWithTag("inbox_search_input").performTextClearance()
                 composeTestRule.onNodeWithTag("inbox_search_input").performTextInput("9988776655")
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9988776655").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 composeTestRule.onNodeWithTag("inbox_search_input").performTextClearance()
                 composeTestRule.onNodeWithTag("inbox_search_input").performTextInput("Zomato")
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("copy_otp_chip_JD_ZOMATO_P", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("copy_otp_chip_JD_ZOMATO_P", useUnmergedTree = true).performClick()
@@ -510,29 +510,29 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
 
                 // Collapse search
                 composeTestRule.onNodeWithTag("inbox_search_toggle").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 3. Archive + Undo via swipeLeft on TRANSACTIONAL tab
                 composeTestRule.onNodeWithTag("tab_transactional").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM_HDFCBK_T").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_VM_HDFCBK_T").performTouchInput { swipeLeft() }
                 waitForCondition { dao.isThreadCurrentlyArchived("VM_HDFCBK_T") }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Undo").performClick()
                 waitForCondition { !dao.isThreadCurrentlyArchived("VM_HDFCBK_T") }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM_HDFCBK_T").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 4. Move Category via swipeRight with Always Apply rule ON
                 composeTestRule.onNodeWithTag("thread_row_VM_HDFCBK_T").performTouchInput { swipeRight() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("move_category_bottom_sheet").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("sheet_option_service").performScrollTo().performClick()
@@ -546,11 +546,11 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
 
                 // 5. Move Category with Always Apply OFF (MANUAL_MOVE) -> reply stays in moved category
                 composeTestRule.onNodeWithTag("tab_unknown").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9988776655").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_NUM_9988776655").performTouchInput { swipeRight() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("move_category_bottom_sheet").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("sheet_option_service").performScrollTo().performClick()
@@ -566,11 +566,11 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
 
                 // Open moved thread and send UI reply -> reply preserves SERVICE
                 composeTestRule.onNodeWithTag("tab_service").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9988776655").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_NUM_9988776655").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_reply_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_reply_input").performTextInput("Confirmed!")
@@ -581,7 +581,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 assertTrue(dao.getMessagesInThreadSnapshot("NUM_9988776655").all { it.category == SmsCategory.SERVICE })
 
                 composeTestRule.onNodeWithTag("thread_back_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_nav_settings").fetchSemanticsNodes().isNotEmpty()
                 }
 
@@ -594,7 +594,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     )
                 )
                 composeTestRule.onNodeWithTag("bottom_nav_settings").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("settings_screen").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("rerun_categorization_button").performScrollTo().performClick()
@@ -682,28 +682,28 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     }
                 }
 
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 1. Open TRAI _T thread -> Copy -> Forward -> pick contact "Alice Sharma" -> sends & opens destination thread
                 composeTestRule.onNodeWithTag("tab_transactional").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM_HDFCBK_T").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_VM_HDFCBK_T").performClick()
                 val traiMsgId = dao.getMessagesInThreadSnapshot("VM_HDFCBK_T").single().id
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_message_bubble_$traiMsgId").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // Copy via long-press prompt
                 composeTestRule.onNodeWithTag("thread_message_bubble_$traiMsgId").performTouchInput { longClick() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("message_action_copy").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isEmpty()
                 }
                 assertEquals(
@@ -713,11 +713,11 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
 
                 // Forward TRAI _T message to Alice Sharma
                 composeTestRule.onNodeWithTag("thread_message_bubble_$traiMsgId").performTouchInput { longClick() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("message_action_forward").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("compose_body_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 assertEquals(
@@ -725,7 +725,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     composeTestRule.onNodeWithTag("compose_body_input").fetchSemanticsNode()
                         .config.getOrNull(SemanticsProperties.EditableText)?.text
                 )
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Alice Sharma").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Alice Sharma").performClick()
@@ -733,21 +733,21 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9876543210").any { !it.isIncoming && it.body == traiBody }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_messages_list").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 2. Now inside Alice's thread (NUM_9876543210), forward URL/special-char SMS to manual number +919911223344
                 val specialMsgId = dao.getMessagesInThreadSnapshot("NUM_9876543210").first { it.body == specialUrlBody }.id
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_message_bubble_$specialMsgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_message_bubble_$specialMsgId").performTouchInput { longClick() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("message_action_forward").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("compose_body_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 assertEquals(
@@ -764,7 +764,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 // Navigate back to inbox -> Unknown tab -> NUM_9822223333 (MMS thread)
                 var backSteps = 0
                 while (composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isEmpty() && backSteps < 5) {
-                    composeTestRule.waitUntil(5_000) {
+                    composeTestRule.waitUntil(15_000) {
                         composeTestRule.onAllNodesWithTag("thread_back_button").fetchSemanticsNodes().isNotEmpty() ||
                             composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                     }
@@ -774,25 +774,25 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     }
                     backSteps++
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("tab_unknown").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("tab_unknown").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9822223333").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_NUM_9822223333").performClick()
 
                 // 3. Forward blank-body MMS with subject -> recovers "Passport PDF"; blank-body without subject -> "Forwarded MMS message"
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_message_bubble_$subjectMmsId").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_message_bubble_$subjectMmsId").performTouchInput { longClick() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("message_action_forward").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("compose_body_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 assertEquals(
@@ -801,16 +801,16 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                         .config.getOrNull(SemanticsProperties.EditableText)?.text
                 )
                 composeTestRule.onNodeWithTag("compose_back_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_message_bubble_$noSubjectMmsId").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 composeTestRule.onNodeWithTag("thread_message_bubble_$noSubjectMmsId").performTouchInput { longClick() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("message_action_forward").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("compose_body_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 assertEquals(
@@ -819,14 +819,14 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                         .config.getOrNull(SemanticsProperties.EditableText)?.text
                 )
                 composeTestRule.onNodeWithTag("compose_back_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_message_bubble_$subjectMmsId").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 4. Emoji tapback reaction toggle & quoted reply to blank-body subjected MMS
                 composeTestRule.onNodeWithTag("react_msg_button_$subjectMmsId", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("emoji_reaction_bar_$subjectMmsId", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("reaction_emoji_${subjectMmsId}_0", useUnmergedTree = true)
@@ -834,7 +834,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 waitForCondition {
                     dao.getMessageById(subjectMmsId)?.reactionsJson?.contains("👍") == true
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("reaction_pill_${subjectMmsId}_👍", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 // Toggle reaction off by clicking reaction pill
@@ -847,12 +847,12 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 // Quoted reply to blank-body subjected MMS (modal opens & confirms cleanly with unquoted mode)
                 composeTestRule.onNodeWithTag("reply_msg_button_$subjectMmsId", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("reply_quote_confirm_button", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("reply_context_banner", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_reply_input").performTextInput("Thanks for the PDF!")
@@ -862,7 +862,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 }
                 val replyEntity = dao.getMessagesInThreadSnapshot("NUM_9822223333").first { !it.isIncoming }
                 assertEquals("Passport PDF", replyEntity.replyToSnippet)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("quoted_reply_preview_${replyEntity.id}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
             } finally {
@@ -936,13 +936,13 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     }
                 }
 
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9811112222").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 1. Open Bob's thread -> delete first message immediately moves it to Trash without confirmation dialog
                 composeTestRule.onNodeWithTag("thread_row_NUM_9811112222").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("delete_single_msg_${bobMsgs[0].id}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
@@ -961,23 +961,23 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     dao.countVisibleMessagesInThread("NUM_9811112222") == 0
                 }
                 assertNull("Ordinary message delete must not show confirmation dialog", ShadowDialog.getLatestDialog())
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
                 bobNotifIds.forEach { assertNull(shadowNotif.getNotification(it)) }
 
                 // 2. External async last-message delete while ThreadDetailScreen is open -> auto-backs cleanly
                 composeTestRule.onNodeWithTag("tab_unknown").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9811113333").fetchSemanticsNodes().isNotEmpty()
                 }
                 val extMsgId = dao.getMessagesInThreadSnapshot("NUM_9811113333").single().id
                 composeTestRule.onNodeWithTag("thread_row_NUM_9811113333").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_message_bubble_$extMsgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 repo.deleteSingleMessage(extMsgId)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("category_scrollable_tab_row").fetchSemanticsNodes().isNotEmpty()
                 }
 
@@ -986,7 +986,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 waitForCondition {
                     viewModel.settings.value.leftSwipeAction == LeftSwipeAction.DELETE
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9900112233").fetchSemanticsNodes().isNotEmpty()
                 }
                 val mmsNotifId = SmsNotificationHelper.notificationIdForMessage(mmsMsg.id)
@@ -1004,7 +1004,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
 
                 // 4. Per-tab "Delete all in Transactional" moves active Txn to Trash without dialog, leaving archived txn & SERVICE untouched
                 composeTestRule.onNodeWithTag("tab_transactional").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM_HDFCBK_T").fetchSemanticsNodes().isNotEmpty()
                 }
                 val txnMsgId = dao.getMessagesInThreadSnapshot("VM_HDFCBK_T").single().id
@@ -1012,7 +1012,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 assertNotNull(shadowNotif.getNotification(txnNotifId))
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("menu_delete_all_in_tab").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("menu_delete_all_in_tab").performClick()
@@ -1026,12 +1026,12 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
 
                 // 5. Archive batch delete
                 composeTestRule.onNodeWithTag("bottom_nav_archive").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_AX_ICICI_T").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_AX_ICICI_T").onChild()
                     .performSemanticsAction(SemanticsActions.OnLongClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("archive_batch_delete_button").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("archive_batch_delete_button").performClick()
@@ -1039,7 +1039,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
 
                 // 6. Global "Delete All Messages in App" ("DELETE") via SettingsScreen Danger Zone
                 composeTestRule.onNodeWithTag("bottom_nav_settings").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("settings_screen").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
@@ -1102,17 +1102,17 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     }
                 }
 
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_nav_backup").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("bottom_nav_backup").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("backup_screen").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 1. Pick SAF destination via CreateDocument launcher
                 composeTestRule.onNodeWithTag("choose_drive_backup_file_button").performScrollTo().performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     Shadows.shadowOf(host).peekNextStartedActivityForResult() != null
                 }
                 val createReq = Shadows.shadowOf(host).nextStartedActivityForResult
@@ -1159,7 +1159,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                     .performScrollTo()
                     .assertIsEnabled()
                     .performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     Shadows.shadowOf(host).peekNextStartedActivityForResult() != null
                 }
                 val openReq = Shadows.shadowOf(host).nextStartedActivityForResult
@@ -1191,7 +1191,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
         }
     }
 
-    private suspend fun awaitLatestShadowDialog(timeoutMillis: Long = 5_000L): Dialog {
+    private suspend fun awaitLatestShadowDialog(timeoutMillis: Long = 15_000L): Dialog {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             composeTestRule.mainClock.advanceTimeByFrame()
@@ -1203,7 +1203,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
         throw AssertionError("Timed out waiting for ShadowDialog.getLatestDialog()")
     }
 
-    private suspend fun awaitDialogDismissed(dialog: Dialog, timeoutMillis: Long = 5_000L) {
+    private suspend fun awaitDialogDismissed(dialog: Dialog, timeoutMillis: Long = 15_000L) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             composeTestRule.mainClock.advanceTimeByFrame()
@@ -1343,7 +1343,7 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

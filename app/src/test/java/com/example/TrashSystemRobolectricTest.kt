@@ -607,11 +607,11 @@ class TrashSystemRobolectricTest {
                 }
 
                 // 1. Open Meera's thread -> delete single outgoing message msg2Id immediately (NO dialog, shows "Moved to Trash")
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9810000001").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_NUM_9810000001").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("delete_single_msg_$msg2Id", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
@@ -619,26 +619,26 @@ class TrashSystemRobolectricTest {
                     .performSemanticsAction(SemanticsActions.OnClick)
                 waitForCondition { dao.getMessageById(msg2Id)?.isTrashed == true }
                 assertNull("Deleting individual message must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Moved to Trash", substring = true).fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // Back to inbox -> switch to Txn -> open VM-HDFCBK-T -> Delete conversation via overflow menu
                 composeTestRule.onNodeWithTag("thread_back_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("tab_transactional").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("tab_transactional").performSemanticsAction(SemanticsActions.OnClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM-HDFCBK-T").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_VM-HDFCBK-T").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_more_options_button").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_more_options_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_delete_conversation_action").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_delete_conversation_action").performClick()
@@ -648,11 +648,11 @@ class TrashSystemRobolectricTest {
                 assertNull("Deleting conversation must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
 
                 // 2. Navigate to Trash tab via bottom_nav_trash -> verify clear distinction between Message and Conversation
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_nav_trash").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("bottom_nav_trash").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("trash_lazy_column").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Message • Sent", substring = true).assertIsDisplayed()
@@ -667,17 +667,17 @@ class TrashSystemRobolectricTest {
                 // 4. Tap Empty Trash -> confirmation dialog appears; Cancel keeps trashed conversation; Confirm permanently deletes
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("trash_empty_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("empty_trash_confirm_dialog").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("empty_trash_cancel_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("empty_trash_confirm_dialog").fetchSemanticsNodes().isEmpty()
                 }
                 assertNotNull(dao.getMessageById(conv1Id))
 
                 composeTestRule.onNodeWithTag("trash_empty_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("empty_trash_confirm_button").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("empty_trash_confirm_button").performClick()
@@ -685,7 +685,7 @@ class TrashSystemRobolectricTest {
                     dao.getMessageById(conv1Id) == null && dao.getMessageById(conv2Id) == null
                 }
                 // Empty state appears & Empty Trash button is hidden
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("trash_empty_state").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onAllNodesWithTag("trash_empty_button").assertCountEquals(0)
@@ -694,7 +694,7 @@ class TrashSystemRobolectricTest {
 
                 // 5. Navigate to Settings -> verify Trash radio button in Auto-Delete card defaults to 30 days and configures independently
                 composeTestRule.onNodeWithTag("bottom_nav_settings").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("auto_delete_section_radio_TRASH").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("auto_delete_section_radio_TRASH").performScrollTo().performClick()
@@ -749,13 +749,13 @@ class TrashSystemRobolectricTest {
                 }
 
                 // 1. Long-press conversation in MessagesScreen -> Delete conversation via contextual menu (no dialog, "Moved to Trash")
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9840000001").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9840000001").onChild()
                     .performSemanticsAction(SemanticsActions.OnLongClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("delete_thread_context_action").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("delete_thread_context_action").performClick()
@@ -763,17 +763,17 @@ class TrashSystemRobolectricTest {
                     dao.getMessageById(inId)?.isTrashed == true && dao.getMessageById(outId)?.isTrashed == true
                 }
                 assertNull("Context-menu delete must NOT open confirmation dialog", ShadowDialog.getLatestDialog())
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Moved to Trash", substring = true).fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 2. Open Trash via Messages top-right overflow menu ("menu_open_trash")
                 composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("menu_open_trash").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("menu_open_trash").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("trash_lazy_column").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Conversation • 2 messages", substring = true).assertIsDisplayed()
@@ -784,17 +784,17 @@ class TrashSystemRobolectricTest {
                 waitForCondition {
                     dao.getMessageById(inId)?.isTrashed == false && dao.getMessageById(outId)?.isTrashed == false
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("trash_empty_state").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // 4. Return to Messages -> open Rohan's restored conversation -> verify incoming green & outgoing blue bubbles and chronological order
                 composeTestRule.onNodeWithTag("bottom_nav_messages").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9840000001").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_NUM_9840000001").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("msg_bubble_incoming_$inId", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() &&
                         composeTestRule.onAllNodesWithTag("msg_bubble_outgoing_$outId", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
@@ -851,25 +851,25 @@ class TrashSystemRobolectricTest {
                 }
 
                 // Navigate to Archive -> swipe-delete Arch One -> immediate move to Trash ("Moved to Trash")
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_nav_archive").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("bottom_nav_archive").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9850000001").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9850000001").performTouchInput { swipeLeft() }
                 waitForCondition { dao.getMessageById(arch1Id)?.isTrashed == true }
                 assertNull(ShadowDialog.getLatestDialog())
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Moved to Trash", substring = true).fetchSemanticsNodes().isNotEmpty()
                 }
 
                 // Multi-select batch delete Arch Two -> immediate move to Trash
                 composeTestRule.onNodeWithTag("thread_row_NUM_9850000002").onChild()
                     .performSemanticsAction(SemanticsActions.OnLongClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("archive_batch_delete_button").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("archive_batch_delete_button").performClick()
@@ -878,7 +878,7 @@ class TrashSystemRobolectricTest {
 
                 // Open Trash -> verify "Archived" badge -> restore Arch One -> verify it returns directly to Archive!
                 composeTestRule.onNodeWithTag("bottom_nav_trash").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("trash_lazy_column").fetchSemanticsNodes().isNotEmpty()
                 }
                 val group1 = dao.getMessageById(arch1Id)!!.trashGroupId!!
@@ -889,7 +889,7 @@ class TrashSystemRobolectricTest {
                 }
 
                 composeTestRule.onNodeWithTag("bottom_nav_archive").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9850000001").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_NUM_9850000001").assertIsDisplayed()
@@ -934,7 +934,7 @@ class TrashSystemRobolectricTest {
                     }
                 }
 
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_nav_trash").fetchSemanticsNodes().isNotEmpty()
                 }
                 val navTags = listOf(
@@ -961,7 +961,7 @@ class TrashSystemRobolectricTest {
 
                 // Tap Trash tab -> verify Trash card & Restore button & Empty Trash button fit within 360dp
                 composeTestRule.onNodeWithTag("bottom_nav_trash").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("trash_restore_msg_$trashedId").fetchSemanticsNodes().isNotEmpty()
                 }
                 val restoreBounds = composeTestRule.onNodeWithTag("trash_restore_msg_$trashedId").getUnclippedBoundsInRoot()
@@ -1035,7 +1035,7 @@ class TrashSystemRobolectricTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
     }
 
-    private suspend fun waitForCondition(timeoutMs: Long = 5_000L, predicate: suspend () -> Boolean) {
+    private suspend fun waitForCondition(timeoutMs: Long = 15_000L, predicate: suspend () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             flushMainLooperAndSnapshots()

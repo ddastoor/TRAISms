@@ -1221,19 +1221,19 @@ class BugHuntEdgeCasesRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(sendToIntent).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("compose_recipient_input").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("compose_recipient_input").assertTextContains("+919876543210")
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Rotated draft")
 
                 composeTestRule.onNodeWithTag("compose_back_button").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty()
                 }
 
                 scenario.recreate()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.waitForIdle()
@@ -1426,7 +1426,7 @@ class BugHuntEdgeCasesRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

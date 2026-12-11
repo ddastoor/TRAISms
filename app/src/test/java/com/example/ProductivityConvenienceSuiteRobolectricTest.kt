@@ -408,7 +408,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                     }
                 }
                 viewModel.selectCategory(SmsCategory.OTP)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("copy_otp_chip_$rowSender", useUnmergedTree = true)
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -893,7 +893,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                     }
                 }
                 viewModel.selectCategory(SmsCategory.TRANSACTIONAL)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("HDFC Salary A/c").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("HDFC Salary A/c").assertIsDisplayed()
@@ -901,7 +901,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
 
                 composeTestRule.onNodeWithTag("thread_row_VM-HDFCBK-T").onChild()
                     .performSemanticsAction(SemanticsActions.OnLongClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("edit_nickname_thread_action").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
@@ -945,12 +945,12 @@ class ProductivityConvenienceSuiteRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_detail_nickname_subtitle").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("HDFC Primary Salary").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("thread_more_options_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_edit_nickname_action").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
@@ -988,7 +988,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Home Electricity").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_nickname_subtitle_JD-BESCOM-S", useUnmergedTree = true).assertIsDisplayed()
@@ -1014,7 +1014,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("HDFC Vault Alias").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("starred_nickname_subtitle_$restoredHdfcId", useUnmergedTree = true).assertIsDisplayed()
@@ -1513,7 +1513,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                 // Chip-only: Has OTP (empty query)
                 composeTestRule.onNodeWithTag("search_filter_pills_row").performScrollToNode(hasTestTag("search_filter_otp"))
                 composeTestRule.onNodeWithTag("search_filter_otp").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_VM-OTP-T").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onAllNodesWithTag("thread_row_AD-BANK-T").assertCountEquals(0)
@@ -1524,7 +1524,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                 composeTestRule.onNodeWithTag("search_filter_amount").performClick()
                 composeTestRule.onNodeWithTag("search_filter_pills_row").performScrollToNode(hasTestTag("search_filter_starred"))
                 composeTestRule.onNodeWithTag("search_filter_starred").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_AD-BANK-T").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onAllNodesWithTag("thread_row_VM-OTP-T").assertCountEquals(0)
@@ -1535,7 +1535,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                 // Chip-only: Attachments
                 composeTestRule.onNodeWithTag("search_filter_pills_row").performScrollToNode(hasTestTag("search_filter_attachments"))
                 composeTestRule.onNodeWithTag("search_filter_attachments").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_NUM_9812345678").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("search_filter_attachments").performClick()
@@ -1546,11 +1546,11 @@ class ProductivityConvenienceSuiteRobolectricTest {
                 composeTestRule.onNodeWithTag("search_filter_pills_row").performScrollToNode(hasTestTag("search_filter_link"))
                 composeTestRule.onNodeWithTag("search_filter_link").performClick()
                 composeTestRule.onNodeWithTag("inbox_search_input").performTextReplacement("parcel")
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_JD-LINK-S").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("inbox_search_input").performTextReplacement("Store")
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_JD-LINK-S").fetchSemanticsNodes().isEmpty()
                 }
 
@@ -1645,16 +1645,16 @@ class ProductivityConvenienceSuiteRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_$mutedKey").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_$mutedKey").onChild()
                     .performSemanticsAction(SemanticsActions.OnLongClick)
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("mute_thread_action").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("mute_thread_action").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_muted_badge_$mutedKey", useUnmergedTree = true)
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -1737,12 +1737,12 @@ class ProductivityConvenienceSuiteRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_detail_muted_badge").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_more_options_button").performClick()
                 composeTestRule.onNodeWithTag("thread_mute_toggle_action").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_detail_muted_badge").fetchSemanticsNodes().isEmpty()
                 }
             }
@@ -1809,7 +1809,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("report_dnd_1909_$promoMsgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 // Cancel in dialog MUST NOT send SMS to 1909
@@ -1853,7 +1853,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("report_dnd_1909_$unknownMsgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 // Outgoing PERSONAL message must NOT expose report_dnd_1909
@@ -2023,7 +2023,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("thread_message_bubble_$txnMsgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_more_options_button").performClick()
@@ -2097,7 +2097,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                         }
                     }
                 }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("starred_vault_item_$txnMsgId").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("starred_export_action").performClick()
@@ -2156,7 +2156,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
                 }
                 composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
                 composeTestRule.onNodeWithTag("menu_export_category").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("export_options_dialog").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("export_save_csv_button").performScrollTo().performClick()
@@ -2226,7 +2226,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
     }
 
-    private fun awaitLatestShadowDialog(requiredTag: String? = null, timeoutMillis: Long = 5_000L): Dialog {
+    private fun awaitLatestShadowDialog(requiredTag: String? = null, timeoutMillis: Long = 15_000L): Dialog {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             composeTestRule.mainClock.advanceTimeByFrame()
@@ -2243,7 +2243,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
         throw AssertionError("Timed out waiting for ShadowDialog.getLatestDialog(requiredTag=$requiredTag)")
     }
 
-    private fun awaitDialogDismissed(dialog: Dialog, timeoutMillis: Long = 5_000L) {
+    private fun awaitDialogDismissed(dialog: Dialog, timeoutMillis: Long = 15_000L) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             composeTestRule.mainClock.advanceTimeByFrame()
@@ -2365,7 +2365,7 @@ class ProductivityConvenienceSuiteRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

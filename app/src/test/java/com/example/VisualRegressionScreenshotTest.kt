@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -74,10 +75,14 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Before
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -94,9 +99,25 @@ import java.util.TimeZone
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
-class VisualRegressionScreenshotTest {
+open class VisualRegressionScreenshotTest {
 
-    @get:Rule
+    /** Set by the stress-audit subclasses: re-run every scenario at a hostile size / font scale, audit only. */
+    data class UiStressProfile(val name: String, val fontScale: Float)
+
+    protected open val stressProfile: UiStressProfile? = null
+
+    // Runs before the activity launches so the system font scale also reaches dialog windows.
+    @get:Rule(order = 0)
+    val stressFontScaleRule = TestRule { base, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                stressProfile?.let { RuntimeEnvironment.setFontScale(it.fontScale) }
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var context: Context
@@ -136,6 +157,23 @@ class VisualRegressionScreenshotTest {
         ShadowRoleManager.reset()
         Locale.setDefault(originalLocale)
         TimeZone.setDefault(originalTimeZone)
+    }
+
+    /**
+     * Audits the layout of everything on screen (see [UiLayoutAudit]) and, in the normal run, captures the golden.
+     * Stress runs only audit: their renders are deliberately cramped and are not compared with goldens.
+     */
+    private fun captureAndAudit(node: SemanticsNodeInteraction, fileName: String) {
+        val findings = UiLayoutAudit.collect(composeRule)
+        UiLayoutAudit.report(stressProfile?.name ?: "goldens", fileName.removeSuffix(".png"), findings)
+        if (stressProfile == null) {
+            node.captureRoboImage(filePath = screenshotPath(fileName), roborazziOptions = roborazziOptions)
+        }
+        assertTrue(
+            "Layout defects in ${fileName.removeSuffix(".png")} (${stressProfile?.name ?: "golden size"}):\n" +
+                findings.joinToString("\n"),
+            findings.isEmpty()
+        )
     }
 
     private fun screenshotPath(fileName: String): String {
@@ -288,10 +326,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("01_inbox_transactional_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "01_inbox_transactional_light_tall.png")
     }
 
     @Test
@@ -330,10 +365,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("02_inbox_transactional_dark_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "02_inbox_transactional_dark_tall.png")
     }
 
     @Test
@@ -355,10 +387,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("03_thread_detail_bubbles_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "03_thread_detail_bubbles_light_tall.png")
     }
 
     @Test
@@ -380,10 +409,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("04_thread_detail_bubbles_dark_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "04_thread_detail_bubbles_dark_tall.png")
     }
 
     @Test
@@ -404,10 +430,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("05_thread_detail_bubbles_amoled_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "05_thread_detail_bubbles_amoled_tall.png")
     }
 
     @Test
@@ -425,13 +448,10 @@ class VisualRegressionScreenshotTest {
                 }
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitUntil(15_000) {
             composeRule.onAllNodesWithTag("send_to_dialog").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("send_to_dialog").captureRoboImage(
-            filePath = screenshotPath("06_send_to_dialog_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onNodeWithTag("send_to_dialog"), "06_send_to_dialog_light_tall.png")
     }
 
     @Test
@@ -452,13 +472,10 @@ class VisualRegressionScreenshotTest {
                 }
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitUntil(15_000) {
             composeRule.onAllNodesWithTag("export_options_dialog").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("export_options_dialog").captureRoboImage(
-            filePath = screenshotPath("07_export_options_dialog_dark_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onNodeWithTag("export_options_dialog"), "07_export_options_dialog_dark_tall.png")
     }
 
     @Test
@@ -503,10 +520,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("08_inbox_otp_a11y_light_mid.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "08_inbox_otp_a11y_light_mid.png")
     }
 
     @Test
@@ -544,10 +558,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("09_settings_top_a11y_dark_mid.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "09_settings_top_a11y_dark_mid.png")
     }
 
     @Test
@@ -597,10 +608,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("10_thread_detail_compact_light.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "10_thread_detail_compact_light.png")
     }
 
     @Test
@@ -621,10 +629,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("11_compose_share_compact_dark.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "11_compose_share_compact_dark.png")
     }
 
     @Test
@@ -683,10 +688,7 @@ class VisualRegressionScreenshotTest {
         composeRule.onNodeWithTag("reply_quote_confirm_button", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("reply_context_banner", useUnmergedTree = true).assertExists()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("12_thread_reply_banner_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "12_thread_reply_banner_light_tall.png")
     }
 
     @Test
@@ -705,13 +707,12 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("onboarding_show_restricted_guide_button").performClick()
+        // performScrollTo is a no-op on the tall golden screen; on short / large-font screens the button and the
+        // card are below the fold of the onboarding column, and a tap on an off-screen node never lands.
+        composeRule.onNodeWithTag("onboarding_show_restricted_guide_button").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("restricted_settings_guidance_card").assertExists()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("13_onboarding_restricted_amoled_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        composeRule.onNodeWithTag("restricted_settings_guidance_card").performScrollTo().assertExists()
+        captureAndAudit(composeRule.onRoot(), "13_onboarding_restricted_amoled_tall.png")
     }
 
     @Test
@@ -753,10 +754,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("14_starred_vault_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "14_starred_vault_dark_compact.png")
     }
 
     @Test
@@ -807,10 +805,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("15_trash_screen_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "15_trash_screen_light_tall.png")
     }
 
     @Test
@@ -862,10 +857,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("16_trash_screen_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "16_trash_screen_dark_compact.png")
     }
 
     @Test
@@ -895,10 +887,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("17_trash_empty_and_nav_light_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "17_trash_empty_and_nav_light_compact.png")
     }
 
     @Test
@@ -948,10 +937,7 @@ class VisualRegressionScreenshotTest {
         composeRule.onNodeWithTag("auto_delete_section_radio_TRASH").performScrollTo().performClick()
         composeRule.onNodeWithTag("auto_delete_preset_30").performScrollTo()
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("18_settings_trash_autodelete_a11y_light_mid.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "18_settings_trash_autodelete_a11y_light_mid.png")
     }
 
     @Test
@@ -983,10 +969,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNode(isDialog()).captureRoboImage(
-            filePath = screenshotPath("19_sms_reminder_dialog_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onNode(isDialog()), "19_sms_reminder_dialog_light_tall.png")
     }
 
     @Test
@@ -1035,10 +1018,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("20_reminders_screen_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "20_reminders_screen_dark_compact.png")
     }
 
     @Test
@@ -1103,10 +1083,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("21_thread_remind_pill_and_banner_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "21_thread_remind_pill_and_banner_light_tall.png")
     }
 
     @Test
@@ -1179,10 +1156,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("22_inbox_navigation_rail_tablet_medium_light.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "22_inbox_navigation_rail_tablet_medium_light.png")
     }
 
     @Test
@@ -1255,10 +1229,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("23_inbox_navigation_rail_tablet_expanded_dark.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "23_inbox_navigation_rail_tablet_expanded_dark.png")
     }
 
     @Test
@@ -1328,10 +1299,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("24_thread_detail_1_5x_font_scale_light.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "24_thread_detail_1_5x_font_scale_light.png")
     }
 
     @Test
@@ -1394,10 +1362,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("25_money_and_bills_overview_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "25_money_and_bills_overview_light_tall.png")
     }
 
     @Test
@@ -1460,10 +1425,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("26_money_and_bills_bills_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "26_money_and_bills_bills_dark_compact.png")
     }
 
     @Test
@@ -1523,10 +1485,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("27_trips_and_parcels_parcels_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "27_trips_and_parcels_parcels_light_tall.png")
     }
 
     @Test
@@ -1586,10 +1545,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("28_trips_and_parcels_trips_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "28_trips_and_parcels_trips_dark_compact.png")
     }
 
     @Test
@@ -1645,10 +1601,7 @@ class VisualRegressionScreenshotTest {
                 }
             }
             composeRule.waitForIdle()
-            composeRule.onRoot().captureRoboImage(
-                filePath = screenshotPath("29_mms_attachment_powerups_dark_compact.png"),
-                roborazziOptions = roborazziOptions
-            )
+            captureAndAudit(composeRule.onRoot(), "29_mms_attachment_powerups_dark_compact.png")
         } finally {
             tempPdf.delete()
             tempImg.delete()
@@ -1702,10 +1655,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("30_automation_rules_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "30_automation_rules_light_tall.png")
     }
 
     @Test
@@ -1738,10 +1688,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("31_daily_digest_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "31_daily_digest_dark_compact.png")
     }
 
     @Test
@@ -1762,10 +1709,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNode(isDialog()).captureRoboImage(
-            filePath = screenshotPath("32_reply_quote_mode_dialog_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onNode(isDialog()), "32_reply_quote_mode_dialog_light_tall.png")
     }
 
     @Test
@@ -1786,10 +1730,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNode(isDialog()).captureRoboImage(
-            filePath = screenshotPath("33_reply_quote_mode_dialog_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onNode(isDialog()), "33_reply_quote_mode_dialog_dark_compact.png")
     }
 
     @Test
@@ -1838,10 +1779,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("34_locked_vault_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "34_locked_vault_light_tall.png")
     }
 
     @Test
@@ -1903,10 +1841,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("35_blocked_and_spam_1909_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "35_blocked_and_spam_1909_dark_compact.png")
     }
 
     @Test
@@ -1983,10 +1918,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("36_money_subscriptions_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "36_money_subscriptions_light_tall.png")
     }
 
     @Test
@@ -2038,10 +1970,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNode(isDialog()).captureRoboImage(
-            filePath = screenshotPath("37_expense_pack_split_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onNode(isDialog()), "37_expense_pack_split_dark_compact.png")
     }
 
     @Test
@@ -2122,10 +2051,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNode(isDialog()).captureRoboImage(
-            filePath = screenshotPath("38_thread_info_drawer_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onNode(isDialog()), "38_thread_info_drawer_light_tall.png")
     }
 
     @Test
@@ -2208,10 +2134,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("39_inbox_multi_select_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "39_inbox_multi_select_dark_compact.png")
     }
 
     @Test
@@ -2257,10 +2180,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("40_unknown_contact_suggestion_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "40_unknown_contact_suggestion_light_tall.png")
     }
 
     @Test
@@ -2295,10 +2215,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("41_unknown_contact_suggestion_dark_compact_largefont.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "41_unknown_contact_suggestion_dark_compact_largefont.png")
     }
 
     @Test
@@ -2345,10 +2262,7 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("42_tts_audio_bar_and_unread_badge_light_tall.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "42_tts_audio_bar_and_unread_badge_light_tall.png")
     }
 
     @Test
@@ -2384,9 +2298,6 @@ class VisualRegressionScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = screenshotPath("43_tts_audio_bar_dark_compact.png"),
-            roborazziOptions = roborazziOptions
-        )
+        captureAndAudit(composeRule.onRoot(), "43_tts_audio_bar_dark_compact.png")
     }
 }

@@ -168,7 +168,9 @@ class ScreenshotRedactorRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("redactor_save_photos_button").performClick()
-        composeRule.waitForIdle()
+        // The redacted bitmap is written on Dispatchers.IO, which waitForIdle() does not track: under a loaded
+        // full-suite run the result arrived after the assertion. Wait for the callback instead.
+        composeRule.waitUntil(15_000) { appliedCacheUri != null }
 
         assertNotNull(appliedCacheUri)
         assertTrue(appliedSavedToPhotos)
@@ -236,7 +238,7 @@ class ScreenshotRedactorRobolectricTest {
 
         // Now tapping "Submit on GitHub" auto-saves the redacted copy to Photos/MySms and opens GitHub directly
         composeRule.onNodeWithTag("feedback_submit_github_button").performClick()
-        composeRule.waitUntil(5_000) { launchedUrls.isNotEmpty() }
+        composeRule.waitUntil(15_000) { launchedUrls.isNotEmpty() }
         composeRule.waitForIdle()
         assertEquals(1, savedGalleryCount)
         assertEquals(1, launchedUrls.size)

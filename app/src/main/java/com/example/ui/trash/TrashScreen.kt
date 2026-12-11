@@ -74,6 +74,7 @@ import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.formatFullDateTime
 import com.example.ui.common.formatSmsTimestamp
+import com.example.ui.common.twoLineTopAppBarHeight
 import com.example.ui.theme.LocalSmsTextPreferences
 import com.example.ui.theme.smsMessageBodyStyle
 import kotlinx.coroutines.launch
@@ -112,6 +113,7 @@ fun TrashScreen(
         topBar = {
             Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
                 TopAppBar(
+                    expandedHeight = twoLineTopAppBarHeight(),
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -120,6 +122,8 @@ fun TrashScreen(
                             Text(
                                 text = stringResource(R.string.nav_trash),
                                 style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 fontWeight = FontWeight.Bold
                             )
                             if (trashItems.isNotEmpty()) {

@@ -121,7 +121,7 @@ class ComposeSmsScreenRobolectricTest {
             }
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithText("Alice Sharma").fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -166,13 +166,13 @@ class ComposeSmsScreenRobolectricTest {
             }
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithText("Alice Sharma").fetchSemanticsNodes().isNotEmpty()
         }
 
         // Typing raw digits matches formatted "+91 98765 43210"
         composeTestRule.onNodeWithTag("compose_recipient_input").performTextInput("9876543")
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithText("Bob Patel").fetchSemanticsNodes().isEmpty()
         }
         composeTestRule.onNodeWithText("Alice Sharma").assertIsDisplayed().performClick()
@@ -181,13 +181,13 @@ class ComposeSmsScreenRobolectricTest {
 
         // Clearing recipient restores full contact list
         composeTestRule.onNodeWithTag("compose_recipient_clear").assertIsDisplayed().performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithText("Bob Patel").fetchSemanticsNodes().isNotEmpty()
         }
 
         // Entering an unsaved phone number shows direct-send helper and enables Send once body is typed
         composeTestRule.onNodeWithTag("compose_recipient_input").performTextInput("+14155550199")
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule.onAllNodesWithTag("compose_direct_recipient_hint").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("compose_direct_recipient_hint").assertIsDisplayed()

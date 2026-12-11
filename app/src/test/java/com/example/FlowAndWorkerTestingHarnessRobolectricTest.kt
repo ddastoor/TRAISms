@@ -63,13 +63,18 @@ class FlowAndWorkerTestingHarnessRobolectricTest {
             val initial = awaitItem()
             assertEquals(AppSettings.DEFAULT_TRASH_AUTO_DELETE_DAYS, initial.effectiveTrashAutoDeleteDays())
 
+            // App start-up does its own one-off settings writes in the background (e.g. the brand-lock key
+            // migration flag); skip such unrelated emissions instead of assuming the next item is ours.
             app.container.settingsStore.setTrashAutoDeleteDays(7)
-            val updated = awaitItem()
+            var updated = awaitItem()
+            while (updated.effectiveTrashAutoDeleteDays() != 7) updated = awaitItem()
             assertEquals(7, updated.effectiveTrashAutoDeleteDays())
 
             app.container.settingsStore.updateSettings { it.copy(manualQuietModeEnabled = true) }
-            val quietOn = awaitItem()
+            var quietOn = awaitItem()
+            while (!quietOn.manualQuietModeEnabled) quietOn = awaitItem()
             assertTrue(quietOn.manualQuietModeEnabled)
+            assertEquals(7, quietOn.effectiveTrashAutoDeleteDays())
 
             cancelAndIgnoreRemainingEvents()
         }

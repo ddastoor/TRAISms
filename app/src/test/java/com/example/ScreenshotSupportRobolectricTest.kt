@@ -357,13 +357,13 @@ class ScreenshotSupportRobolectricTest {
         // 1. ThreadDetailRoute + Message Options ModalBottomSheet via inbox row click
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("thread_row_SENDER-PERSONAL")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("thread_row_SENDER-PERSONAL").performClick()
 
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("thread_messages_list")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -371,7 +371,7 @@ class ScreenshotSupportRobolectricTest {
 
                 composeTestRule.onNodeWithText("Sample Personal message 100004", substring = true)
                     .performTouchInput { longClick() }
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("message_actions_prompt")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -387,13 +387,13 @@ class ScreenshotSupportRobolectricTest {
         // 2. ComposeSmsRoute via compose_sms_fab click
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("compose_sms_fab")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("compose_sms_fab").performClick()
 
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("compose_body_input")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -415,7 +415,7 @@ class ScreenshotSupportRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(assignIntent).use { scenario ->
             try {
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     composeTestRule.onAllNodesWithTag("move_category_bottom_sheet")
                         .fetchSemanticsNodes().isNotEmpty()
                 }
@@ -752,7 +752,7 @@ class ScreenshotSupportRobolectricTest {
             }
             ActivityScenario.launch<MainActivity>(lockIntent).use { scenario ->
                 try {
-                    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                    composeTestRule.waitUntil(timeoutMillis = 15_000) {
                         composeTestRule.onAllNodesWithTag("app_lock_gate_screen")
                             .fetchSemanticsNodes().isNotEmpty()
                     }

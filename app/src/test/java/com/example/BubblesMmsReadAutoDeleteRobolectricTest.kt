@@ -455,7 +455,7 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("thread_message_bubble_$outgoingId")
                 .performSemanticsAction(SemanticsActions.OnLongClick)
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
             }
             val actionNodes = collectClickableTextNodes(composeTestRule.onNodeWithTag("message_actions_prompt").fetchSemanticsNode())
@@ -621,13 +621,13 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
                     .assertIsDisplayed()
                     .performClick()
 
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     uiSavedDestFile.exists() && uiSavedDestFile.length() == imgBytes.size.toLong()
                 }
                 assertEquals(listOf(incomingAttImg.suggestedSaveFileName()), launchedSuggestedNames)
                 assertArrayEquals(imgBytes, uiSavedDestFile.readBytes())
 
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithText("Saved ${incomingAttImg.suggestedSaveFileName()}").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithText("Saved ${incomingAttImg.suggestedSaveFileName()}").assertIsDisplayed()
@@ -1011,7 +1011,7 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
                 // Long-press T2 in MessagesScreen -> click mark_thread_read_action
                 composeTestRule.waitForIdle()
                 composeTestRule.onNodeWithTag("thread_row_$t2").performTouchInput { longClick() }
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("mark_thread_read_action").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("mark_thread_read_action").performClick()
@@ -1036,7 +1036,7 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
                 composeTestRule.runOnIdle { selectedTab = SmsCategory.PROMOTIONAL }
                 composeTestRule.waitForIdle()
                 composeTestRule.onNodeWithTag("inbox_overflow_menu_button").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     composeTestRule.onAllNodesWithTag("menu_mark_all_read_in_tab").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("menu_mark_all_read_in_tab").performClick()
@@ -1097,7 +1097,7 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
 
                 topBarThreadMarked = null
                 composeTestRule.onNodeWithTag("thread_mark_read_action").performClick()
-                composeTestRule.waitUntil(5_000) {
+                composeTestRule.waitUntil(15_000) {
                     topBarThreadMarked == "GRP_TEST_1" &&
                         composeTestRule.onAllNodesWithText("Conversation marked as read").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -1395,7 +1395,7 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

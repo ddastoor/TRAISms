@@ -591,7 +591,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
                     }
                 }
 
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     composeTestRule.onAllNodesWithTag("thread_row_JX-HDFCBK-S").fetchSemanticsNodes().isNotEmpty() &&
                         composeTestRule.onAllNodesWithTag("thread_row_AD-AXISBK-S").fetchSemanticsNodes().isNotEmpty()
@@ -609,7 +609,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
 
                 // markThreadRead removes mixed thread JX-HDFCBK-S immediately while AD-AXISBK-S remains
                 viewModel.markThreadRead("JX-HDFCBK-S")
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     composeTestRule.onAllNodesWithTag("thread_row_JX-HDFCBK-S").fetchSemanticsNodes().isEmpty() &&
                         composeTestRule.onAllNodesWithTag("thread_row_AD-AXISBK-S").fetchSemanticsNodes().isNotEmpty()
@@ -619,7 +619,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
 
                 // markAllReadInCategory clears remaining AD-AXISBK-S immediately and exposes empty_unread_show_all_button
                 viewModel.markAllReadInCategory(SmsCategory.SERVICE)
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     composeTestRule.onAllNodesWithTag("thread_row_AD-AXISBK-S").fetchSemanticsNodes().isEmpty() &&
                         composeTestRule.onAllNodesWithTag("empty_unread_show_all_button").fetchSemanticsNodes().isNotEmpty()
@@ -627,7 +627,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
                 composeTestRule.onNodeWithTag("category_unread_filter_summary", useUnmergedTree = true)
                     .assertTextContains("Unread only (0)")
                 composeTestRule.onNodeWithTag("empty_unread_show_all_button").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     composeTestRule.onAllNodesWithTag("thread_row_JX-HDFCBK-S").fetchSemanticsNodes().isNotEmpty() &&
                         composeTestRule.onAllNodesWithTag("thread_row_AX-OUTGOING-S").fetchSemanticsNodes().isNotEmpty() &&
@@ -856,7 +856,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
                 }
 
                 // 1. GOVERNMENT has totalInTab = 2, unreadInTab = 0 -> empty_unread_show_all_button is shown
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     viewModel.categoryCounts.value[SmsCategory.GOVERNMENT]?.totalCount == 2 &&
                         composeTestRule.onAllNodesWithTag("empty_unread_show_all_button").fetchSemanticsNodes().isNotEmpty()
@@ -872,7 +872,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
 
                 // 2. Empty category OTHER (totalInTab = 0, unreadInTab = 0) does NOT render empty_unread_show_all_button
                 viewModel.selectCategory(SmsCategory.OTHER)
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     composeTestRule.onAllNodesWithText("No unread Othr messages").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -880,12 +880,12 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
 
                 // 3. Return to GOVERNMENT and click empty_unread_show_all_button -> OFF, reveals read threads
                 viewModel.selectCategory(SmsCategory.GOVERNMENT)
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     composeTestRule.onAllNodesWithTag("empty_unread_show_all_button").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.onNodeWithTag("empty_unread_show_all_button").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     !viewModel.currentCategoryUnreadOnly.value &&
                         composeTestRule.onAllNodesWithTag("thread_row_GOV-TAX-G").fetchSemanticsNodes().isNotEmpty() &&
@@ -901,7 +901,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
 
                 // 4. Toggle back ON -> returns cleanly to empty unread state with empty_unread_show_all_button
                 composeTestRule.onNodeWithTag("category_unread_only_switch").performClick()
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     viewModel.currentCategoryUnreadOnly.value &&
                         composeTestRule.onAllNodesWithTag("empty_unread_show_all_button").fetchSemanticsNodes().isNotEmpty()
@@ -1361,7 +1361,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
             val activity = controller.get()
             try {
                 assertEquals(0, activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)
-                composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
                     composeTestRule.onAllNodesWithTag("category_unread_filter_bar").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -1508,7 +1508,7 @@ class ShowUnreadToggleComprehensiveRobolectricTest {
     }
 
     private suspend fun waitForCondition(
-        timeoutMillis: Long = 5_000L,
+        timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
         val deadline = System.currentTimeMillis() + timeoutMillis

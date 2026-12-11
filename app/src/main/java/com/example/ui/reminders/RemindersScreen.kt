@@ -67,6 +67,7 @@ import com.example.data.crypto.ReminderDestination
 import com.example.data.db.SmsReminderEntity
 import com.example.data.sms.SmsReminderScheduler
 import com.example.ui.common.SmsReminderDialog
+import com.example.ui.common.twoLineTopAppBarHeight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -96,6 +97,7 @@ fun RemindersScreen(
         topBar = {
             Column {
                 TopAppBar(
+                    expandedHeight = twoLineTopAppBarHeight(),
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -115,6 +117,8 @@ fun RemindersScreen(
                             Text(
                                 text = stringResource(R.string.reminders_title),
                                 style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(

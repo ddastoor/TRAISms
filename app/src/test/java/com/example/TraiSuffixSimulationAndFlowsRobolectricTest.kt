@@ -457,7 +457,7 @@ class TraiSuffixSimulationAndFlowsRobolectricTest {
                 messagesState = emptyList()
             }
             flushMainLooperAndSnapshots()
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 backInvocations.get() == 1
             }
@@ -550,11 +550,11 @@ class TraiSuffixSimulationAndFlowsRobolectricTest {
             composeTestRule.onNodeWithTag("thread_message_bubble_701")
                 .assertIsDisplayed()
                 .performTouchInput { longClick() }
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("message_action_forward").performClick()
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("compose_body_input").fetchSemanticsNodes().isNotEmpty()
             }
             assertEquals(
@@ -566,15 +566,15 @@ class TraiSuffixSimulationAndFlowsRobolectricTest {
 
             // Go back and forward special-char SMS through ComposeSmsRoute
             composeTestRule.onNodeWithTag("compose_back_button").performClick()
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("thread_message_bubble_702").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("thread_message_bubble_702").performTouchInput { longClick() }
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("message_actions_prompt").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("message_action_forward").performClick()
-            composeTestRule.waitUntil(5_000) {
+            composeTestRule.waitUntil(15_000) {
                 composeTestRule.onAllNodesWithTag("compose_body_input").fetchSemanticsNodes().isNotEmpty()
             }
             assertEquals(

@@ -132,6 +132,7 @@ import com.example.domain.finance.SubscriptionKind
 import com.example.domain.finance.SubscriptionRadarSnapshot
 import com.example.data.crypto.ReminderDestination
 import com.example.ui.common.SmsReminderDialog
+import com.example.ui.common.twoLineTopAppBarHeight
 import com.example.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -297,6 +298,7 @@ fun MoneyAndBillsScreen(
         topBar = {
             Column {
                 TopAppBar(
+                    expandedHeight = twoLineTopAppBarHeight(),
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -316,6 +318,8 @@ fun MoneyAndBillsScreen(
                             Text(
                                 text = stringResource(R.string.money_and_bills_title),
                                 style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -1942,7 +1946,11 @@ private fun MoneySubscriptionsTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // weight(fill = false): the title wraps instead of squeezing the hike badge to zero width.
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
                             Icon(
                                 imageVector = Icons.Outlined.Autorenew,
                                 contentDescription = null,
@@ -1961,7 +1969,9 @@ private fun MoneySubscriptionsTab(
                                 color = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                 shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.testTag("money_subs_hike_count_badge")
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .testTag("money_subs_hike_count_badge")
                             ) {
                                 Text(
                                     text = "${snapshot.priceHikeCount} hike${if (snapshot.priceHikeCount == 1) "" else "s"}",
@@ -2435,7 +2445,9 @@ private fun ExpensePackAndSplitDialog(
                         Text(
                             text = "Select transactions (${selectedIds.size}/${selectableTransactions.size})",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            // Wraps at large font sizes instead of pushing the All / Clear buttons to zero width.
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Row {
                             TextButton(

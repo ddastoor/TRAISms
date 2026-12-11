@@ -150,6 +150,10 @@ class FeedbackAndRedactorVisualStressTest {
         }
         composeRule.waitForIdle()
         assertDialogHeaderAndFooterFitWithinViewport(maxViewportHeightDp = 914f)
+        UiLayoutAudit.collect(composeRule).let { found ->
+            UiLayoutAudit.report("feedback_goldens", "feedback_dialog_standard_light", found)
+            org.junit.Assert.assertTrue("Layout defects in feedback_dialog_standard_light:\n" + found.joinToString("\n"), found.isEmpty())
+        }
         composeRule.onNode(isDialog()).captureRoboImage(
             filePath = screenshotPath("feedback_dialog_standard_light.png"),
             roborazziOptions = roborazziOptions
@@ -173,6 +177,10 @@ class FeedbackAndRedactorVisualStressTest {
         }
         composeRule.waitForIdle()
         assertDialogHeaderAndFooterFitWithinViewport(maxViewportHeightDp = 854f)
+        UiLayoutAudit.collect(composeRule).let { found ->
+            UiLayoutAudit.report("feedback_goldens", "feedback_dialog_pixel_large_font_1_35_light", found)
+            org.junit.Assert.assertTrue("Layout defects in feedback_dialog_pixel_large_font_1_35_light:\n" + found.joinToString("\n"), found.isEmpty())
+        }
         composeRule.onNode(isDialog()).captureRoboImage(
             filePath = screenshotPath("feedback_dialog_pixel_large_font_1_35_light.png"),
             roborazziOptions = roborazziOptions
@@ -196,6 +204,10 @@ class FeedbackAndRedactorVisualStressTest {
         }
         composeRule.waitForIdle()
         assertDialogHeaderAndFooterFitWithinViewport(maxViewportHeightDp = 640f)
+        UiLayoutAudit.collect(composeRule).let { found ->
+            UiLayoutAudit.report("feedback_goldens", "feedback_dialog_compact_360x640_font_1_3_dark", found)
+            org.junit.Assert.assertTrue("Layout defects in feedback_dialog_compact_360x640_font_1_3_dark:\n" + found.joinToString("\n"), found.isEmpty())
+        }
         composeRule.onNode(isDialog()).captureRoboImage(
             filePath = screenshotPath("feedback_dialog_compact_360x640_font_1_3_dark.png"),
             roborazziOptions = roborazziOptions
@@ -226,6 +238,10 @@ class FeedbackAndRedactorVisualStressTest {
         composeRule.waitForIdle()
         assertDialogHeaderAndFooterFitWithinViewport(maxViewportHeightDp = 914f)
         composeRule.onNodeWithTag("feedback_redact_screenshot_button").performScrollTo().assertIsDisplayed()
+        UiLayoutAudit.collect(composeRule).let { found ->
+            UiLayoutAudit.report("feedback_goldens", "feedback_dialog_attached_screenshot_light", found)
+            org.junit.Assert.assertTrue("Layout defects in feedback_dialog_attached_screenshot_light:\n" + found.joinToString("\n"), found.isEmpty())
+        }
         composeRule.onNode(isDialog()).captureRoboImage(
             filePath = screenshotPath("feedback_dialog_attached_screenshot_light.png"),
             roborazziOptions = roborazziOptions
@@ -262,6 +278,10 @@ class FeedbackAndRedactorVisualStressTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("redactor_save_photos_button").assertIsDisplayed()
         composeRule.onNodeWithTag("redactor_apply_button").assertIsDisplayed()
+        UiLayoutAudit.collect(composeRule).let { found ->
+            UiLayoutAudit.report("feedback_goldens", "screenshot_redactor_compact_large_font", found)
+            org.junit.Assert.assertTrue("Layout defects in screenshot_redactor_compact_large_font:\n" + found.joinToString("\n"), found.isEmpty())
+        }
         composeRule.onNode(isDialog()).captureRoboImage(
             filePath = screenshotPath("screenshot_redactor_compact_large_font.png"),
             roborazziOptions = roborazziOptions
@@ -301,6 +321,10 @@ class FeedbackAndRedactorVisualStressTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_open_github_repo_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_send_feedback_button").performScrollTo().assertIsDisplayed()
+        UiLayoutAudit.collect(composeRule).let { found ->
+            UiLayoutAudit.report("feedback_goldens", "settings_about_card_feedback_light", found)
+            org.junit.Assert.assertTrue("Layout defects in settings_about_card_feedback_light:\n" + found.joinToString("\n"), found.isEmpty())
+        }
         composeRule.onRoot().captureRoboImage(
             filePath = screenshotPath("settings_about_card_feedback_light.png"),
             roborazziOptions = roborazziOptions
@@ -324,6 +348,10 @@ class FeedbackAndRedactorVisualStressTest {
         }
         composeRule.waitForIdle()
         assertDialogHeaderAndFooterFitWithinViewport(maxViewportHeightDp = 640f)
+        UiLayoutAudit.collect(composeRule).let { found ->
+            UiLayoutAudit.report("feedback_goldens", "feedback_dialog_extreme_360x640_font_1_5_light", found)
+            org.junit.Assert.assertTrue("Layout defects in feedback_dialog_extreme_360x640_font_1_5_light:\n" + found.joinToString("\n"), found.isEmpty())
+        }
         composeRule.onNode(isDialog()).captureRoboImage(
             filePath = screenshotPath("feedback_dialog_extreme_360x640_font_1_5_light.png"),
             roborazziOptions = roborazziOptions
