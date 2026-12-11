@@ -15,7 +15,7 @@ def read_text(rel_path: str) -> str:
 class PrivacyVaultBlocklistVipRelease1SpecTest(unittest.TestCase):
     def test_room_v10_migration_and_trai_backup_support_vault_blocklist_vip(self) -> None:
         db_code = read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt")
-        self.assertIn("version = 10", db_code)
+        self.assertIn("version = 11", db_code)
         for token in (
             "LockedThreadEntity::class",
             "BlockedSenderEntity::class",

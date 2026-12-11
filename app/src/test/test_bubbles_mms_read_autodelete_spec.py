@@ -285,7 +285,7 @@ class BubblesMmsReadAutoDeleteSpecTest(unittest.TestCase):
         entity_match = re.search(r"data\s+class\s+SmsMessageEntity\s*\(([\s\S]*?)\n\)", entities_code)
         self.assertIsNotNone(entity_match)
         columns = re.findall(r"\bval\s+[A-Za-z0-9_]+\s*:", entity_match.group(1))
-        self.assertEqual(len(columns), 31, f"SmsMessageEntity must stay strictly 31 columns, got {len(columns)}")
+        self.assertEqual(len(columns), 32, f"SmsMessageEntity must stay strictly 32 columns (v11 added subscriptionId), got {len(columns)}")
 
         dao_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/SmsDao.kt"))
         search_match = re.search(r'@Query\s*\(\s*"""([\s\S]*?)"""\s*\)\s*fun\s+searchActiveThreads', dao_code)

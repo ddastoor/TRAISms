@@ -43,7 +43,7 @@ class NewFeaturesOfflineContractSpecTest(unittest.TestCase):
     def test_room_v3_migration_2_to_3_executes_cleanly_on_populated_sqlite_v2(self) -> None:
         db_raw = read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt")
         db_code = strip_kotlin_comments(db_raw)
-        self.assertRegex(db_code, r"version\s*=\s*10")
+        self.assertRegex(db_code, r"version\s*=\s*11")
         self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)", db_code)
 
         mig_match = re.search(

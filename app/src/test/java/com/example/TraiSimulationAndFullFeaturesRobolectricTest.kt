@@ -44,6 +44,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -1129,6 +1130,13 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                         viewModel.settings.value.backupPassphrase == "VaultPass!2026"
                 }
                 composeTestRule.waitForIdle()
+                // The "Linked backup file" / "passphrase saved" snackbars slide in over the bottom of the screen,
+                // where performScrollTo() leaves the Backup button; let them clear so the tap reaches the button.
+                composeTestRule.waitUntil(15_000) {
+                    composeTestRule.onAllNodes(
+                        hasText("passphrase saved", substring = true) or hasText("Linked backup file", substring = true)
+                    ).fetchSemanticsNodes().isEmpty()
+                }
                 composeTestRule.onNodeWithTag("backup_now_button").performScrollTo().assertIsEnabled().performClick()
                 waitForCondition(timeoutMillis = 15_000) {
                     safDriveProvider.backingFile.length() > 0L &&
