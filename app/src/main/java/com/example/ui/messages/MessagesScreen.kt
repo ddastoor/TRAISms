@@ -2205,7 +2205,7 @@ fun MessagesScreen(
                         title = "MySms ${cat.title} Ledger",
                         messages = exportMessages
                     ).onFailure { err ->
-                        showReplacingSnackbar(err.message ?: "Unable to open in Google Sheets")
+                        showReplacingSnackbar(err.message ?: "Unable to open as a spreadsheet")
                     }
                 },
                 onCopyTsv = {
@@ -2231,7 +2231,7 @@ fun MessagesScreen(
                         title = "MySms ${cat.title} Messages",
                         messages = exportMessages
                     ).onFailure { err ->
-                        showReplacingSnackbar(err.message ?: "Unable to open in Google Docs")
+                        showReplacingSnackbar(err.message ?: "Unable to open as a document")
                     }
                 },
                 onExportIcsCalendar = {

@@ -699,7 +699,7 @@ fun MmsAttachmentBubbleContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.PhotoLibrary,
-                                contentDescription = "Open in Google Photos",
+                                contentDescription = "Open image",
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -738,7 +738,7 @@ fun MmsAttachmentBubbleContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.CloudUpload,
-                                contentDescription = "Save to Google Drive",
+                                contentDescription = "Save or share file",
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))

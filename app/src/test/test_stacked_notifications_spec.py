@@ -63,8 +63,10 @@ class StackedNotificationsSpecTest(unittest.TestCase):
 
         self.assertEqual(helper_code.count("FLAG_MUTABLE"), 1)
         self.assertIn("setPackage(appContext.packageName)", helper_code)
+        # Message notifications persist; the one timeout is an OTP's own stated expiry (v1.0.80 countdown).
+        self.assertEqual(helper_code.count("setTimeoutAfter("), 1)
+        self.assertIn("OtpDetector.expiresAtMillis(body, timestampMillis)", helper_code)
         for forbidden in (
-            "setTimeoutAfter(",
             "setGroupSummary(true)",
             "MessagingStyle",
             "InboxStyle",

@@ -254,7 +254,7 @@ fun TripsAndParcelsScreen(
             messages = exportableDossierMessages
         )
         res.onSuccess {
-            showNotice("Opened trip & parcel dossier in Google Docs")
+            showNotice("Opened trip & parcel dossier")
         }.onFailure {
             showNotice("No document viewer available on this device")
         }
@@ -608,7 +608,7 @@ fun TripsAndParcelsScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        text = "100% offline exports directly to Google Calendar, Google Docs, Gmail, or local storage.",
+                        text = "100% offline exports to your calendar, documents, email or local storage.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -636,7 +636,7 @@ fun TripsAndParcelsScreen(
                     ) {
                         Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open Dossier in Google Docs")
+                        Text("Open Dossier as Document")
                     }
                     OutlinedButton(
                         onClick = {
@@ -649,7 +649,7 @@ fun TripsAndParcelsScreen(
                     ) {
                         Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Email Dossier via Gmail")
+                        Text("Email Dossier")
                     }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     Row(

@@ -4179,7 +4179,7 @@ fun ThreadDetailScreen(
                         messages = exportableThreadMessages
                     )
                     res.onFailure { err ->
-                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Sheets")
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open as a spreadsheet")
                     }
                 }
             },
@@ -4210,7 +4210,7 @@ fun ThreadDetailScreen(
                         messages = exportableThreadMessages
                     )
                     res.onFailure { err ->
-                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Docs")
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open as a document")
                     }
                 }
             },

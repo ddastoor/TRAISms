@@ -498,7 +498,7 @@ fun MoneyAndBillsScreen(
                 },
                 onPayUpi = { bill ->
                     if (!AppIntegrationHelper.launchBillUpiOrGpay(context, bill.upiPayUri)) {
-                        showNotice("No UPI or Google Pay app available")
+                        showNotice("No UPI app available")
                     }
                 },
                 onRemindBill = { bill -> remindBillTarget = bill },
@@ -609,7 +609,7 @@ fun MoneyAndBillsScreen(
                     ) {
                         Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open Ledger in Google Sheets")
+                        Text("Open Ledger as Spreadsheet")
                     }
                     OutlinedButton(
                         onClick = {
@@ -629,7 +629,7 @@ fun MoneyAndBillsScreen(
                     ) {
                         Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Email Statement via Gmail")
+                        Text("Email Statement")
                     }
                     OutlinedButton(
                         onClick = {
@@ -1153,7 +1153,7 @@ private fun MoneyOverviewTab(
                 ) {
                     Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Google Sheets", style = MaterialTheme.typography.labelMedium)
+                    Text("Spreadsheet", style = MaterialTheme.typography.labelMedium)
                 }
                 OutlinedButton(
                     onClick = onEmailGmail,
@@ -1162,7 +1162,7 @@ private fun MoneyOverviewTab(
                 ) {
                     Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Email via Gmail", style = MaterialTheme.typography.labelMedium)
+                    Text("Email", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -1602,7 +1602,7 @@ private fun BillsAndSubscriptionsTab(
                     ) {
                         Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Email Bills via Gmail", style = MaterialTheme.typography.labelMedium)
+                        Text("Email Bills", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -1816,14 +1816,17 @@ private fun BillRadarCard(
             ) {
                 val compact = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 if (bill.status != BillRadarStatus.PAID) {
-                    TextButton(
-                        onClick = onPayUpi,
-                        contentPadding = compact,
-                        modifier = Modifier.testTag("bill_pay_upi_${bill.messageId}")
-                    ) {
-                        Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Pay UPI")
+                    // Only when the SMS carries a UPI payment link: a bare "upi://pay" is rejected by every UPI app.
+                    if (!bill.upiPayUri.isNullOrBlank()) {
+                        TextButton(
+                            onClick = onPayUpi,
+                            contentPadding = compact,
+                            modifier = Modifier.testTag("bill_pay_upi_${bill.messageId}")
+                        ) {
+                            Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Pay UPI")
+                        }
                     }
                     TextButton(
                         onClick = onRemind,
@@ -2627,7 +2630,7 @@ private fun ExpensePackAndSplitDialog(
                                             mimeType = ExportFormat.CSV.mimeType,
                                             fileName = "${packSummary.title}.csv"
                                         )
-                                        if (!launched) onNotice("No Google Drive app available")
+                                        if (!launched) onNotice("No app available to save this file")
                                     },
                                     onFailure = { err -> onNotice(err.message ?: "Could not stage pack CSV") }
                                 )

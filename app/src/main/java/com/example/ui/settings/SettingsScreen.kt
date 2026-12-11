@@ -923,7 +923,7 @@ fun SettingsScreen(
                 SettingsGroupCard(
                     icon = Icons.Outlined.Backup,
                     title = "Backup Schedule",
-                    subtitle = "Automatic AES-256-GCM encrypted snapshots via Google Drive SAF."
+                    subtitle = "Automatic AES-256-GCM encrypted snapshots to Google Drive or any folder you choose."
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -971,7 +971,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .testTag("settings_open_backup_tab_button")
                     ) {
-                        Text("Open Google Drive Backup & Restore Center")
+                        Text("Open Backup & Restore")
                     }
                 }
 

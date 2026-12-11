@@ -24,27 +24,27 @@ enum class SendToDestination(
     ),
     GOOGLE_TASKS(
         id = "tasks",
-        label = "Google Tasks",
+        label = "Tasks",
         targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_TASKS
     ),
     GOOGLE_KEEP(
         id = "keep",
-        label = "Google Keep",
+        label = "Notes",
         targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_KEEP
     ),
     GOOGLE_DOCS(
         id = "docs",
-        label = "Google Docs",
+        label = "Document",
         targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_DOCS
     ),
     GMAIL(
         id = "gmail",
-        label = "Email via Gmail",
+        label = "Email",
         targetPackage = AppIntegrationHelper.PACKAGE_GMAIL
     ),
     GOOGLE_TRANSLATE(
         id = "translate",
-        label = "Google Translate",
+        label = "Translate",
         targetPackage = AppIntegrationHelper.PACKAGE_GOOGLE_TRANSLATE
     ),
     OTHER_APP(
@@ -96,10 +96,14 @@ object AppIntegrationHelper {
         chooserTitle: String,
         useChooserOnFallback: Boolean = true
     ): Boolean {
-        try {
+        val targetedLaunched = runCatching {
             context.startActivity(targetedIntent)
-            return true
-        } catch (_: ActivityNotFoundException) {
+            true
+        }.getOrDefault(false)
+        if (targetedLaunched) return true
+        // Any failure of the targeted app falls back to the user's choice, not just "not installed": OEM builds can
+        // freeze or hide an app (SecurityException) while another app handles the same intent fine.
+        try {
             val fallbackIntent = Intent(targetedIntent).apply {
                 setPackage(null)
             }
@@ -207,10 +211,8 @@ object AppIntegrationHelper {
         try {
             context.startActivity(tasksIntent)
             return true
-        } catch (_: ActivityNotFoundException) {
-            // Fall through to Google Keep, then chooser
         } catch (_: Throwable) {
-            return false
+            // Fall through to Google Keep, then chooser (not installed, or frozen / blocked by the OEM)
         }
 
         val keepIntent = buildTasksOrKeepShareIntent(context, subjectTitle, bodyText, PACKAGE_GOOGLE_KEEP)
@@ -272,10 +274,8 @@ object AppIntegrationHelper {
         try {
             context.startActivity(primary)
             return true
-        } catch (_: ActivityNotFoundException) {
-            // Fall through to WhatsApp Business, then system share chooser
         } catch (_: Throwable) {
-            return false
+            // Fall through to WhatsApp Business, then system share chooser (not installed, or frozen / blocked by the OEM)
         }
 
         val business = buildWhatsAppSendIntent(
@@ -477,7 +477,7 @@ object AppIntegrationHelper {
     fun buildUpiPayIntent(
         context: Context,
         upiUriString: String,
-        targetPackage: String? = PACKAGE_GPAY_INDIA
+        targetPackage: String? = null
     ): Intent? {
         val trimmed = upiUriString.trim()
         val uri = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return null
@@ -492,25 +492,22 @@ object AppIntegrationHelper {
         }
     }
 
+    /**
+     * Opens the user's UPI app (their default, or Android's picker): PhonePe, Paytm, BHIM, a bank app or Google Pay.
+     * Earlier builds forced Google Pay whenever it was installed, bypassing the app the user actually pays with.
+     */
     fun launchUpiPay(context: Context, upiUriString: String): Boolean {
-        val targeted = buildUpiPayIntent(context, upiUriString, PACKAGE_GPAY_INDIA) ?: return false
-        return launchWithChooserFallback(context, targeted, "Pay with UPI", useChooserOnFallback = false)
+        val upiIntent = buildUpiPayIntent(context, upiUriString, targetPackage = null) ?: return false
+        return runCatching {
+            context.startActivity(upiIntent)
+            true
+        }.getOrDefault(false)
     }
 
+    /** Pays a bill from its SMS payment link; a bill without one has nothing a UPI app could accept. */
     fun launchBillUpiOrGpay(context: Context, upiPayUri: String?): Boolean {
-        if (!upiPayUri.isNullOrBlank()) {
-            return launchUpiPay(context, upiPayUri)
-        }
-        val gpayUpiIntent = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay")).apply {
-            setPackage(PACKAGE_GPAY_INDIA)
-            applyNewTaskIfNeeded(context, this)
-        }
-        return launchWithChooserFallback(
-            context = context,
-            targetedIntent = gpayUpiIntent,
-            chooserTitle = "Pay with UPI",
-            useChooserOnFallback = false
-        )
+        if (upiPayUri.isNullOrBlank()) return false
+        return launchUpiPay(context, upiPayUri)
     }
 
     fun buildEmailStatementIntent(
@@ -555,7 +552,7 @@ object AppIntegrationHelper {
         return launchWithChooserFallback(
             context = context,
             targetedIntent = targeted,
-            chooserTitle = "Email Statement via Gmail",
+            chooserTitle = "Email Statement",
             useChooserOnFallback = true
         )
     }
@@ -585,7 +582,25 @@ object AppIntegrationHelper {
 
     fun launchOpenInMaps(context: Context, geoOrMapsUri: String): Boolean {
         val targeted = buildMapsIntent(context, geoOrMapsUri, PACKAGE_GOOGLE_MAPS) ?: return false
-        return launchWithChooserFallback(context, targeted, "Open in Maps", useChooserOnFallback = false)
+        if (launchWithChooserFallback(context, targeted, "Open in Maps", useChooserOnFallback = false)) return true
+        // No app handles geo: at all (Maps disabled, some AOSP / Huawei builds): show the same place on
+        // maps.google.com in the browser instead of failing.
+        val query = mapsWebFallbackQuery(geoOrMapsUri) ?: return false
+        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode(query)}"))
+            .apply { applyNewTaskIfNeeded(context, this) }
+        return runCatching {
+            context.startActivity(web)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** The place in a geo: link ("geo:0,0?q=MG+Road" or "geo:12.97,77.59"); geo: is opaque, so parsed by hand. */
+    internal fun mapsWebFallbackQuery(geoOrMapsUri: String): String? {
+        val trimmed = geoOrMapsUri.trim()
+        if (!trimmed.startsWith("geo:", ignoreCase = true)) return null
+        val q = trimmed.substringAfter("q=", "").substringBefore('&')
+        if (q.isNotBlank()) return Uri.decode(q).trim()
+        return trimmed.substring(4).substringBefore('?').takeIf { it.isNotBlank() && it != "0,0" }
     }
 
     fun buildInsertContactIntent(
@@ -656,11 +671,16 @@ object AppIntegrationHelper {
             try {
                 context.startActivity(processTextIntent)
                 return true
-            } catch (_: ActivityNotFoundException) {
-                // Fall through to ACTION_SEND targeted at Google Translate, then chooser
             } catch (_: Throwable) {
-                return false
+                // No Google Translate (common on Samsung / Xiaomi): try any translator next
             }
+        }
+        // Any app that handles "process text" (Microsoft Translator, DeepL, Samsung / Xiaomi translators). Started
+        // directly rather than in a chooser: with no handler a chooser would be an empty dead end, while a direct
+        // start fails cleanly to the share sheet below. Package visibility stays limited to the TTS engine.
+        val anyTranslator = buildGoogleTranslateProcessTextIntent(context, trimmed, targetPackage = null)
+        if (anyTranslator != null && runCatching { context.startActivity(anyTranslator) }.isSuccess) {
+            return true
         }
         val targetedSend = buildTasksOrKeepShareIntent(
             context = context,
@@ -740,7 +760,7 @@ object AppIntegrationHelper {
         return launchWithChooserFallback(
             context = context,
             targetedIntent = targeted,
-            chooserTitle = "Save to Google Drive",
+            chooserTitle = "Save file with",
             useChooserOnFallback = true
         )
     }
