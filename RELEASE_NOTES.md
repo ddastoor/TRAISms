@@ -1,4 +1,4 @@
-# MySms v1.0.75 — On-Device LiteRT Semantic Intent Classifier, Bank ACH-DR Fix & Exact Upcoming Clock Check
+# MySms v1.0.76 — Reliability, Privacy & Accuracy Bug-Fix Release (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.75-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.76-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.75-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.76-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -41,6 +41,33 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.76 (versionCode 77)
+
+A bug-fix release from a full-app review. No new features and still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+
+- **Messages are no longer lost or resurrected:**
+  - Incoming SMS are written to Android's SMS store before any slow work, so an SMS arriving during a backup restore or large sync can't be dropped.
+  - Messages deleted while MySms is not the default SMS app no longer reappear (unread) on the next sync.
+  - Background re-classification and contact refresh no longer undo your read / archive / trash changes or a message's sent status.
+  - Unsent drafts from a previous SMS app are no longer imported as sent; its failed messages import as Failed so you can retry them.
+  - Multi-part SMS with a failed part now show Failed instead of Sent; retrying an older failed message no longer flips straight back to Failed.
+  - Scheduled SMS can't be sent twice, and one bad scheduled message no longer blocks the rest.
+- **Correct OTP, money and date detection:**
+  - Bank alerts with a "Never share OTP" footer or a toll-free number are no longer mistaken for OTPs (and auto-deleted by OTP cleanup); explicit codes such as "OTP is 2045" are detected.
+  - "OTP for purchase" messages no longer count as spending, and biller receipts ("we have received your payment") no longer count as income.
+  - "15 Dec, 10:30 AM" no longer becomes the year 2010; year-less due dates roll into next year; "6.30 PM" / "7 PM" times are recognised; delivery ranges like "3-5 days" are no longer dates.
+  - Brand threads such as Flipkart / Blue Dart now merge correctly; 1909 spam descriptions use whole words.
+- **Privacy & security hardening:**
+  - Setting the first Conversation Lock PIN and re-enabling the biometric shortcut now require proving it's you; lock PINs work on Android 7.0–7.1.
+  - App Lock re-locks if you leave the app while the default-SMS / permission dialog is open.
+  - OTPs copied from the thread, Big Screen, OTP tab or parcels are hidden from clipboard previews (Android 13+), and auto-clear also clears a second OTP.
+  - The Copy OTP quick-settings tile never shows a previous OTP on the lock screen.
+  - The share target refuses files from MySms' own private storage, and the encrypted database refuses to fall back to plaintext.
+  - A screenshot can't be marked "redacted" without blacking anything out.
+- **Fixes across the app:** opening another conversation keeps your unsent draft and attachments (also across rotation); no crash on "Set default SMS" on devices without the SMS role; correct SMS part counter in New Message; scheduling no longer silently drops attachments; the Money account filter can always be cleared; Daily Digest timing stays correct and tells you when notifications are off; correct MMS delivery-report statuses; audio clips resume after pause; vCard phone numbers after a photo are kept; and smaller fixes to reminders, trash, parcels and inbox selection.
 
 ---
 

@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.75",
-  "versionCode": 76,
-  "tag": "v1.0.75",
-  "headline": "MySms v1.0.75 — On-Device LiteRT Semantic Intent Classifier, Bank ACH-DR Fix & Exact Upcoming Clock Check",
-  "publishedAt": "2026-12-10T06:49:17Z",
-  "commit": "84c693e46d67722c033182bbc25b7418b12e61c8",
+  "version": "1.0.76",
+  "versionCode": 77,
+  "tag": "v1.0.76",
+  "headline": "MySms v1.0.76 — Reliability, Privacy & Accuracy Bug-Fix Release (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T06:04:04Z",
+  "commit": "798dd03d0a52e712f096f66f39b6cc10db9bdc5b",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,49 +17,78 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.75",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.76",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.75-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.75/MySms-v1.0.75-release.apk",
+      "name": "MySms-v1.0.76-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.76/MySms-v1.0.76-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.75-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.75/MySms-v1.0.75-debug.apk",
+      "name": "MySms-v1.0.76-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.76/MySms-v1.0.76-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.75/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.76/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Bundled 28 KB On-Device LiteRT Semantic Intent Classifier (`sms_intent_classifier.tflite`)",
+      "heading": "Messages are no longer lost or resurrected",
       "bullets": [
-        "Trained and bundled a real 2-layer TFLite v3 (`TFL3`) neural intent model executing natively inside Android's `com.google.ai.edge.litert` (`org.tensorflow.lite.Interpreter`) in sub-millisecond time, 100% offline with zero network permissions and negligible APK overhead (~28 KB).",
-        "Classifies incoming SMS across 6 semantic intents (`BANK_TRANSACTION_ALERT`, `FUTURE_PRE_DEBIT_NOTICE`, `APPOINTMENT_BOOKING`, `TRAVEL_OR_STAY_BOOKING`, `EVENT_OR_MOVIE_TICKET`, `GENERAL_OR_OTHER`) and reinforces both **Smart Action / Calendar extraction** (`SmartEntityExtractor`) and **Money & Bills future pre-debit detection** (`MoneyAndBillAnalyticsEngine`)."
+        "Incoming SMS are written to Android's SMS store before any slow work, so an SMS arriving during a backup restore or large sync can't be dropped.",
+        "Messages deleted while MySms is not the default SMS app no longer reappear (unread) on the next sync.",
+        "Background re-classification and contact refresh no longer undo your read / archive / trash changes or a message's sent status.",
+        "Unsent drafts from a previous SMS app are no longer imported as sent; its failed messages import as Failed so you can retry them.",
+        "Multi-part SMS with a failed part now show Failed instead of Sent; retrying an older failed message no longer flips straight back to Failed.",
+        "Scheduled SMS can't be sent twice, and one bad scheduled message no longer blocks the rest."
       ]
     },
     {
-      "heading": "Fixed False \"Add Appointment to Calendar\" on Bank Debit Alerts (`ACH-DR-TP`, `UPI/DR`, Hospital/Salon/Hotel Spend Receipts)",
+      "heading": "Correct OTP, money and date detection",
       "bullets": [
-        "Removed bare case-insensitive `\\bdr\\.?\\b` matching (which misread Indian banking `ACH-DR-TP` / `UPI/DR` debit codes as *\"Dr.\"*) and hardened doctor-name + bank-receipt guards backed by the LiteRT intent veto so completed bank debits never trigger false appointment or hotel booking chips."
+        "Bank alerts with a \"Never share OTP\" footer or a toll-free number are no longer mistaken for OTPs (and auto-deleted by OTP cleanup); explicit codes such as \"OTP is 2045\" are detected.",
+        "\"OTP for purchase\" messages no longer count as spending, and biller receipts (\"we have received your payment\") no longer count as income.",
+        "\"15 Dec, 10:30 AM\" no longer becomes the year 2010; year-less due dates roll into next year; \"6.30 PM\" / \"7 PM\" times are recognised; delivery ranges like \"3-5 days\" are no longer dates.",
+        "Brand threads such as Flipkart / Blue Dart now merge correctly; 1909 spam descriptions use whole words."
       ]
     },
     {
-      "heading": "Fixed Same-Day Past Events Showing as \"Upcoming\" in Trips & Tickets",
+      "heading": "Privacy & security hardening",
       "bullets": [
-        "Updated `TripsAndParcelsEngine` to compare events with explicit clock times (e.g., `10-12-26 07:14:58`) against exact current time (`eventStart >= nowMillis`) instead of midnight (`startOfToday`), so earlier-today events accurately move to Past once their time passes while date-only events remain upcoming through the day."
+        "Setting the first Conversation Lock PIN and re-enabling the biometric shortcut now require proving it's you; lock PINs work on Android 7.0–7.1.",
+        "App Lock re-locks if you leave the app while the default-SMS / permission dialog is open.",
+        "OTPs copied from the thread, Big Screen, OTP tab or parcels are hidden from clipboard previews (Android 13+), and auto-clear also clears a second OTP.",
+        "The Copy OTP quick-settings tile never shows a previous OTP on the lock screen.",
+        "The share target refuses files from MySms' own private storage, and the encrypted database refuses to fall back to plaintext.",
+        "A screenshot can't be marked \"redacted\" without blacking anything out."
+      ]
+    },
+    {
+      "heading": "Fixes across the app",
+      "bullets": [
+        "opening another conversation keeps your unsent draft and attachments (also across rotation); no crash on \"Set default SMS\" on devices without the SMS role; correct SMS part counter in New Message; scheduling no longer silently drops attachments; the Money account filter can always be cleared; Daily Digest timing stays correct and tells you when notifications are off; correct MMS delivery-report statuses; audio clips resume after pause; vCard phone numbers after a photo are kept; and smaller fixes to reminders, trash, parcels and inbox selection."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.75",
+      "tag": "v1.0.75",
+      "title": "Bundled 28 KB On-Device LiteRT Semantic Intent Classifier (`sms_intent_classifier.tflite`)",
+      "highlights": [
+        "Bundled 28 KB On-Device LiteRT Semantic Intent Classifier (`sms_intent_classifier.tflite`)",
+        "Fixed False \"Add Appointment to Calendar\" on Bank Debit Alerts (`ACH-DR-TP`, `UPI/DR`, Hospital/Salon/Hotel Spend Receipts)",
+        "Fixed Same-Day Past Events Showing as \"Upcoming\" in Trips & Tickets"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.75"
+    },
     {
       "version": "1.0.74",
       "tag": "v1.0.74",
@@ -97,15 +126,6 @@
         "100% Offline Feedback, Suggestions & GitHub Repository Integration"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.71"
-    },
-    {
-      "version": "1.0.70",
-      "tag": "v1.0.70",
-      "title": "Definitive Fix for Biometric Prompt When Exiting Money & Bills (and Locked Vault)",
-      "highlights": [
-        "Definitive Fix for Biometric Prompt When Exiting Money & Bills (and Locked Vault)"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.70"
     }
   ]
 }
