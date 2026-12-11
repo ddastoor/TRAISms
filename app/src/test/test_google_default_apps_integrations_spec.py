@@ -2,6 +2,7 @@ import pathlib
 import re
 import unittest
 import xml.etree.ElementTree as ET
+from manifest_queries_invariant import assert_only_tts_queries
 
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -68,7 +69,7 @@ class GoogleAndDefaultAppsIntegrationsSpecTest(unittest.TestCase):
 
         app_elem = manifest_root.find("application")
         self.assertIsNotNone(app_elem)
-        self.assertIsNone(manifest_root.find("queries"))
+        assert_only_tts_queries(self, manifest_root)
 
         activities = app_elem.findall("activity")
         self.assertEqual(len(activities), 1, "Must keep strictly a single <activity> (.MainActivity)")

@@ -1762,6 +1762,9 @@ class MainViewModel(
     fun verifyCustomChatLockPin(candidatePin: String): Boolean =
         repository.verifyCustomChatLockPin(candidatePin, settings.value)
 
+    fun chatLockPinLockoutRemainingMillis(): Long =
+        repository.chatLockPinLockoutRemainingMillis(settings.value)
+
     fun lockModeForConversation(
         threadKey: String,
         lockedKeys: Set<String> = lockedThreadKeys.value,

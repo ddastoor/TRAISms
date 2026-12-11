@@ -1883,7 +1883,7 @@ class VisualRegressionScreenshotTest {
                             contactName = null,
                             body = "Win Rs 10,000 bonus cash playing rummy tonight!",
                             bodySha256 = "sha_911",
-                            timestampMillis = now - (96L * 3_600_000L),
+                            timestampMillis = now - (8L * 24L * 3_600_000L),
                             isIncoming = true,
                             isRead = true,
                             isArchived = false,

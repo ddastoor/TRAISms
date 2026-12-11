@@ -1,6 +1,7 @@
 import pathlib
 import re
 import unittest
+from manifest_queries_invariant import assert_only_tts_queries
 
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -39,7 +40,7 @@ class FinanceAndFollowUpRelease2SpecTest(unittest.TestCase):
             '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />',
             manifest,
         )
-        self.assertNotIn("<queries>", manifest)
+        assert_only_tts_queries(self, manifest)
         activities = re.findall(r"<activity\b", manifest)
         self.assertEqual(len(activities), 1, f"Expected strictly 1 <activity>, found {len(activities)}")
 

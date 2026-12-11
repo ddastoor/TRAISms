@@ -2,6 +2,7 @@ import pathlib
 import re
 import unittest
 import xml.etree.ElementTree as ET
+from manifest_queries_invariant import assert_only_tts_queries
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 MAIN_DIR = REPO_ROOT / "app" / "src" / "main"
@@ -35,7 +36,7 @@ class SmsReminderFeatureSpecTest(unittest.TestCase):
         }
         self.assertIn("android.permission.INTERNET", removed)
         self.assertIn("android.permission.ACCESS_NETWORK_STATE", removed)
-        self.assertIsNone(root.find("queries"), "Must preserve zero <queries> in AndroidManifest.xml")
+        assert_only_tts_queries(self, root)
 
         for required in (
             "com.android.alarm.permission.SET_ALARM",

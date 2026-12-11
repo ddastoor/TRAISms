@@ -62,7 +62,8 @@ fun ChatLockPinVerifyDialog(
     onVerifyPin: (String) -> Boolean,
     onRequestBiometricShortcut: () -> Unit,
     onVerified: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    lockoutRemainingMillis: () -> Long = { 0L }
 ) {
     var pinInput by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -140,7 +141,11 @@ fun ChatLockPinVerifyDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (!ChatLockPinEngine.isValidPinFormat(pinInput)) {
+                    val waitMillis = lockoutRemainingMillis()
+                    if (waitMillis > 0L) {
+                        errorMessage = lockoutMessage(waitMillis)
+                        pinInput = ""
+                    } else if (!ChatLockPinEngine.isValidPinFormat(pinInput)) {
                         errorMessage = "Enter a 4–6 digit numeric PIN"
                     } else if (onVerifyPin(pinInput)) {
                         onVerified()
@@ -313,7 +318,8 @@ fun ManageChatLockPinDialog(
     onToggleAllowBiometric: (Boolean) -> Unit,
     onRequestDeviceLockReset: (onVerified: () -> Unit) -> Unit,
     onDismiss: () -> Unit,
-    onRequestDeviceLockForNewPin: ((onVerified: () -> Unit) -> Unit)? = null
+    onRequestDeviceLockForNewPin: ((onVerified: () -> Unit) -> Unit)? = null,
+    lockoutRemainingMillis: () -> Long = { 0L }
 ) {
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
@@ -481,7 +487,10 @@ fun ManageChatLockPinDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (hasCustomPin && !onVerifyCurrentPin(currentPin)) {
+                    val waitMillis = if (hasCustomPin) lockoutRemainingMillis() else 0L
+                    if (waitMillis > 0L) {
+                        errorMessage = lockoutMessage(waitMillis)
+                    } else if (hasCustomPin && !onVerifyCurrentPin(currentPin)) {
                         errorMessage = "Current PIN is incorrect."
                     } else if (!ChatLockPinEngine.isValidPinFormat(newPin)) {
                         errorMessage = "PIN must be 4–6 numeric digits."
@@ -520,4 +529,10 @@ fun ManageChatLockPinDialog(
         },
         modifier = Modifier.testTag("manage_chat_lock_pin_dialog")
     )
+}
+
+private fun lockoutMessage(waitMillis: Long): String {
+    val totalSeconds = ((waitMillis + 999L) / 1000L).coerceAtLeast(1L)
+    val wait = if (totalSeconds < 60L) "${totalSeconds}s" else "${(totalSeconds + 59L) / 60L} min"
+    return "Too many wrong PINs. Try again in $wait."
 }

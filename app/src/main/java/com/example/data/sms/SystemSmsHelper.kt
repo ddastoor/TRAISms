@@ -1694,17 +1694,24 @@ class SystemSmsHelper(private val context: Context) {
         timestampMillis: Long,
         isIncoming: Boolean,
         isRead: Boolean,
-        subscriptionId: Int = -1
+        subscriptionId: Int = -1,
+        outgoingType: Int = Telephony.Sms.MESSAGE_TYPE_SENT,
+        dateSentMillis: Long? = null
     ): Long? {
         if (!isDefaultSmsApp()) return null
         return runCatching {
-            val targetUri = if (isIncoming) Telephony.Sms.Inbox.CONTENT_URI else Telephony.Sms.Sent.CONTENT_URI
+            // The provider derives TYPE from the URI, so a not-yet-sent SMS must go to the Outbox URI.
+            val targetUri = when {
+                isIncoming -> Telephony.Sms.Inbox.CONTENT_URI
+                outgoingType == Telephony.Sms.MESSAGE_TYPE_OUTBOX -> Telephony.Sms.Outbox.CONTENT_URI
+                else -> Telephony.Sms.Sent.CONTENT_URI
+            }
             val values = ContentValues().apply {
                 put(Telephony.Sms.ADDRESS, address)
                 put(Telephony.Sms.BODY, body)
                 put(Telephony.Sms.DATE, timestampMillis)
                 if (isIncoming) {
-                    runCatching { put(Telephony.Sms.DATE_SENT, timestampMillis) }
+                    runCatching { put(Telephony.Sms.DATE_SENT, dateSentMillis ?: timestampMillis) }
                 }
                 if (subscriptionId >= 0) {
                     runCatching { put("sub_id", subscriptionId) }
@@ -1713,12 +1720,29 @@ class SystemSmsHelper(private val context: Context) {
                 put(Telephony.Sms.SEEN, 1)
                 put(
                     Telephony.Sms.TYPE,
-                    if (isIncoming) Telephony.Sms.MESSAGE_TYPE_INBOX else Telephony.Sms.MESSAGE_TYPE_SENT
+                    if (isIncoming) Telephony.Sms.MESSAGE_TYPE_INBOX else outgoingType
                 )
             }
             val insertedUri: Uri? = appContext.contentResolver.insert(targetUri, values)
             insertedUri?.lastPathSegment?.toLongOrNull()
         }.getOrNull()
+    }
+
+    /**
+     * Moves an outgoing provider SMS between Outbox, Sent and Failed so other SMS apps (and a re-import after
+     * reinstall) see the real outcome instead of every attempt looking sent.
+     */
+    fun updateSystemSmsType(systemSmsId: Long, type: Int) {
+        if (!isDefaultSmsApp()) return
+        runCatching {
+            val values = ContentValues().apply { put(Telephony.Sms.TYPE, type) }
+            appContext.contentResolver.update(
+                Telephony.Sms.CONTENT_URI,
+                values,
+                "${Telephony.Sms._ID} = ?",
+                arrayOf(systemSmsId.toString())
+            )
+        }
     }
 
     fun insertMmsIntoSystemProvider(

@@ -183,6 +183,9 @@ class SmsRepository(
             sendStartedAtMillis.remove(msg.id)
             cancelMmsSendWatchdog(msg.id)
             smsDao.updateDeliveryStatus(msg.id, "FAILED")
+            if (msg.transportType != "MMS") {
+                msg.systemSmsId?.let { systemSmsHelper.updateSystemSmsType(it, Telephony.Sms.MESSAGE_TYPE_FAILED) }
+            }
             if (msg.transportType == "MMS") {
                 msg.systemMmsId?.let { sysMmsId ->
                     systemSmsHelper.updateSystemMmsBox(sysMmsId, Telephony.Mms.MESSAGE_BOX_FAILED)
@@ -888,7 +891,9 @@ class SmsRepository(
         settingsStore.updateSettings { current ->
             current.copy(
                 chatLockPinSaltHex = saltHex,
-                chatLockPinHashHex = hashHex
+                chatLockPinHashHex = hashHex,
+                chatLockFailedPinAttempts = 0,
+                chatLockPinLockoutUntilMillis = 0L
             )
         }
         true
@@ -898,7 +903,9 @@ class SmsRepository(
         settingsStore.updateSettings { current ->
             current.copy(
                 chatLockPinSaltHex = "",
-                chatLockPinHashHex = ""
+                chatLockPinHashHex = "",
+                chatLockFailedPinAttempts = 0,
+                chatLockPinLockoutUntilMillis = 0L
             )
         }
     }
@@ -909,8 +916,42 @@ class SmsRepository(
         }
     }
 
-    fun verifyCustomChatLockPin(candidatePin: String, settings: AppSettings): Boolean =
-        ChatLockPinEngine.verifyPin(candidatePin, settings.chatLockPinSaltHex, settings.chatLockPinHashHex)
+    /** Time left on the Lock PIN lock-out after repeated wrong PINs (0 when not locked out). */
+    fun chatLockPinLockoutRemainingMillis(
+        settings: AppSettings,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Long = (settings.chatLockPinLockoutUntilMillis - nowMillis).coerceAtLeast(0L)
+
+    /**
+     * Verifies the custom Lock PIN with a persisted brute-force guard: after 5 consecutive wrong PINs every further
+     * attempt is refused (without running PBKDF2) for 30 s, doubling per extra failure up to ~2 h. A 4-digit PIN
+     * otherwise allowed all 10,000 guesses to anyone holding the unlocked phone.
+     */
+    fun verifyCustomChatLockPin(candidatePin: String, settings: AppSettings): Boolean {
+        val nowMillis = System.currentTimeMillis()
+        if (settings.chatLockPinHashHex.isBlank() || !ChatLockPinEngine.isValidPinFormat(candidatePin)) return false
+        if (chatLockPinLockoutRemainingMillis(settings, nowMillis) > 0L) return false
+        val ok = ChatLockPinEngine.verifyPin(candidatePin, settings.chatLockPinSaltHex, settings.chatLockPinHashHex)
+        if (ok && settings.chatLockFailedPinAttempts == 0) return true
+        watchdogScope.launch {
+            runCatching {
+                settingsStore.updateSettings { current ->
+                    if (ok) {
+                        current.copy(chatLockFailedPinAttempts = 0, chatLockPinLockoutUntilMillis = 0L)
+                    } else {
+                        val failures = current.chatLockFailedPinAttempts + 1
+                        val lockoutUntil = if (failures >= CHAT_LOCK_PIN_FREE_ATTEMPTS) {
+                            nowMillis + (CHAT_LOCK_PIN_BASE_LOCKOUT_MS shl (failures - CHAT_LOCK_PIN_FREE_ATTEMPTS).coerceAtMost(8))
+                        } else {
+                            0L
+                        }
+                        current.copy(chatLockFailedPinAttempts = failures, chatLockPinLockoutUntilMillis = lockoutUntil)
+                    }
+                }
+            }
+        }
+        return ok
+    }
 
     fun observeBlockedSenders(): Flow<List<BlockedSenderEntity>> =
         database?.blockedSenderDao()?.observeAllBlockedSenders() ?: flowOf(emptyList())
@@ -1876,7 +1917,8 @@ class SmsRepository(
         rawAddress: String,
         body: String,
         timestampMillis: Long,
-        subscriptionId: Int = -1
+        subscriptionId: Int = -1,
+        sentTimestampMillis: Long? = null
     ) = withContext(Dispatchers.IO) {
         val safeTimestamp = normalizeEpochMillis(timestampMillis, System.currentTimeMillis())
         val parsedRbm = RcsInteropCodec.parseRbmPayload(body)
@@ -1960,7 +2002,8 @@ class SmsRepository(
                 timestampMillis = safeTimestamp,
                 isIncoming = true,
                 isRead = autoMarkRead,
-                subscriptionId = subscriptionId
+                subscriptionId = subscriptionId,
+                dateSentMillis = sentTimestampMillis
             )
         } else {
             null
@@ -2921,7 +2964,9 @@ class SmsRepository(
                 timestampMillis = now,
                 isIncoming = false,
                 isRead = true,
-                subscriptionId = subscriptionId
+                subscriptionId = subscriptionId,
+                // Outbox until the radio reports the result; moved to Sent/Failed by the status callbacks.
+                outgoingType = Telephony.Sms.MESSAGE_TYPE_OUTBOX
             )
 
             smsDao.insertMessage(
@@ -2960,8 +3005,10 @@ class SmsRepository(
         if (sendResult.isFailure) {
             if (systemSmsHelper.isRunningOnEmulator()) {
                 smsDao.updateDeliveryStatus(insertedId, "SENT")
+                syncSystemSmsType(insertedId, Telephony.Sms.MESSAGE_TYPE_SENT)
             } else {
                 smsDao.updateDeliveryStatus(insertedId, "FAILED")
+                syncSystemSmsType(insertedId, Telephony.Sms.MESSAGE_TYPE_FAILED)
                 return@withContext Result.failure(
                     sendResult.exceptionOrNull() ?: IllegalStateException("Failed to transmit SMS.")
                 )
@@ -3206,12 +3253,14 @@ class SmsRepository(
             // Any failed part fails the whole message, even if another part already reported success.
             if (statusRank(msg.deliveryStatus) <= statusRank("SENT")) {
                 smsDao.updateDeliveryStatus(msg.id, "FAILED")
+                msg.systemSmsId?.let { systemSmsHelper.updateSystemSmsType(it, Telephony.Sms.MESSAGE_TYPE_FAILED) }
             }
             return@withContext
         }
         // Only the last part's success completes the send, and never over an earlier part's failure.
         if (isLastPart && msg.deliveryStatus != "FAILED") {
             upgradeDeliveryStatus(msg.id, msg.deliveryStatus, "SENT")
+            msg.systemSmsId?.let { systemSmsHelper.updateSystemSmsType(it, Telephony.Sms.MESSAGE_TYPE_SENT) }
         }
     }
 
@@ -3379,12 +3428,15 @@ class SmsRepository(
         } else {
             smsDao.updateDeliveryStatus(messageId, "SENDING")
             sendStartedAtMillis[messageId] = System.currentTimeMillis()
+            msg.systemSmsId?.let { systemSmsHelper.updateSystemSmsType(it, Telephony.Sms.MESSAGE_TYPE_OUTBOX) }
             val carrierDest = PhoneAndSenderNormalizer.unwrapTransportAddress(msg.rawAddress).ifBlank { msg.rawAddress }
             systemSmsHelper.sendMultipartSms(carrierDest, msg.body, messageId = messageId).onFailure {
                 if (systemSmsHelper.isRunningOnEmulator()) {
                     smsDao.updateDeliveryStatus(messageId, "SENT")
+                    msg.systemSmsId?.let { systemSmsHelper.updateSystemSmsType(it, Telephony.Sms.MESSAGE_TYPE_SENT) }
                 } else {
                     smsDao.updateDeliveryStatus(messageId, "FAILED")
+                    msg.systemSmsId?.let { systemSmsHelper.updateSystemSmsType(it, Telephony.Sms.MESSAGE_TYPE_FAILED) }
                 }
             }
         }
@@ -4621,6 +4673,10 @@ class SmsRepository(
         }
     }
 
+    private suspend fun syncSystemSmsType(messageId: Long, type: Int) {
+        smsDao.getSystemIdForMessage(messageId)?.let { systemSmsHelper.updateSystemSmsType(it, type) }
+    }
+
     private fun hasClassificationChanged(before: SmsMessageEntity, after: SmsMessageEntity): Boolean =
         before.contactName != after.contactName ||
             before.category != after.category ||
@@ -5717,6 +5773,8 @@ class SmsRepository(
     }
 
     companion object {
+        private const val CHAT_LOCK_PIN_FREE_ATTEMPTS = 5
+        private const val CHAT_LOCK_PIN_BASE_LOCKOUT_MS = 30_000L
         const val DEFAULT_MMS_SEND_TIMEOUT_MS = 45_000L
         const val STALE_SENDING_RECOVERY_AGE_MS = 120_000L
     }

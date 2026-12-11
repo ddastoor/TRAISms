@@ -2,6 +2,7 @@ import pathlib
 import re
 import unittest
 import xml.etree.ElementTree as ET
+from manifest_queries_invariant import assert_only_tts_queries
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
@@ -66,7 +67,7 @@ class PrivacyVaultBlocklistVipRelease1SpecTest(unittest.TestCase):
         activities = app_elem.findall("activity")
         self.assertEqual(1, len(activities))
         self.assertEqual(".MainActivity", activities[0].attrib.get(f"{ANDROID_NS}name"))
-        self.assertIsNone(root.find("queries"))
+        assert_only_tts_queries(self, root)
 
         for rel in (
             "app/src/main/java/com/example/domain/security/PrivacyAndFocusPolicy.kt",

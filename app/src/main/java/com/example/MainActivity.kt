@@ -19,6 +19,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
@@ -102,9 +103,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
@@ -151,8 +154,11 @@ import com.example.ui.thread.ThreadDetailScreen
 import com.example.ui.trash.TrashScreen
 import com.example.ui.travel.TripsAndParcelsScreen
 import com.example.widget.TraiSmsHomeWidgetProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -233,9 +239,23 @@ data class PendingExternalAction(
  * `rememberLauncherForActivityResult` uses 32-bit `ActivityResultRegistry` request codes cleanly
  * without legacy FragmentActivity 16-bit requestCode restrictions.
  */
+/**
+ * Holds a deep link / share / notification action that is waiting for App Lock unlock. A ViewModel survives
+ * configuration changes, so rotating the phone at the lock prompt no longer drops the action (the intent extras
+ * were already consumed, so it could not be parsed again).
+ */
+class PendingExternalActionHolder : ViewModel() {
+    val actionState = mutableStateOf<PendingExternalAction?>(null)
+}
+
 class MainActivity : ComponentActivity() {
 
-    private var pendingExternalAction by mutableStateOf<PendingExternalAction?>(null)
+    private val pendingActionHolder: PendingExternalActionHolder by viewModels()
+    private var pendingExternalAction: PendingExternalAction?
+        get() = pendingActionHolder.actionState.value
+        set(value) {
+            pendingActionHolder.actionState.value = value
+        }
     private var isRequestingDefaultSmsRole = false
     private var isRequestingCompanionPermissions = false
     private var isRequestingDeviceCredential = false
@@ -656,14 +676,35 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        val shareResult = IncomingShareHandler.consumeIncomingShareIntent(intent, systemSmsHelper)
+        val shareResult = IncomingShareHandler.consumeIncomingShareIntent(
+            intent,
+            systemSmsHelper,
+            stageAttachments = false
+        )
         if (shareResult != null) {
-            return PendingExternalAction(
+            val shareAction = PendingExternalAction(
                 composeRecipient = shareResult.recipient,
                 composeBody = shareResult.body,
                 isShareTarget = shareResult.isShareTarget,
                 sharedAttachments = shareResult.attachments
             )
+            if (shareResult.pendingStreamUris.isEmpty()) return shareAction
+            // Copying shared files (several photos or a large video) on the UI thread risked an ANR. Stage them on
+            // IO in the retained holder (survives rotation) and open the composer once they are ready.
+            val holder = pendingActionHolder
+            holder.viewModelScope.launch {
+                val staged = withContext(Dispatchers.IO) {
+                    IncomingShareHandler.stageSharedAttachments(
+                        shareResult.pendingStreamUris,
+                        shareResult.pendingStreamMime,
+                        systemSmsHelper
+                    )
+                }
+                if (staged.isNotEmpty() || shareAction.composeBody?.isNotEmpty() == true) {
+                    holder.actionState.value = shareAction.copy(sharedAttachments = staged)
+                }
+            }
+            return null
         }
         return null
     }
@@ -1328,6 +1369,7 @@ fun TraiSmsPrimaryApp(
                                 if (unlocked) onVerified()
                             }
                         },
+                        chatLockPinLockoutRemainingMillis = viewModel::chatLockPinLockoutRemainingMillis,
                         onRequestDeviceLockForNewChatPin = { onVerified ->
                             launchLockedVaultBiometricUnlock(
                                 activity = activity,
@@ -1974,6 +2016,7 @@ fun TraiSmsPrimaryApp(
                 allowBiometricShortcut = settings.chatLockAllowBiometric,
                 canUseBiometric = canUseBiometricShortcut,
                 onVerifyPin = viewModel::verifyCustomChatLockPin,
+                lockoutRemainingMillis = viewModel::chatLockPinLockoutRemainingMillis,
                 onRequestBiometricShortcut = {
                     launchBiometricOnlyShortcut(
                         activity = activity,

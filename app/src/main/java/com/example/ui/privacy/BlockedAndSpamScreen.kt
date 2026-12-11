@@ -309,7 +309,7 @@ fun BlockedAndSpamScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Select unsolicited SMS received within 72 hours to report to 1909 offline.",
+                                    text = "Select unsolicited SMS received within 7 days to report to 1909 offline.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -426,7 +426,7 @@ fun BlockedAndSpamScreen(
                                                     shape = RoundedCornerShape(6.dp)
                                                 ) {
                                                     Text(
-                                                        text = if (eligible) "Eligible • ${hoursLeft}h left" else "Expired (>72h)",
+                                                        text = if (eligible) "Eligible • ${formatTraiTimeLeft(hoursLeft)} left" else "Expired (>7 days)",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = if (eligible) {
                                                             MaterialTheme.colorScheme.onSecondaryContainer
@@ -526,3 +526,6 @@ fun BlockedAndSpamScreen(
         )
     }
 }
+
+private fun formatTraiTimeLeft(hoursLeft: Int): String =
+    if (hoursLeft < 24) "${hoursLeft}h" else "${hoursLeft / 24}d ${hoursLeft % 24}h"

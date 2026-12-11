@@ -41,7 +41,10 @@ data class IncomingShareResult(
     val recipient: String = "",
     val body: String = "",
     val attachments: List<SharedAttachmentDraft> = emptyList(),
-    val isShareTarget: Boolean = false
+    val isShareTarget: Boolean = false,
+    /** Shared streams not copied yet (when the caller defers staging off the main thread). */
+    val pendingStreamUris: List<Uri> = emptyList(),
+    val pendingStreamMime: String = "image/jpeg"
 )
 
 /**
@@ -57,6 +60,8 @@ object IncomingShareHandler {
     fun consumeIncomingShareIntent(
         intent: Intent?,
         systemSmsHelper: SystemSmsHelper
+    ,
+        stageAttachments: Boolean = true
     ): IncomingShareResult? {
         if (intent == null) return null
         if (intent.getBooleanExtra(EXTRA_SHARE_CONSUMED, false)) return null
@@ -77,18 +82,15 @@ object IncomingShareHandler {
 
         val streamUris = extractSharedStreamUris(intent, action)
             .filter { systemSmsHelper.isSafeIncomingShareUri(it) }
-        val fallbackMime = intent.type?.trim()?.takeIf { it.isNotEmpty() } ?: "image/jpeg"
-        val stagedAttachments = streamUris
             .take(MAX_SHARED_ATTACHMENTS)
-            .mapIndexedNotNull { idx, uri ->
-                systemSmsHelper.stageLocalAttachmentFromUri(
-                    sourceUri = uri,
-                    fallbackMime = if (fallbackMime == "*/*") "image/jpeg" else fallbackMime,
-                    fallbackName = "shared_${idx + 1}_${System.currentTimeMillis()}"
-                ).getOrNull()?.let { SharedAttachmentDraft.fromPendingMmsAttachment(it) }
-            }
+        val fallbackMime = intent.type?.trim()?.takeIf { it.isNotEmpty() } ?: "image/jpeg"
+        val stagedAttachments = if (stageAttachments) {
+            stageSharedAttachments(streamUris, fallbackMime, systemSmsHelper)
+        } else {
+            emptyList()
+        }
 
-        if (sharedText.isEmpty() && stagedAttachments.isEmpty()) {
+        if (sharedText.isEmpty() && stagedAttachments.isEmpty() && (stageAttachments || streamUris.isEmpty())) {
             return null
         }
 
@@ -103,8 +105,26 @@ object IncomingShareHandler {
             recipient = "",
             body = sharedText,
             attachments = stagedAttachments,
-            isShareTarget = true
+            isShareTarget = true,
+            pendingStreamUris = if (stageAttachments) emptyList() else streamUris,
+            pendingStreamMime = fallbackMime
         )
+    }
+
+    /**
+     * Copies shared streams into private MMS staging. Blocking file I/O (up to 10 files, possibly large videos):
+     * call it off the main thread.
+     */
+    fun stageSharedAttachments(
+        uris: List<Uri>,
+        mime: String,
+        systemSmsHelper: SystemSmsHelper
+    ): List<SharedAttachmentDraft> = uris.take(MAX_SHARED_ATTACHMENTS).mapIndexedNotNull { idx, uri ->
+        systemSmsHelper.stageLocalAttachmentFromUri(
+            sourceUri = uri,
+            fallbackMime = if (mime == "*/*") "image/jpeg" else mime,
+            fallbackName = "shared_${idx + 1}_${System.currentTimeMillis()}"
+        ).getOrNull()?.let { SharedAttachmentDraft.fromPendingMmsAttachment(it) }
     }
 
     @Suppress("DEPRECATION")

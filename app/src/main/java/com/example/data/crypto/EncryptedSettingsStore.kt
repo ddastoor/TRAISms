@@ -128,6 +128,9 @@ data class AppSettings(
     val chatLockPinSaltHex: String = "",
     val chatLockPinHashHex: String = "",
     val chatLockAllowBiometric: Boolean = true,
+    // Brute-force guard for the Lock PIN: consecutive wrong PINs and the lock-out end time.
+    val chatLockFailedPinAttempts: Int = 0,
+    val chatLockPinLockoutUntilMillis: Long = 0L,
     val excludedMoneyMessageIds: List<Long> = emptyList()
 ) {
     fun hasCustomChatLockPin(): Boolean =

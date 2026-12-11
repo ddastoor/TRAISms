@@ -188,16 +188,21 @@ class PrivacyAndFocusRelease1RobolectricTest {
     }
 
     @Test
-    fun trai1909Eligibility_enforces72HourWindowAccurately() {
+    fun trai1909Eligibility_enforces7DayWindowAccurately() {
+        // TRAI TCCCPR amendment (12 Feb 2025): UCC complaints are accepted within 7 days of receipt.
         val now = 1_750_000_000_000L
         val tenHoursAgo = now - (10L * 3_600_000L)
         val eightyHoursAgo = now - (80L * 3_600_000L)
+        val eightDaysAgo = now - (8L * 24L * 3_600_000L)
 
         assertTrue(PrivacyAndFocusPolicy.isEligibleForTrai1909(tenHoursAgo, now))
-        assertEquals(62, PrivacyAndFocusPolicy.remainingTraiWindowHours(tenHoursAgo, now))
+        assertEquals(158, PrivacyAndFocusPolicy.remainingTraiWindowHours(tenHoursAgo, now))
 
-        assertFalse(PrivacyAndFocusPolicy.isEligibleForTrai1909(eightyHoursAgo, now))
-        assertEquals(0, PrivacyAndFocusPolicy.remainingTraiWindowHours(eightyHoursAgo, now))
+        assertTrue(PrivacyAndFocusPolicy.isEligibleForTrai1909(eightyHoursAgo, now))
+        assertEquals(88, PrivacyAndFocusPolicy.remainingTraiWindowHours(eightyHoursAgo, now))
+
+        assertFalse(PrivacyAndFocusPolicy.isEligibleForTrai1909(eightDaysAgo, now))
+        assertEquals(0, PrivacyAndFocusPolicy.remainingTraiWindowHours(eightDaysAgo, now))
     }
 
     // ── Repository, Isolation, Notification Redaction & VIP Channel Tests ────────────────
@@ -315,7 +320,7 @@ class PrivacyAndFocusRelease1RobolectricTest {
     }
 
     @Test
-    fun blockedAndSpamScreen_enforces72hEligibility_andFiresBatch1909Complaints() {
+    fun blockedAndSpamScreen_enforces7DayEligibility_andFiresBatch1909Complaints() {
         val now = 1_750_000_000_000L
         val eligibleSpam = SmsMessageEntity(
             id = 501L,
@@ -336,7 +341,7 @@ class PrivacyAndFocusRelease1RobolectricTest {
             id = 502L,
             threadKey = "JD_OLDSPAM_P",
             rawAddress = "JD-OLDSPAM-P",
-            timestampMillis = now - (96L * 3_600_000L)
+            timestampMillis = now - (8L * 24L * 3_600_000L)
         )
         val reportedBatches = mutableListOf<List<String>>()
 
@@ -374,7 +379,7 @@ class PrivacyAndFocusRelease1RobolectricTest {
         composeRule.onNodeWithTag("blocked_tab_1909").performClick()
         composeRule.waitForIdle()
 
-        // Expired (>72h) checkbox is disabled; eligible (<=72h) can be selected and reported
+        // Expired (>7 days) checkbox is disabled; eligible (<=7 days) can be selected and reported
         composeRule.onNodeWithTag("batch_1909_checkbox_502", useUnmergedTree = true).assertIsNotEnabled()
         composeRule.onNodeWithTag("batch_1909_checkbox_501", useUnmergedTree = true).performClick()
         composeRule.waitForIdle()
