@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.84 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.84 (versionCode 85) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.85 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.85 (versionCode 86) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.84",
-  "versionCode": 85,
-  "tag": "v1.0.84",
-  "headline": "MySms v1.0.84 — Dual-SIM Replies, Delivery & Travel Day Cards, Free Up Space (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T19:15:03Z",
-  "commit": "a8f45ad8e6399962bf71e08b265e84326ffa6059",
+  "version": "1.0.85",
+  "versionCode": 86,
+  "tag": "v1.0.85",
+  "headline": "MySms v1.0.85 — Undo Send, OTP-Sharing Warning, Fake-Bank Alerts & Reply Suggestions (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T19:45:52Z",
+  "commit": "dd6f9dd815dc3d896a5584723c159557a4d82d0c",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,58 +972,79 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.84",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.85",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.84-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.84/MySms-v1.0.84-release.apk",
+      "name": "MySms-v1.0.85-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.85/MySms-v1.0.85-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.84-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.84/MySms-v1.0.84-debug.apk",
+      "name": "MySms-v1.0.85-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.85/MySms-v1.0.85-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.84/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.85/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Dual SIM",
+      "heading": "Undo Send",
       "bullets": [
-        "On Android 10 and later, MySms now sees both SIMs without the phone-state permission, so the SIM picker in the message box appears on dual-SIM phones.",
-        "Each received message remembers which SIM it arrived on, and a chat replies from that SIM by default (you can still switch).",
-        "**Retry** now resends from the same SIM the message first went out on."
+        "after you tap Send in a chat, a **\"Sending… Undo\"** bar gives you 5 seconds to take it back, which catches wrong-chat sends and typos. Leaving the chat sends the message straight away. Turn it off in **Settings → 1-Tap Quick-Reply Templates**."
       ]
     },
     {
-      "heading": "Delivery-day card",
+      "heading": "OTP-sharing warning",
       "bullets": [
-        "when a parcel is out for delivery, a quiet card in your notifications shows the **delivery OTP**, the **agent's number** with a **Call agent** button, and the **tracking ID**. It disappears when the \"delivered\" SMS arrives, or at midnight."
+        "if a message you're about to send contains a code you received in the last 15 minutes, MySms asks first: *\"Banks, delivery agents and customer care never need your OTP by SMS.\"* Tap **Don't send** to get your text back, or **Send anyway**."
       ]
     },
     {
-      "heading": "Travel-day card",
+      "heading": "Fake-bank warning",
       "bullets": [
-        "for a train, flight or show booked by SMS, a quiet card appears at 6 AM on the day (or 3 hours before departure, if earlier) with the **PNR**, the details and the departure time. It clears 2 hours after departure.",
-        "Both cards are on by default and can be turned off in **Settings → Delivery & Travel Day Cards**.",
-        "Cards never appear for blocked senders or locked conversations, and the OTP is left off when App Lock is on."
+        "a message that claims to be from a bank (SBI, HDFC, ICICI…) about your account, card or KYC, sent from an ordinary 10-digit mobile number, is flagged: *\"Banks never send alerts from an ordinary 10-digit mobile number.\"*"
       ]
     },
     {
-      "heading": "Free up space",
+      "heading": "Registered-sender badge",
       "bullets": [
-        "**Settings → Free Up Space** moves promotions older than 30 days and OTPs older than 7 days to Trash in one tap, and lists the chats with the biggest photos and files so you can open and tidy them. Starred, archived and locked messages are never included, and everything moved can be restored from Trash."
+        "chats from official business senders (like `VM-HDFCBK-T`) show a small shield next to the name, so you can tell them apart from look-alike senders. Screen readers announce whether it is a registered service, transactional, promotional or government sender."
+      ]
+    },
+    {
+      "heading": "Reply suggestions on every phone",
+      "bullets": [
+        "When the latest message in a chat is from a person, one-tap suggestions such as **\"On my way\"**, **\"Yes\"** or **\"Call you in 5\"** appear above the message box. Tapping one fills the box, and you still tap Send.",
+        "The same suggestions also appear on the notification's reply on Samsung, Xiaomi and other phones, not just Pixels.",
+        "They never use emoji, so they don't make your SMS cost more."
+      ]
+    },
+    {
+      "heading": "More copy buttons",
+      "bullets": [
+        "besides train PNRs and courier AWBs, messages now offer **Copy UPI ID**, **Copy UTR**, **Copy order ID**, **Copy ticket no.**, **Copy tracking no.**, **Copy booking ID** and **Copy ref no.**"
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.84",
+      "tag": "v1.0.84",
+      "title": "Dual SIM",
+      "highlights": [
+        "Dual SIM",
+        "Delivery-day card",
+        "Travel-day card"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.84"
+    },
     {
       "version": "1.0.83",
       "tag": "v1.0.83",
@@ -1067,17 +1088,6 @@
         "See where links really go"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.80"
-    },
-    {
-      "version": "1.0.79",
-      "tag": "v1.0.79",
-      "title": "Scheduled and repeating messages removed",
-      "highlights": [
-        "Scheduled and repeating messages removed",
-        "MMS read reports are off by default on new installs.",
-        "Not built"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.79"
     }
   ]
 }

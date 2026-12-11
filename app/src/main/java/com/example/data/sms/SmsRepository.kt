@@ -4223,6 +4223,22 @@ class SmsRepository(
         return moved
     }
 
+    /**
+     * OTP-sharing check: if [outgoingText] contains a one-time code that arrived in the last [windowMillis], returns who
+     * sent it (for the warning), otherwise null.
+     */
+    suspend fun findRecentlyReceivedOtpSource(
+        outgoingText: String,
+        windowMillis: Long = 15L * 60L * 1000L,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String? = withContext(Dispatchers.IO) {
+        val digitsRuns = Regex("(?<!\\d)\\d{4,8}(?!\\d)").findAll(outgoingText).map { it.value }.toSet()
+        if (digitsRuns.isEmpty()) return@withContext null
+        smsDao.getRecentIncomingOtpMessages(nowMillis - windowMillis)
+            .firstOrNull { msg -> msg.extractedOtp?.trim()?.let { it in digitsRuns } == true }
+            ?.let { msg -> msg.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress) }
+    }
+
     /** Storage cleanup: what can be cleared and roughly how much space it holds. Nothing is deleted here. */
     suspend fun buildStorageCleanupSummary(nowMillis: Long = System.currentTimeMillis()): StorageCleanupSummary =
         withContext(Dispatchers.IO) {
@@ -5120,6 +5136,7 @@ class SmsRepository(
                     notificationSwipeMarksRead = s.notificationSwipeMarksRead,
                     deliveryDayCardEnabled = s.deliveryDayCardEnabled,
                     travelDayCardEnabled = s.travelDayCardEnabled,
+                    undoSendEnabled = s.undoSendEnabled,
                     quickReplyTemplates = s.quickReplyTemplates,
                     trashAutoDeleteDays = s.effectiveTrashAutoDeleteDays(),
                     dailyDigestEnabled = s.dailyDigestEnabled,
@@ -5648,6 +5665,7 @@ class SmsRepository(
                             notificationSwipeMarksRead = snap.notificationSwipeMarksRead,
                             deliveryDayCardEnabled = snap.deliveryDayCardEnabled,
                             travelDayCardEnabled = snap.travelDayCardEnabled,
+                            undoSendEnabled = snap.undoSendEnabled,
                             quickReplyTemplates = snap.quickReplyTemplates,
                             trashAutoDeleteDays = AppSettings.sanitizeAutoDeleteDays(snap.trashAutoDeleteDays),
                             dailyDigestEnabled = snap.dailyDigestEnabled,

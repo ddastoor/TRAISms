@@ -1367,6 +1367,7 @@ fun TraiSmsPrimaryApp(
                         onUpdateNotificationSwipeMarksRead = viewModel::updateNotificationSwipeMarksRead,
                         onUpdateDeliveryDayCard = viewModel::updateDeliveryDayCardEnabled,
                         onUpdateTravelDayCard = viewModel::updateTravelDayCardEnabled,
+                        onUpdateUndoSend = viewModel::updateUndoSendEnabled,
                         storageCleanupSummary = storageCleanupSummary,
                         onRequestStorageCleanupSummary = viewModel::refreshStorageCleanupSummary,
                         onTrashOldPromotions = viewModel::trashOldPromotions,
@@ -1806,6 +1807,8 @@ fun TraiSmsPrimaryApp(
                         isMuted = resolvedMemberKeys.all { it in mutedThreadKeys },
                         onToggleMute = { viewModel.toggleMuteThread(route.threadKey) },
                         onMuteUntil = { until -> viewModel.muteThreadUntil(route.threadKey, until) },
+                        undoSendEnabled = settings.undoSendEnabled,
+                        findSharedOtpSource = viewModel::findRecentlyReceivedOtpSource,
                         quickReplyTemplates = settings.quickReplyTemplates,
                         onReportDnd1909 = { complaintBody, onResult ->
                             viewModel.sendSms(TraiDndReporter.TRAI_DND_SHORTCODE, complaintBody, onResult)

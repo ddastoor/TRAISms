@@ -454,6 +454,12 @@ interface SmsDao {
     )
     suspend fun getAttachmentBytesByThread(limit: Int): List<ThreadAttachmentBytes>
 
+    @Query(
+        "SELECT * FROM sms_messages WHERE isIncoming = 1 AND extractedOtp IS NOT NULL AND isTrashed = 0 " +
+            "AND timestampMillis >= :sinceMillis ORDER BY timestampMillis DESC LIMIT 20"
+    )
+    suspend fun getRecentIncomingOtpMessages(sinceMillis: Long): List<SmsMessageEntity>
+
     @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0 ORDER BY timestampMillis DESC LIMIT 1")
     suspend fun getLatestMessageForThread(threadKey: String): SmsMessageEntity?
 

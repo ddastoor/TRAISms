@@ -2156,12 +2156,19 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                     ", messages list present=" +
                     composeTestRule.onAllNodesWithTag("messages_lazy_column").fetchSemanticsNodes().isNotEmpty()
             }.getOrElse { "screen dump failed: $it" }
+            val settingsProbe = runCatching {
+                kotlinx.coroutines.runBlocking {
+                    kotlinx.coroutines.withTimeoutOrNull(2_000L) { app.container.settingsStore.getSettingsSnapshot() }
+                }?.let { "read ok (onboardingDismissed=${it.onboardingDismissed}, appLock=${it.appLockEnabled})" }
+                    ?: "TIMED OUT after 2 s"
+            }.getOrElse { "threw $it" }
             val staged = runCatching {
                 java.io.File(context.noBackupFilesDir, "mms_media").listFiles()?.map { "${it.name}:${it.length()}" }
             }.getOrNull()
             val dump = buildString {
                 appendLine("Screen: $screen")
                 appendLine("Staged MMS files: $staged")
+                appendLine("Settings read: $settingsProbe")
                 appendLine("DefaultDispatcher workers: ${workers.size}")
                 workers.entries
                     .filterNot { (_, frames) -> frames.any { it.methodName == "tryPark" } }

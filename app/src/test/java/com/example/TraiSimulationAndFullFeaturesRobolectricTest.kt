@@ -221,7 +221,9 @@ class TraiSimulationAndFullFeaturesRobolectricTest {
                 rcsChatsEnabled = true,
                 autoDownloadMms = false,
                 sendReadReceipts = true,
-                unarchiveOnNewSms = true
+                unarchiveOnNewSms = true,
+                // These flows assert the send itself; Undo Send's 5-second hold is covered in SafeSendingAndSuggestions.
+                undoSendEnabled = false
             )
         }
     }

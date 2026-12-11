@@ -1496,6 +1496,12 @@ class MainViewModel(
         }
     }
 
+    suspend fun findRecentlyReceivedOtpSource(text: String): String? = repository.findRecentlyReceivedOtpSource(text)
+
+    fun updateUndoSendEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.updateSettings { it.copy(undoSendEnabled = enabled) } }
+    }
+
     fun updateDeliveryDayCardEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsStore.updateSettings { it.copy(deliveryDayCardEnabled = enabled) } }
     }
