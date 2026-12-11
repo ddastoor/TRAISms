@@ -69,7 +69,9 @@ data class ScheduledBackupRecord(
     val subscriptionId: Int = -1,
     val scheduledAtMillis: Long,
     val status: String,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    /** Added in v1.0.77; older backups decode as NONE. */
+    val repeatRule: String = "NONE"
 )
 
 @Serializable

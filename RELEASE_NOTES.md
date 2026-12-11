@@ -1,4 +1,4 @@
-# MySms v1.0.76 — Reliability, Privacy & Accuracy Bug-Fix Release (Zero Internet Permission)
+# MySms v1.0.77 — Real Bold Typography, Repeating Scheduled Messages & Safer SMS Delivery (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.76-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.77-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.76-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.77-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -46,6 +46,26 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.77 (versionCode 78)
+
+Typography, repeating scheduled messages and a sturdier incoming-SMS path. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+
+- **Real bold text everywhere:** earlier versions shipped one Regular font file for every weight, so every heading, sender name, unread conversation, button and OTP code that was meant to be bold actually rendered at regular weight. MySms now bundles the real Medium, SemiBold and Bold weights of Plus Jakarta Sans and JetBrains Mono, so titles and names stand out properly.
+- **Cleaner labels and numbers:**
+  - Timestamps, sender IDs, counts and badges now use the app's own typeface instead of monospace, at a slightly larger 11–12sp. Codes such as OTPs and reference numbers stay monospace.
+  - Amounts, times and counts use fixed-width digits so they line up in lists.
+  - The ₹ sign and the time picker's clock digits now come from the app font.
+  - In a squeezed conversation header (large font on a small phone), the category tag drops its icon instead of cutting off its name.
+- **Repeating scheduled messages:** in **Schedule**, choose **Repeat → Weekly** or **Monthly**, for example a rent reminder to your landlord. A new **Pick date & time** option sets the exact day.
+  - A monthly message set for the 31st goes out on the last day of shorter months, then returns to the 31st.
+  - If the phone was off when a repeat was due, it is skipped rather than sent late in a burst.
+  - Cancel the upcoming message to stop the series. Backups keep repeating schedules.
+- **Incoming SMS can't be lost on slow phones:** MySms now writes each new SMS to Android's SMS store before decrypting settings, looking up contacts or sorting it. On a cold start of a budget phone that work could take longer than Android allows a message receiver, and the SMS was lost.
+- **Fixes:** the Blocked & Spam header said "72-Hour" although TRAI's 1909 window is now 7 days.
+- Font licences (SIL Open Font License 1.1) now ship inside the app.
 
 ---
 

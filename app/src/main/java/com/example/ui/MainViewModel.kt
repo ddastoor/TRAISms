@@ -857,6 +857,26 @@ class MainViewModel(
         }
     }
 
+    /** Weekly / monthly repeating schedule; reports the conversation's thread key so Compose can open it. */
+    fun scheduleRepeatingSms(
+        recipients: List<String>,
+        body: String,
+        scheduledAtMillis: Long,
+        repeatRule: String,
+        onResult: (Result<String>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = repository.scheduleSms(
+                recipients = recipients,
+                body = body,
+                scheduledAtMillis = scheduledAtMillis,
+                subscriptionId = _selectedSubscriptionId.value,
+                repeatRule = repeatRule
+            )
+            onResult(res.map { it.threadKey })
+        }
+    }
+
     fun cancelScheduledSms(scheduledId: Long) {
         viewModelScope.launch {
             repository.cancelScheduledSms(scheduledId)

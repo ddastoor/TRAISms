@@ -244,6 +244,9 @@ fun CategoryBadgePill(
     modifier: Modifier = Modifier
 ) {
     val style = category.visualStyle(LocalIsDarkTheme.current)
+    // In a squeezed app bar (large font on a compact phone) drop the decorative icon before truncating the
+    // category name itself ("Pers…").
+    var showIcon by remember(category) { mutableStateOf(true) }
     Surface(
         color = style.containerColor,
         contentColor = style.contentColor,
@@ -254,19 +257,22 @@ fun CategoryBadgePill(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
         ) {
-            Icon(
-                imageVector = style.icon,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
+            if (showIcon) {
+                Icon(
+                    imageVector = style.icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
             Text(
                 text = category.title,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { layout -> if (showIcon && layout.hasVisualOverflow) showIcon = false }
             )
         }
     }

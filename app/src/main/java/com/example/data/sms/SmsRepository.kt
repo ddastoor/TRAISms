@@ -39,6 +39,7 @@ import com.example.data.db.MutedThreadEntity
 import com.example.data.db.ParcelDeliveryStateEntity
 import com.example.data.db.ParcelDeliveryStatus
 import com.example.data.db.PinnedThreadEntity
+import com.example.data.db.ScheduledRepeatRule
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.ScheduledSmsStatus
 import com.example.data.db.SenderCategoryRuleEntity
@@ -611,7 +612,8 @@ class SmsRepository(
         recipients: List<String>,
         body: String,
         scheduledAtMillis: Long,
-        subscriptionId: Int = -1
+        subscriptionId: Int = -1,
+        repeatRule: String = ScheduledRepeatRule.NONE
     ): Result<ScheduledSmsEntity> = withContext(Dispatchers.IO) {
         val scheduledDao = database?.scheduledSmsDao()
             ?: return@withContext Result.failure(IllegalStateException("Database unavailable for scheduled SMS."))
@@ -636,7 +638,8 @@ class SmsRepository(
             subscriptionId = subscriptionId,
             scheduledAtMillis = scheduledAtMillis,
             status = ScheduledSmsStatus.PENDING,
-            createdAtMillis = now
+            createdAtMillis = now,
+            repeatRule = ScheduledRepeatRule.forNewSchedule(repeatRule, scheduledAtMillis)
         )
         val insertedId = scheduledDao.insert(entity)
         val saved = entity.copy(id = insertedId)
@@ -4958,7 +4961,8 @@ class SmsRepository(
                         subscriptionId = sch.subscriptionId,
                         scheduledAtMillis = sch.scheduledAtMillis,
                         status = sch.status,
-                        createdAtMillis = sch.createdAtMillis
+                        createdAtMillis = sch.createdAtMillis,
+                        repeatRule = sch.repeatRule
                     )
                 }
 
@@ -5443,21 +5447,29 @@ class SmsRepository(
                         val existingPending = scheduledDao.getAll()
                             .mapTo(HashSet()) { "${it.threadKey}|${it.scheduledAtMillis}|${it.body}" }
                         for (sch in payload.scheduledMessages) {
-                            if (sch.status == ScheduledSmsStatus.PENDING && sch.scheduledAtMillis > nowRestore) {
-                                val dedupKey = "${sch.threadKey}|${sch.scheduledAtMillis}|${sch.body}"
-                                if (dedupKey !in existingPending) {
-                                    scheduledDao.insert(
-                                        ScheduledSmsEntity(
-                                            threadKey = sch.threadKey,
-                                            recipientsJson = sch.recipientsJson,
-                                            body = sch.body,
-                                            subscriptionId = sch.subscriptionId,
-                                            scheduledAtMillis = sch.scheduledAtMillis,
-                                            status = ScheduledSmsStatus.PENDING,
-                                            createdAtMillis = sch.createdAtMillis
-                                        )
+                            if (sch.status != ScheduledSmsStatus.PENDING) continue
+                            val rule = ScheduledRepeatRule.normalize(sch.repeatRule)
+                            // A repeating message whose slot passed while the backup sat unused resumes at its next
+                            // occurrence instead of being dropped (or sent late).
+                            val restoreAt = if (sch.scheduledAtMillis > nowRestore) {
+                                sch.scheduledAtMillis
+                            } else {
+                                ScheduledRepeatRule.nextOccurrenceMillis(rule, sch.scheduledAtMillis, nowRestore)
+                            } ?: continue
+                            val dedupKey = "${sch.threadKey}|$restoreAt|${sch.body}"
+                            if (dedupKey !in existingPending) {
+                                scheduledDao.insert(
+                                    ScheduledSmsEntity(
+                                        threadKey = sch.threadKey,
+                                        recipientsJson = sch.recipientsJson,
+                                        body = sch.body,
+                                        subscriptionId = sch.subscriptionId,
+                                        scheduledAtMillis = restoreAt,
+                                        status = ScheduledSmsStatus.PENDING,
+                                        createdAtMillis = sch.createdAtMillis,
+                                        repeatRule = rule
                                     )
-                                }
+                                )
                             }
                         }
                     }
