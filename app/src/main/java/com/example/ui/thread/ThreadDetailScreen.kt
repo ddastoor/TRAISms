@@ -193,6 +193,7 @@ import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SmsReminderScheduler
 import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.suggestedSaveFileName
+import com.example.domain.classifier.OtpDetector
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderAddressType
 import com.example.domain.classifier.SmartActionChip
@@ -208,6 +209,7 @@ import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.Dnd1909ConfirmDialog
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.common.OtpCountdownLabel
 import com.example.ui.common.PartialTextSelectDialog
 import com.example.ui.common.PinnedMessagesBanner
 import com.example.ui.common.ScamLinkConfirmDialog
@@ -223,8 +225,11 @@ import com.example.ui.common.copyOtpToClipboard
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.executeSmartActionChip
 import com.example.ui.common.formatFullDateTime
+import com.example.ui.common.highlightLinkDomains
 import com.example.ui.common.launchLocalCalendarInsert
+import com.example.ui.common.linkDestinationLabel
 import com.example.ui.common.openVerifiedHttpUrl
+import com.example.ui.common.rememberOtpRemainingMillis
 import com.example.ui.common.smartChipIconOverride
 import com.example.ui.common.twoLineTopAppBarHeight
 import com.example.ui.privacy.LockConversationModeDialog
@@ -2791,8 +2796,11 @@ fun ThreadDetailScreen(
                                 else -> true
                             }
                             if (shouldRenderBodyText) {
+                                val highlightedBody = remember(displayMessageBody) {
+                                    highlightLinkDomains(displayMessageBody)
+                                }
                                 Text(
-                                    text = displayMessageBody,
+                                    text = highlightedBody,
                                     color = IphoneBubbleTextBlack,
                                     style = smsMessageBodyStyle(
                                         MaterialTheme.typography.bodyLarge,
@@ -2808,6 +2816,10 @@ fun ThreadDetailScreen(
                                 val otpFg = CategoryOtpFg
                                 Spacer(modifier = Modifier.height(8.dp))
                                 val otpChipShape = RoundedCornerShape(8.dp)
+                                val otpExpiresAt = remember(msg.id, msg.body) {
+                                    OtpDetector.expiresAtMillis(msg.body, msg.timestampMillis)
+                                }
+                                val otpRemaining = rememberOtpRemainingMillis(otpExpiresAt)
                                 Surface(
                                     color = otpBg,
                                     contentColor = otpFg,
@@ -2855,6 +2867,13 @@ fun ThreadDetailScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         )
+                                        if (otpRemaining != null) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            OtpCountdownLabel(
+                                                remainingMillis = otpRemaining,
+                                                color = otpFg.copy(alpha = 0.8f)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2891,9 +2910,10 @@ fun ThreadDetailScreen(
                                                 )
                                                 Spacer(modifier = Modifier.width(5.dp))
                                                 Text(
-                                                    text = detectedUrl,
+                                                    // The real destination, not the start of the URL (which a scam
+                                                    // fills with a bank's name).
+                                                    text = "Goes to ${linkDestinationLabel(detectedUrl)}",
                                                     style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontFamily = JetBrainsMonoFamily,
                                                         fontWeight = FontWeight.SemiBold
                                                     ),
                                                     maxLines = 1,
@@ -4159,7 +4179,7 @@ fun ThreadDetailScreen(
                         messages = exportableThreadMessages
                     )
                     res.onFailure { err ->
-                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Sheets")
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open as a spreadsheet")
                     }
                 }
             },
@@ -4190,7 +4210,7 @@ fun ThreadDetailScreen(
                         messages = exportableThreadMessages
                     )
                     res.onFailure { err ->
-                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Docs")
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open as a document")
                     }
                 }
             },

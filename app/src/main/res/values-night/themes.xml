@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- System dark mode: dark window background so the app no longer flashes white before its first frame. -->
+    <style name="Theme.TRAISms" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B1017</item>
+    </style>
+</resources>

@@ -166,7 +166,8 @@ class PowerUpsAndWidgetRobolectricTest {
         assertEquals("आपका ऑर्डर आज डिलीवर होगा", firstIntent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT))
         assertTrue(firstIntent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false))
 
-        // When Google Translate is missing, falls back cleanly to system chooser
+        // When Google Translate is missing (common on Samsung / Xiaomi), any translator that handles "process text"
+        // gets the text next (Samsung, Xiaomi, Microsoft, DeepL), before the generic share sheet.
         val missingCtx = RecordingLaunchContext(
             context,
             failTargetedPackages = setOf(AppIntegrationHelper.PACKAGE_GOOGLE_TRANSLATE)
@@ -174,7 +175,10 @@ class PowerUpsAndWidgetRobolectricTest {
         assertTrue(
             AppIntegrationHelper.launchGoogleTranslate(missingCtx, "नमस्ते दुनिया")
         )
-        assertEquals(Intent.ACTION_CHOOSER, missingCtx.launchedIntents.first().action)
+        val anyTranslator = missingCtx.launchedIntents.first()
+        assertEquals(Intent.ACTION_PROCESS_TEXT, anyTranslator.action)
+        assertEquals(null, anyTranslator.`package`)
+        assertEquals("नमस्ते दुनिया", anyTranslator.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT))
     }
 
     @Test

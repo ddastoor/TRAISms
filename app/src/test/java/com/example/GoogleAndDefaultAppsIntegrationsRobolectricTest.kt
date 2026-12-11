@@ -1471,7 +1471,8 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         val upiIntent = shadowApp.nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, upiIntent.action)
         assertEquals("upi://pay?pa=bescom@sbi&am=1890&cu=INR", upiIntent.dataString)
-        assertEquals(AppIntegrationHelper.PACKAGE_GPAY_INDIA, upiIntent.`package`)
+        // Opens the user's own UPI app (default or Android's picker); no app is forced.
+        assertNull(upiIntent.`package`)
 
         drainStartedActivities()
         withHostActivity { host ->

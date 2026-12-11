@@ -323,9 +323,10 @@ class SystemSmsHelper(private val context: Context) {
         val hardware = Build.HARDWARE.lowercase()
         val board = Build.BOARD.lowercase()
         val device = Build.DEVICE.lowercase()
-        return fingerprint.contains("generic") ||
+        // Strong emulator signals only: custom ROMs on real Xiaomi / OnePlus phones are often signed with "test-keys"
+        // and "emu" appears in real device codenames, and a phone misread as an emulator records failed sends as sent.
+        return fingerprint.startsWith("generic") ||
             fingerprint.contains("emulator") ||
-            fingerprint.contains("test-keys") ||
             model.contains("sdk") ||
             model.contains("emulator") ||
             model.contains("gphone") ||
@@ -341,8 +342,7 @@ class SystemSmsHelper(private val context: Context) {
             hardware.contains("vsoc") ||
             board.contains("cutf") ||
             board.contains("vsoc") ||
-            device.contains("vsoc") ||
-            device.contains("emu")
+            device.contains("vsoc")
     }
 
     fun getSystemSmsCount(): Int {

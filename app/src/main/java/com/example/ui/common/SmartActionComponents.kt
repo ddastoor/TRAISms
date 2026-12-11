@@ -706,7 +706,7 @@ fun ExportOptionsDialog(
                     ) {
                         Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open Ledger in Google Sheets")
+                        Text("Open Ledger as Spreadsheet")
                     }
                 }
                 if (onCopyTsv != null) {
@@ -730,7 +730,7 @@ fun ExportOptionsDialog(
                     ) {
                         Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open Dossier in Google Docs")
+                        Text("Open Dossier as Document")
                     }
                 }
                 if (onExportIcsCalendar != null) {

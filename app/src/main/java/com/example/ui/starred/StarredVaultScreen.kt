@@ -358,7 +358,7 @@ fun StarredVaultScreen(
                     messages = exportableMessages
                 ).onFailure { err ->
                     scope.launch {
-                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Sheets")
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open as a spreadsheet")
                     }
                 }
             },
@@ -388,7 +388,7 @@ fun StarredVaultScreen(
                     messages = exportableMessages
                 ).onFailure { err ->
                     scope.launch {
-                        snackbarHostState.showSnackbar(err.message ?: "Unable to open in Google Docs")
+                        snackbarHostState.showSnackbar(err.message ?: "Unable to open as a document")
                     }
                 }
             },

@@ -44,6 +44,60 @@ object OtpDetector {
     private val numericCodeCandidateRegex = Regex("\\b(\\d{4,8}|\\d{3}-\\d{3})\\b")
     private val alphaNumCodeRegex = Regex("(?i)(?:code|otp|pin|passcode)\\s*(?:is|:|-)?\\s*([A-Z0-9]{4,8})\\b")
 
+    // "Valid for 10 mins", "valid for next 15 minutes", "expires in 5 min", "Use 123456 within 30 seconds",
+    // "validity 10 min" ("within" alone counts: the code itself sits between "use" and the duration)
+    private val relativeValidityRegex = Regex(
+        """(?i)\b(?:valid(?:ity)?|expires?|expiring|will\s+expire|use(?:\s+it)?|within)\b[^.\n\d]{0,25}?""" +
+            """(\d{1,3})\s*(sec(?:ond)?s?|min(?:ute)?s?|hrs?|hours?)\b"""
+    )
+
+    // "valid till 10:45", "valid upto 10.45 PM"
+    private val absoluteValidityRegex = Regex(
+        """(?i)\bvalid\s+(?:till|until|upto|up\s+to)\s+(\d{1,2})[:.](\d{2})\s*([ap]\.?m\.?)?"""
+    )
+
+    private const val MIN_VALIDITY_MS = 10_000L
+    private const val MAX_VALIDITY_MS = 24L * 60L * 60L * 1000L
+
+    /**
+     * When the OTP in [body] stops working, from its stated validity relative to [messageTimestampMillis];
+     * null when the message gives none (or more than a day: long-lived delivery codes are not counted down).
+     */
+    fun expiresAtMillis(
+        body: String,
+        messageTimestampMillis: Long,
+        timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+    ): Long? {
+        relativeValidityRegex.find(body)?.let { match ->
+            val amount = match.groupValues[1].toLongOrNull() ?: return@let
+            val unit = match.groupValues[2].lowercase(java.util.Locale.ROOT)
+            val millis = when {
+                unit.startsWith("s") -> amount * 1_000L
+                unit.startsWith("m") -> amount * 60_000L
+                else -> amount * 3_600_000L
+            }
+            return millis.takeIf { it in MIN_VALIDITY_MS..MAX_VALIDITY_MS }?.let { messageTimestampMillis + it }
+        }
+        absoluteValidityRegex.find(body)?.let { match ->
+            var hour = match.groupValues[1].toIntOrNull() ?: return@let
+            val minute = match.groupValues[2].toIntOrNull()?.takeIf { it in 0..59 } ?: return@let
+            val meridiem = match.groupValues[3].lowercase(java.util.Locale.ROOT).replace(".", "")
+            if (meridiem == "pm" && hour < 12) hour += 12
+            if (meridiem == "am" && hour == 12) hour = 0
+            if (hour !in 0..23) return@let
+            val cal = java.util.Calendar.getInstance(timeZone).apply {
+                timeInMillis = messageTimestampMillis
+                set(java.util.Calendar.HOUR_OF_DAY, hour)
+                set(java.util.Calendar.MINUTE, minute)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+                if (timeInMillis <= messageTimestampMillis) add(java.util.Calendar.DAY_OF_YEAR, 1)
+            }
+            return cal.timeInMillis.takeIf { it - messageTimestampMillis <= MAX_VALIDITY_MS }
+        }
+        return null
+    }
+
     data class OtpDetectionResult(
         val isStrictOtpMessage: Boolean,
         val extractedCode: String?

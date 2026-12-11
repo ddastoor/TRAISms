@@ -149,7 +149,8 @@ object SmartEntityExtractor {
 
     // Item 7: UPI Pay URI & Indian UPI VPAs
     private val upiUriRegex = Regex("""(?i)\bupi://pay\?[^\s<>"']+""")
-    private val upiVpaRegex = Regex("""(?<![A-Za-z0-9._-])([A-Za-z0-9._-]{2,64}@([A-Za-z]{2,32}))(?![A-Za-z0-9._-])""")
+    // A trailing "." may end the sentence ("Pay to bescom@sbi."); a dot followed by more letters is an e-mail domain.
+    private val upiVpaRegex = Regex("""(?<![A-Za-z0-9._-])([A-Za-z0-9._-]{2,64}@([A-Za-z]{2,32}))(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9])""")
     private val knownUpiHandles = setOf(
         "okicici", "okaxis", "oksbi", "okhdfcbank", "ybl", "ibl", "axl",
         "paytm", "ptsbi", "ptyes", "ptaxis", "pthdfcbank", "sbi", "icici",
@@ -520,7 +521,8 @@ object SmartEntityExtractor {
             val handle = match.groupValues[2].lowercase(Locale.ROOT)
             if (handle !in knownUpiHandles) continue
             val afterIdx = match.range.last + 1
-            if (afterIdx < text.length && text[afterIdx] == '.') {
+            // "name@sbi.co.in" is an e-mail domain, but "Pay to bescom@sbi." just ends a sentence.
+            if (afterIdx + 1 < text.length && text[afterIdx] == '.' && text[afterIdx + 1].isLetterOrDigit()) {
                 continue
             }
             val upiUri = buildString {

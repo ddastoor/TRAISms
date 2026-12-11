@@ -72,6 +72,11 @@ object ScamShieldDetector {
         """(?i)\b(?:seized|held\s*(?:at|by)|illegal|arrest|police|cbi|ncb|warrant|penalty|clearance\s*fee|money\s*laundering)\b"""
     )
 
+    // Lures that accompany brand impersonation ("verify your KYC", "redeem points", "refund pending").
+    private val brandLureRegex = Regex(
+        """(?i)\b(?:verify|update|kyc|log\s*in|login|sign\s*in|blocked|suspend(?:ed)?|expir(?:e|ed|ing|es)|reward|points|redeem|refund|cashback|claim|prize|click|immediately|urgent|pending|penalty)\b"""
+    )
+
     private val urgencyVerbRegex = Regex(
         """(?i)\b(?:verify|click|update|blocked|urgent|today|tonight|download|claim|prize|lottery|loan|immediately|suspend(?:ed)?|expire[ds]?)\b"""
     )
@@ -131,7 +136,19 @@ object ScamShieldDetector {
         }
 
         val isUnverifiedSender = !isSavedContact && !isVerifiedHeader
+        val extraUrls = ArrayList<String>()
         if (isUnverifiedSender) {
+            // Brand impersonation: names SBI / HDFC / Amazon / IRCTC... with a lure, but links somewhere else. Registered
+            // (DLT) senders are exempt: TRAI requires their links to be whitelisted in the message template.
+            if (brandLureRegex.containsMatchIn(trimmedBody)) {
+                for (link in LinkDomainInspector.findLinks(trimmedBody)) {
+                    val brand = LinkDomainInspector.impersonatedBrand(trimmedBody, link.registrableDomain) ?: continue
+                    score += 70
+                    reasons.add("Mentions $brand, but the link goes to ${link.registrableDomain}")
+                    if (urls.none { it.contains(link.host, ignoreCase = true) }) extraUrls.add(link.url)
+                    break
+                }
+            }
             if (utilityEntityRegex.containsMatchIn(trimmedBody) && utilityDisconnectRegex.containsMatchIn(trimmedBody)) {
                 score += 65
                 reasons.add("Unverified sender threatening utility disconnection")
@@ -165,7 +182,7 @@ object ScamShieldDetector {
             isSuspicious = suspicious,
             riskScore = clampedScore,
             reasons = reasons.toList(),
-            detectedUrls = urls,
+            detectedUrls = urls + extraUrls,
             hasApkLink = hasApk,
             hasRawIpUrl = hasRawIp,
             hasShortenerUrl = hasShortener,

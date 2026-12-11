@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.79",
-  "versionCode": 80,
-  "tag": "v1.0.79",
-  "headline": "MySms v1.0.79 — No More Background Sending: MySms Only Sends When You Tap (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T15:11:20Z",
-  "commit": "d6c01e741669d0059d4402a470948ef72fa53324",
+  "version": "1.0.80",
+  "versionCode": 81,
+  "tag": "v1.0.80",
+  "headline": "MySms v1.0.80 — Bank Balances, OTP Countdown, Real Link Destinations & Better on Every Phone (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T15:55:19Z",
+  "commit": "cbfb4f1e02feeae33ab46ca63995784660fd952b",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,56 +17,72 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.79",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.80",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.79-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.79/MySms-v1.0.79-release.apk",
+      "name": "MySms-v1.0.80-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.80/MySms-v1.0.80-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.79-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.79/MySms-v1.0.79-debug.apk",
+      "name": "MySms-v1.0.80-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.80/MySms-v1.0.80-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.79/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.80/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Scheduled and repeating messages removed",
+      "heading": "Bank balances at a glance",
       "bullets": [
-        "MySms now sends only when you tap **Send**, or reply from a notification.",
-        "Any scheduled message still waiting from an earlier version is **cancelled, not sent**. A notification lists what didn't go out, so you can send it yourself.",
-        "Backups no longer include scheduled messages, and restoring an older backup skips them."
+        "Money & Bills → Overview shows the latest balance for each account from your bank (and wallet / FASTag) SMS, with how old it is. Tap a row to open the SMS. Minimum, average, outstanding, loan and reward-points balances are ignored."
       ]
     },
     {
-      "heading": "MMS read reports are off by default on new installs.",
+      "heading": "OTP countdown",
       "bullets": [
-        "When on, MySms sends one only if the sender asked for it. Existing installs keep their current setting (Settings → **Send read receipts**)."
+        "OTP chips show **\"4:32 left\"**, then **\"Expired\"**. On Android 8 and later, an OTP notification counts down in its header and disappears when the code expires, so old codes don't pile up."
       ]
     },
     {
-      "heading": "Not built",
+      "heading": "See where links really go",
       "bullets": [
-        "the planned busy auto-reply and one-tap STOP opt-out would also have sent SMS without a tap at send time."
+        "the real website in every link is shown in **bold**. Scam links put a bank's name at the front, such as `sbi.co.in.verify-kyc.top`, but only the bold part decides where you land. If an unregistered number mentions SBI, HDFC, Amazon, IRCTC and others but links somewhere else, MySms warns you: *\"Mentions SBI, but the link goes to verify-kyc.top\"*."
       ]
     },
     {
-      "heading": "Play Protect may still warn about this version.",
+      "heading": "Works the same on every phone",
       "bullets": [
-        "Google doesn't say what triggered its verdict, and any app that reads and sends SMS can be flagged when installed from outside Google Play. See **Download & Install** above for what to do."
+        "**UPI:** payments now open your own UPI app (PhonePe, Paytm, BHIM, your bank or Google Pay) instead of always forcing Google Pay. **Pay UPI** appears only when the bill SMS has a payment link.",
+        "**Labels:** buttons now say what they do (Tasks, Notes, Document, Email, Translate, Spreadsheet) rather than naming a Google app, and open whatever app you use.",
+        "**Translate and Maps:** Translate works with Samsung, Xiaomi, Microsoft or DeepL translators. Maps falls back to maps.google.com when no maps app is installed.",
+        "**App Lock:** if your phone's fingerprint or face unlock reports an error, MySms asks for your screen lock instead of locking you out.",
+        "**Autostart:** on Xiaomi, Oppo, Vivo, Realme, OnePlus, Samsung and similar phones, Settings has an **Allow Autostart** button, so reminders and the Daily Digest keep working after a restart. MySms also recognises fast-boot restarts.",
+        "**Notifications:** if notifications are turned off for MySms, the inbox now says so, with a one-tap **Turn on**.",
+        "**Dark mode:** phone-wide \"force dark\" no longer recolours MySms, and there's no white flash when opening it in dark mode.",
+        "**No more crash:** tapping \"Set as default SMS app\" no longer crashes on devices without an SMS role, such as Wi-Fi tablets."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.79",
+      "tag": "v1.0.79",
+      "title": "Scheduled and repeating messages removed",
+      "highlights": [
+        "Scheduled and repeating messages removed",
+        "MMS read reports are off by default on new installs.",
+        "Not built"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.79"
+    },
     {
       "version": "1.0.78",
       "tag": "v1.0.78",
@@ -110,15 +126,6 @@
         "Fixed Same-Day Past Events Showing as \"Upcoming\" in Trips & Tickets"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.75"
-    },
-    {
-      "version": "1.0.74",
-      "tag": "v1.0.74",
-      "title": "Fixed Feedback & GitHub Dialog Vertical Cut-Off on Edge-to-Edge & Large-Font Screens",
-      "highlights": [
-        "Fixed Feedback & GitHub Dialog Vertical Cut-Off on Edge-to-Edge & Large-Font Screens"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.74"
     }
   ]
 }

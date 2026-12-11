@@ -718,7 +718,7 @@ object MessageExportEngine {
             targeted
         } catch (_: ActivityNotFoundException) {
             val fallback = buildOpenInGoogleSheetsIntent(context, uri, title, null)
-            val chooser = Intent.createChooser(fallback, "Open in Google Sheets").apply {
+            val chooser = Intent.createChooser(fallback, "Open spreadsheet with").apply {
                 clipData = fallback.clipData
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -871,7 +871,7 @@ object MessageExportEngine {
             targeted
         } catch (_: ActivityNotFoundException) {
             val fallback = buildOpenInGoogleDocsIntent(context, uri, title, null)
-            val chooser = Intent.createChooser(fallback, "Open in Google Docs").apply {
+            val chooser = Intent.createChooser(fallback, "Open document with").apply {
                 clipData = fallback.clipData
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -993,7 +993,7 @@ object MessageExportEngine {
             targeted
         } catch (_: ActivityNotFoundException) {
             val fallback = AppIntegrationHelper.buildOpenIcsCalendarIntent(context, uri, null)
-            val chooser = Intent.createChooser(fallback, "Open in Google Calendar").apply {
+            val chooser = Intent.createChooser(fallback, "Add to calendar with").apply {
                 clipData = fallback.clipData
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

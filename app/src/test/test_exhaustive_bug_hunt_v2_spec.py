@@ -44,7 +44,10 @@ class ExhaustiveBugHuntV2SpecTest(unittest.TestCase):
     def test_app_integration_upi_fallback_and_proguard_keep_rules(self):
         helper = read_text("app/src/main/java/com/example/data/sms/AppIntegrationHelper.kt")
         self.assertNotIn("getLaunchIntentForPackage(PACKAGE_GPAY_INDIA)", helper)
-        self.assertIn("val gpayUpiIntent = Intent(Intent.ACTION_VIEW, Uri.parse(\"upi://pay\"))", helper)
+        # A bill without a UPI link offers no Pay button: a bare "upi://pay" is rejected by every UPI app, and payments
+        # open the user's own UPI app instead of forcing Google Pay.
+        self.assertNotIn('Uri.parse("upi://pay")', helper)
+        self.assertIn("if (upiPayUri.isNullOrBlank()) return false", helper)
 
         proguard = read_text("app/proguard-rules.pro")
         self.assertIn("-keep @kotlinx.serialization.Serializable class com.example.**", proguard)

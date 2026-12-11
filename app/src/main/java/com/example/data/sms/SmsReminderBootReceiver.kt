@@ -60,7 +60,10 @@ class SmsReminderBootReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
-            ACTION_SCHEDULE_EXACT_ALARM_CHANGED
+            ACTION_SCHEDULE_EXACT_ALARM_CHANGED,
+            // Fast-boot builds on some MediaTek / Xiaomi / HTC phones send these instead of BOOT_COMPLETED.
+            "android.intent.action.QUICKBOOT_POWERON",
+            "com.htc.intent.action.QUICKBOOT_POWERON"
         )
     }
 }

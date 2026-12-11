@@ -69,6 +69,7 @@ import com.example.R
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.ThreadSummary
 import com.example.data.sms.ReplyQuoteFormatter
+import com.example.domain.classifier.OtpDetector
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SmartActionChip
 import com.example.domain.classifier.SmartEntityExtractor
@@ -635,6 +636,10 @@ fun ThreadRowItem(
                                     )
                                 }
                                 thread.extractedOtp?.let { otpCode ->
+                                    val otpExpiresAt = remember(thread.latestMessageId, thread.latestBody) {
+                                        OtpDetector.expiresAtMillis(thread.latestBody, thread.latestTimestampMillis)
+                                    }
+                                    val otpRemaining = rememberOtpRemainingMillis(otpExpiresAt)
                                     Surface(
                                         onClick = { onCopyOtp(otpCode) },
                                         color = otpBg,
@@ -667,6 +672,13 @@ fun ThreadRowItem(
                                                 maxLines = 1,
                                                 softWrap = false
                                             )
+                                            if (otpRemaining != null) {
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                OtpCountdownLabel(
+                                                    remainingMillis = otpRemaining,
+                                                    color = otpFg.copy(alpha = 0.8f)
+                                                )
+                                            }
                                         }
                                     }
                                 }
