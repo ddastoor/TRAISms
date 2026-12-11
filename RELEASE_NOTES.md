@@ -1,4 +1,4 @@
-# MySms v1.0.81 — A Cleaner, Calmer Look: Flat Bubbles, Quieter Actions & Smooth Motion (Zero Internet Permission)
+# MySms v1.0.82 — Day Headers in Chats & Tab Labels That Fit (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.81-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.82-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.81-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.82-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,17 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.82 (versionCode 83)
+
+The second visual polish release. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+
+- **Day headers in chats:** messages are now grouped under a small centred header: **Today**, **Yesterday**, a date such as **Thu, 20 Feb** for this year, or **Thu, 20 Feb 2025** for older messages. Screen readers announce the headers as headings.
+- **Cleaner timestamps:** with the day shown in the header, each bubble shows just the time, such as **02:35**, next to the delivery status.
+- **Tab labels fit:** on 360dp phones the bottom tabs showed **"Messag…"**. Narrow phones now use slightly smaller labels with neutral spacing, so all five labels show in full.
+- **Steadier tests:** a background-job test no longer fails when the app's own start-up happens to be running the same cleanup job at that moment.
 
 ---
 

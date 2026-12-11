@@ -97,12 +97,21 @@ class FlowAndWorkerTestingHarnessRobolectricTest {
         scheduler.syncTrashCleanupSchedule(30)
         scheduler.syncOtpCleanupSchedule(7)
 
+        // App start-up schedules the same unique periodic work on a background thread, and the synchronous test
+        // executor can be mid-run of that first period when we look: RUNNING is still "scheduled", so accept it.
+        val scheduledStates = setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING)
         val wm = WorkManager.getInstance(context)
         val trashInfos = wm.getWorkInfosForUniqueWork(TrashCleanupWorker.UNIQUE_WORK_NAME).get()
-        assertTrue(trashInfos.any { it.state == WorkInfo.State.ENQUEUED })
+        assertTrue(
+            "Trash cleanup work states: ${trashInfos.map { it.state }}",
+            trashInfos.any { it.state in scheduledStates }
+        )
 
         val otpInfos = wm.getWorkInfosForUniqueWork(OtpCleanupWorker.UNIQUE_WORK_NAME).get()
-        assertTrue(otpInfos.any { it.state == WorkInfo.State.ENQUEUED })
+        assertTrue(
+            "OTP cleanup work states: ${otpInfos.map { it.state }}",
+            otpInfos.any { it.state in scheduledStates }
+        )
     }
 
     @Test
