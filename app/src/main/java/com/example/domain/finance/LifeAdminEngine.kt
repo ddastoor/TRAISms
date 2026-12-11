@@ -47,12 +47,26 @@ data class GasCylinderStatus(
     val sourceMessage: SmsMessageEntity
 )
 
+/** A complaint / ticket / service request a bank, telecom or utility acknowledged by SMS. */
+data class ComplaintTicket(
+    val number: String,
+    val senderTitle: String,
+    val openedMillis: Long,
+    val lastUpdateMillis: Long,
+    val isResolved: Boolean,
+    val latestMessage: SmsMessageEntity
+) {
+    /** Open with no news for 7+ days: worth a follow-up. */
+    fun needsFollowUp(nowMillis: Long): Boolean = !isResolved && nowMillis - lastUpdateMillis >= 7L * 24L * 60L * 60L * 1000L
+}
+
 data class LifeAdminSnapshot(
     val renewals: List<RenewalItem> = emptyList(),
     val returnWindows: List<ReturnWindowItem> = emptyList(),
-    val gasCylinder: GasCylinderStatus? = null
+    val gasCylinder: GasCylinderStatus? = null,
+    val complaints: List<ComplaintTicket> = emptyList()
 ) {
-    val isEmpty: Boolean get() = renewals.isEmpty() && returnWindows.isEmpty() && gasCylinder == null
+    val isEmpty: Boolean get() = renewals.isEmpty() && returnWindows.isEmpty() && gasCylinder == null && complaints.isEmpty()
 }
 
 /**
@@ -116,8 +130,56 @@ object LifeAdminEngine {
         return LifeAdminSnapshot(
             renewals = detectRenewals(incoming, nicknamesBySender, nowMillis),
             returnWindows = detectReturnWindows(incoming, nowMillis),
-            gasCylinder = analyzeGasCylinder(incoming, nowMillis)
+            gasCylinder = analyzeGasCylinder(incoming, nowMillis),
+            complaints = detectComplaints(incoming, nicknamesBySender, nowMillis)
         )
+    }
+
+    private val complaintNumberRegex = Regex(
+        """(?i)\b(?:complaint|ticket|service\s+request|grievance|docket|sr|case)\s*(?:no\.?|number|id|ref(?:erence)?)?\s*(?:is)?\s*[:#.-]?\s*([A-Z0-9][A-Z0-9-]{4,19})\b"""
+    )
+    private val complaintResolvedRegex = Regex(
+        """(?i)\b(?:resolved|closed|has\s+been\s+(?:addressed|completed)|completed\s+successfully|issue\s+fixed)\b"""
+    )
+
+    /**
+     * Complaint / ticket / service-request numbers from business senders over the last 90 days, newest activity
+     * first; resolved ones drop off after 7 days.
+     */
+    fun detectComplaints(
+        messages: List<SmsMessageEntity>,
+        nicknamesBySender: Map<String, String> = emptyMap(),
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<ComplaintTicket> {
+        val since = nowMillis - 90L * DAY_MILLIS
+        val byNumber = LinkedHashMap<String, MutableList<SmsMessageEntity>>()
+        for (msg in messages.sortedBy { it.timestampMillis }) {
+            if (msg.timestampMillis < since || msg.contactName != null) continue
+            if (PhoneAndSenderNormalizer.classifySenderType(msg.rawAddress) ==
+                com.example.domain.classifier.SenderAddressType.FULL_NUMERIC_PHONE
+            ) {
+                continue
+            }
+            val number = complaintNumberRegex.findAll(msg.body)
+                .map { it.groupValues[1].trimEnd('-') }
+                .firstOrNull { value -> value.count { it.isDigit() } >= 4 }
+                ?: continue
+            byNumber.getOrPut(number.uppercase(Locale.ROOT)) { ArrayList() }.add(msg)
+        }
+        return byNumber.map { (number, msgs) ->
+            val latest = msgs.last()
+            ComplaintTicket(
+                number = number,
+                senderTitle = senderTitle(latest, nicknamesBySender),
+                openedMillis = msgs.first().timestampMillis,
+                lastUpdateMillis = latest.timestampMillis,
+                isResolved = msgs.any { complaintResolvedRegex.containsMatchIn(it.body) },
+                latestMessage = latest
+            )
+        }
+            .filterNot { it.isResolved && nowMillis - it.lastUpdateMillis > 7L * DAY_MILLIS }
+            .sortedByDescending { it.lastUpdateMillis }
+            .take(6)
     }
 
     fun detectRenewals(

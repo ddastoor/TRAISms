@@ -57,7 +57,11 @@ data class MoneyTransactionItem(
     val timestampMillis: Long,
     val snippet: String,
     val isArchived: Boolean,
-    val sourceMessage: SmsMessageEntity
+    val sourceMessage: SmsMessageEntity,
+    /** "Was this you?": why this debit looks unusual (new merchant / much larger than usual), or null. */
+    val unusualReason: String? = null,
+    /** The bank's own helpline number, taken from that bank's SMS, for a one-tap call. */
+    val bankHelpline: String? = null
 )
 
 data class CurrencyTotalSummary(
@@ -146,7 +150,9 @@ data class MoneyRadarSnapshot(
     val excludedTransactions: List<MoneyTransactionItem> = emptyList(),
     val accountBalances: List<AccountBalanceSnapshot> = emptyList(),
     /** Renewals & expiries, return windows and the gas cylinder (all-time, not period filtered). */
-    val lifeAdmin: LifeAdminSnapshot = LifeAdminSnapshot()
+    val lifeAdmin: LifeAdminSnapshot = LifeAdminSnapshot(),
+    /** This calendar month's spend per budget category (for Monthly budgets). */
+    val thisMonthBudgetSpend: Map<BudgetCategory, Double> = emptyMap()
 )
 
 /** The latest "available balance" a bank (or wallet / FASTag) SMS reported for one account. */
@@ -558,6 +564,14 @@ object MoneyAndBillAnalyticsEngine {
                 .thenByDescending { it.billReceivedMillis }
         )
 
+        // "Was this you?": flag recent debits to a new merchant or far above the usual amount.
+        val unusual = flagUnusualDebits(allTransactions, eligible, nowMillis)
+        if (unusual.isNotEmpty()) {
+            allTransactions.replaceAll { tx ->
+                unusual[tx.messageId]?.let { (reason, helpline) -> tx.copy(unusualReason = reason, bankHelpline = helpline) } ?: tx
+            }
+        }
+
         // Period + Account filtering for Overview
         val (periodStart, periodEnd) = periodRangeMillis(period, nowMillis)
         val periodTransactions = allTransactions.filter { tx ->
@@ -606,8 +620,60 @@ object MoneyAndBillAnalyticsEngine {
             excludedTransactions = excludedTransactions,
             // All-time (not period / account filtered): a balance is "latest known", whatever the selected month.
             accountBalances = extractAccountBalances(eligible, nicknamesBySender, nowMillis),
-            lifeAdmin = LifeAdminEngine.analyze(eligible, nicknamesBySender, nowMillis)
+            lifeAdmin = LifeAdminEngine.analyze(eligible, nicknamesBySender, nowMillis),
+            thisMonthBudgetSpend = BudgetEngine.monthSpend(allTransactions, nowMillis)
         )
+    }
+
+    private val helplineRegex = Regex(
+        """(?i)(?:call|helpline|customer\s*care|contact\s*(?:us)?|toll[\s-]*free|phone\s*banking)\D{0,25}(\+?\d[\d\s-]{6,15}\d)"""
+    )
+    private val tollFreeRegex = Regex("""\b(18[06]0[\s-]?\d{3}[\s-]?\d{3,4})\b""")
+
+    /**
+     * Recent INR debits (last [UNUSUAL_LOOKBACK_MS]) that are "unusual" against the user's own history: a large payment
+     * (>= Rs 2,000 and 3x the usual) or a first payment of Rs 1,000+ to a merchant never paid in 180 days. Needs at
+     * least 10 earlier debits, so a new install doesn't flag everything. Returns messageId -> (reason, helpline).
+     */
+    fun flagUnusualDebits(
+        transactions: List<MoneyTransactionItem>,
+        messages: List<SmsMessageEntity>,
+        nowMillis: Long
+    ): Map<Long, Pair<String, String?>> {
+        val debits = transactions
+            .filter { it.direction == MoneyDirection.DEBIT && it.currencyCode == "INR" }
+            .sortedBy { it.timestampMillis }
+        if (debits.size <= MIN_DEBIT_HISTORY) return emptyMap()
+        val helplineByThread = HashMap<String, String?>()
+        fun helplineFor(threadKey: String): String? = helplineByThread.getOrPut(threadKey) {
+            messages.asSequence()
+                .filter { it.threadKey == threadKey && it.isIncoming }
+                .mapNotNull { msg ->
+                    helplineRegex.find(msg.body)?.groupValues?.get(1) ?: tollFreeRegex.find(msg.body)?.groupValues?.get(1)
+                }
+                .map { it.trim() }
+                .firstOrNull { number -> number.count { it.isDigit() } in 8..13 }
+        }
+        val result = HashMap<Long, Pair<String, String?>>()
+        for ((index, tx) in debits.withIndex()) {
+            if (tx.timestampMillis < nowMillis - UNUSUAL_LOOKBACK_MS) continue
+            val history = debits.subList(0, index).filter { it.timestampMillis >= tx.timestampMillis - MERCHANT_MEMORY_MS }
+            if (history.size < MIN_DEBIT_HISTORY) continue
+            val amounts = history.map { it.amount }.sorted()
+            val median = amounts[amounts.size / 2]
+            val merchantKey = tx.merchant.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+            val isNewMerchant = merchantKey.length >= 3 && merchantKey != "unknown" &&
+                history.none { it.merchant.lowercase(Locale.ROOT).filter { ch -> ch.isLetterOrDigit() } == merchantKey }
+            val isLarge = tx.amount >= UNUSUAL_LARGE_MIN_INR && tx.amount >= UNUSUAL_LARGE_FACTOR * median
+            val reason = when {
+                isLarge && isNewMerchant -> "Large payment to a merchant you haven't paid before"
+                isLarge -> "Much larger than your usual payments"
+                isNewMerchant && tx.amount >= UNUSUAL_NEW_MERCHANT_MIN_INR -> "First payment to ${tx.merchant}"
+                else -> null
+            } ?: continue
+            result[tx.messageId] = reason to helplineFor(tx.threadKey)
+        }
+        return result
     }
 
     /**
@@ -1070,3 +1136,10 @@ object MoneyAndBillAnalyticsEngine {
         return cleaned.ifBlank { PowerSearchMatcher.canonicalKey(fallbackThreadKey) }
     }
 }
+
+private const val MIN_DEBIT_HISTORY = 10
+private const val UNUSUAL_LOOKBACK_MS = 60L * 24L * 60L * 60L * 1000L
+private const val MERCHANT_MEMORY_MS = 180L * 24L * 60L * 60L * 1000L
+private const val UNUSUAL_LARGE_MIN_INR = 2_000.0
+private const val UNUSUAL_LARGE_FACTOR = 3.0
+private const val UNUSUAL_NEW_MERCHANT_MIN_INR = 1_000.0

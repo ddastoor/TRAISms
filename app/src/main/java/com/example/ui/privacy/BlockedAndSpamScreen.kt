@@ -84,10 +84,12 @@ fun BlockedAndSpamScreen(
     onReportBatchTo1909: (List<String>, (sentCount: Int, failedCount: Int) -> Unit) -> Unit,
     onBack: () -> Unit,
     reported1909MessageIds: Set<Long> = emptySet(),
-    onMarkReportedTo1909: (List<Long>) -> Unit = {}
+    onMarkReportedTo1909: (List<Long>) -> Unit = {},
+    noisySenders: List<NoisySender> = emptyList(),
+    onNoisySenderAction: (NoisySender, NoisySenderAction) -> Unit = { _, _ -> }
 ) {
     val effectiveNowMillis = nowMillis ?: remember { System.currentTimeMillis() }
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 1)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 2)) }
     val selectedFor1909Ids = remember { mutableStateListOf<Long>() }
     var showBatchConfirmDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -168,8 +170,14 @@ fun BlockedAndSpamScreen(
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Batch 1909 (${eligibleCandidates.size})", maxLines = 1) },
+                    text = { Text("1909 (${eligibleCandidates.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.testTag("blocked_tab_1909")
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = { Text("Noisy (${noisySenders.size})", maxLines = 1) },
+                    modifier = Modifier.testTag("blocked_tab_noisy")
                 )
             }
 
@@ -299,6 +307,22 @@ fun BlockedAndSpamScreen(
                         }
                     }
                 }
+            } else if (selectedTab == 2) {
+                NoisySendersList(
+                    senders = noisySenders,
+                    onAction = { sender, action ->
+                        onNoisySenderAction(sender, action)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                when (action) {
+                                    NoisySenderAction.BLOCK -> "Blocked ${sender.title}"
+                                    NoisySenderAction.MUTE -> "Muted ${sender.title}"
+                                    NoisySenderAction.AUTO_TRASH -> "New messages from ${sender.title} will go to Trash"
+                                }
+                            )
+                        }
+                    }
+                )
             } else {
                 // Batch TRAI 1909 Queue
                 Column(modifier = Modifier.fillMaxSize()) {

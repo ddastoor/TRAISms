@@ -235,3 +235,10 @@ data class ThreadAttachmentBytes(
     val totalBytes: Long,
     val attachmentCount: Int
 )
+
+/** Row of [SmsDao.getTopSendersInCategory]. */
+data class SenderMessageCount(
+    val threadKey: String,
+    val rawAddress: String,
+    val messageCount: Int
+)

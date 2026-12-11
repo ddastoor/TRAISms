@@ -181,7 +181,11 @@ fun MoneyAndBillsScreen(
     onMarkRefundCredited: (messageId: Long) -> Unit = {},
     onDismissRefund: (messageId: Long) -> Unit = {},
     onExcludeTransaction: ((messageId: Long) -> Unit)? = null,
-    onRestoreExcludedTransaction: ((messageId: Long) -> Unit)? = null
+    onRestoreExcludedTransaction: ((messageId: Long) -> Unit)? = null,
+    confirmedUnusualDebitIds: Set<Long> = emptySet(),
+    onConfirmUnusualDebit: (Long) -> Unit = {},
+    monthlyBudgets: Map<String, Double> = emptyMap(),
+    onSaveMonthlyBudgets: (Map<String, Double>) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -198,6 +202,7 @@ fun MoneyAndBillsScreen(
     var remindBillTarget by remember { mutableStateOf<BillRadarItem?>(null) }
     var remindSubscriptionTarget by remember { mutableStateOf<DetectedSubscriptionItem?>(null) }
     var remindLifeAdminTarget by remember { mutableStateOf<LifeAdminReminderRequest?>(null) }
+    var showBudgetsDialog by remember { mutableStateOf(false) }
     var remindRefundTarget by remember { mutableStateOf<PendingRefundItem?>(null) }
 
     fun showNotice(message: String) {
@@ -433,6 +438,10 @@ fun MoneyAndBillsScreen(
                 onSelectAccount = onSelectAccount,
                 onOpenThreadMessage = onOpenThreadMessage,
                 onRemindLifeAdmin = { remindLifeAdminTarget = it },
+                confirmedUnusualDebitIds = confirmedUnusualDebitIds,
+                onConfirmUnusualDebit = onConfirmUnusualDebit,
+                monthlyBudgets = monthlyBudgets,
+                onEditBudgets = { showBudgetsDialog = true },
                 onCopyText = { value ->
                     copyPlainTextToClipboard(context, "MySms", value)
                     showNotice("Copied $value")
@@ -743,6 +752,18 @@ fun MoneyAndBillsScreen(
         )
     }
 
+    if (showBudgetsDialog) {
+        SetBudgetsDialog(
+            budgets = monthlyBudgets,
+            onDismiss = { showBudgetsDialog = false },
+            onSave = { budgets ->
+                showBudgetsDialog = false
+                onSaveMonthlyBudgets(budgets)
+                showNotice(if (budgets.isEmpty()) "Budgets cleared" else "Budgets saved")
+            }
+        )
+    }
+
     remindLifeAdminTarget?.let { request ->
         SmsReminderDialog(
             senderDisplay = request.title,
@@ -1022,6 +1043,10 @@ private fun MoneyOverviewTab(
     onOpenExcludedDialog: (() -> Unit)? = null,
     onRemindLifeAdmin: (LifeAdminReminderRequest) -> Unit = {},
     onCopyText: (String) -> Unit = {},
+    confirmedUnusualDebitIds: Set<Long> = emptySet(),
+    onConfirmUnusualDebit: (Long) -> Unit = {},
+    monthlyBudgets: Map<String, Double> = emptyMap(),
+    onEditBudgets: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -1064,6 +1089,14 @@ private fun MoneyOverviewTab(
             }
         }
 
+        item(key = "monthly_budgets") {
+            MonthlyBudgetsCard(
+                budgets = monthlyBudgets,
+                spend = snapshot.thisMonthBudgetSpend,
+                onEdit = onEditBudgets
+            )
+        }
+
         val lifeAdmin = snapshot.lifeAdmin
         if (lifeAdmin.renewals.isNotEmpty() || lifeAdmin.returnWindows.isNotEmpty()) {
             item(key = "renewals_and_returns") {
@@ -1071,6 +1104,17 @@ private fun MoneyOverviewTab(
                     renewals = lifeAdmin.renewals,
                     returnWindows = lifeAdmin.returnWindows,
                     onOpenMessage = { msg -> onOpenThreadMessage(msg.threadKey, msg.id) },
+                    onRemind = onRemindLifeAdmin
+                )
+            }
+        }
+        if (lifeAdmin.complaints.isNotEmpty()) {
+            item(key = "complaints_tickets") {
+                ComplaintsCard(
+                    complaints = lifeAdmin.complaints,
+                    nowMillis = remember(lifeAdmin) { System.currentTimeMillis() },
+                    onOpenMessage = { msg -> onOpenThreadMessage(msg.threadKey, msg.id) },
+                    onCopyNumber = onCopyText,
                     onRemind = onRemindLifeAdmin
                 )
             }
@@ -1303,7 +1347,9 @@ private fun MoneyOverviewTab(
                 TransactionRowCard(
                     tx = tx,
                     onClick = { onOpenThreadMessage(tx.threadKey, tx.messageId) },
-                    onExclude = onExcludeTransaction?.let { handler -> { handler(tx) } }
+                    onExclude = onExcludeTransaction?.let { handler -> { handler(tx) } },
+                    showUnusualFlag = tx.messageId !in confirmedUnusualDebitIds,
+                    onConfirmItWasMe = { onConfirmUnusualDebit(tx.messageId) }
                 )
             }
         }
@@ -1511,8 +1557,11 @@ private fun TopMerchantsCard(merchants: List<MerchantSpendSummary>) {
 private fun TransactionRowCard(
     tx: MoneyTransactionItem,
     onClick: () -> Unit,
-    onExclude: (() -> Unit)? = null
+    onExclude: (() -> Unit)? = null,
+    showUnusualFlag: Boolean = false,
+    onConfirmItWasMe: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val dateStr = remember(tx.timestampMillis) {
         SimpleDateFormat("dd MMM, h:mm a", Locale.getDefault()).format(Date(tx.timestampMillis))
     }
@@ -1575,6 +1624,36 @@ private fun TransactionRowCard(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
+                }
+            }
+        }
+        val unusualReason = tx.unusualReason
+        if (showUnusualFlag && unusualReason != null) {
+            // "Was this you?": one tap to call the bank's own number (from its SMS) or to clear the flag.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("money_tx_unusual_${tx.messageId}")
+            ) {
+                Text(
+                    text = "Was this you? $unusualReason.",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+                Row {
+                    tx.bankHelpline?.let { number ->
+                        TextButton(
+                            onClick = { AppIntegrationHelper.launchDialer(context, number) },
+                            modifier = Modifier.testTag("money_tx_call_bank_${tx.messageId}")
+                        ) { Text("Call bank $number", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    TextButton(
+                        onClick = onConfirmItWasMe,
+                        modifier = Modifier.testTag("money_tx_it_was_me_${tx.messageId}")
+                    ) { Text("It was me", maxLines = 1) }
                 }
             }
         }

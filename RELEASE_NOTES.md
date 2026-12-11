@@ -1,4 +1,4 @@
-# MySms v1.0.86 — Renewals, Return Windows, Gas Cylinder Tracker & a "Today" Widget (Zero Internet Permission)
+# MySms v1.0.87 — Budgets, "Was This You?", Complaint Tracker, Noisy-Sender Cleanup & Private Notes (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.86-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.87-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.86-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.87-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,21 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.87 (versionCode 88)
+
+Money, safety and everyday tools. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**, no new permissions, and nothing is sent without your tap.
+
+- **Monthly budgets:** **Money & Bills → Overview → Monthly budgets → Set budgets** sets a limit for **food delivery**, **shopping** and **fuel**. Progress bars fill from the debit SMS your bank sends. When a debit pushes a category to 80% and then 100%, you get one notification each that month.
+- **"Was this you?":** recent debits that look unusual against your own history get flagged in the transaction list:
+  - What counts: a large payment (₹2,000 or more, and 3 times your usual), or a first payment of ₹1,000 or more to a merchant you haven't paid in 6 months.
+  - **Call bank** dials the helpline number taken from that bank's own SMS; **It was me** clears the flag.
+  - It needs at least 10 earlier payments, so a new install doesn't flag everything.
+- **Complaints & tickets:** complaint, ticket and service-request numbers from your bank, telecom and electricity SMS are collected in one card on Money & Bills, with **Copy no.** It shows **"No update for N days • follow up"** in red after a week of silence, and offers a follow-up reminder.
+- **Noisy-sender cleanup:** **Blocked & Spam** has a new **Noisy** tab listing the senders who sent you the most promotions in the last 30 days, each with **Block**, **Mute** or **Auto-trash**. Auto-trash only removes that sender's promotions, never its bills, OTPs or order updates.
+- **Private notes:** in any chat, **⋮ → Add private note** pins a note to the conversation, such as a landlord's account number or a complaint ID. It shows as a small banner at the top of the chat, is stored encrypted with the rest of MySms' settings, and is never sent.
 
 ---
 

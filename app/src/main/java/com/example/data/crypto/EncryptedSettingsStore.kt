@@ -114,6 +114,14 @@ data class AppSettings(
     val travelDayCardEnabled: Boolean = true,
     /** Undo Send: a tapped message waits 5 seconds with an "Undo" bar before it goes. */
     val undoSendEnabled: Boolean = true,
+    /** Private notes pinned to conversations: thread key -> note text (encrypted with the rest of the settings). */
+    val conversationNotes: Map<String, String> = emptyMap(),
+    /** "Was this you?" flags the user cleared with "It was me" (debit message ids). */
+    val confirmedUnusualDebitIds: Set<Long> = emptySet(),
+    /** Monthly budgets: BudgetCategory name -> limit in rupees. */
+    val monthlyBudgets: Map<String, Double> = emptyMap(),
+    /** Budget alerts already shown: "2026-12|FUEL" -> 80 or 100, so each threshold notifies once a month. */
+    val budgetAlertsSent: Map<String, Int> = emptyMap(),
     /** "Mute for a while": thread key -> epoch millis when the mute ends (the mute row itself is in muted_threads). */
     val timedMuteUntil: Map<String, Long> = emptyMap(),
     val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,

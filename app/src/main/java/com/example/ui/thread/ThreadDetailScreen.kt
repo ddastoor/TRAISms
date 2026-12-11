@@ -53,8 +53,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
@@ -100,6 +102,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Subject
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -324,6 +327,8 @@ fun ThreadDetailScreen(
     isMuted: Boolean = false,
     onToggleMute: () -> Unit = {},
     undoSendEnabled: Boolean = false,
+    privateNote: String? = null,
+    onSavePrivateNote: ((String) -> Unit)? = null,
     findSharedOtpSource: (suspend (String) -> String?)? = null,
     onMuteUntil: ((Long) -> Unit)? = null,
     quickReplyTemplates: List<String> = emptyList(),
@@ -420,6 +425,7 @@ fun ThreadDetailScreen(
 
     var replyText by rememberSaveable { mutableStateOf("") }
     var showTimedMuteDialog by rememberSaveable { mutableStateOf(false) }
+    var showPrivateNoteDialog by rememberSaveable { mutableStateOf(false) }
     var messageTextZoom by rememberSaveable(threadKey) { mutableFloatStateOf(1f) }
     // Undo Send: the tapped message waits UNDO_SEND_MILLIS with a "Sending… Undo" bar; leaving the chat sends it at once.
     var pendingUndoSend by remember { mutableStateOf<PendingGuardedSend?>(null) }
@@ -1642,6 +1648,17 @@ fun ThreadDetailScreen(
                                     },
                                     modifier = Modifier.testTag("thread_mute_toggle_action")
                                 )
+                                if (onSavePrivateNote != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (privateNote.isNullOrBlank()) "Add private note" else "Edit private note") },
+                                        leadingIcon = { Icon(Icons.Outlined.StickyNote2, contentDescription = null) },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            showPrivateNoteDialog = true
+                                        },
+                                        modifier = Modifier.testTag("thread_private_note_action")
+                                    )
+                                }
                                 if (!isMuted && onMuteUntil != null) {
                                     DropdownMenuItem(
                                         text = { Text("Mute for a while…") },
@@ -2042,6 +2059,36 @@ fun ThreadDetailScreen(
                         },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
+                }
+                privateNote?.takeIf { it.isNotBlank() && onSavePrivateNote != null }?.let { note ->
+                    Surface(
+                        onClick = { showPrivateNoteDialog = true },
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("thread_private_note_banner")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.StickyNote2,
+                                contentDescription = "Private note",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = note,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -3733,6 +3780,17 @@ fun ThreadDetailScreen(
         )
     }
 
+    if (showPrivateNoteDialog && onSavePrivateNote != null) {
+        PrivateNoteDialog(
+            initialText = privateNote.orEmpty(),
+            onDismiss = { showPrivateNoteDialog = false },
+            onSave = { text ->
+                showPrivateNoteDialog = false
+                onSavePrivateNote(text)
+            }
+        )
+    }
+
     if (showTimedMuteDialog && onMuteUntil != null) {
         MuteForAWhileDialog(
             onDismiss = { showTimedMuteDialog = false },
@@ -4757,3 +4815,46 @@ private const val MAX_MESSAGE_TEXT_ZOOM = 2.2f
 private class PendingGuardedSend(val dispatch: () -> Unit, val restore: () -> Unit)
 
 private const val UNDO_SEND_MILLIS = 5_000L
+
+/**
+ * Private note pinned to a conversation (e.g. the landlord's account number or a complaint reference). It is kept in
+ * MySms' encrypted settings, never sent anywhere and only shown inside this chat.
+ */
+@Composable
+private fun PrivateNoteDialog(initialText: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember(initialText) { mutableStateOf(initialText) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Private note") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = "Only you can see this note. It stays encrypted on this phone and is never sent.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { if (it.length <= MAX_PRIVATE_NOTE_LENGTH) text = it },
+                    minLines = 3,
+                    maxLines = 6,
+                    placeholder = { Text("Account number, complaint ID, anything to remember…") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("private_note_input")
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text.trim()) }, modifier = Modifier.testTag("private_note_save")) {
+                Text(if (text.isBlank() && initialText.isNotBlank()) "Delete note" else "Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+private const val MAX_PRIVATE_NOTE_LENGTH = 1_000
