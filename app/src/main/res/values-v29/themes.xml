@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 10+: stop OEM "force dark for all apps" (MIUI / HyperOS, ColorOS) from recolouring MySms, which has
+         its own Light / Dark / AMOLED themes; forced dark overrode the user's choice and the category colours. -->
+    <style name="Theme.TRAISms" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

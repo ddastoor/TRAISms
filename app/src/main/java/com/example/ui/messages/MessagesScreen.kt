@@ -137,6 +137,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.crypto.ChatLockMode
@@ -149,6 +151,7 @@ import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.MessageExportEngine
 import com.example.data.sms.OtpClipboardHelper
+import com.example.data.sms.SmsNotificationHelper
 import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.ThreadSnoozeScheduler
@@ -1372,6 +1375,42 @@ fun MessagesScreen(
                 }
             }
 
+            val bannerContext = LocalContext.current
+            var notificationsBlocked by remember {
+                mutableStateOf(SmsNotificationHelper.areMessageNotificationsBlocked(bannerContext))
+            }
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                notificationsBlocked = SmsNotificationHelper.areMessageNotificationsBlocked(bannerContext)
+            }
+            if (isDefaultSmsApp && notificationsBlocked && searchQuery.isBlank()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .testTag("inbox_notifications_blocked_banner")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
+                    ) {
+                        Text(
+                            text = "Notifications are off for MySms, so new messages and OTPs won't alert you.",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { SmsNotificationHelper.openNotificationSettings(bannerContext) },
+                            modifier = Modifier.testTag("inbox_notifications_turn_on_button")
+                        ) {
+                            Text("Turn on")
+                        }
+                    }
+                }
+            }
+
             if (!isDefaultSmsApp && showSetupBanner && searchQuery.isBlank() && !isPowerFilterActive) {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -1437,9 +1476,11 @@ fun MessagesScreen(
                             Button(
                                 onClick = {
                                     val roleIntent = systemSmsHelper.createDefaultSmsRequestIntent()
-                                    if (roleIntent != null) {
-                                        roleLauncher.launch(roleIntent)
-                                    } else {
+                                    // A missing SMS role / default-apps screen (Wi-Fi tablets, trimmed ROMs) falls back to
+                                    // the permission request instead of crashing.
+                                    val launched = roleIntent != null &&
+                                        runCatching { roleLauncher.launch(roleIntent) }.isSuccess
+                                    if (!launched) {
                                         val perms = buildList {
                                             add(Manifest.permission.READ_SMS)
                                             add(Manifest.permission.SEND_SMS)

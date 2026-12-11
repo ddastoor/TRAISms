@@ -704,6 +704,34 @@ class SmsNotificationHelper(private val context: Context) {
         const val EXTRA_FOCUS_MESSAGE_ID = "extra_focus_message_id"
         const val EXTRA_COMPLETE_REMINDER_ID = "extra_complete_reminder_id"
 
+        /**
+         * True when new messages won't alert the user: app notifications off (or POST_NOTIFICATIONS denied), or the
+         * main message channel blocked. Some ColorOS / Funtouch versions block sideloaded apps' notifications by
+         * default, so OTPs and bank alerts silently never showed.
+         */
+        fun areMessageNotificationsBlocked(context: Context): Boolean {
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = context.getSystemService(android.app.NotificationManager::class.java)
+                    ?.getNotificationChannel(CHANNEL_PRIORITY)
+                if (channel != null && channel.importance == android.app.NotificationManager.IMPORTANCE_NONE) return true
+            }
+            return false
+        }
+
+        /** MySms's notification settings (Android 8+), else its App info page. */
+        fun openNotificationSettings(context: Context): Boolean {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else {
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(android.net.Uri.fromParts("package", context.packageName, null))
+            }
+            if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return runCatching { context.startActivity(intent); true }.getOrDefault(false)
+        }
+
         fun vipChannelIdFor(threadKey: String): String {
             val sanitized = threadKey.replace(Regex("[^A-Za-z0-9_]"), "_").take(32).ifEmpty { "default" }
             val hash = (threadKey.hashCode().toLong() and 0x7FFF_FFFFL).toString(16)

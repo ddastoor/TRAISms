@@ -1,11 +1,14 @@
 package com.example.data.sms
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import java.util.Locale
 
 enum class BatteryOptimizationStatus {
     UNRESTRICTED,
@@ -53,6 +56,43 @@ object BatteryOptimizationHelper {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         }
+    }
+
+    // Makers whose battery managers keep sideloaded apps from starting in the background (after a reboot or swipe-away)
+    // until "Autostart" / "Allow background activity" is switched on; Android's battery-optimization flag alone isn't
+    // enough there.
+    private val autostartManufacturers = setOf(
+        "xiaomi", "redmi", "poco", "oppo", "realme", "oneplus", "vivo", "iqoo", "huawei", "honor", "samsung", "asus",
+        "tecno", "infinix", "itel", "meizu"
+    )
+
+    private val autostartScreens = listOf(
+        ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+        ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+        ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"),
+        ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
+        ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+        ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"),
+        ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+        ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"),
+        ComponentName("com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity")
+    )
+
+    fun hasOemAutostartSetting(manufacturer: String = Build.MANUFACTURER): Boolean =
+        manufacturer.trim().lowercase(Locale.ROOT) in autostartManufacturers
+
+    /**
+     * Opens the maker's Autostart / background-start screen, trying each known one in turn (no package queries: a
+     * missing screen just throws and the next is tried), then falls back to App info.
+     */
+    fun openOemAutostartSettings(context: Context): Boolean {
+        for (component in autostartScreens) {
+            val intent = Intent().setComponent(component).apply {
+                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { context.startActivity(intent) }.isSuccess) return true
+        }
+        return runCatching { context.startActivity(buildAppDetailsFallbackIntent(context)); true }.getOrDefault(false)
     }
 
     fun openBatteryOptimizationSettings(context: Context): Boolean {

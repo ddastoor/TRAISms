@@ -403,9 +403,11 @@ fun SettingsScreen(
                             Button(
                                 onClick = {
                                     val roleIntent = systemSmsHelper.createDefaultSmsRequestIntent()
-                                    if (roleIntent != null) {
-                                        defaultRoleLauncher.launch(roleIntent)
-                                    } else {
+                                    // No SMS role / default-apps screen on some builds (Wi-Fi tablets, trimmed OEM ROMs):
+                                    // show the manual guide instead of crashing.
+                                    val launched = roleIntent != null &&
+                                        runCatching { defaultRoleLauncher.launch(roleIntent) }.isSuccess
+                                    if (!launched) {
                                         showRestrictedSettingsGuide = true
                                     }
                                 },
@@ -1463,6 +1465,31 @@ fun SettingsScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    if (BatteryOptimizationHelper.hasOemAutostartSetting()) {
+                        Text(
+                            text = "On ${android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} phones also " +
+                                "allow Autostart (or background activity), or reminders and the Daily Digest stop " +
+                                "after a restart.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                if (!BatteryOptimizationHelper.openOemAutostartSettings(context)) {
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar("Open Settings → Apps → MySms → Autostart")
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_open_autostart_button")
+                        ) {
+                            Text(text = "Allow Autostart", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
 

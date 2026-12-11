@@ -2299,7 +2299,9 @@ private fun launchNativeBiometricUnlock(
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
         if (biometricManager?.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            onResult(false)
+            // OEM biometric stacks can report "unavailable" / vendor errors even with a screen lock set: confirm with
+            // the screen lock instead of locking the user out of their own app.
+            confirmWithScreenLockOrFail(activity, onResult)
             return
         }
 
@@ -2323,13 +2325,18 @@ private fun launchNativeBiometricUnlock(
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
                         hostActivity?.isRequestingBiometricPrompt = false
-                        onResult(false)
+                        if (isUserCancellation(errorCode)) {
+                            onResult(false)
+                        } else {
+                            // Hardware / vendor errors or lockout: fall back to the screen lock.
+                            confirmWithScreenLockOrFail(activity, onResult)
+                        }
                     }
                 }
             )
         }.onFailure {
             hostActivity?.isRequestingBiometricPrompt = false
-            onResult(false)
+            confirmWithScreenLockOrFail(activity, onResult)
         }
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val hostActivity = activity as? MainActivity
@@ -2353,13 +2360,18 @@ private fun launchNativeBiometricUnlock(
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
                         hostActivity?.isRequestingBiometricPrompt = false
-                        onResult(false)
+                        if (isUserCancellation(errorCode)) {
+                            onResult(false)
+                        } else {
+                            // Hardware / vendor errors or lockout: fall back to the screen lock.
+                            confirmWithScreenLockOrFail(activity, onResult)
+                        }
                     }
                 }
             )
         }.onFailure {
             hostActivity?.isRequestingBiometricPrompt = false
-            onResult(false)
+            confirmWithScreenLockOrFail(activity, onResult)
         }
     } else {
         val host = activity as? MainActivity
@@ -2453,7 +2465,9 @@ private fun launchLockedVaultBiometricUnlock(
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
         if (biometricManager?.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            onResult(false)
+            // OEM biometric stacks can report "unavailable" / vendor errors even with a screen lock set: confirm with
+            // the screen lock instead of locking the user out of their own app.
+            confirmWithScreenLockOrFail(activity, onResult)
             return
         }
 
@@ -2477,13 +2491,18 @@ private fun launchLockedVaultBiometricUnlock(
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
                         hostActivity?.isRequestingBiometricPrompt = false
-                        onResult(false)
+                        if (isUserCancellation(errorCode)) {
+                            onResult(false)
+                        } else {
+                            // Hardware / vendor errors or lockout: fall back to the screen lock.
+                            confirmWithScreenLockOrFail(activity, onResult)
+                        }
                     }
                 }
             )
         }.onFailure {
             hostActivity?.isRequestingBiometricPrompt = false
-            onResult(false)
+            confirmWithScreenLockOrFail(activity, onResult)
         }
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val hostActivity = activity as? MainActivity
@@ -2507,13 +2526,18 @@ private fun launchLockedVaultBiometricUnlock(
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
                         hostActivity?.isRequestingBiometricPrompt = false
-                        onResult(false)
+                        if (isUserCancellation(errorCode)) {
+                            onResult(false)
+                        } else {
+                            // Hardware / vendor errors or lockout: fall back to the screen lock.
+                            confirmWithScreenLockOrFail(activity, onResult)
+                        }
                     }
                 }
             )
         }.onFailure {
             hostActivity?.isRequestingBiometricPrompt = false
-            onResult(false)
+            confirmWithScreenLockOrFail(activity, onResult)
         }
     } else {
         val host = activity as? MainActivity
@@ -2668,7 +2692,9 @@ private fun launchMoneyBillsBiometricUnlock(
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
         if (biometricManager?.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            onResult(false)
+            // OEM biometric stacks can report "unavailable" / vendor errors even with a screen lock set: confirm with
+            // the screen lock instead of locking the user out of their own app.
+            confirmWithScreenLockOrFail(activity, onResult)
             return
         }
 
@@ -2692,13 +2718,18 @@ private fun launchMoneyBillsBiometricUnlock(
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
                         hostActivity?.isRequestingBiometricPrompt = false
-                        onResult(false)
+                        if (isUserCancellation(errorCode)) {
+                            onResult(false)
+                        } else {
+                            // Hardware / vendor errors or lockout: fall back to the screen lock.
+                            confirmWithScreenLockOrFail(activity, onResult)
+                        }
                     }
                 }
             )
         }.onFailure {
             hostActivity?.isRequestingBiometricPrompt = false
-            onResult(false)
+            confirmWithScreenLockOrFail(activity, onResult)
         }
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val hostActivity = activity as? MainActivity
@@ -2722,13 +2753,18 @@ private fun launchMoneyBillsBiometricUnlock(
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
                         hostActivity?.isRequestingBiometricPrompt = false
-                        onResult(false)
+                        if (isUserCancellation(errorCode)) {
+                            onResult(false)
+                        } else {
+                            // Hardware / vendor errors or lockout: fall back to the screen lock.
+                            confirmWithScreenLockOrFail(activity, onResult)
+                        }
                     }
                 }
             )
         }.onFailure {
             hostActivity?.isRequestingBiometricPrompt = false
-            onResult(false)
+            confirmWithScreenLockOrFail(activity, onResult)
         }
     } else {
         val host = activity as? MainActivity
@@ -2757,3 +2793,31 @@ internal fun NavController.openThreadDetail(threadKey: String) {
         navigate(ThreadDetailRoute(threadKey))
     }
 }
+
+/**
+ * Screen-lock (PIN / pattern / password) confirmation when the biometric prompt can't run or fails with a hardware or
+ * vendor error. Without it, an OEM biometric stack that misreports "unavailable" left App Lock impossible to open.
+ */
+private fun confirmWithScreenLockOrFail(activity: ComponentActivity, onResult: (Boolean) -> Unit) {
+    val host = activity as? MainActivity
+    if (host == null) {
+        onResult(false)
+        return
+    }
+    host.isRequestingBiometricPrompt = false
+    host.launchLegacyDeviceCredentialConfirm(
+        title = "Unlock MySms",
+        subtitle = "Enter your screen lock",
+        onResult = onResult
+    )
+}
+
+/** androidx's ERROR_NEGATIVE_BUTTON; the framework BiometricPrompt reports the same code without a named constant. */
+private const val BIOMETRIC_ERROR_NEGATIVE_BUTTON = 13
+
+/** The user dismissed the prompt (cancel, back, negative button, timeout): stay locked, no fallback. */
+private fun isUserCancellation(errorCode: Int): Boolean =
+    errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
+        errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED ||
+        errorCode == BIOMETRIC_ERROR_NEGATIVE_BUTTON ||
+        errorCode == BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT
