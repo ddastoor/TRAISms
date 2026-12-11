@@ -249,7 +249,8 @@ class ProductivityConvenienceSuiteSpecTest(unittest.TestCase):
 
         settings_ui = strip_kotlin_comments(read_text("app/src/main/java/com/example/ui/settings/SettingsScreen.kt"))
         self.assertIn('testTag("settings_otp_workflow_card")', settings_ui)
-        self.assertIn("Modifier.testTag(testTag)", settings_ui)
+        self.assertIn(".testTag(testTag)", settings_ui)
+        self.assertIn(".semantics { contentDescription = title }", settings_ui)
         for tag in ("toggle_mark_otp_read_on_copy", "toggle_auto_clear_otp_clipboard"):
             self.assertIn(f'"{tag}"', settings_ui)
 
@@ -369,7 +370,8 @@ class ProductivityConvenienceSuiteSpecTest(unittest.TestCase):
         settings_ui = strip_kotlin_comments(read_text("app/src/main/java/com/example/ui/settings/SettingsScreen.kt"))
         self.assertIn('testTag("settings_mute_dnd_card")', settings_ui)
         self.assertIn('"toggle_auto_mark_muted_read"', settings_ui)
-        self.assertIn("Modifier.testTag(testTag)", settings_ui)
+        self.assertIn(".testTag(testTag)", settings_ui)
+        self.assertIn(".semantics { contentDescription = title }", settings_ui)
 
     def test_feature_8_offline_pdf_csv_export_contracts(self) -> None:
         export_engine = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/sms/MessageExportEngine.kt"))

@@ -696,7 +696,10 @@ class UiLayoutAndPolishContractsSpecTest(unittest.TestCase):
         self.assertNotIn(".size(22.dp)\n                                        .clip(CircleShape)", row_code)
         self.assertGreaterEqual(row_code.count("TextOverflow.Ellipsis"), 3)
         self.assertGreaterEqual(row_code.count("softWrap = false"), 4)
-        self.assertIn(".minimumInteractiveComponentSize()", row_code)
+        # Copy-OTP chip: a clickable M3 Surface enforces the 48dp minimum touch target itself;
+        # its outline sits on the Surface (a .border() modifier outlined the whole touch box).
+        self.assertIn("onClick = { onCopyOtp(otpCode) }", row_code)
+        self.assertIn("border = androidx.compose.foundation.BorderStroke(1.dp, otpFg.copy(alpha = 0.35f))", row_code)
 
         # ThreadDetailScreen: responsive BoxWithConstraints bubble width, FlowRow metadata row, centered carrier footer
         self.assertIn("BoxWithConstraints(", detail_code)

@@ -182,7 +182,7 @@ class MmsStuckSendingFailFastSpecTest(unittest.TestCase):
             "MmsPduCodec.parseSendConfStatus(",
             "MmsPduCodec.parseSendConfMessageId(",
             "MmsPduCodec.parseDeliveryInd(pduBytes)",
-            "if (!keepArchived && !folded)",
+            "if (!keepArchived && !folded && existingPendingMessage?.isTrashed != true)",
         ):
             self.assertIn(token, repo_code)
 

@@ -51,7 +51,13 @@ To unlock Default SMS access in 3 steps:
 
 ## What's New in v1.0.76 (versionCode 77)
 
-A bug-fix release from a full-app review. No new features and still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+A bug-fix and polish release from a full-app review, plus two small additions to existing features. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**.
+
+- **Small additions to existing features:**
+  - **App Lock grace period** (Settings → App Lock): stay unlocked for 1 or 5 minutes after leaving MySms, or keep the default of locking immediately.
+  - **"Reported to 1909 ✓"**: messages you have reported to TRAI 1909 are marked, so you don't report the same spam twice.
+  - The 1909 report window now follows TRAI's current **7-day** limit (it was 3 days).
+  - Wrong Conversation Lock PINs: after 5 tries, MySms makes you wait before trying again, starting at 30 seconds and doubling with each further miss.
 
 - **Messages are no longer lost or resurrected:**
   - Incoming SMS are written to Android's SMS store before any slow work, so an SMS arriving during a backup restore or large sync can't be dropped.
@@ -73,6 +79,18 @@ A bug-fix release from a full-app review. No new features and still **zero `INTE
   - The share target refuses files from MySms' own private storage, and the encrypted database refuses to fall back to plaintext.
   - A screenshot can't be marked "redacted" without blacking anything out.
 - **Fixes across the app:** opening another conversation keeps your unsent draft and attachments (also across rotation); no crash on "Set default SMS" on devices without the SMS role; correct SMS part counter in New Message; scheduling no longer silently drops attachments; the Money account filter can always be cleared; Daily Digest timing stays correct and tells you when notifications are off; correct MMS delivery-report statuses; audio clips resume after pause; vCard phone numbers after a photo are kept; and smaller fixes to reminders, trash, parcels and inbox selection.
+- **MMS fixes:** picture messages land in the right Android conversation, failed or duplicate MMS downloads no longer create empty or doubled messages, more character sets decode correctly (no more garbled non-English text), group MMS keep every participant, and MMS you have trashed no longer notify.
+- **More fixes:**
+  - Read Aloud finds your text-to-speech engine on Android 11+.
+  - Sent SMS now appear in Android's SMS store as Outbox → Sent / Failed, so other apps and backups see the right state.
+  - Incoming SMS show the time your phone received them (not the network's clock).
+  - Sharing large files to MySms no longer freezes the screen.
+  - Restoring a backup no longer overwrites newer reminders, bills, parcels or sender rules on the phone.
+  - With App Lock on, tapping Archive or Delete on a notification no longer makes the notification vanish without doing anything.
+  - Brand conversation locks set before this version keep working after the brand-merge fix.
+  - Copying a very large Money ledger to the clipboard now tells you to export to a file instead.
+- **UI polish:** cleaner message timestamps (internal classification codes removed), tighter chips, consistent dialog titles, one-line screen subtitles, tabs that blend with the background, and better TalkBack labels on switches and icons.
+- **Installing on non-Pixel phones:** on Xiaomi / Redmi / POCO, Oppo, Vivo, Realme and OnePlus, allow **Autostart** (or "Allow background activity") for MySms and set battery use to **No restrictions**, so scheduled messages, reminders and the Daily Digest fire on time.
 
 ---
 

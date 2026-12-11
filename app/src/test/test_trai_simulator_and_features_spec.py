@@ -586,7 +586,7 @@ class CategorizationDeleteForwardSourceAndSqlSpecTest(unittest.TestCase):
             "private fun isRcsTransportAddress(rawAddress: String): Boolean",
             "private suspend fun resolveReplyContext(replyToMessageId: Long?): Triple<Long?, String?, String?>",
             "private suspend fun resolveManualMoveOrOutcomeCategory(",
-            "if (!keepArchived && !folded)",
+            "if (!keepArchived && !folded && existingPendingMessage?.isTrashed != true)",
             "PhoneAndSenderNormalizer.unwrapTransportAddress(trimmedDest)",
             "PhoneAndSenderNormalizer.unwrapTransportAddress(rawDest)",
             "smsDao.deleteHiddenReactionsForThread(threadKey)",
