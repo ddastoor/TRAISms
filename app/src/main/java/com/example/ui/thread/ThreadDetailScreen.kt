@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -177,6 +178,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -688,6 +690,47 @@ fun ThreadDetailScreen(
                 }
             }
             pendingAttachments.addAll(staged)
+        }
+    }
+
+    // Camera: the camera app writes to our cache (no CAMERA permission needed for ACTION_IMAGE_CAPTURE).
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+    val takePictureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { saved ->
+        val photo = pendingCameraFile
+        pendingCameraFile = null
+        if (photo == null || systemSmsHelper == null) return@rememberLauncherForActivityResult
+        if (!saved || !photo.exists() || photo.length() == 0L) {
+            photo.delete()
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val staged = withContext(Dispatchers.IO) {
+                systemSmsHelper.stageLocalAttachmentFromUri(
+                    sourceUri = Uri.fromFile(photo),
+                    fallbackMime = "image/jpeg",
+                    fallbackName = "photo_${System.currentTimeMillis()}.jpg"
+                ).getOrNull().also { photo.delete() }
+            }
+            if (staged != null) pendingAttachments.add(staged)
+        }
+    }
+    // Voice note: any recorder app that answers RECORD_SOUND_ACTION returns the recording.
+    val recordVoiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val audioUri = result.data?.data ?: return@rememberLauncherForActivityResult
+        if (systemSmsHelper == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val staged = withContext(Dispatchers.IO) {
+                systemSmsHelper.stageLocalAttachmentFromUri(
+                    sourceUri = audioUri,
+                    fallbackMime = "audio/mp4",
+                    fallbackName = "voice_note_${System.currentTimeMillis()}"
+                ).getOrNull()
+            }
+            if (staged != null) pendingAttachments.add(staged)
         }
     }
 
@@ -2269,7 +2312,8 @@ fun ThreadDetailScreen(
                         val replySuggestions = remember(suggestionSource?.id, suggestionSource?.body) {
                             suggestionSource?.let { ReplySuggestionEngine.suggest(it.body) }.orEmpty()
                         }
-                        if (replySuggestions.isNotEmpty() && replyText.isEmpty() && replyTarget == null) {
+                        val showRunningLate = canReply && groupRecipients.size <= 1
+                        if ((replySuggestions.isNotEmpty() || showRunningLate) && replyText.isEmpty() && replyTarget == null) {
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
@@ -2297,6 +2341,45 @@ fun ThreadDetailScreen(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         )
+                                    }
+                                }
+                                if (showRunningLate) {
+                                    item(key = "running_late") {
+                                        var runningLateMenu by remember { mutableStateOf(false) }
+                                        Box {
+                                            Surface(
+                                                onClick = { runningLateMenu = true },
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                shape = RoundedCornerShape(16.dp),
+                                                modifier = Modifier.testTag("running_late_chip")
+                                            ) {
+                                                Text(
+                                                    text = "Running late…",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = runningLateMenu,
+                                                onDismissRequest = { runningLateMenu = false }
+                                            ) {
+                                                listOf(5, 10, 15, 30).forEach { minutes ->
+                                                    DropdownMenuItem(
+                                                        text = { Text("$minutes minutes") },
+                                                        onClick = {
+                                                            runningLateMenu = false
+                                                            replyText = "Running about $minutes minutes late, sorry!"
+                                                            scope.launch {
+                                                                runCatching { replyInputFocusRequester.requestFocus() }
+                                                            }
+                                                        },
+                                                        modifier = Modifier.testTag("running_late_$minutes")
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -4308,7 +4391,28 @@ fun ThreadDetailScreen(
             },
             onPickFile = { filePickerLauncher.launch(arrayOf("*/*")) },
             onPickContact = { showContactVCardDialog = true },
-            onPickLocation = { showLocationDialog = true }
+            onPickLocation = { showLocationDialog = true },
+            onTakePhoto = {
+                val launched = runCatching {
+                    val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+                    val photo = File(dir, "photo_${System.currentTimeMillis()}.jpg")
+                    val output = FileProvider.getUriForFile(context, "${context.packageName}.mmsfileprovider", photo)
+                    pendingCameraFile = photo
+                    takePictureLauncher.launch(output)
+                }.isSuccess
+                if (!launched) {
+                    pendingCameraFile = null
+                    scope.launch { snackbarHostState.showSnackbar("No camera app available") }
+                }
+            },
+            onRecordVoiceNote = {
+                val launched = runCatching {
+                    recordVoiceLauncher.launch(Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION))
+                }.isSuccess
+                if (!launched) {
+                    scope.launch { snackbarHostState.showSnackbar("No voice recorder app can record for MySms") }
+                }
+            }
         )
     }
 

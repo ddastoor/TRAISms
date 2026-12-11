@@ -3,6 +3,14 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:targetApi="25">
 
+    <!-- Direct share: recent person chats (pushed as dynamic shortcuts) show up in the system share sheet. -->
+    <share-target android:targetClass="com.example.MainActivity">
+        <data android:mimeType="text/plain" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+        <category android:name="com.traisms.app.category.SHARE_TO_CONVERSATION" />
+    </share-target>
+
     <shortcut
         android:shortcutId="shortcut_new_sms"
         android:enabled="true"

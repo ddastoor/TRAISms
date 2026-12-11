@@ -1,4 +1,4 @@
-# MySms v1.0.87 — Budgets, "Was This You?", Complaint Tracker, Noisy-Sender Cleanup & Private Notes (Zero Internet Permission)
+# MySms v1.0.88 — Direct Share, Camera & Voice Notes, Image Search, Birthday Wishes & "Running Late" (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.87-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.88-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.87-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.88-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.88 (versionCode 89)
+
+Works better with your other apps. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions**, no new permissions, and nothing is sent without your tap.
+
+- **Direct share:** people you text now appear at the top of Android's share sheet. Share a photo or link to one, and MySms opens a message to that person with it attached, ready for you to send.
+- **Camera and voice notes:** the **+** attachment sheet has **Camera** (take a photo with your camera app) and **Voice note** (record with your voice recorder app). Both are attached to an MMS without MySms asking for camera or microphone permission.
+- **Search image:** in the full-screen view of a photo someone sent you, **Search image** opens it in Google Lens. On phones without Lens it offers any app that can search an image, such as Bixby Vision.
+- **Birthday wishes:** on the morning of a saved contact's birthday (from your Contacts), a notification offers **Wish Asha**. It opens MySms with *"Happy birthday Asha! Wishing you a wonderful year ahead."* ready to edit and send. Nothing is sent automatically. Turn it off in **Settings → Delivery, Travel & Birthday Cards**.
+- **Running late:** in person chats, a **Running late…** chip next to the reply suggestions fills in *"Running about 10 minutes late, sorry!"* (5, 10, 15 or 30 minutes).
 
 ---
 

@@ -466,6 +466,25 @@ object AppIntegrationHelper {
         }
     }
 
+    /**
+     * "Search image": hands a photo to Google Lens (or the Google app that hosts it on most phones), else to any app
+     * that accepts a shared image (Samsung Bixby Vision, Microsoft Lens, a browser...). Nothing is uploaded by MySms.
+     */
+    fun launchImageSearch(context: Context, imageUri: Uri, mimeType: String = "image/*"): Boolean {
+        val base = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, imageUri)
+            clipData = android.content.ClipData.newRawUri("image", imageUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        for (pkg in listOf("com.google.ar.lens", "com.google.android.googlequicksearchbox")) {
+            val targeted = Intent(base).setPackage(pkg).also { applyNewTaskIfNeeded(context, it) }
+            if (runCatching { context.startActivity(targeted) }.isSuccess) return true
+        }
+        val chooser = Intent.createChooser(base, "Search image with").also { applyNewTaskIfNeeded(context, it) }
+        return runCatching { context.startActivity(chooser) }.isSuccess
+    }
+
     fun launchDialer(context: Context, phoneNumber: String): Boolean {
         val intent = buildDialIntent(context, phoneNumber) ?: return false
         return runCatching {

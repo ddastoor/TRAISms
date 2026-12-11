@@ -184,6 +184,7 @@ fun SettingsScreen(
     onUpdateDeliveryDayCard: (Boolean) -> Unit = {},
     onUpdateTravelDayCard: (Boolean) -> Unit = {},
     onUpdateUndoSend: (Boolean) -> Unit = {},
+    onUpdateBirthdayWishes: (Boolean) -> Unit = {},
     storageCleanupSummary: StorageCleanupSummary? = null,
     onRequestStorageCleanupSummary: () -> Unit = {},
     onTrashOldPromotions: () -> Unit = {},
@@ -1073,7 +1074,7 @@ fun SettingsScreen(
                 // DELIVERY & TRAVEL DAY CARDS
                 SettingsGroupCard(
                     icon = Icons.Outlined.LocalShipping,
-                    title = "Delivery & Travel Day Cards",
+                    title = "Delivery, Travel & Birthday Cards",
                     subtitle = "A quiet card in your notifications with what you need on the day, built from your own SMS.",
                     modifier = Modifier.testTag("settings_day_cards_card")
                 ) {
@@ -1083,6 +1084,14 @@ fun SettingsScreen(
                         checked = settings.deliveryDayCardEnabled,
                         onCheckedChange = onUpdateDeliveryDayCard,
                         testTag = "toggle_delivery_day_card"
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsToggleRow(
+                        title = "Birthday wishes",
+                        subtitle = "A morning note when a saved contact has a birthday, with a wish ready to review and send.",
+                        checked = settings.birthdayWishesEnabled,
+                        onCheckedChange = onUpdateBirthdayWishes,
+                        testTag = "toggle_birthday_wishes"
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsToggleRow(
