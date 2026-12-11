@@ -307,7 +307,7 @@ fun LockedVaultScreen(
                     items(lockedThreads, key = { it.threadKey }) { thread ->
                         val senderTitle = thread.customNickname?.takeIf { it.isNotBlank() }
                             ?: thread.contactName?.takeIf { it.isNotBlank() }
-                            ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
+                            ?: PhoneAndSenderNormalizer.formatSenderTitle(thread.rawAddress)
                         val snippet = ReplyQuoteFormatter.extractDisplayBody(thread.latestBody)
                         val timeText = remember(thread.latestTimestampMillis) {
                             SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())

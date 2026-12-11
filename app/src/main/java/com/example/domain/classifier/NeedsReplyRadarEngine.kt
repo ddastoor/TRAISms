@@ -99,7 +99,7 @@ object NeedsReplyRadarEngine {
             val senderDisplay = nicknamesBySender[PowerSearchMatcher.canonicalKey(threadKey)]
                 ?.takeIf { it.isNotBlank() }
                 ?: latest.contactName?.takeIf { it.isNotBlank() }
-                ?: PhoneAndSenderNormalizer.formatDisplaySender(latest.rawAddress)
+                ?: PhoneAndSenderNormalizer.formatSenderTitle(latest.rawAddress)
 
             results.add(
                 NeedsReplyCandidate(

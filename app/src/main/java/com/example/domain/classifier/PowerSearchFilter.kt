@@ -107,7 +107,7 @@ object PowerSearchMatcher {
                 msgs.any { m ->
                     m.rawAddress.lowercase(Locale.ROOT).contains(q) ||
                         m.rawAddress.replace('_', ' ').replace('-', ' ').lowercase(Locale.ROOT).contains(q) ||
-                        PhoneAndSenderNormalizer.formatDisplaySender(m.rawAddress).lowercase(Locale.ROOT).contains(q) ||
+                        PhoneAndSenderNormalizer.formatSenderTitle(m.rawAddress).lowercase(Locale.ROOT).contains(q) ||
                         (m.contactName?.lowercase(Locale.ROOT)?.contains(q) == true)
                 }
 
@@ -179,7 +179,7 @@ object PowerSearchMatcher {
             val matchesQuery = q.isEmpty() ||
                 thread.rawAddress.lowercase(Locale.ROOT).contains(q) ||
                 thread.rawAddress.replace('_', ' ').replace('-', ' ').lowercase(Locale.ROOT).contains(q) ||
-                PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress).lowercase(Locale.ROOT).contains(q) ||
+                PhoneAndSenderNormalizer.formatSenderTitle(thread.rawAddress).lowercase(Locale.ROOT).contains(q) ||
                 (thread.contactName?.lowercase(Locale.ROOT)?.contains(q) == true) ||
                 (thread.customNickname?.lowercase(Locale.ROOT)?.contains(q) == true) ||
                 thread.latestBody.lowercase(Locale.ROOT).contains(q) ||

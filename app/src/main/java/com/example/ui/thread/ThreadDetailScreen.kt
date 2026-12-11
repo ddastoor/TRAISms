@@ -21,6 +21,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +90,7 @@ import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.NotificationsPaused
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PushPin
@@ -94,6 +98,7 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Subject
 import androidx.compose.material.icons.outlined.TableChart
@@ -134,6 +139,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -151,6 +157,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -212,6 +219,7 @@ import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.Dnd1909ConfirmDialog
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.common.MuteForAWhileDialog
 import com.example.ui.common.OtpCountdownLabel
 import com.example.ui.common.PartialTextSelectDialog
 import com.example.ui.common.PinnedMessagesBanner
@@ -311,6 +319,7 @@ fun ThreadDetailScreen(
     onClearSenderNickname: () -> Unit = {},
     isMuted: Boolean = false,
     onToggleMute: () -> Unit = {},
+    onMuteUntil: ((Long) -> Unit)? = null,
     quickReplyTemplates: List<String> = emptyList(),
     onReportDnd1909: (body: String, onResult: (Result<String>) -> Unit) -> Unit = { _, cb ->
         cb(Result.failure(UnsupportedOperationException("DND report unavailable")))
@@ -404,6 +413,8 @@ fun ThreadDetailScreen(
     val replyInputFocusRequester = remember { FocusRequester() }
 
     var replyText by rememberSaveable { mutableStateOf("") }
+    var showTimedMuteDialog by rememberSaveable { mutableStateOf(false) }
+    var messageTextZoom by rememberSaveable(threadKey) { mutableFloatStateOf(1f) }
     var mmsSubject by rememberSaveable { mutableStateOf("") }
     var showSubjectInput by rememberSaveable { mutableStateOf(false) }
     var draftThreadKey by rememberSaveable { mutableStateOf(threadKey) }
@@ -650,7 +661,7 @@ fun ThreadDetailScreen(
     }
     val rawAddress = latestMessage?.rawAddress ?: threadKey
     val formattedAddress = remember(rawAddress) {
-        PhoneAndSenderNormalizer.formatDisplaySender(rawAddress)
+        PhoneAndSenderNormalizer.formatSenderTitle(rawAddress)
     }
     val resolvedContactName by produceState<String?>(
         initialValue = latestMessage?.contactName,
@@ -1564,6 +1575,19 @@ fun ThreadDetailScreen(
                                     },
                                     modifier = Modifier.testTag("thread_mute_toggle_action")
                                 )
+                                if (!isMuted && onMuteUntil != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Mute for a while…") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.NotificationsPaused, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            showTimedMuteDialog = true
+                                        },
+                                        modifier = Modifier.testTag("thread_mute_for_while_action")
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(if (isVipSender) "Remove VIP status" else "Mark as VIP (bypasses Quiet Hours)") },
                                     leadingIcon = {
@@ -2230,17 +2254,47 @@ fun ThreadDetailScreen(
                                 activeReplyQuoteMode == ReplyQuoteMode.FULL -> " • includes full quote"
                                 else -> ""
                             }
-                            Text(
-                                text = "${segmentMetrics.charCount} chars • ${segmentMetrics.segmentCount} SMS$quoteSuffix",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            // Emoji (and Indian scripts) switch the SMS to Unicode: 70 characters per part instead of 160,
+                            // so a long message can cost 2-3x more. Say so, and offer to drop just the emoji.
+                            val canSaveByRemovingEmoji = remember(replyText, segmentMetrics.isUnicode) {
+                                segmentMetrics.isUnicode && ReplyQuoteFormatter.containsEmoji(replyText)
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 14.dp, vertical = 2.dp)
-                                    .testTag("thread_sms_segment_counter")
-                            )
+                            ) {
+                                Text(
+                                    text = "${segmentMetrics.charCount} chars • ${segmentMetrics.segmentCount} SMS$quoteSuffix" +
+                                        if (segmentMetrics.isUnicode) " • Unicode: 70 per SMS" else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (segmentMetrics.isUnicode && segmentMetrics.segmentCount > 1) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("thread_sms_segment_counter")
+                                )
+                                if (canSaveByRemovingEmoji) {
+                                    TextButton(
+                                        onClick = { replyText = ReplyQuoteFormatter.stripEmoji(replyText) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                        modifier = Modifier.testTag("thread_remove_emoji_button")
+                                    ) {
+                                        Text(
+                                            text = "Remove emoji",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         Row(
@@ -2414,6 +2468,25 @@ fun ThreadDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxSize()
+                    // Two-finger pinch zooms message text in this chat only (one finger still scrolls normally).
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.count { it.pressed } >= 2) {
+                                    val zoom = event.calculateZoom()
+                                    if (zoom != 1f) {
+                                        messageTextZoom = (messageTextZoom * zoom).coerceIn(
+                                            MIN_MESSAGE_TEXT_ZOOM,
+                                            MAX_MESSAGE_TEXT_ZOOM
+                                        )
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
                     .testTag("thread_messages_list")
             ) {
             if (flaggedAssessments.isNotEmpty()) {
@@ -2844,7 +2917,16 @@ fun ThreadDetailScreen(
                                         MaterialTheme.typography.bodyLarge,
                                         smsTextPrefs.fontSize,
                                         smsTextPrefs.bold
-                                    ),
+                                    ).let { base ->
+                                        if (messageTextZoom == 1f) {
+                                            base
+                                        } else {
+                                            base.copy(
+                                                fontSize = base.fontSize * messageTextZoom,
+                                                lineHeight = base.lineHeight * messageTextZoom
+                                            )
+                                        }
+                                    },
                                     modifier = Modifier.testTag("thread_message_text_${msg.id}")
                                 )
                             }
@@ -3063,7 +3145,15 @@ fun ThreadDetailScreen(
                                 DeliveryStatusIndicator(
                                     messageId = msg.id,
                                     deliveryStatus = msg.deliveryStatus,
-                                    onRetry = { onRetryMessage(msg.id) }
+                                    onRetry = { onRetryMessage(msg.id) },
+                                    onEdit = if (canReply && msg.body.isNotBlank()) {
+                                        {
+                                            replyText = msg.body
+                                            runCatching { replyInputFocusRequester.requestFocus() }
+                                        }
+                                    } else {
+                                        null
+                                    }
                                 )
                             }
                         }
@@ -3450,6 +3540,16 @@ fun ThreadDetailScreen(
             }
         }
         }
+    }
+
+    if (showTimedMuteDialog && onMuteUntil != null) {
+        MuteForAWhileDialog(
+            onDismiss = { showTimedMuteDialog = false },
+            onPick = { until ->
+                showTimedMuteDialog = false
+                onMuteUntil(until)
+            }
+        )
     }
 
     actionMenuMessage?.let { selectedMsg ->
@@ -4046,7 +4146,7 @@ fun ThreadDetailScreen(
 
     replyQuoteDialogTarget?.let { dialogTarget ->
         val dialogSender = if (dialogTarget.isIncoming) {
-            dialogTarget.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(dialogTarget.rawAddress)
+            dialogTarget.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(dialogTarget.rawAddress)
         } else {
             "You"
         }
@@ -4080,7 +4180,7 @@ fun ThreadDetailScreen(
         val candidateText = resolveActionableMessageText(candidate)
         PartialTextSelectDialog(
             senderTitle = if (candidate.isIncoming) {
-                candidate.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(candidate.rawAddress)
+                candidate.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(candidate.rawAddress)
             } else {
                 "You"
             },
@@ -4101,7 +4201,7 @@ fun ThreadDetailScreen(
         val candidateText = resolveActionableMessageText(candidate)
         BigScreenShowDialog(
             senderTitle = if (candidate.isIncoming) {
-                candidate.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(candidate.rawAddress)
+                candidate.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(candidate.rawAddress)
             } else {
                 "You"
             },
@@ -4146,7 +4246,7 @@ fun ThreadDetailScreen(
     }
 
     dndReportCandidate?.let { candidate ->
-        val candidateSender = candidate.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(candidate.rawAddress)
+        val candidateSender = candidate.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(candidate.rawAddress)
         Dnd1909ConfirmDialog(
             senderDisplay = candidateSender,
             rawAddress = candidate.rawAddress,
@@ -4458,3 +4558,6 @@ private fun ChatDayHeader(epochMillis: Long, modifier: Modifier = Modifier) {
         }
     }
 }
+
+private const val MIN_MESSAGE_TEXT_ZOOM = 0.8f
+private const val MAX_MESSAGE_TEXT_ZOOM = 2.2f

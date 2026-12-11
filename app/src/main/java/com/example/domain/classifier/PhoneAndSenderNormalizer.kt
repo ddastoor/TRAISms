@@ -51,6 +51,13 @@ object PhoneAndSenderNormalizer {
     }
 
     /**
+     * The title to show for a sender that is not a saved contact: a known DLT header becomes its business name
+     * ("VM-HDFCBK-T" -> "HDFC Bank", via [SenderDirectory]); everything else goes through [formatDisplaySender].
+     */
+    fun formatSenderTitle(rawAddress: String): String =
+        SenderDirectory.readableName(rawAddress) ?: formatDisplaySender(rawAddress)
+
+    /**
      * Converts machine-generated RBM bot handles (for example `burger_king_india_ixyeuooe_agent@rbm.goog`)
      * into readable brand titles (`Burger King India`) 100% offline while leaving TRAI headers,
      * shortcodes, phone numbers, and plain display names untouched.

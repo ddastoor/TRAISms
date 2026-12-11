@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.data.crypto.AppSettings
@@ -150,6 +152,16 @@ class WorkScheduler(context: Context) {
                 ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
+        }
+
+        /** Runs [TimedUnmuteWorker] at [atMillis] (replacing any earlier pending run; it reschedules the next one). */
+        fun scheduleTimedUnmute(context: Context, atMillis: Long) {
+            val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            val delay = (atMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+            val request = OneTimeWorkRequestBuilder<TimedUnmuteWorker>()
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                .build()
+            workManager.enqueueUniqueWork(TimedUnmuteWorker.UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
         }
 
         fun syncTrashCleanupSchedule(context: Context, trashAutoDeleteDays: Int) {

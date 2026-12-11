@@ -265,7 +265,7 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
             val nextRem = pendingReminders.firstOrNull()
             val otpSender = latestOtpMsg?.let { msg ->
                 msg.contactName?.takeIf { it.isNotBlank() }
-                    ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+                    ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
             }
 
             return WidgetDashboardSnapshot(

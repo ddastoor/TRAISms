@@ -65,6 +65,7 @@ import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.NotificationsPaused
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Science
@@ -168,12 +169,14 @@ import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.FeedbackAndGitHubDialog
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.common.MuteForAWhileDialog
 import com.example.ui.common.SenderNicknameDialog
 import com.example.ui.common.SnoozedThreadEntry
 import com.example.ui.common.SnoozedThreadsDialog
 import com.example.ui.common.ThreadRowItem
 import com.example.ui.common.ThreadSnoozeDialog
 import com.example.ui.common.copyOtpToClipboard
+import com.example.ui.common.swipeToCall
 import com.example.ui.common.visualStyle
 import com.example.ui.privacy.LockConversationModeDialog
 import com.example.ui.theme.CategoryTabSelectedBadgeBg
@@ -200,7 +203,7 @@ internal fun formatInboxAppTitleText(appName: String, rawVersion: String): Strin
 }
 
 private fun formatConversationSenderTitle(thread: ThreadSummary): String =
-    thread.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
+    thread.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(thread.rawAddress)
 
 @Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -270,6 +273,7 @@ fun MessagesScreen(
     onSetSenderNickname: (threadKeyOrAddress: String, nickname: String) -> Unit = { _, _ -> },
     onClearSenderNickname: (threadKeyOrAddress: String) -> Unit = {},
     onToggleMuteThread: (String) -> Unit = {},
+    onMuteThreadUntil: (String, Long) -> Unit = { _, _ -> },
     onRequestExportCategory: suspend (SmsCategory) -> List<ExportableMessage> = { emptyList() },
     onWriteExportToUri: (Uri, ExportFormat, String, List<ExportableMessage>, (Result<Int>) -> Unit) -> Unit = { _, _, _, _, cb ->
         cb(Result.failure(UnsupportedOperationException("Export unavailable")))
@@ -347,6 +351,7 @@ fun MessagesScreen(
     var pinContextThreadKey by remember { mutableStateOf<String?>(null) }
     var nicknameTargetThread by remember { mutableStateOf<ThreadSummary?>(null) }
     var snoozeTargetThread by remember { mutableStateOf<ThreadSummary?>(null) }
+    var timedMuteTarget by remember { mutableStateOf<ThreadSummary?>(null) }
     var lockModePickerTarget by remember { mutableStateOf<ThreadSummary?>(null) }
     var showSnoozedThreadsDialog by remember { mutableStateOf(false) }
     var showGlobalDeleteDialog by remember { mutableStateOf(false) }
@@ -531,6 +536,7 @@ fun MessagesScreen(
             LeftSwipeAction.SNOOZE -> {
                 snoozeTargetThread = swiped
             }
+            LeftSwipeAction.CALL -> swipeToCall(context, swiped) { message -> showReplacingSnackbar(message) }
         }
     }
 
@@ -1935,6 +1941,7 @@ fun MessagesScreen(
                                 onTogglePinThread = onTogglePinThread,
                                 onEditNickname = { nicknameTargetThread = it },
                                 onToggleMuteThread = onToggleMuteThread,
+                                onRequestTimedMute = { timedMuteTarget = it },
                                 onSnoozeConversation = { snoozeTargetThread = it },
                                 onRequestLockConversation = { lockModePickerTarget = it },
                                 onRequestRemoveLock = { target ->
@@ -2089,6 +2096,7 @@ fun MessagesScreen(
                             onTogglePinThread = onTogglePinThread,
                             onEditNickname = { nicknameTargetThread = it },
                             onToggleMuteThread = onToggleMuteThread,
+                            onRequestTimedMute = { timedMuteTarget = it },
                             onSnoozeConversation = { snoozeTargetThread = it },
                             onRequestLockConversation = { lockModePickerTarget = it },
                             onRequestRemoveLock = { target ->
@@ -2457,6 +2465,17 @@ fun MessagesScreen(
         )
     }
 
+    timedMuteTarget?.let { target ->
+        MuteForAWhileDialog(
+            onDismiss = { timedMuteTarget = null },
+            onPick = { until ->
+                timedMuteTarget = null
+                onMuteThreadUntil(target.threadKey, until)
+                showReplacingSnackbar("Muted ${formatConversationSenderTitle(target)} for a while")
+            }
+        )
+    }
+
     snoozeTargetThread?.let { target ->
         val senderTitle = formatConversationSenderTitle(target)
         ThreadSnoozeDialog(
@@ -2628,6 +2647,7 @@ private fun MessagesThreadItemRow(
     onTogglePinThread: (String) -> Unit,
     onEditNickname: (ThreadSummary) -> Unit,
     onToggleMuteThread: (String) -> Unit,
+    onRequestTimedMute: (ThreadSummary) -> Unit = {},
     onSnoozeConversation: (ThreadSummary) -> Unit = {},
     onRequestLockConversation: (ThreadSummary) -> Unit = {},
     onRequestRemoveLock: (ThreadSummary) -> Unit = {},
@@ -2826,6 +2846,19 @@ private fun MessagesThreadItemRow(
                 },
                 modifier = Modifier.testTag("mute_thread_action")
             )
+            if (!thread.isMuted) {
+                DropdownMenuItem(
+                    text = { Text("Mute for a while…") },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Outlined.NotificationsPaused, contentDescription = null)
+                    },
+                    onClick = {
+                        onDismissContextMenu()
+                        onRequestTimedMute(thread)
+                    },
+                    modifier = Modifier.testTag("mute_thread_for_while_action")
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Snooze conversation") },
                 leadingIcon = {

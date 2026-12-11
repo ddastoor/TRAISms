@@ -1,4 +1,4 @@
-# MySms v1.0.82 — Day Headers in Chats & Tab Labels That Fit (Zero Internet Permission)
+# MySms v1.0.83 — Readable Business Names, Mute for a While & Six More Conveniences (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.82-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.83-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.82-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.83-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,20 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.83 (versionCode 84)
+
+Seven small conveniences. Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions, and nothing is ever sent without your tap.
+
+- **Readable business names:** common Indian sender codes now show the business: `VM-HDFCBK-T` reads **HDFC Bank**, `AD-BESCOM-S` reads **BESCOM**, `JD-ZOMATO-P` reads **Zomato**. About 85 banks, wallets, telecom companies, shops, couriers, travel and utility senders are covered. The original code stays visible under the name, and your own nicknames still come first. Only codes in the official TRAI format are renamed, so a look-alike sender can't borrow a bank's name.
+- **Mute for a while:** long-press a conversation, or open ⋮ in a chat, and choose **Mute for a while…**: **1 hour**, **8 hours** or **until 8 AM**. It unmutes by itself. The usual **Mute notifications** still mutes until you turn it off.
+- **Edit & resend:** if a message fails to send, tap **Edit** next to **Retry** to put the text back in the message box, fix it and send again.
+- **Emoji cost warning:** emoji (and Indian scripts) switch an SMS to Unicode, which fits only 70 characters per part instead of 160. The message box now says so, turns red when the message will be split into several parts, and offers **Remove emoji**.
+- **Swipe to call:** **Settings → Swipe Gestures & Archive** has a new **Call** option. Swiping a person's conversation opens the dialer with their number, and you tap Call there.
+- **Swipe a notification away to mark it read** (optional, in **Settings → Muted Senders & TRAI 1909 DND**): dismissing a message notification marks that message read without opening MySms.
+- **Pinch to zoom:** pinch with two fingers inside a chat to make the message text bigger or smaller for that chat.
 
 ---
 

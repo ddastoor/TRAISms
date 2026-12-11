@@ -308,6 +308,7 @@ class SmsRepository(
 
     suspend fun toggleMuteThread(threadKey: String, autoMarkRead: Boolean? = null): Boolean = withContext(Dispatchers.IO) {
         val mutedDao = database?.mutedThreadDao() ?: return@withContext false
+        clearTimedMute(listOf(threadKey))
         val existing = mutedDao.getMutedThread(threadKey)
         if (existing != null) {
             mutedDao.unmuteThread(threadKey)
@@ -329,6 +330,7 @@ class SmsRepository(
 
     suspend fun setThreadMuted(threadKey: String, muted: Boolean, autoMarkRead: Boolean = false) = withContext(Dispatchers.IO) {
         val mutedDao = database?.mutedThreadDao() ?: return@withContext
+        clearTimedMute(listOf(threadKey))
         if (muted) {
             mutedDao.muteThread(
                 MutedThreadEntity(
@@ -612,7 +614,7 @@ class SmsRepository(
         }
         val previews = pending.sortedBy { it.scheduledAtMillis }.map { item ->
             val to = decodeRecipientsList(item.recipientsJson)
-                .joinToString(", ") { PhoneAndSenderNormalizer.formatDisplaySender(it) }
+                .joinToString(", ") { PhoneAndSenderNormalizer.formatSenderTitle(it) }
                 .ifBlank { item.threadKey }
             val text = item.body.replace(Regex("\\s+"), " ").trim()
             "To $to: \"${if (text.length > 60) text.take(59) + "…" else text}\""
@@ -1977,7 +1979,7 @@ class SmsRepository(
                 source = "FALLBACK"
             )
         }
-        val mutedEntity = database?.mutedThreadDao()?.getMutedThread(threadKey)
+        val mutedEntity = activeMutedThread(threadKey)
         val isThreadMuted = mutedEntity != null
         val isSenderBlocked = database?.blockedSenderDao()?.isSenderBlocked(threadKey) == true
         val isThreadLocked = resolveOrInheritThreadLock(
@@ -2187,7 +2189,7 @@ class SmsRepository(
                                 if (!movedToTrashByRule) {
                                     val delayMs = rule.reminderDelayHours.coerceIn(1, 168).toLong() * 3_600_000L
                                     val senderTitle = contactName?.takeIf { it.isNotBlank() }
-                                        ?: PhoneAndSenderNormalizer.formatDisplaySender(cleanAddress)
+                                        ?: PhoneAndSenderNormalizer.formatSenderTitle(cleanAddress)
                                     upsertSmsReminder(
                                         message = insertedMsg,
                                         senderDisplay = senderTitle,
@@ -2390,7 +2392,7 @@ class SmsRepository(
                         source = "FALLBACK"
                     )
                 }
-                val mutedEntity = database?.mutedThreadDao()?.getMutedThread(threadKey)
+                val mutedEntity = activeMutedThread(threadKey)
                 val isThreadMuted = mutedEntity != null
                 val isSenderBlocked = database?.blockedSenderDao()?.isSenderBlocked(threadKey) == true
                 val isThreadLocked = resolveOrInheritThreadLock(
@@ -2824,7 +2826,7 @@ class SmsRepository(
                 RcsInteropCodec.isRbmJsonContentType(it.contentType) ||
                 RcsInteropCodec.isGsmaFtHttpContentType(it.contentType)
         } || isRcsTransportAddress(rawSender)
-        val mutedEntity = database?.mutedThreadDao()?.getMutedThread(threadKey)
+        val mutedEntity = activeMutedThread(threadKey)
         val isThreadMuted = mutedEntity != null
         val isSenderBlocked = database?.blockedSenderDao()?.isSenderBlocked(threadKey) == true
         val isThreadLocked = resolveOrInheritThreadLock(
@@ -3679,7 +3681,7 @@ class SmsRepository(
     ): String {
         val nickname = database?.senderNicknameDao()?.getNickname(canonicalNicknameKey(threadKey))
             ?.nickname?.trim()?.takeIf { it.isNotEmpty() }
-        return nickname ?: contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(rawAddress)
+        return nickname ?: contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(rawAddress)
     }
 
     private suspend fun resolveReplyContext(replyToMessageId: Long?): Triple<Long?, String?, String?> {
@@ -5040,6 +5042,7 @@ class SmsRepository(
                     markOtpReadOnCopy = s.markOtpReadOnCopy,
                     autoClearOtpClipboard = s.autoClearOtpClipboard,
                     autoMarkMutedRead = s.autoMarkMutedRead,
+                    notificationSwipeMarksRead = s.notificationSwipeMarksRead,
                     quickReplyTemplates = s.quickReplyTemplates,
                     trashAutoDeleteDays = s.effectiveTrashAutoDeleteDays(),
                     dailyDigestEnabled = s.dailyDigestEnabled,
@@ -5565,6 +5568,7 @@ class SmsRepository(
                             markOtpReadOnCopy = snap.markOtpReadOnCopy,
                             autoClearOtpClipboard = snap.autoClearOtpClipboard,
                             autoMarkMutedRead = snap.autoMarkMutedRead,
+                            notificationSwipeMarksRead = snap.notificationSwipeMarksRead,
                             quickReplyTemplates = snap.quickReplyTemplates,
                             trashAutoDeleteDays = AppSettings.sanitizeAutoDeleteDays(snap.trashAutoDeleteDays),
                             dailyDigestEnabled = snap.dailyDigestEnabled,
@@ -5744,7 +5748,57 @@ class SmsRepository(
         }
     }
 
+    /** The thread's mute row, unless it was a "mute for a while" that has run out (then it is lifted here). */
+    private suspend fun activeMutedThread(threadKey: String): MutedThreadEntity? {
+        val dao = database?.mutedThreadDao() ?: return null
+        val entity = dao.getMutedThread(threadKey) ?: return null
+        val until = runCatching { settingsStore.getSettingsSnapshot().timedMuteUntil[threadKey] }.getOrNull()
+        if (until != null && until <= System.currentTimeMillis()) {
+            dao.unmuteThread(threadKey)
+            runCatching { settingsStore.updateSettings { it.copy(timedMuteUntil = it.timedMuteUntil - threadKey) } }
+            return null
+        }
+        return entity
+    }
+
+    /** "Mute for a while": mutes [threadKeys] until [untilMillis], then a one-off worker (or the next SMS) unmutes. */
+    suspend fun muteThreadsUntil(threadKeys: List<String>, untilMillis: Long) = withContext(Dispatchers.IO) {
+        val dao = database?.mutedThreadDao() ?: return@withContext
+        val keys = threadKeys.distinct().filter { it.isNotBlank() }
+        if (keys.isEmpty()) return@withContext
+        val autoMark = runCatching { settingsStore.getSettingsSnapshot().autoMarkMutedRead }.getOrDefault(false)
+        val now = System.currentTimeMillis()
+        keys.forEach { key ->
+            dao.muteThread(MutedThreadEntity(threadKey = key, autoMarkRead = autoMark, mutedAtMillis = now))
+        }
+        settingsStore.updateSettings { s -> s.copy(timedMuteUntil = s.timedMuteUntil + keys.associateWith { untilMillis }) }
+        // One pending run at the earliest expiry; each run reschedules for the next one.
+        val earliest = runCatching { settingsStore.getSettingsSnapshot().timedMuteUntil.values.minOrNull() }.getOrNull()
+        WorkScheduler.scheduleTimedUnmute(appContext, earliest ?: untilMillis)
+    }
+
+    /** Lifts every "mute for a while" whose time is up. Returns how many threads were unmuted. */
+    suspend fun expireTimedMutes(nowMillis: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
+        val dao = database?.mutedThreadDao() ?: return@withContext 0
+        val timed = runCatching { settingsStore.getSettingsSnapshot().timedMuteUntil }.getOrDefault(emptyMap())
+        val expired = timed.filterValues { it <= nowMillis }.keys
+        if (expired.isEmpty()) return@withContext 0
+        expired.forEach { dao.unmuteThread(it) }
+        settingsStore.updateSettings { s -> s.copy(timedMuteUntil = s.timedMuteUntil - expired) }
+        val next = (timed - expired).values.minOrNull()
+        if (next != null) WorkScheduler.scheduleTimedUnmute(appContext, next)
+        expired.size
+    }
+
+    /** Forget a pending timed unmute (the user unmuted by hand or made the mute permanent). */
+    private suspend fun clearTimedMute(threadKeys: Collection<String>) {
+        val timed = runCatching { settingsStore.getSettingsSnapshot().timedMuteUntil }.getOrDefault(emptyMap())
+        if (threadKeys.none { it in timed }) return
+        runCatching { settingsStore.updateSettings { s -> s.copy(timedMuteUntil = s.timedMuteUntil - threadKeys.toSet()) } }
+    }
+
     suspend fun setThreadsMutedUniform(threadKeys: List<String>, muted: Boolean) = withContext(Dispatchers.IO) {
+        clearTimedMute(threadKeys)
         val dao = database?.mutedThreadDao() ?: return@withContext
         val now = System.currentTimeMillis()
         threadKeys.distinct().forEach { key ->

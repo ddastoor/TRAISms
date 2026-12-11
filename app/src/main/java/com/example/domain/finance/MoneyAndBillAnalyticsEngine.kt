@@ -1026,7 +1026,7 @@ object MoneyAndBillAnalyticsEngine {
             ?: nicknamesBySender[PowerSearchMatcher.canonicalKey(msg.rawAddress)]
         return nick?.takeIf { it.isNotBlank() }
             ?: msg.contactName?.takeIf { it.isNotBlank() }
-            ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress)
+            ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
     }
 
     internal fun extractAccountLast4(body: String): String {

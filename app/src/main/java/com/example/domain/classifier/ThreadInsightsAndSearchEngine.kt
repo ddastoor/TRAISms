@@ -217,7 +217,7 @@ object ThreadInsightsAndSearchEngine {
             if (parsedAmount != null && parsedAmount.amount > 0.0) {
                 val direction = MoneyAndBillAnalyticsEngine.classifyDirection(cleanBody)
                 val merchant = MoneyAndBillAnalyticsEngine.extractMerchant(cleanBody)
-                    .ifBlank { msg.contactName ?: PhoneAndSenderNormalizer.formatDisplaySender(msg.rawAddress) }
+                    .ifBlank { msg.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress) }
                 amounts.add(
                     ThreadAmountItem(
                         messageId = msg.id,

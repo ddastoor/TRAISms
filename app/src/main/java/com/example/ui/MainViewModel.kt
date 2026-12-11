@@ -339,7 +339,7 @@ class MainViewModel(
                         ?: nicknames[com.example.domain.classifier.PowerSearchMatcher.canonicalKey(key)]
                     val title = nick
                         ?: summary.contactName?.takeIf { it.isNotBlank() }
-                        ?: PhoneAndSenderNormalizer.formatDisplaySender(summary.rawAddress)
+                        ?: PhoneAndSenderNormalizer.formatSenderTitle(summary.rawAddress)
                     SnoozedThreadEntry(
                         threadKey = key,
                         displayTitle = title,
@@ -753,6 +753,13 @@ class MainViewModel(
                 val allMuted = keys.all { it in mutedSet }
                 repository.setThreadsMutedUniform(keys, muted = !allMuted)
             }
+        }
+    }
+
+    /** "Mute for a while": mutes the conversation (all members of a merged brand thread) until [untilMillis]. */
+    fun muteThreadUntil(threadKey: String, untilMillis: Long) {
+        viewModelScope.launch {
+            repository.muteThreadsUntil(resolveActionThreadKeys(threadKey), untilMillis)
         }
     }
 
@@ -1459,6 +1466,12 @@ class MainViewModel(
                 redactForAppLock = currentSettings.appLockEnabled
             )
             container.notificationHelper.postDailyDigestNotification(title, body)
+        }
+    }
+
+    fun updateNotificationSwipeMarksRead(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(notificationSwipeMarksRead = enabled) }
         }
     }
 

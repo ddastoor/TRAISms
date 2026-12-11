@@ -215,9 +215,8 @@ fun ComposeSmsScreen(
         systemSmsHelper?.checkCarrierMmsSupport(selectedSubscriptionId)
     }
     // Same carrier-accurate count as the thread reply box (GSM-7 160/153, UCS-2 70/67, extension chars).
-    val segments = remember(messageBody) {
-        ReplyQuoteFormatter.calculateSmsSegments(messageBody).segmentCount.coerceAtLeast(1)
-    }
+    val segmentMetrics = remember(messageBody) { ReplyQuoteFormatter.calculateSmsSegments(messageBody) }
+    val segments = segmentMetrics.segmentCount.coerceAtLeast(1)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -391,7 +390,9 @@ fun ComposeSmsScreen(
                                 text = if (isMmsMode) {
                                     "MMS • ${pendingAttachments.size} file(s)"
                                 } else {
-                                    "${messageBody.length} chars • $segments SMS part(s)"
+                                    // Emoji / Indian scripts switch to Unicode: 70 characters per SMS part instead of 160.
+                                    "${messageBody.length} chars • $segments SMS part(s)" +
+                                        if (segmentMetrics.isUnicode) " • Unicode" else ""
                                 },
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -569,7 +570,7 @@ fun ComposeSmsScreen(
                         ) { thread ->
                             val displayTitle = thread.customNickname?.trim()?.takeIf { it.isNotEmpty() }
                                 ?: thread.contactName?.trim()?.takeIf { it.isNotEmpty() }
-                                ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
+                                ?: PhoneAndSenderNormalizer.formatSenderTitle(thread.rawAddress)
                             FilterChip(
                                 selected = PhoneAndSenderNormalizer.normalizeThreadKey(recipient) == thread.threadKey,
                                 onClick = {

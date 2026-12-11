@@ -708,3 +708,69 @@ fun PinnedMessagesBanner(
         }
     }
 }
+
+/** One "Mute for a while" choice: what the user reads and when the mute ends. */
+data class TimedMuteOption(val label: String, val untilMillis: Long, val testTag: String)
+
+/** 1 hour, 8 hours, or until the next 8 AM ("Until 8 AM" before 8 AM today, otherwise "Until 8 AM tomorrow"). */
+fun timedMuteOptions(nowMillis: Long = System.currentTimeMillis()): List<TimedMuteOption> {
+    val hour = 60L * 60L * 1000L
+    val morning = java.util.Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        set(java.util.Calendar.HOUR_OF_DAY, 8)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val morningIsToday = morning.timeInMillis > nowMillis
+    if (!morningIsToday) morning.add(java.util.Calendar.DAY_OF_YEAR, 1)
+    return listOf(
+        TimedMuteOption("For 1 hour", nowMillis + hour, "timed_mute_1h"),
+        TimedMuteOption("For 8 hours", nowMillis + 8 * hour, "timed_mute_8h"),
+        TimedMuteOption(
+            if (morningIsToday) "Until 8 AM" else "Until 8 AM tomorrow",
+            morning.timeInMillis,
+            "timed_mute_morning"
+        )
+    )
+}
+
+/** "Mute for a while" picker; the conversation unmutes by itself when the time is up. */
+@Composable
+fun MuteForAWhileDialog(
+    onDismiss: () -> Unit,
+    onPick: (Long) -> Unit
+) {
+    val options = remember { timedMuteOptions() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Mute for a while") },
+        text = {
+            Column(modifier = Modifier.testTag("timed_mute_dialog")) {
+                Text(
+                    text = "No notifications from this conversation until then. It unmutes by itself.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                options.forEach { option ->
+                    TextButton(
+                        onClick = { onPick(option.untilMillis) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(option.testTag)
+                    ) {
+                        Text(
+                            text = option.label,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("timed_mute_cancel")) { Text("Cancel") }
+        }
+    )
+}

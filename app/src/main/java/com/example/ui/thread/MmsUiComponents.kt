@@ -1714,7 +1714,8 @@ fun QuickEmojiReactionBar(
 fun DeliveryStatusIndicator(
     messageId: Long,
     deliveryStatus: String,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onEdit: (() -> Unit)? = null
 ) {
     val label = RcsInteropCodec.formatDeliveryStatusLabel(deliveryStatus)
     if (label.isEmpty()) return
@@ -1770,6 +1771,19 @@ fun DeliveryStatusIndicator(
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(13.dp)
             )
+            if (onEdit != null) {
+                // Edit & resend: put the text back in the message box to fix it (a wrong number, a typo) before sending.
+                Text(
+                    text = "• Edit",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .clickable(onClick = onEdit)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .testTag("edit_failed_msg_$messageId")
+                )
+            }
         }
     }
 }

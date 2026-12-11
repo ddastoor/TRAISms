@@ -22,7 +22,9 @@ enum class LeftSwipeAction(val label: String) {
     DELETE("Delete"),
     ASSIGN_CATEGORY("Assign Category"),
     MARK_UNREAD("Mark Read / Unread"),
-    SNOOZE("Snooze")
+    SNOOZE("Snooze"),
+    /** Opens the dialer with the person's number (the user taps Call there; no CALL_PHONE permission). */
+    CALL("Call")
 }
 
 typealias SwipeAction = LeftSwipeAction
@@ -104,6 +106,10 @@ data class AppSettings(
     val markOtpReadOnCopy: Boolean = true,
     val autoClearOtpClipboard: Boolean = false,
     val autoMarkMutedRead: Boolean = false,
+    /** Swiping a message notification away marks that message read (off by default). */
+    val notificationSwipeMarksRead: Boolean = false,
+    /** "Mute for a while": thread key -> epoch millis when the mute ends (the mute row itself is in muted_threads). */
+    val timedMuteUntil: Map<String, Long> = emptyMap(),
     val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,
     val trashAutoDeleteDays: Int = DEFAULT_TRASH_AUTO_DELETE_DAYS,
     val dailyDigestEnabled: Boolean = false,

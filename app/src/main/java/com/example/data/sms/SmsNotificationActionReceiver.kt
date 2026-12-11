@@ -62,14 +62,52 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
         }
     }
 
+    /**
+     * The user swiped a message notification away. Only when they turned on "Swiping a notification away marks it
+     * read" does this mark that message (or, without an id, the thread) read; marking read reveals nothing, so it
+     * also works while App Lock is on.
+     */
+    private fun handleNotificationDismissed(context: Context, intent: Intent) {
+        val app = context.applicationContext as? TraiSmsApp ?: return
+        val messageId = intent.getLongExtra(SmsNotificationHelper.EXTRA_MESSAGE_ID, -1L)
+        val threadKey = intent.getStringExtra(SmsNotificationHelper.EXTRA_THREAD_KEY)?.trim()
+        val pendingResult: PendingResult? = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                withTimeout(8_500L) {
+                    val enabled = runCatching {
+                        app.container.settingsStore.getSettingsSnapshot().notificationSwipeMarksRead
+                    }.getOrDefault(false)
+                    if (!enabled) return@withTimeout
+                    if (messageId > 0L) {
+                        app.container.smsRepository.markMessageAsRead(messageId)
+                    } else if (!threadKey.isNullOrEmpty()) {
+                        app.container.smsRepository.markThreadAsRead(threadKey)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+            } finally {
+                runCatching { pendingResult?.finish() }
+            }
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         if (
             action != SmsNotificationHelper.ACTION_COPY_OTP &&
             action != SmsNotificationHelper.ACTION_ARCHIVE &&
             action != SmsNotificationHelper.ACTION_DELETE &&
-            action != SmsNotificationHelper.ACTION_INLINE_REPLY
+            action != SmsNotificationHelper.ACTION_INLINE_REPLY &&
+            action != SmsNotificationHelper.ACTION_DISMISSED
         ) {
+            return
+        }
+
+        if (action == SmsNotificationHelper.ACTION_DISMISSED) {
+            handleNotificationDismissed(context, intent)
             return
         }
 

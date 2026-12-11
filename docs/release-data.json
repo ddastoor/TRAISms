@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.82",
-  "versionCode": 83,
-  "tag": "v1.0.82",
-  "headline": "MySms v1.0.82 — Day Headers in Chats & Tab Labels That Fit (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T17:56:53Z",
-  "commit": "d90ab18853dfa3134c5be1434d13577cd49d4fc9",
+  "version": "1.0.83",
+  "versionCode": 84,
+  "tag": "v1.0.83",
+  "headline": "MySms v1.0.83 — Readable Business Names, Mute for a While & Six More Conveniences (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T18:44:48Z",
+  "commit": "5268535b92ffc3fd48112bb3391d80f8a5c8666f",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,54 +17,83 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.82",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.83",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.82-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.82/MySms-v1.0.82-release.apk",
+      "name": "MySms-v1.0.83-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.83/MySms-v1.0.83-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.82-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.82/MySms-v1.0.82-debug.apk",
+      "name": "MySms-v1.0.83-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.83/MySms-v1.0.83-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.82/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.83/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Day headers in chats",
+      "heading": "Readable business names",
       "bullets": [
-        "messages are now grouped under a small centred header: **Today**, **Yesterday**, a date such as **Thu, 20 Feb** for this year, or **Thu, 20 Feb 2025** for older messages. Screen readers announce the headers as headings."
+        "common Indian sender codes now show the business: `VM-HDFCBK-T` reads **HDFC Bank**, `AD-BESCOM-S` reads **BESCOM**, `JD-ZOMATO-P` reads **Zomato**. About 85 banks, wallets, telecom companies, shops, couriers, travel and utility senders are covered. The original code stays visible under the name, and your own nicknames still come first. Only codes in the official TRAI format are renamed, so a look-alike sender can't borrow a bank's name."
       ]
     },
     {
-      "heading": "Cleaner timestamps",
+      "heading": "Mute for a while",
       "bullets": [
-        "with the day shown in the header, each bubble shows just the time, such as **02:35**, next to the delivery status."
+        "long-press a conversation, or open ⋮ in a chat, and choose **Mute for a while…**: **1 hour**, **8 hours** or **until 8 AM**. It unmutes by itself. The usual **Mute notifications** still mutes until you turn it off."
       ]
     },
     {
-      "heading": "Tab labels fit",
+      "heading": "Edit & resend",
       "bullets": [
-        "on 360dp phones the bottom tabs showed **\"Messag…\"**. Narrow phones now use slightly smaller labels with neutral spacing, so all five labels show in full."
+        "if a message fails to send, tap **Edit** next to **Retry** to put the text back in the message box, fix it and send again."
       ]
     },
     {
-      "heading": "Steadier tests",
+      "heading": "Emoji cost warning",
       "bullets": [
-        "a background-job test no longer fails when the app's own start-up happens to be running the same cleanup job at that moment."
+        "emoji (and Indian scripts) switch an SMS to Unicode, which fits only 70 characters per part instead of 160. The message box now says so, turns red when the message will be split into several parts, and offers **Remove emoji**."
+      ]
+    },
+    {
+      "heading": "Swipe to call",
+      "bullets": [
+        "**Settings → Swipe Gestures & Archive** has a new **Call** option. Swiping a person's conversation opens the dialer with their number, and you tap Call there."
+      ]
+    },
+    {
+      "heading": "Swipe a notification away to mark it read",
+      "bullets": [
+        "(optional, in **Settings → Muted Senders & TRAI 1909 DND**): dismissing a message notification marks that message read without opening MySms."
+      ]
+    },
+    {
+      "heading": "Pinch to zoom",
+      "bullets": [
+        "pinch with two fingers inside a chat to make the message text bigger or smaller for that chat."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.82",
+      "tag": "v1.0.82",
+      "title": "Day headers in chats",
+      "highlights": [
+        "Day headers in chats",
+        "Cleaner timestamps",
+        "Tab labels fit"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.82"
+    },
     {
       "version": "1.0.81",
       "tag": "v1.0.81",
@@ -108,17 +137,6 @@
         "No more vanishing buttons at large font sizes"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.78"
-    },
-    {
-      "version": "1.0.77",
-      "tag": "v1.0.77",
-      "title": "Real bold text everywhere",
-      "highlights": [
-        "Real bold text everywhere",
-        "Cleaner labels and numbers",
-        "Repeating scheduled messages"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.77"
     }
   ]
 }
