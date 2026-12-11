@@ -110,6 +110,7 @@ import com.example.ui.common.SmsReminderDialog
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.launchLocalCalendarInsert
 import com.example.ui.common.openVerifiedHttpUrl
+import com.example.ui.common.twoLineTopAppBarHeight
 import com.example.ui.theme.JetBrainsMonoFamily
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -319,6 +320,7 @@ fun TripsAndParcelsScreen(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
+                expandedHeight = twoLineTopAppBarHeight(),
                 title = {
                     Column {
                         Text(

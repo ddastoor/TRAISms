@@ -151,6 +151,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -230,6 +231,7 @@ import com.example.ui.common.formatFullDateTime
 import com.example.ui.common.launchLocalCalendarInsert
 import com.example.ui.common.openVerifiedHttpUrl
 import com.example.ui.common.smartChipIconOverride
+import com.example.ui.common.twoLineTopAppBarHeight
 import com.example.ui.privacy.LockConversationModeDialog
 import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
@@ -1181,6 +1183,7 @@ fun ThreadDetailScreen(
                     )
                 } else {
                     TopAppBar(
+                        expandedHeight = twoLineTopAppBarHeight(),
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -1247,7 +1250,8 @@ fun ThreadDetailScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("thread_header_address_subtitle")
                                     )
                                 }
                                 if (isVipSender) {
@@ -1318,6 +1322,19 @@ fun ThreadDetailScreen(
                         }
                     },
                     actions = {
+                        // Person chats add Call + WhatsApp. On a phone, six 36dp icons left a 360dp screen ~90dp for
+                        // the contact's name (nothing at large font sizes), so the two least-used actions move into
+                        // the ⋮ menu there; business and group chats and tablets keep them as icons.
+                        val foldSecondaryActions = isNumericDirectThread &&
+                            LocalConfiguration.current.screenWidthDp < 600
+                        val markThreadReadNow: () -> Unit = {
+                            suppressAutoMarkRead = false
+                            onMarkThreadRead(threadKey)
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar("Conversation marked as read")
+                            }
+                        }
                         if (isNumericDirectThread) {
                             IconButton(
                                 onClick = {
@@ -1358,36 +1375,31 @@ fun ThreadDetailScreen(
                                 )
                             }
                         }
-                        IconButton(
-                            onClick = {
-                                suppressAutoMarkRead = false
-                                onMarkThreadRead(threadKey)
-                                scope.launch {
-                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                    snackbarHostState.showSnackbar("Conversation marked as read")
-                                }
-                            },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("thread_mark_read_action")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.MarkEmailRead,
-                                contentDescription = "Mark as read",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = { showMoveSheet = true },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("thread_move_category_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DriveFileMove,
-                                contentDescription = "Move sender category",
-                                modifier = Modifier.size(20.dp)
-                            )
+                        if (!foldSecondaryActions) {
+                            IconButton(
+                                onClick = markThreadReadNow,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_mark_read_action")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.MarkEmailRead,
+                                    contentDescription = "Mark as read",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { showMoveSheet = true },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("thread_move_category_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DriveFileMove,
+                                    contentDescription = "Move sender category",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                         IconButton(
                             onClick = {
@@ -1426,6 +1438,30 @@ fun ThreadDetailScreen(
                                 onDismissRequest = { moreMenuExpanded = false },
                                 modifier = Modifier.semantics { testTagsAsResourceId = true }
                             ) {
+                                if (foldSecondaryActions) {
+                                    DropdownMenuItem(
+                                        text = { Text("Mark as read") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.MarkEmailRead, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            markThreadReadNow()
+                                        },
+                                        modifier = Modifier.testTag("thread_menu_mark_read_action")
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Move sender category") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.DriveFileMove, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            showMoveSheet = true
+                                        },
+                                        modifier = Modifier.testTag("thread_menu_move_category_action")
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text("Search in conversation") },
                                     leadingIcon = {

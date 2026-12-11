@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -462,6 +463,10 @@ fun RestrictedSettingsGuidanceCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            // The step-number circles grow with the font size (a fixed 22dp clipped the digits at large sizes).
+            val stepCircleSize = with(LocalDensity.current) {
+                maxOf(22.dp, MaterialTheme.typography.labelSmall.lineHeight.toDp() + 4.dp)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 steps.forEachIndexed { index, stepText ->
                     Row(verticalAlignment = Alignment.Top) {
@@ -470,7 +475,7 @@ fun RestrictedSettingsGuidanceCard(
                             contentColor = otpFg,
                             shape = CircleShape,
                             border = BorderStroke(1.dp, otpFg.copy(alpha = 0.4f)),
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(stepCircleSize)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(

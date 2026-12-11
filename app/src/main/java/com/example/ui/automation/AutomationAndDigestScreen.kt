@@ -83,6 +83,7 @@ import com.example.data.db.SmsCategory
 import com.example.domain.automation.DailyDigestSummary
 import com.example.domain.automation.InboxAutomationEngine
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.ui.common.twoLineTopAppBarHeight
 import kotlinx.coroutines.launch
 
 @OptIn(
@@ -136,6 +137,7 @@ fun AutomationAndDigestScreen(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
+                expandedHeight = twoLineTopAppBarHeight(),
                 title = {
                     Column {
                         Text(

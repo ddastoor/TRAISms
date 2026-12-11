@@ -141,6 +141,7 @@ import com.example.ui.automation.AutomationAndDigestScreen
 import com.example.ui.backup.BackupScreen
 import com.example.ui.common.InAppDueReminderBanner
 import com.example.ui.common.MoveSenderCategoryBottomSheet
+import com.example.ui.common.twoLineTopAppBarHeight
 import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
@@ -2579,11 +2580,14 @@ internal fun MoneyBillsLockGateScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = twoLineTopAppBarHeight(),
                 title = {
                     Column {
                         Text(
                             text = "Money & Bills",
                             style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Bold
                         )
                         Text(

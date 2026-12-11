@@ -941,10 +941,15 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                     }
                 }
             }
-            // Verify TopAppBar 4 actions stay <= 144.dp on 360.dp
-            val firstActionLeft = composeTestRule.onNodeWithTag("thread_mark_read_action").getUnclippedBoundsInRoot().left
+            // Person chat on a 360dp phone: Call + WhatsApp + Archive + More stay <= 144.dp, and Mark read / Move
+            // category fold into the ⋮ menu so the contact's name keeps its room.
+            val firstActionLeft = composeTestRule.onNodeWithTag("thread_header_call_button").getUnclippedBoundsInRoot().left
             val lastActionRight = composeTestRule.onNodeWithTag("thread_more_options_button").getUnclippedBoundsInRoot().right
             assertTrue("TopAppBar actions must stay <= 144.dp on 360.dp", (lastActionRight - firstActionLeft) <= 144.5.dp)
+            composeTestRule.onAllNodesWithTag("thread_mark_read_action").assertCountEquals(0)
+            composeTestRule.onNodeWithTag("thread_more_options_button").performClick()
+            composeTestRule.onNodeWithTag("thread_menu_mark_read_action").assertExists()
+            composeTestRule.onNodeWithTag("thread_menu_move_category_action").assertExists()
 
             // Scam-gated Meet chip in bubble
             composeTestRule.onNodeWithTag("smart_meet_chip_402_0").performClick()
