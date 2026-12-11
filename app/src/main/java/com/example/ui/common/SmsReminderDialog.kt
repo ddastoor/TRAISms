@@ -97,22 +97,25 @@ fun SmsReminderDialog(
     onDismiss: () -> Unit,
     onConfirm: (remindAtMillis: Long, noteText: String, alsoSetClockAlarm: Boolean) -> Unit,
     onRemove: (() -> Unit)? = null,
-    onAddToCalendar: ((remindAtMillis: Long, noteText: String) -> Boolean)? = null
+    onAddToCalendar: ((remindAtMillis: Long, noteText: String) -> Boolean)? = null,
+    /** A sensible default time (e.g. 2 days before a renewal); pre-selects that date and time. */
+    suggestedRemindAtMillis: Long? = null
 ) {
     val context = LocalContext.current
     val openedAtMillis = remember { System.currentTimeMillis() }
     val cleanSnippet = remember(messagePreview) {
         SmsReminderScheduler.buildMessageSnippet(messagePreview, maxLength = 140)
     }
+    val usableSuggestion = suggestedRemindAtMillis?.takeIf { existingReminder == null && it > openedAtMillis + 60_000L }
     val initialPreset = remember(existingReminder) {
-        if (existingReminder != null) ReminderPresetChoice.CUSTOM else ReminderPresetChoice.MIN_15
+        if (existingReminder != null || usableSuggestion != null) ReminderPresetChoice.CUSTOM else ReminderPresetChoice.MIN_15
     }
     val initialCustomTarget = remember(existingReminder, openedAtMillis) {
         val existingTime = existingReminder?.remindAtMillis
         if (existingTime != null && existingTime > openedAtMillis + 60_000L) {
             existingTime
         } else {
-            openedAtMillis + 30L * 60L * 1000L
+            usableSuggestion ?: (openedAtMillis + 30L * 60L * 1000L)
         }
     }
     val initialCustomMinutes = remember(initialCustomTarget, openedAtMillis) {
@@ -125,7 +128,9 @@ fun SmsReminderDialog(
     var customMinutesText by remember(existingReminder?.id) { mutableStateOf(initialCustomMinutes) }
     var customPickedMillis by remember(existingReminder?.id) { mutableLongStateOf(initialCustomTarget) }
     var usingPickedDateTime by remember(existingReminder?.id) {
-        mutableStateOf(existingReminder != null && existingReminder.remindAtMillis > openedAtMillis)
+        mutableStateOf(
+            (existingReminder != null && existingReminder.remindAtMillis > openedAtMillis) || usableSuggestion != null
+        )
     }
     var selectedDestination by remember(existingReminder?.id, initialDestination) {
         mutableStateOf(

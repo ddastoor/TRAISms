@@ -2162,6 +2162,13 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 }?.let { "read ok (onboardingDismissed=${it.onboardingDismissed}, appLock=${it.appLockEnabled})" }
                     ?: "TIMED OUT after 2 s"
             }.getOrElse { "threw $it" }
+            val activities = runCatching {
+                val registry = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                androidx.test.runner.lifecycle.Stage.values().mapNotNull { stage ->
+                    registry.getActivitiesInStage(stage).takeIf { it.isNotEmpty() }
+                        ?.let { list -> "$stage=" + list.joinToString { it.javaClass.simpleName } }
+                }.joinToString("; ")
+            }.getOrElse { "lifecycle dump failed: $it" }
             val staged = runCatching {
                 java.io.File(context.noBackupFilesDir, "mms_media").listFiles()?.map { "${it.name}:${it.length()}" }
             }.getOrNull()
@@ -2169,6 +2176,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 appendLine("Screen: $screen")
                 appendLine("Staged MMS files: $staged")
                 appendLine("Settings read: $settingsProbe")
+                appendLine("Activities: $activities")
                 appendLine("DefaultDispatcher workers: ${workers.size}")
                 workers.entries
                     .filterNot { (_, frames) -> frames.any { it.methodName == "tryPark" } }

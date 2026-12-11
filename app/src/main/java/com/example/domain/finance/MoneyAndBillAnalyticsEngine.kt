@@ -144,7 +144,9 @@ data class MoneyRadarSnapshot(
     val recurringSubscriptions: List<RecurringSubscriptionSummary>,
     val thisMonthStrip: MoneyStripSummary,
     val excludedTransactions: List<MoneyTransactionItem> = emptyList(),
-    val accountBalances: List<AccountBalanceSnapshot> = emptyList()
+    val accountBalances: List<AccountBalanceSnapshot> = emptyList(),
+    /** Renewals & expiries, return windows and the gas cylinder (all-time, not period filtered). */
+    val lifeAdmin: LifeAdminSnapshot = LifeAdminSnapshot()
 )
 
 /** The latest "available balance" a bank (or wallet / FASTag) SMS reported for one account. */
@@ -603,7 +605,8 @@ object MoneyAndBillAnalyticsEngine {
             thisMonthStrip = stripSummary,
             excludedTransactions = excludedTransactions,
             // All-time (not period / account filtered): a balance is "latest known", whatever the selected month.
-            accountBalances = extractAccountBalances(eligible, nicknamesBySender, nowMillis)
+            accountBalances = extractAccountBalances(eligible, nicknamesBySender, nowMillis),
+            lifeAdmin = LifeAdminEngine.analyze(eligible, nicknamesBySender, nowMillis)
         )
     }
 
