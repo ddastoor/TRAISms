@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.86 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.86 (versionCode 87) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.87 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.87 (versionCode 88) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.86",
-  "versionCode": 87,
-  "tag": "v1.0.86",
-  "headline": "MySms v1.0.86 — Renewals, Return Windows, Gas Cylinder Tracker & a \"Today\" Widget (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T20:05:58Z",
-  "commit": "c272da0003ccc2029ffba4c582643c2602305291",
+  "version": "1.0.87",
+  "versionCode": 88,
+  "tag": "v1.0.87",
+  "headline": "MySms v1.0.87 — Budgets, \"Was This You?\", Complaint Tracker, Noisy-Sender Cleanup & Private Notes (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T20:44:55Z",
+  "commit": "bbd2fb6df1de877716d28fe87d4267a4cef1d375",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,60 +972,74 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.86",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.87",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.86-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.86/MySms-v1.0.86-release.apk",
+      "name": "MySms-v1.0.87-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.87/MySms-v1.0.87-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.86-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.86/MySms-v1.0.86-debug.apk",
+      "name": "MySms-v1.0.87-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.87/MySms-v1.0.87-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.86/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.87/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Renewals & expiries",
+      "heading": "Monthly budgets",
       "bullets": [
-        "**Money & Bills → Overview** now has a **Renewals & returns** card. It lists mobile plans about to expire, DTH and FASTag low-balance alerts, and insurance policies due for renewal, read from your own SMS. A plan you've already recharged drops off the list. **Remind** suggests 9 AM, 2 days before the due date."
+        "**Money & Bills → Overview → Monthly budgets → Set budgets** sets a limit for **food delivery**, **shopping** and **fuel**. Progress bars fill from the debit SMS your bank sends. When a debit pushes a category to 80% and then 100%, you get one notification each that month."
       ]
     },
     {
-      "heading": "Return-window reminder",
+      "heading": "\"Was this you?\"",
       "bullets": [
-        "online orders delivered in the last 30 days (Amazon, Flipkart, Myntra, Meesho, AJIO, Nykaa and others) show until when they can be returned. MySms uses the date in the SMS, or \"within N days\" if the SMS says so, and otherwise the usual 7 days. **Remind** suggests the morning of the day before the window closes."
+        "recent debits that look unusual against your own history get flagged in the transaction list:",
+        "What counts: a large payment (₹2,000 or more, and 3 times your usual), or a first payment of ₹1,000 or more to a merchant you haven't paid in 6 months.",
+        "**Call bank** dials the helpline number taken from that bank's own SMS; **It was me** clears the flag.",
+        "It needs at least 10 earlier payments, so a new install doesn't flag everything."
       ]
     },
     {
-      "heading": "Gas cylinder tracker",
+      "heading": "Complaints & tickets",
       "bullets": [
-        "Indane, HP Gas and Bharat Gas bookings and deliveries are followed in a **Gas cylinder** card, with one-tap **Copy booking no.** After two or more refills, MySms learns how often you rebook, shows *\"You usually rebook around 12 Jan\"*, and offers a reminder 3 days before."
+        "complaint, ticket and service-request numbers from your bank, telecom and electricity SMS are collected in one card on Money & Bills, with **Copy no.** It shows **\"No update for N days • follow up\"** in red after a week of silence, and offers a follow-up reminder."
       ]
     },
     {
-      "heading": "\"Today\" on the home-screen widget",
+      "heading": "Noisy-sender cleanup",
       "bullets": [
-        "the widget now has a line like **\"Today • 1 parcel arriving • 2 bills due\"**, next to the latest OTP and your next reminder."
+        "**Blocked & Spam** has a new **Noisy** tab listing the senders who sent you the most promotions in the last 30 days, each with **Block**, **Mute** or **Auto-trash**. Auto-trash only removes that sender's promotions, never its bills, OTPs or order updates."
       ]
     },
     {
-      "heading": "Reminder dialog",
+      "heading": "Private notes",
       "bullets": [
-        "when it's opened from these cards, it now pre-selects the suggested date and time. You can still change it."
+        "in any chat, **⋮ → Add private note** pins a note to the conversation, such as a landlord's account number or a complaint ID. It shows as a small banner at the top of the chat, is stored encrypted with the rest of MySms' settings, and is never sent."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.86",
+      "tag": "v1.0.86",
+      "title": "Renewals & expiries",
+      "highlights": [
+        "Renewals & expiries",
+        "Return-window reminder",
+        "Gas cylinder tracker"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.86"
+    },
     {
       "version": "1.0.85",
       "tag": "v1.0.85",
@@ -1069,17 +1083,6 @@
         "Tab labels fit"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.82"
-    },
-    {
-      "version": "1.0.81",
-      "tag": "v1.0.81",
-      "title": "Cleaner chat bubbles",
-      "highlights": [
-        "Cleaner chat bubbles",
-        "Easier on the eyes at night",
-        "Quieter message actions"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.81"
     }
   ]
 }

@@ -13,6 +13,7 @@ import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.crypto.SmsFontSize
+import com.example.data.db.AutomationRuleAction
 import com.example.data.db.AutomationRuleEntity
 import com.example.data.db.BillPaymentStatus
 import com.example.data.db.BlockedSenderEntity
@@ -55,6 +56,9 @@ import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.domain.travel.TripsAndParcelsSnapshot
 import com.example.domain.travel.TripsParcelsStripSummary
 import com.example.ui.common.SnoozedThreadEntry
+import com.example.ui.privacy.NoisySender
+import com.example.ui.privacy.NoisySenderAction
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1497,6 +1501,68 @@ class MainViewModel(
     }
 
     suspend fun findRecentlyReceivedOtpSource(text: String): String? = repository.findRecentlyReceivedOtpSource(text)
+
+    private val _noisySenders = MutableStateFlow<List<NoisySender>>(emptyList())
+    val noisySenders: StateFlow<List<NoisySender>> = _noisySenders.asStateFlow()
+
+    fun refreshNoisySenders() {
+        viewModelScope.launch {
+            val muted = mutedThreadKeys.value
+            _noisySenders.value = runCatching { repository.findNoisySenders() }.getOrDefault(emptyList()).map { row ->
+                NoisySender(
+                    threadKey = row.threadKey,
+                    rawAddress = row.rawAddress,
+                    title = PhoneAndSenderNormalizer.formatSenderTitle(row.rawAddress),
+                    messageCount = row.messageCount,
+                    isMuted = row.threadKey in muted,
+                    ruleSenderTerm = (BrandThreadMerger.extractBrandToken(row.rawAddress, threadKey = "") ?: row.rawAddress)
+                        .lowercase(Locale.ROOT)
+                )
+            }
+        }
+    }
+
+    /** Noisy-sender cleanup actions. Auto-trash only ever matches this sender's PROMOTIONAL messages. */
+    fun applyNoisySenderAction(sender: NoisySender, action: NoisySenderAction) {
+        viewModelScope.launch {
+            runCatching {
+                when (action) {
+                    NoisySenderAction.BLOCK ->
+                        repository.blockSender(sender.threadKey, sender.rawAddress, sender.title, "Noisy sender")
+                    NoisySenderAction.MUTE -> repository.setThreadMuted(sender.threadKey, muted = true)
+                    NoisySenderAction.AUTO_TRASH -> repository.upsertAutomationRule(
+                        AutomationRuleEntity(
+                            name = "Auto-trash ${sender.title} promotions",
+                            senderContains = sender.ruleSenderTerm,
+                            categoryFilter = SmsCategory.PROMOTIONAL.name,
+                            actionType = AutomationRuleAction.MOVE_TO_TRASH
+                        )
+                    )
+                }
+            }
+            refreshNoisySenders()
+        }
+    }
+
+    fun saveMonthlyBudgets(budgets: Map<String, Double>) {
+        viewModelScope.launch { settingsStore.updateSettings { it.copy(monthlyBudgets = budgets) } }
+    }
+
+    fun confirmUnusualDebit(messageId: Long) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { it.copy(confirmedUnusualDebitIds = it.confirmedUnusualDebitIds + messageId) }
+        }
+    }
+
+    /** Saves (or, when blank, deletes) the private note pinned to [threadKey]. */
+    fun savePrivateNote(threadKey: String, text: String) {
+        viewModelScope.launch {
+            settingsStore.updateSettings { s ->
+                val notes = if (text.isBlank()) s.conversationNotes - threadKey else s.conversationNotes + (threadKey to text)
+                s.copy(conversationNotes = notes)
+            }
+        }
+    }
 
     fun updateUndoSendEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsStore.updateSettings { it.copy(undoSendEnabled = enabled) } }

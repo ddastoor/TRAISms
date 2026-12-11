@@ -829,6 +829,7 @@ fun TraiSmsPrimaryApp(
     val senderNicknames by viewModel.senderNicknames.collectAsStateWithLifecycle()
     val mutedThreadKeys by viewModel.mutedThreadKeys.collectAsStateWithLifecycle()
     val storageCleanupSummary by viewModel.storageCleanupSummary.collectAsStateWithLifecycle()
+    val noisySenders by viewModel.noisySenders.collectAsStateWithLifecycle()
     val lockedThreadKeys by viewModel.lockedThreadKeys.collectAsStateWithLifecycle()
     val lockedThreads by viewModel.lockedThreads.collectAsStateWithLifecycle()
     val blockedSenders by viewModel.blockedSenders.collectAsStateWithLifecycle()
@@ -1576,7 +1577,11 @@ fun TraiSmsPrimaryApp(
                             onMarkRefundCredited = viewModel::markRefundCredited,
                             onDismissRefund = viewModel::dismissRefund,
                             onExcludeTransaction = { id -> viewModel.setMoneyTransactionExcluded(id, true) },
-                            onRestoreExcludedTransaction = { id -> viewModel.setMoneyTransactionExcluded(id, false) }
+                            onRestoreExcludedTransaction = { id -> viewModel.setMoneyTransactionExcluded(id, false) },
+                            confirmedUnusualDebitIds = settings.confirmedUnusualDebitIds,
+                            onConfirmUnusualDebit = viewModel::confirmUnusualDebit,
+                            monthlyBudgets = settings.monthlyBudgets,
+                            onSaveMonthlyBudgets = viewModel::saveMonthlyBudgets
                         )
                     }
                 }
@@ -1701,8 +1706,11 @@ fun TraiSmsPrimaryApp(
                         onReportBatchTo1909 = viewModel::reportBatchTo1909,
                         reported1909MessageIds = reported1909MessageIds,
                         onMarkReportedTo1909 = viewModel::markReportedTo1909,
+                        noisySenders = noisySenders,
+                        onNoisySenderAction = viewModel::applyNoisySenderAction,
                         onBack = safePopBackStack
                     )
+                    LaunchedEffect(Unit) { viewModel.refreshNoisySenders() }
                 }
 
                 composable<ThreadDetailRoute> { entry ->
@@ -1808,6 +1816,8 @@ fun TraiSmsPrimaryApp(
                         onToggleMute = { viewModel.toggleMuteThread(route.threadKey) },
                         onMuteUntil = { until -> viewModel.muteThreadUntil(route.threadKey, until) },
                         undoSendEnabled = settings.undoSendEnabled,
+                        privateNote = settings.conversationNotes[route.threadKey],
+                        onSavePrivateNote = { text -> viewModel.savePrivateNote(route.threadKey, text) },
                         findSharedOtpSource = viewModel::findRecentlyReceivedOtpSource,
                         quickReplyTemplates = settings.quickReplyTemplates,
                         onReportDnd1909 = { complaintBody, onResult ->

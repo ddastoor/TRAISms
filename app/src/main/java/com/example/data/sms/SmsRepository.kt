@@ -41,6 +41,7 @@ import com.example.data.db.ParcelDeliveryStatus
 import com.example.data.db.PinnedThreadEntity
 import com.example.data.db.ScheduledSmsStatus
 import com.example.data.db.SenderCategoryRuleEntity
+import com.example.data.db.SenderMessageCount
 import com.example.data.db.SenderNicknameEntity
 import com.example.data.db.SenderRuleDao
 import com.example.data.db.SmsCategory
@@ -61,6 +62,9 @@ import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmsCategorizationPipeline
+import com.example.domain.finance.BudgetCategory
+import com.example.domain.finance.BudgetEngine
+import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.security.IncomingNotificationDecision
 import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.tile.QuickSettingsTileUpdater
@@ -2220,6 +2224,13 @@ class SmsRepository(
             }
         }
 
+        // Monthly budgets: a bank debit may push a category past 80% / 100% (one notification per threshold a month).
+        if (insertedMessageId > 0L && !folded && outcome.category == SmsCategory.TRANSACTIONAL &&
+            settings.monthlyBudgets.isNotEmpty()
+        ) {
+            runCatching { checkBudgetAlerts() }
+        }
+
         // Auto-unsnooze thread if a brand-new incoming SMS arrives before wake-up time
         if (threadKey in settings.snoozedThreads) {
             runCatching { unsnoozeThread(threadKey, markLatestUnread = false) }
@@ -4239,6 +4250,49 @@ class SmsRepository(
             ?.let { msg -> msg.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress) }
     }
 
+    /** Posts a budget notification when this month's spend in a budgeted category first reaches 80% or 100%. */
+    suspend fun checkBudgetAlerts(nowMillis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        val settings = settingsStore.getSettingsSnapshot()
+        if (settings.monthlyBudgets.isEmpty()) return@withContext
+        val monthStart = java.util.Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val spend = MoneyAndBillAnalyticsEngine.analyze(
+            messages = smsDao.getNonTrashedMessagesSince(monthStart),
+            paymentStates = emptyMap(),
+            nowMillis = nowMillis
+        ).thisMonthBudgetSpend
+        val monthKey = BudgetEngine.monthKey(nowMillis)
+        for ((name, limit) in settings.monthlyBudgets) {
+            val category = BudgetCategory.entries.firstOrNull { it.name == name } ?: continue
+            val spent = spend[category] ?: 0.0
+            val reached = BudgetEngine.thresholdReached(spent, limit)
+            val key = "$monthKey|$name"
+            if (reached > (settings.budgetAlertsSent[key] ?: 0)) {
+                BudgetAlertNotifier.post(appContext, category, spent, limit, reached)
+                settingsStore.updateSettings { s ->
+                    s.copy(budgetAlertsSent = s.budgetAlertsSent.filterKeys { it.startsWith(monthKey) } + (key to reached))
+                }
+            }
+        }
+    }
+
+    /** Noisy-sender cleanup: the promotional senders who messaged most in the last 30 days (not already blocked). */
+    suspend fun findNoisySenders(nowMillis: Long = System.currentTimeMillis(), limit: Int = 10): List<SenderMessageCount> =
+        withContext(Dispatchers.IO) {
+            val blocked = runCatching {
+                database?.blockedSenderDao()?.getAllBlockedSenders()?.map { it.threadKey }?.toHashSet()
+            }.getOrNull().orEmpty()
+            smsDao.getTopSendersInCategory(SmsCategory.PROMOTIONAL, nowMillis - 30L * 24L * 60L * 60L * 1000L, limit + blocked.size)
+                .filter { it.threadKey !in blocked && it.messageCount >= 2 }
+                .take(limit)
+        }
+
     /** Storage cleanup: what can be cleared and roughly how much space it holds. Nothing is deleted here. */
     suspend fun buildStorageCleanupSummary(nowMillis: Long = System.currentTimeMillis()): StorageCleanupSummary =
         withContext(Dispatchers.IO) {
@@ -5137,6 +5191,8 @@ class SmsRepository(
                     deliveryDayCardEnabled = s.deliveryDayCardEnabled,
                     travelDayCardEnabled = s.travelDayCardEnabled,
                     undoSendEnabled = s.undoSendEnabled,
+                    conversationNotes = s.conversationNotes,
+                    monthlyBudgets = s.monthlyBudgets,
                     quickReplyTemplates = s.quickReplyTemplates,
                     trashAutoDeleteDays = s.effectiveTrashAutoDeleteDays(),
                     dailyDigestEnabled = s.dailyDigestEnabled,
@@ -5666,6 +5722,8 @@ class SmsRepository(
                             deliveryDayCardEnabled = snap.deliveryDayCardEnabled,
                             travelDayCardEnabled = snap.travelDayCardEnabled,
                             undoSendEnabled = snap.undoSendEnabled,
+                            conversationNotes = snap.conversationNotes,
+                            monthlyBudgets = snap.monthlyBudgets,
                             quickReplyTemplates = snap.quickReplyTemplates,
                             trashAutoDeleteDays = AppSettings.sanitizeAutoDeleteDays(snap.trashAutoDeleteDays),
                             dailyDigestEnabled = snap.dailyDigestEnabled,

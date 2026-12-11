@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -235,4 +236,73 @@ private fun morningOf(millis: Long): Long {
         set(java.util.Calendar.MILLISECOND, 0)
     }
     return cal.timeInMillis.coerceAtLeast(System.currentTimeMillis() + 60L * 60L * 1000L)
+}
+
+/** Complaints, tickets and service requests in one list, with a follow-up nudge after 7 quiet days. */
+@Composable
+fun ComplaintsCard(
+    complaints: List<com.example.domain.finance.ComplaintTicket>,
+    nowMillis: Long,
+    onOpenMessage: (SmsMessageEntity) -> Unit,
+    onCopyNumber: (String) -> Unit,
+    onRemind: (LifeAdminReminderRequest) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LifeAdminCardShell(
+        title = "Complaints & tickets",
+        subtitle = "Complaint, ticket and service-request numbers from your bank, telecom and utility SMS",
+        icon = { Icon(Icons.Outlined.SupportAgent, contentDescription = null, modifier = Modifier.size(20.dp)) },
+        modifier = modifier.testTag("money_complaints_card")
+    ) {
+        complaints.forEachIndexed { index, ticket ->
+            val status = when {
+                ticket.isResolved -> "Resolved ${LifeAdminEngine.formatShortDate(ticket.lastUpdateMillis)}"
+                ticket.needsFollowUp(nowMillis) -> {
+                    val days = ((nowMillis - ticket.lastUpdateMillis) / DAY_MILLIS).toInt()
+                    "No update for $days days • follow up"
+                }
+                else -> "Opened ${LifeAdminEngine.formatShortDate(ticket.openedMillis)} • " +
+                    "last update ${LifeAdminEngine.formatShortDate(ticket.lastUpdateMillis)}"
+            }
+            Column(modifier = Modifier.testTag("money_complaint_row_$index")) {
+                Text(
+                    text = "${ticket.senderTitle} • ${ticket.number}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = status,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (ticket.needsFollowUp(nowMillis)) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = { onCopyNumber(ticket.number) },
+                        modifier = Modifier.testTag("money_complaint_copy_$index")
+                    ) { Text("Copy no.", maxLines = 1) }
+                    TextButton(onClick = { onOpenMessage(ticket.latestMessage) }) { Text("Open", maxLines = 1) }
+                    if (!ticket.isResolved) {
+                        TextButton(
+                            onClick = {
+                                onRemind(
+                                    LifeAdminReminderRequest(
+                                        message = ticket.latestMessage,
+                                        title = ticket.senderTitle,
+                                        note = "Follow up on complaint ${ticket.number} (${ticket.senderTitle})",
+                                        suggestedRemindAtMillis = null
+                                    )
+                                )
+                            },
+                            modifier = Modifier.testTag("money_complaint_remind_$index")
+                        ) { Text("Remind", maxLines = 1) }
+                    }
+                }
+            }
+        }
+    }
 }

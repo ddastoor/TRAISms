@@ -460,6 +460,19 @@ interface SmsDao {
     )
     suspend fun getRecentIncomingOtpMessages(sinceMillis: Long): List<SmsMessageEntity>
 
+    /** Noisy-sender cleanup: senders ranked by how many messages of [category] they sent since [sinceMillis]. */
+    @Query(
+        """
+        SELECT threadKey AS threadKey, MAX(rawAddress) AS rawAddress, COUNT(*) AS messageCount
+        FROM sms_messages
+        WHERE category = :category AND isIncoming = 1 AND isTrashed = 0 AND timestampMillis >= :sinceMillis
+        GROUP BY threadKey
+        ORDER BY messageCount DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getTopSendersInCategory(category: SmsCategory, sinceMillis: Long, limit: Int): List<SenderMessageCount>
+
     @Query("SELECT * FROM sms_messages WHERE isTrashed = 0 AND timestampMillis >= :sinceMillis ORDER BY timestampMillis DESC")
     suspend fun getNonTrashedMessagesSince(sinceMillis: Long): List<SmsMessageEntity>
 
