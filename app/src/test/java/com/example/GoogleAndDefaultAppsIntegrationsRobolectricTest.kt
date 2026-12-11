@@ -1903,11 +1903,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(singleImgIntent).use { scenario ->
             try {
-                // Shared files are copied off the main thread (real I/O that Compose idling can't see): allow for a
-                // loaded CI / full-suite run instead of a tight 5 s.
-                composeTestRule.waitUntil(20_000) {
-                    composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
-                }
+                waitForPendingAttachmentsStrip()
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Single receipt photo")
                 composeTestRule.onNodeWithText("receipt_1.jpg").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("compose_recent_conversations_row").assertIsDisplayed()
@@ -1926,11 +1922,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(multiImgIntent).use { scenario ->
             try {
-                // Shared files are copied off the main thread (real I/O that Compose idling can't see): allow for a
-                // loaded CI / full-suite run instead of a tight 5 s.
-                composeTestRule.waitUntil(20_000) {
-                    composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
-                }
+                waitForPendingAttachmentsStrip()
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Batch Photos")
                 composeTestRule.onNodeWithText("receipt_1.jpg").assertIsDisplayed()
                 composeTestRule.onNodeWithText("receipt_2.jpg").assertIsDisplayed()
@@ -1938,11 +1930,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 composeTestRule.onAllNodesWithText("receipt_2.jpg").assertCountEquals(1)
 
                 scenario.recreate()
-                // Shared files are copied off the main thread (real I/O that Compose idling can't see): allow for a
-                // loaded CI / full-suite run instead of a tight 5 s.
-                composeTestRule.waitUntil(20_000) {
-                    composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
-                }
+                waitForPendingAttachmentsStrip()
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Batch Photos")
                 composeTestRule.onNodeWithTag("compose_recent_conversations_row").assertIsDisplayed()
                 composeTestRule.onAllNodesWithText("receipt_1.jpg").assertCountEquals(1)
@@ -2145,6 +2133,29 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                     runCatching { flushMainLooperAndSnapshots() }
                 }
             }
+        }
+    }
+
+    /**
+     * Shared files are copied off the main thread (real I/O that Compose idling can't see). On a timeout, dump the
+     * coroutine worker threads so an intermittent full-suite failure shows what the copy was waiting on.
+     */
+    private fun waitForPendingAttachmentsStrip() {
+        try {
+            composeTestRule.waitUntil(20_000) {
+                composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+            val workers = Thread.getAllStackTraces().filterKeys { it.name.startsWith("DefaultDispatcher-worker") }
+            val dump = buildString {
+                appendLine("DefaultDispatcher workers: ${workers.size}")
+                workers.entries.sortedBy { it.key.name }.forEach { (thread, frames) ->
+                    appendLine("${thread.name} ${thread.state}")
+                    frames.take(12).forEach { appendLine("    at $it") }
+                }
+            }
+            System.err.println(dump)
+            throw AssertionError("Shared attachments never reached the composer.\n$dump", timeout)
         }
     }
 

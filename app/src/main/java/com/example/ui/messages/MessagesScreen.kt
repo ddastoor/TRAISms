@@ -2635,8 +2635,8 @@ private fun MessagesThreadItemRow(
     onDeleteConversation: (ThreadSummary) -> Unit = {},
     onSwipeLeftAction: (ThreadSummary) -> Unit,
     onSwipeRightAction: (ThreadSummary) -> Unit,
-    modifier: Modifier = Modifier,
-    onFeedback: (String) -> Unit
+    onFeedback: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     Box(modifier = modifier) {
