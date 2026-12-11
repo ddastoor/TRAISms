@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.finance.BudgetCategory
 import com.example.domain.finance.BudgetEngine
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.WarningAmber
+import com.example.ui.theme.WarningAmberDark
 
 /**
  * Monthly budgets for food delivery, shopping and fuel, worked out from the bank SMS on the phone. A notification
@@ -71,18 +74,19 @@ fun MonthlyBudgetsCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val isDark = LocalIsDarkTheme.current
             BudgetCategory.entries.forEach { category ->
                 val limit = budgets[category.name] ?: return@forEach
                 val spent = spend[category] ?: 0.0
                 val fraction = if (limit > 0.0) (spent / limit).toFloat() else 0f
                 val over = BudgetEngine.thresholdReached(spent, limit) >= BudgetEngine.ALERT_FULL_PERCENT
                 Column(modifier = Modifier.testTag("money_budget_row_${category.name}")) {
-                    Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = category.label,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
@@ -98,7 +102,7 @@ fun MonthlyBudgetsCard(
                         progress = { fraction.coerceIn(0f, 1f) },
                         color = when {
                             over -> MaterialTheme.colorScheme.error
-                            fraction >= BudgetEngine.ALERT_AT_PERCENT / 100f -> MaterialTheme.colorScheme.tertiary
+                            fraction >= BudgetEngine.ALERT_AT_PERCENT / 100f -> if (isDark) WarningAmberDark else WarningAmber
                             else -> MaterialTheme.colorScheme.primary
                         },
                         modifier = Modifier.fillMaxWidth()

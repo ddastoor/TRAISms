@@ -1,4 +1,4 @@
-# MySms v1.0.91 — Safer Sending & Fewer False Alarms (Zero Internet Permission)
+# MySms v1.0.92 — Money Cards Polish (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.91-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.92-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.91-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.92-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,16 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.92 (versionCode 93)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions. Polish for the Money tab's newer cards.
+
+- **Large text looks right:** with a bigger font size, the Renewals & Returns rows put their Open and Remind buttons under the title instead of squeezing it to a few letters. The gas cylinder and complaint buttons wrap to a new line instead of disappearing or getting cut off.
+- **Clearer names:** a renewal from a business MySms doesn't have a name for shows its short code (for example "HDFCLI") instead of the full header, and "FASTag • FASTAG" is just "FASTag".
+- **Budget warning colour:** a budget past 80% now shows in amber (it was green, which looked like "all good"); over budget stays red.
 
 ---
 

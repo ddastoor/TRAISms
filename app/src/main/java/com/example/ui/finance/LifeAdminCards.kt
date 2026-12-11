@@ -2,6 +2,8 @@ package com.example.ui.finance
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +64,8 @@ fun RenewalsAndReturnsCard(
     ) {
         renewals.forEachIndexed { index, item ->
             LifeAdminRow(
-                title = "${item.kind.label} • ${item.senderTitle}",
+                title = if (item.senderTitle.equals(item.kind.label, ignoreCase = true)) item.kind.label
+                else "${item.kind.label} • ${item.senderTitle}",
                 detail = item.detail,
                 onOpen = { onOpenMessage(item.sourceMessage) },
                 onRemind = {
@@ -100,6 +104,7 @@ fun RenewalsAndReturnsCard(
 }
 
 /** LPG cylinder: booked / delivered, booking number to copy, and the usual rebook date. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GasCylinderCard(
     status: GasCylinderStatus,
@@ -125,14 +130,14 @@ fun GasCylinderCard(
                 modifier = Modifier.testTag("money_gas_next_rebook")
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             status.bookingNumber?.let { number ->
                 TextButton(
                     onClick = { onCopyBookingNumber(number) },
                     modifier = Modifier.testTag("money_gas_copy_booking")
-                ) { Text("Copy booking no. $number", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                ) { Text("Copy no. $number", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
-            TextButton(onClick = { onOpenMessage(status.sourceMessage) }) { Text("Open") }
+            TextButton(onClick = { onOpenMessage(status.sourceMessage) }) { Text("Open", maxLines = 1, softWrap = false) }
             if (status.nextRebookMillis != null) {
                 TextButton(
                     onClick = {
@@ -146,7 +151,7 @@ fun GasCylinderCard(
                         )
                     },
                     modifier = Modifier.testTag("money_gas_remind")
-                ) { Text("Remind") }
+                ) { Text("Remind", maxLines = 1, softWrap = false) }
             }
         }
     }
@@ -197,13 +202,8 @@ private fun LifeAdminRow(
     onRemind: () -> Unit,
     testTag: String
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
+    val texts: @Composable (Modifier) -> Unit = { textModifier ->
+        Column(modifier = textModifier) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
@@ -215,16 +215,37 @@ private fun LifeAdminRow(
                 text = detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+    val buttons: @Composable () -> Unit = {
         TextButton(onClick = onOpen) { Text("Open", maxLines = 1, softWrap = false) }
         TextButton(onClick = onRemind, modifier = Modifier.testTag("${testTag}_remind")) {
             Text("Remind", maxLines = 1, softWrap = false)
         }
     }
+    // Large text: the buttons go under the title instead of squeezing it into a sliver.
+    if (LocalDensity.current.fontScale > LARGE_FONT_SCALE) {
+        Column(modifier = Modifier.fillMaxWidth().testTag(testTag)) {
+            texts(Modifier.fillMaxWidth())
+            Row { buttons() }
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(testTag)
+        ) {
+            texts(Modifier.weight(1f))
+            buttons()
+        }
+    }
 }
+
+private const val LARGE_FONT_SCALE = 1.15f
 
 /** 9 AM on the day of [millis] (a reminder at a sensible hour), never in the past. */
 private fun morningOf(millis: Long): Long {
@@ -239,6 +260,7 @@ private fun morningOf(millis: Long): Long {
 }
 
 /** Complaints, tickets and service requests in one list, with a follow-up nudge after 7 quiet days. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ComplaintsCard(
     complaints: List<com.example.domain.finance.ComplaintTicket>,
@@ -280,12 +302,12 @@ fun ComplaintsCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(
                         onClick = { onCopyNumber(ticket.number) },
                         modifier = Modifier.testTag("money_complaint_copy_$index")
-                    ) { Text("Copy no.", maxLines = 1) }
-                    TextButton(onClick = { onOpenMessage(ticket.latestMessage) }) { Text("Open", maxLines = 1) }
+                    ) { Text("Copy no.", maxLines = 1, softWrap = false) }
+                    TextButton(onClick = { onOpenMessage(ticket.latestMessage) }) { Text("Open", maxLines = 1, softWrap = false) }
                     if (!ticket.isResolved) {
                         TextButton(
                             onClick = {
@@ -299,7 +321,7 @@ fun ComplaintsCard(
                                 )
                             },
                             modifier = Modifier.testTag("money_complaint_remind_$index")
-                        ) { Text("Remind", maxLines = 1) }
+                        ) { Text("Remind", maxLines = 1, softWrap = false) }
                     }
                 }
             }

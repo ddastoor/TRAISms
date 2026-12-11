@@ -158,3 +158,7 @@ val IphoneBubbleChipBg = Color(0xCCFFFFFF)
 // so a full screen of bubbles does not glare against the dark canvas (black text stays >= 11.7:1).
 val IphoneOutgoingBubbleBgDim = Color(0xFF9EC6E8)
 val IphoneIncomingBubbleBgDim = Color(0xFFA4D4A0)
+
+// "Nearly there" warning (e.g. a budget past 80%): amber, distinct from the green / blue accents and from error red.
+val WarningAmber = Color(0xFFB45F06)
+val WarningAmberDark = Color(0xFFFFB74D)

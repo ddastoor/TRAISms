@@ -312,8 +312,14 @@ object LifeAdminEngine {
         }
     }
 
+    // A business header MySms has no name for shows as its brand part ("VM-HDFCLI-S" -> "HDFCLI"), which reads
+    // better in a short card row than the full header.
     private fun senderTitle(msg: SmsMessageEntity, nicknames: Map<String, String>): String =
-        nicknames[msg.threadKey] ?: msg.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
+        nicknames[msg.threadKey] ?: msg.contactName
+            ?: com.example.domain.classifier.SenderDirectory.readableName(msg.rawAddress)
+            ?: com.example.domain.classifier.BrandThreadMerger.extractBrandToken(msg.rawAddress, msg.threadKey)
+                ?.uppercase(Locale.ROOT)
+            ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress)
 
     /** First date in [text] ("18 Dec 2026", "18-Dec", "18/12/26"); a date without a year is the next such day. */
     fun parseFirstDate(text: String, referenceMillis: Long): Long? {
