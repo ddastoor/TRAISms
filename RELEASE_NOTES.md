@@ -1,4 +1,4 @@
-# MySms v1.0.89 — Report Fraud, Block Calls Too, Alarms & Timers, QR Codes, Print & Home-Screen Chats (Zero Internet Permission)
+# MySms v1.0.90 — Android Auto & Wear OS (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.89-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.90-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.89-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.90-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,16 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.90 (versionCode 91)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions.
+
+- **Android Auto:** messages from people now show up in Android Auto. It can read them aloud, and you can reply by voice or mark them as read, without touching your phone. (Turn on MySms in the Android Auto app's notification settings if it doesn't appear.)
+- **Wear OS watches:** the same messages show as a conversation on your watch, with reply and mark-as-read.
+- **On the phone:** these notifications now use Android's conversation style, still one notification per message and never merged. OTPs, bank alerts and other business messages look the same as before.
 
 ---
 

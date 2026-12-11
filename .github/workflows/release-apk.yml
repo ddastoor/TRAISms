@@ -213,6 +213,7 @@ jobs:
         run: gradle :app:lintDebug --console=plain
 
       - name: Run Unit & Robolectric Verification Suite
+        timeout-minutes: 30
         run: >-
           gradle :app:testDebugUnitTest
           -PversionName="${{ steps.version.outputs.version_name }}"

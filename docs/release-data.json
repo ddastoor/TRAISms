@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.89",
-  "versionCode": 90,
-  "tag": "v1.0.89",
-  "headline": "MySms v1.0.89 — Report Fraud, Block Calls Too, Alarms & Timers, QR Codes, Print & Home-Screen Chats (Zero Internet Permission)",
-  "publishedAt": "2026-12-11T21:36:18Z",
-  "commit": "e96ac6685ff477ce93bf09cb01844a224ce0c0d7",
+  "version": "1.0.90",
+  "versionCode": 91,
+  "tag": "v1.0.90",
+  "headline": "MySms v1.0.90 — Android Auto & Wear OS (Zero Internet Permission)",
+  "publishedAt": "2026-12-11T21:59:08Z",
+  "commit": "2659b43227a6190199021fc330843d020574f7ff",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,72 +17,59 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.89",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.90",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.89-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.89/MySms-v1.0.89-release.apk",
+      "name": "MySms-v1.0.90-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.90/MySms-v1.0.90-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.89-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.89/MySms-v1.0.89-debug.apk",
+      "name": "MySms-v1.0.90-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.90/MySms-v1.0.90-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.89/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.90/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Report fraud",
+      "heading": "Android Auto",
       "bullets": [
-        "suspicious messages (the red Scam Shield banner) and chats from unknown senders now have **Report fraud**. **Copy & open Chakshu** copies the sender, time and text, and opens the government's Chakshu page on Sanchar Saathi (sancharsaathi.gov.in/sfc) in your browser so you can paste them in. If you've already lost money, **Call 1930** dials the national cyber-fraud helpline."
+        "messages from people now show up in Android Auto. It can read them aloud, and you can reply by voice or mark them as read, without touching your phone. (Turn on MySms in the Android Auto app's notification settings if it doesn't appear.)"
       ]
     },
     {
-      "heading": "Block calls too",
+      "heading": "Wear OS watches",
       "bullets": [
-        "blocking a phone number in MySms now also puts it on your phone's own block list, so that number can't call you either. Unblocking in MySms removes it from both. Business senders are never added. **Blocked & Spam** has a button that opens your phone's call block list. Turn it off in **Settings → Muted Senders & TRAI 1909 DND**."
+        "the same messages show as a conversation on your watch, with reply and mark-as-read."
       ]
     },
     {
-      "heading": "Alarms and timers from messages",
+      "heading": "On the phone",
       "bullets": [
-        "train, flight and show bookings get **Set alarm 1 h before**. Messages like *\"arriving in 25 mins\"* get **Set 25-min timer**. Both open your Clock app, and OTP messages never get a timer."
-      ]
-    },
-    {
-      "heading": "Add to home screen",
-      "bullets": [
-        "**⋮ → Add to home screen** pins a chat to your home screen, so it opens in one tap."
-      ]
-    },
-    {
-      "heading": "Add to existing contact",
-      "bullets": [
-        "unknown numbers now also offer **Add to existing contact**, alongside **Add to Contacts**."
-      ]
-    },
-    {
-      "heading": "Print",
-      "bullets": [
-        "a conversation's **Export** dialog has **Print**, which sends it to any printer app or **Save as PDF**."
-      ]
-    },
-    {
-      "heading": "Show as QR code",
-      "bullets": [
-        "long-press a message → **Show as QR code**. It shows the message's UPI payment link (scan with any UPI app), else its phone number, else the text, as a QR code made on your phone."
+        "these notifications now use Android's conversation style, still one notification per message and never merged. OTPs, bank alerts and other business messages look the same as before."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.89",
+      "tag": "v1.0.89",
+      "title": "Report fraud",
+      "highlights": [
+        "Report fraud",
+        "Block calls too",
+        "Alarms and timers from messages"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.89"
+    },
     {
       "version": "1.0.88",
       "tag": "v1.0.88",
@@ -126,17 +113,6 @@
         "Fake-bank warning"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.85"
-    },
-    {
-      "version": "1.0.84",
-      "tag": "v1.0.84",
-      "title": "Dual SIM",
-      "highlights": [
-        "Dual SIM",
-        "Delivery-day card",
-        "Travel-day card"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.84"
     }
   ]
 }
