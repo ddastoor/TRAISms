@@ -502,8 +502,10 @@ class SingleConversationLockAndGroupingRobolectricTest {
             }
         }
         composeRule.onNodeWithTag("thread_more_options_button").performClick()
-        composeRule.onNodeWithTag("thread_switch_lock_mode_action").assertIsDisplayed()
-        composeRule.onNodeWithTag("thread_lock_vault_action").performClick()
+        // Person chats on phones fold Mark read / Move category into the top of this menu, so on a short window the
+        // lock items sit below the menu's fold; the menu scrolls, as it does for the user.
+        composeRule.onNodeWithTag("thread_switch_lock_mode_action").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("thread_lock_vault_action").performScrollTo().performClick()
         assertTrue(removeLockCalled)
         assertNull(threadActionMode)
     }
