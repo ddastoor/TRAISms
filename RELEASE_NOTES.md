@@ -34,6 +34,11 @@ Download **`MySms-v1.0.76-release.apk`** from the [**MySms Latest Release Page**
 
 On Android 15 and 16 (including Google Pixel devices), Android's **Enhanced Confirmation Mode** restricts APKs sideloaded outside the Play Store from becoming the Default SMS App, displaying *"App was denied access to be default SMS app ... restricted permissions"*. This is an OS sideloading safeguard — MySms meets all Android 14–16 `ROLE_SMS` requirements while maintaining zero network permissions.
 
+**If installing shows _"Google Play Protect — App blocked to protect your device"_ (Enhanced Fraud Protection, e.g. on Pixels in India):** Play Protect blocks *every* sideloaded app that requests SMS permissions when it is installed from a browser, chat app or file manager, and the dialog has no install option. Either:
+
+- **Pause Play Protect scanning just for the install:** Play Store → profile icon → **Play Protect** → ⚙️ → turn off **Scan apps with Play Protect**, install the APK, then turn scanning back on; or
+- **Install from a computer over USB:** `adb install MySms-v<version>-release.apk` (ADB installs are not blocked).
+
 To unlock Default SMS access in 3 steps:
 
 1. **Open MySms App info** — Tap **Open App Info** inside MySms (or go to **Settings → Apps → MySms**).
