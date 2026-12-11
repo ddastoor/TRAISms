@@ -140,6 +140,9 @@ class OfflineSmsTtsSpeaker(
             }
             synchronousCallbackStatus?.let { syncStatus ->
                 handleTtsInitCallback(createdRef.get(), syncStatus)
+                // An engine that fails inside the constructor (e.g. no visible TTS engine) must report failure
+                // so the caller can show "Text-to-Speech unavailable" instead of silently doing nothing.
+                if (syncStatus != TextToSpeech.SUCCESS) return false
             }
             return true
         }

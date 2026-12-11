@@ -65,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +75,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.app.NotificationManagerCompat
 import com.example.R
 import com.example.data.db.AutomationRuleAction
 import com.example.data.db.AutomationRuleEntity
@@ -114,6 +116,9 @@ fun AutomationAndDigestScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 1)) }
     var editingRule by remember { mutableStateOf<AutomationRuleEntity?>(null) }
     var showRuleEditor by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    fun notificationsEnabled(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     fun showNotice(msg: String) {
         scope.launch {
@@ -209,8 +214,16 @@ fun AutomationAndDigestScreen(
                         showRuleEditor = true
                     },
                     onAddTemplate = { template ->
-                        onUpsertRule(template.rule)
-                        showNotice("Added rule: ${template.title}")
+                        // Template rules always carry id = 0 (autoGenerate), so every tap would insert another copy.
+                        val alreadyAdded = rules.any {
+                            it.name == template.rule.name && it.actionType == template.rule.actionType
+                        }
+                        if (alreadyAdded) {
+                            showNotice("${template.title} is already added")
+                        } else {
+                            onUpsertRule(template.rule)
+                            showNotice("Added rule: ${template.title}")
+                        }
                     },
                     onToggleRule = onToggleRule,
                     onEditRule = { rule ->
@@ -232,13 +245,24 @@ fun AutomationAndDigestScreen(
                     onUpdateSchedule = { en, hr, min ->
                         onUpdateDailyDigest(en, hr, min)
                         showNotice(
-                            if (en) "Daily Digest scheduled for ${formatHourLabel(hr, min)}"
-                            else "Daily Digest paused"
+                            when {
+                                !en -> "Daily Digest paused"
+                                !notificationsEnabled() ->
+                                    "Daily Digest scheduled for ${formatHourLabel(hr, min)}, but notifications are off " +
+                                        "for this app. Turn them on in system Settings to receive it."
+                                else -> "Daily Digest scheduled for ${formatHourLabel(hr, min)}"
+                            }
                         )
                     },
                     onSendNow = {
-                        onSendDigestNow()
-                        showNotice("Sent offline Daily Digest notification")
+                        // postDailyDigestNotification() silently no-ops when notifications are blocked, so don't
+                        // claim success in that case.
+                        if (notificationsEnabled()) {
+                            onSendDigestNow()
+                            showNotice("Sent offline Daily Digest notification")
+                        } else {
+                            showNotice("Notifications are off for this app. Turn them on in system Settings to get the Daily Digest.")
+                        }
                     },
                     onOpenMoneyAndBills = onOpenMoneyAndBills,
                     onOpenTripsAndParcels = onOpenTripsAndParcels,
@@ -743,10 +767,14 @@ private fun DigestStatRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()
     ) {
+        // Let a long label wrap instead of squeezing the value into a sliver at large font scales.
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(end = 8.dp)
         )
         Text(
             text = value,
@@ -769,7 +797,12 @@ private fun RuleEditorDialog(
     var bodyContains by remember { mutableStateOf(initial?.bodyContains.orEmpty()) }
     var selectedCategory by remember { mutableStateOf(initial?.categoryFilter) }
     var minAmountText by remember {
-        mutableStateOf(initial?.minAmountInr?.takeIf { it > 0.0 }?.toLong()?.toString().orEmpty())
+        // Show the stored threshold exactly (999.5 must not become "999" and be re-saved truncated).
+        mutableStateOf(
+            initial?.minAmountInr?.takeIf { it > 0.0 }
+                ?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
+                .orEmpty()
+        )
     }
     var actionType by remember { mutableStateOf(initial?.actionType ?: AutomationRuleAction.STAR) }
     var targetCategory by remember { mutableStateOf(initial?.targetCategory ?: SmsCategory.TRANSACTIONAL.name) }
@@ -790,7 +823,10 @@ private fun RuleEditorDialog(
         matchCount = initial?.matchCount ?: 0,
         createdAtMillis = initial?.createdAtMillis ?: System.currentTimeMillis()
     )
-    val canSave = InboxAutomationEngine.hasValidCondition(draft)
+    // A non-blank but unparseable amount (e.g. ".") must block saving instead of silently dropping the
+    // condition and broadening the rule.
+    val amountInvalid = minAmountText.isNotBlank() && parsedAmount == null
+    val canSave = InboxAutomationEngine.hasValidCondition(draft) && !amountInvalid
 
     val actionOptions = listOf(
         AutomationRuleAction.STAR to "Star",
@@ -852,7 +888,11 @@ private fun RuleEditorDialog(
                 )
                 OutlinedTextField(
                     value = minAmountText,
-                    onValueChange = { minAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    onValueChange = { input ->
+                        val cleaned = input.filter { ch -> ch.isDigit() || ch == '.' }
+                        if (cleaned.count { it == '.' } <= 1) minAmountText = cleaned
+                    },
+                    isError = amountInvalid,
                     label = { Text("Minimum Amount ₹ (optional)") },
                     placeholder = { Text("e.g., 5000") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -938,7 +978,11 @@ private fun RuleEditorDialog(
 
                 if (!canSave) {
                     Text(
-                        text = "Add at least one condition (sender, text keyword, category, or minimum amount).",
+                        text = if (amountInvalid) {
+                            "Enter a valid minimum amount (e.g., 5000), or clear the field."
+                        } else {
+                            "Add at least one condition (sender, text keyword, category, or minimum amount)."
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error
                     )

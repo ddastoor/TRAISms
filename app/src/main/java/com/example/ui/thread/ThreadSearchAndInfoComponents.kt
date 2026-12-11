@@ -1,8 +1,5 @@
 package com.example.ui.thread
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,6 +67,7 @@ import com.example.domain.classifier.ThreadDateBucket
 import com.example.domain.classifier.ThreadInfoSnapshot
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyDirection
+import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.theme.JetBrainsMonoFamily
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -272,9 +270,8 @@ fun ThreadInfoAndMediaDialog(
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 3)) }
     val dateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
 
-    fun copyToClipboard(label: String, text: String) {
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+    fun copyToClipboard(label: String, text: String, sensitive: Boolean = false) {
+        copyPlainTextToClipboard(context, label, text, sensitive)
         onNotice("Copied $label")
     }
 
@@ -584,7 +581,7 @@ fun ThreadInfoAndMediaDialog(
                                                 )
                                             }
                                             TextButton(
-                                                onClick = { copyToClipboard("OTP ${item.otpCode}", item.otpCode) },
+                                                onClick = { copyToClipboard("OTP", item.otpCode, sensitive = true) },
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                                 modifier = Modifier.testTag("info_otp_copy_${item.messageId}")
                                             ) {

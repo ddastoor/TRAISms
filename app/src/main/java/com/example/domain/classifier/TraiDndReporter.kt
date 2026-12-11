@@ -32,14 +32,19 @@ object TraiDndReporter {
 
     fun defaultDescriptionFor(category: SmsCategory, body: String): String {
         val lower = body.lowercase(Locale.ROOT)
+        // Whole-word matching: plain substrings mislabelled "Premium" as an EMI offer and "Better" as betting.
+        // "flat" is not used: "Flat 50% off" is a discount, not real estate ("3 BHK flat" still matches "bhk").
+        fun mentionsAny(vararg words: String): Boolean = words.any { word ->
+            Regex("(?<![a-z])${Regex.escape(word)}(?![a-z])").containsMatchIn(lower)
+        }
         return when {
-            listOf("loan", "credit card", "emi", "pre-approved", "personal loan").any { it in lower } ->
+            mentionsAny("loan", "credit card", "emi", "pre-approved", "personal loan") ->
                 "Unsolicited loan or credit offer SMS"
-            listOf("bet", "casino", "rummy", "lottery", "jackpot", "win cash").any { it in lower } ->
+            mentionsAny("bet", "casino", "rummy", "lottery", "jackpot", "win cash") ->
                 "Unsolicited gambling or lottery spam SMS"
-            listOf("real estate", "property", "flat", "plot", "villa", "bhk").any { it in lower } ->
+            mentionsAny("real estate", "property", "plot", "villa", "bhk") ->
                 "Unsolicited real estate promotional SMS"
-            listOf("job", "work from home", "part time", "earn daily", "salary").any { it in lower } ->
+            mentionsAny("job", "work from home", "part time", "earn daily", "salary") ->
                 "Unsolicited job or earning spam SMS"
             category == SmsCategory.UNKNOWN ->
                 "Unsolicited spam SMS from unknown sender"

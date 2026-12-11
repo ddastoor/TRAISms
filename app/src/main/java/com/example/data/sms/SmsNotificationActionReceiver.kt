@@ -149,7 +149,13 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
             return
         }
 
-        if (hasNotificationId || !threadKey.isNullOrEmpty()) {
+        // Archive/Delete are refused while App Lock is on ("Unlock MySms to ..."), so don't dismiss the alert
+        // first: that lost the notification while the action itself never ran.
+        val isLockGuardedAction = action == SmsNotificationHelper.ACTION_ARCHIVE ||
+            action == SmsNotificationHelper.ACTION_DELETE
+        val keepForAppLock = isLockGuardedAction &&
+            (context.applicationContext as? TraiSmsApp)?.container?.settingsStore?.cachedAppLockEnabledOrNull() == true
+        if ((hasNotificationId || !threadKey.isNullOrEmpty()) && !keepForAppLock) {
             SmsNotificationHelper.cancelNotification(context, notificationId)
         }
 

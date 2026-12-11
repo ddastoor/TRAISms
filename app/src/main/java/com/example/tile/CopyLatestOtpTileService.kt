@@ -28,9 +28,37 @@ class CopyLatestOtpTileService : TileService() {
 
     private val tileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    @Volatile
+    private var isListening = false
+
     override fun onStartListening() {
         super.onStartListening()
+        isListening = true
+        // SystemUI shows the last cached tile state until the async refresh below finishes; on the lock screen
+        // that must never be the previous plaintext OTP.
+        if (runCatching { isLocked }.getOrDefault(true)) applyRedactedNow()
         refreshTile()
+    }
+
+    override fun onStopListening() {
+        isListening = false
+        // Leave a redacted tile in SystemUI's cache so the next pull-down (possibly on the lock screen) can't show
+        // the last OTP.
+        applyRedactedNow()
+        super.onStopListening()
+    }
+
+    private fun applyRedactedNow() {
+        val tile = qsTile ?: return
+        tile.state = android.service.quicksettings.Tile.STATE_INACTIVE
+        tile.label = "Copy OTP"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = "Unlock to copy"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            tile.stateDescription = "Unlock to copy"
+        }
+        runCatching { tile.updateTile() }
     }
 
     override fun onClick() {
@@ -133,6 +161,8 @@ class CopyLatestOtpTileService : TileService() {
 
     private fun applyTileState(uiState: CopyOtpTileUiState) {
         Handler(Looper.getMainLooper()).post {
+            // A refresh finishing after the panel closed must not re-cache a plaintext OTP.
+            if (!isListening && !uiState.isRedacted) return@post
             val tile = qsTile ?: return@post
             tile.state = uiState.tileState
             tile.label = uiState.label

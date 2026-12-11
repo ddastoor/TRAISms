@@ -3,6 +3,7 @@ package com.example.data.sms
 import android.Manifest
 import android.app.PendingIntent
 import android.app.role.RoleManager
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -1138,6 +1139,35 @@ class SystemSmsHelper(private val context: Context) {
         }
     }
 
+    /**
+     * Share-target guard. A URI handed to the exported share activity is opened with TRAISms' own privileges, so
+     * it must not point at our private data (our FileProvider authorities, or files in app-private storage such
+     * as the database, encrypted settings, MMS media or cached exports); otherwise any app could get those
+     * files staged into an MMS draft and sent with one tap.
+     */
+    fun isSafeIncomingShareUri(uri: Uri): Boolean {
+        return when (uri.scheme?.lowercase(Locale.ROOT)) {
+            ContentResolver.SCHEME_CONTENT -> {
+                val authority = uri.authority.orEmpty()
+                val pkg = appContext.packageName
+                authority != pkg && !authority.startsWith("$pkg.")
+            }
+            ContentResolver.SCHEME_FILE -> {
+                val target = uri.path?.let { path -> runCatching { File(path).canonicalPath }.getOrNull() }
+                    ?: return false
+                val privateRoots = listOfNotNull(
+                    appContext.applicationInfo?.dataDir?.let { File(it) },
+                    appContext.filesDir,
+                    appContext.noBackupFilesDir,
+                    appContext.cacheDir,
+                    appContext.codeCacheDir
+                ).mapNotNull { root -> runCatching { root.canonicalPath }.getOrNull() }
+                privateRoots.none { root -> target == root || target.startsWith("$root${File.separator}") }
+            }
+            else -> false
+        }
+    }
+
     fun getMmsMediaDir(): File = File(appContext.noBackupFilesDir, "mms_media").apply { mkdirs() }
 
     fun getMmsPduCacheDir(): File = File(appContext.cacheDir, "mms_pdu").apply { mkdirs() }
@@ -1974,7 +2004,13 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     fun deleteFromSystemProvider(systemIds: List<Long>) {
-        if (!isDefaultSmsApp() || systemIds.isEmpty()) return
+        if (systemIds.isEmpty()) return
+        if (!isDefaultSmsApp()) {
+            // Only the default SMS app may delete provider rows. Remember the IDs so sync doesn't re-import the
+            // messages the user just deleted (they used to come back as new, often unread, on the next resume).
+            addDeletedWhileNotDefault(TOMBSTONE_KIND_SMS, systemIds)
+            return
+        }
         runCatching {
             for (chunk in systemIds.chunked(200)) {
                 val placeholders = chunk.joinToString(",") { "?" }
@@ -1989,7 +2025,11 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     fun deleteMmsFromSystemProvider(systemMmsIds: List<Long>) {
-        if (!isDefaultSmsApp() || systemMmsIds.isEmpty()) return
+        if (systemMmsIds.isEmpty()) return
+        if (!isDefaultSmsApp()) {
+            addDeletedWhileNotDefault(TOMBSTONE_KIND_MMS, systemMmsIds)
+            return
+        }
         runCatching {
             for (chunk in systemMmsIds.chunked(200)) {
                 val placeholders = chunk.joinToString(",") { "?" }
@@ -2000,6 +2040,50 @@ class SystemSmsHelper(private val context: Context) {
                     args
                 )
             }
+        }
+    }
+
+    // Provider row IDs (numbers only, no message content) deleted while MySms was not the default SMS app.
+    private val deletedWhileNotDefaultLock = Any()
+
+    private fun deletedWhileNotDefaultFile(kind: String): File =
+        File(appContext.noBackupFilesDir, "deleted_while_not_default_${kind}_ids.txt")
+
+    private fun addDeletedWhileNotDefault(kind: String, ids: Collection<Long>) {
+        if (ids.isEmpty()) return
+        synchronized(deletedWhileNotDefaultLock) {
+            runCatching {
+                deletedWhileNotDefaultFile(kind).appendText(ids.joinToString(separator = "\n", postfix = "\n"))
+            }
+        }
+    }
+
+    private fun readDeletedWhileNotDefault(kind: String): Set<Long> = synchronized(deletedWhileNotDefaultLock) {
+        runCatching {
+            val file = deletedWhileNotDefaultFile(kind)
+            if (!file.exists()) emptySet() else file.readLines().mapNotNullTo(HashSet()) { it.trim().toLongOrNull() }
+        }.getOrDefault(emptySet())
+    }
+
+    /** System SMS IDs the user deleted while MySms was not the default app; sync must not re-import them. */
+    fun getSmsIdsDeletedWhileNotDefault(): Set<Long> = readDeletedWhileNotDefault(TOMBSTONE_KIND_SMS)
+
+    /** System MMS IDs the user deleted while MySms was not the default app; sync must not re-import them. */
+    fun getMmsIdsDeletedWhileNotDefault(): Set<Long> = readDeletedWhileNotDefault(TOMBSTONE_KIND_MMS)
+
+    /**
+     * Once MySms holds the default SMS role, completes deletions the user made earlier while it could not delete
+     * provider rows, then forgets those IDs.
+     */
+    fun flushDeletionsMadeWhileNotDefault() {
+        if (!isDefaultSmsApp()) return
+        val smsIds = getSmsIdsDeletedWhileNotDefault()
+        val mmsIds = getMmsIdsDeletedWhileNotDefault()
+        if (smsIds.isNotEmpty()) deleteFromSystemProvider(smsIds.toList())
+        if (mmsIds.isNotEmpty()) deleteMmsFromSystemProvider(mmsIds.toList())
+        synchronized(deletedWhileNotDefaultLock) {
+            runCatching { deletedWhileNotDefaultFile(TOMBSTONE_KIND_SMS).delete() }
+            runCatching { deletedWhileNotDefaultFile(TOMBSTONE_KIND_MMS).delete() }
         }
     }
 
@@ -2274,6 +2358,8 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     companion object {
+        private const val TOMBSTONE_KIND_SMS = "sms"
+        private const val TOMBSTONE_KIND_MMS = "mms"
         private const val REQ_SMS_SENT = 1
         private const val REQ_SMS_DELIVERED = 2
         private const val REQ_MMS_SENT = 3

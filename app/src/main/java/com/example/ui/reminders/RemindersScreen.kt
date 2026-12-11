@@ -46,7 +46,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,6 +67,7 @@ import com.example.data.crypto.ReminderDestination
 import com.example.data.db.SmsReminderEntity
 import com.example.data.sms.SmsReminderScheduler
 import com.example.ui.common.SmsReminderDialog
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,7 +169,16 @@ fun RemindersScreen(
                 )
             }
         } else {
-            val now = System.currentTimeMillis()
+            var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+            // Flip the next pending reminder to "overdue" when it comes due while the screen stays open.
+            // One finite wait per upcoming reminder; `now` never moves backwards, so this cannot spin.
+            LaunchedEffect(reminders, now) {
+                val nextDue = reminders.asSequence().map { it.remindAtMillis }.filter { it > now }.minOrNull()
+                if (nextDue != null) {
+                    delay(nextDue - now)
+                    now = maxOf(System.currentTimeMillis(), nextDue)
+                }
+            }
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

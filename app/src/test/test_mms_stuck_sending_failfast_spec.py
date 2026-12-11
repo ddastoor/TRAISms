@@ -156,8 +156,11 @@ class MmsStuckSendingFailFastSpecTest(unittest.TestCase):
             "const val DELIVERY_STATUS_RETRIEVED = 0x81",
             "const val DELIVERY_STATUS_REJECTED = 0x82",
             "const val DELIVERY_STATUS_DEFERRED = 0x83",
-            "const val DELIVERY_STATUS_FORWARDED = 0x84",
-            "const val DELIVERY_STATUS_UNREACHABLE = 0x85",
+            # OMA-TS-MMS_ENC X-Mms-Status: 0x84 Unrecognised, 0x85 Indeterminate, 0x86 Forwarded, 0x87 Unreachable
+            "const val DELIVERY_STATUS_UNRECOGNIZED = 0x84",
+            "const val DELIVERY_STATUS_INDETERMINATE = 0x85",
+            "const val DELIVERY_STATUS_FORWARDED = 0x86",
+            "const val DELIVERY_STATUS_UNREACHABLE = 0x87",
             "fun parseSendConfMessageId(pduBytes: ByteArray?): String?",
             "fun parseDeliveryInd(pduBytes: ByteArray): MmsDeliveryInd?",
         ):

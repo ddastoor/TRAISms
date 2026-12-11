@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -105,6 +106,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -296,8 +298,18 @@ class MainActivity : ComponentActivity() {
 
     internal var isRequestingBiometricPrompt: Boolean = false
 
+    // The default-SMS role and runtime-permission dialogs are translucent, so MainActivity only stops behind
+    // them when the user leaves the task (Home/Recents). That must still re-lock App Lock on return.
+    private var stoppedWhileSystemDialogUp = false
+
     override fun onStart() {
         super.onStart()
+        if (stoppedWhileSystemDialogUp && !hasEnteredStopped) {
+            stoppedWhileSystemDialogUp = false
+            // Re-lock only; keep promptedDefaultSmsThisForeground so the role prompt isn't re-shown in a loop.
+            foregroundEpoch += 1
+        }
+        stoppedWhileSystemDialogUp = false
         if (hasEnteredStopped) {
             hasEnteredStopped = false
             promptedDefaultSmsThisForeground = false
@@ -311,6 +323,9 @@ class MainActivity : ComponentActivity() {
             if (!isChangingConfigurations && !isRequestingDefaultSmsRole) {
                 hasEnteredStopped = true
             }
+        }
+        if (!isChangingConfigurations && (isRequestingDefaultSmsRole || isRequestingCompanionPermissions)) {
+            stoppedWhileSystemDialogUp = true
         }
     }
 
@@ -520,6 +535,9 @@ class MainActivity : ComponentActivity() {
         systemSmsHelper: SystemSmsHelper
     ): PendingExternalAction? {
         if (intent == null) return null
+        // Relaunched from Recents after the task's root was finished (Back on API <= 30): the task still carries
+        // the original notification/share/deep-link intent, which was already handled. Don't replay it.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
 
         val hadNotificationIdExtra = intent.hasExtra(SmsNotificationHelper.EXTRA_NOTIFICATION_ID)
         if (hadNotificationIdExtra) {
@@ -939,9 +957,7 @@ fun TraiSmsPrimaryApp(
                 }
             } else {
                 pendingFocusMessage = action.focusMessageId?.let { action.openThreadKey to it }
-                navController.navigate(ThreadDetailRoute(action.openThreadKey)) {
-                    launchSingleTop = true
-                }
+                navController.openThreadDetail(action.openThreadKey)
             }
             onConsumeExternalAction()
         } else if (!action.widgetDestination.isNullOrBlank()) {
@@ -1308,6 +1324,15 @@ fun TraiSmsPrimaryApp(
                                 activity = activity,
                                 title = "Reset Lock PIN",
                                 subtitle = "Verify your device screen lock to remove the Custom Lock PIN"
+                            ) { unlocked ->
+                                if (unlocked) onVerified()
+                            }
+                        },
+                        onRequestDeviceLockForNewChatPin = { onVerified ->
+                            launchLockedVaultBiometricUnlock(
+                                activity = activity,
+                                title = "Set Lock PIN",
+                                subtitle = "Verify your device screen lock to set a Custom Lock PIN"
                             ) { unlocked ->
                                 if (unlocked) onVerified()
                             }
@@ -1838,9 +1863,7 @@ fun TraiSmsPrimaryApp(
                                 onResult(res)
                                 res.onSuccess { newThreadKey ->
                                     safePopBackStack()
-                                    navController.navigate(ThreadDetailRoute(newThreadKey)) {
-                                        launchSingleTop = true
-                                    }
+                                    navController.openThreadDetail(newThreadKey)
                                 }
                             }
                         },
@@ -1852,9 +1875,7 @@ fun TraiSmsPrimaryApp(
                                     ?: (res.exceptionOrNull() as? CarrierMmsUnsupportedException)?.threadKey
                                 if (!targetThreadKey.isNullOrBlank()) {
                                     safePopBackStack()
-                                    navController.navigate(ThreadDetailRoute(targetThreadKey)) {
-                                        launchSingleTop = true
-                                    }
+                                    navController.openThreadDetail(targetThreadKey)
                                 }
                             }
                         },
@@ -1866,9 +1887,7 @@ fun TraiSmsPrimaryApp(
                                 onResult(res)
                                 res.onSuccess { newThreadKey ->
                                     safePopBackStack()
-                                    navController.navigate(ThreadDetailRoute(newThreadKey)) {
-                                        launchSingleTop = true
-                                    }
+                                    navController.openThreadDetail(newThreadKey)
                                 }
                             }
                         },
@@ -1982,9 +2001,7 @@ fun TraiSmsPrimaryApp(
                     foregroundDueReminder = null
                     SmsNotificationHelper.cancelSmsReminderNotification(activity, dueEvent.reminderId)
                     pendingFocusMessage = dueEvent.threadKey to dueEvent.messageId
-                    navController.navigate(ThreadDetailRoute(dueEvent.threadKey)) {
-                        launchSingleTop = true
-                    }
+                    navController.openThreadDetail(dueEvent.threadKey)
                 },
                 onSnooze15m = {
                     foregroundDueReminder = null
@@ -2016,6 +2033,8 @@ fun TraiSmsPrimaryApp(
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    // Edge-to-edge: clear the system navigation bar (3-button nav is ~48dp) as well as the bottom nav.
+                    .navigationBarsPadding()
                     .padding(bottom = if (isTopLevelDestination && !useNavigationRail) 92.dp else 28.dp)
                     .padding(horizontal = 24.dp)
                     .testTag("transient_notice_pill")
@@ -2669,5 +2688,19 @@ private fun launchMoneyBillsBiometricUnlock(
         } else {
             onResult(false)
         }
+    }
+}
+
+/**
+ * Opens [threadKey] on top of the back stack. `launchSingleTop` alone ignores route arguments, so opening thread B
+ * (from a notification, the reminder banner, or after sending from Compose) while thread A was on top *replaced*
+ * A's entry: A's unsent draft was wiped and Back skipped it. Re-opening the thread already on top is a no-op.
+ */
+internal fun NavController.openThreadDetail(threadKey: String) {
+    val top = currentBackStackEntry
+    val isSameThreadOnTop = top?.destination?.hasRoute<ThreadDetailRoute>() == true &&
+        runCatching { top.toRoute<ThreadDetailRoute>().threadKey }.getOrNull() == threadKey
+    if (!isSameThreadOnTop) {
+        navigate(ThreadDetailRoute(threadKey))
     }
 }

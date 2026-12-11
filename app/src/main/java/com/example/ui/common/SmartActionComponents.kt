@@ -2,10 +2,13 @@ package com.example.ui.common
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.PersistableBundle
 import android.provider.CalendarContract
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -97,9 +100,20 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-fun copyPlainTextToClipboard(context: Context, label: String, value: String) {
+fun copyPlainTextToClipboard(context: Context, label: String, value: String, sensitive: Boolean = false) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+    val clip = ClipData.newPlainText(label, value)
+    if (sensitive) markClipSensitive(clip)
+    runCatching { clipboard.setPrimaryClip(clip) }
+}
+
+/** Android 13+: hides the copied text in the clipboard preview overlay and keyboard clipboard history. */
+fun markClipSensitive(clip: ClipData) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
 }
 
 fun launchLocalCalendarInsert(context: Context, chip: SmartActionChip): Boolean {

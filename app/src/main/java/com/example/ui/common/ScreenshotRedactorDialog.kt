@@ -215,7 +215,9 @@ fun ScreenshotRedactorDialog(
 
                 RedactorBottomBar(
                     redactionCount = committedRects.size,
-                    enabled = loadedBitmap != null && !isSaving,
+                    // With nothing blacked out, "Apply"/"Save" would mark an untouched screenshot as redacted,
+                    // skipping the redact-first warning before it is copied to public Photos for a GitHub issue.
+                    enabled = loadedBitmap != null && !isSaving && committedRects.isNotEmpty(),
                     onSaveToPhotos = { exportRedacted(alsoSaveToGallery = true) },
                     onApply = { exportRedacted(alsoSaveToGallery = false) }
                 )

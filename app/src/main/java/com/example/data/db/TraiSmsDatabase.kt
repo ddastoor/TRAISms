@@ -1,6 +1,7 @@
 package com.example.data.db
 
 import android.content.Context
+import android.os.Build
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -74,8 +75,18 @@ abstract class TraiSmsDatabase : RoomDatabase() {
             return try {
                 System.loadLibrary("sqlcipher")
                 SupportOpenHelperFactory(passphrase.copyOf())
-            } catch (_: Throwable) {
-                FrameworkSQLiteOpenHelperFactory()
+            } catch (t: Throwable) {
+                // Plain SQLite is only acceptable under Robolectric (no native libs on the JVM). On a device,
+                // silently falling back would store every SMS unencrypted, and a later build that does load
+                // SQLCipher could then never open that plaintext file. Fail closed instead.
+                if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+                    FrameworkSQLiteOpenHelperFactory()
+                } else {
+                    throw IllegalStateException(
+                        "SQLCipher native library unavailable; refusing to open an unencrypted database",
+                        t
+                    )
+                }
             } finally {
                 passphrase.fill(0)
             }

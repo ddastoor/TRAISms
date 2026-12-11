@@ -620,7 +620,9 @@ class SmsNotificationHelper(private val context: Context) {
         const val CHANNEL_PROMO = "traisms_channel_promo"
         const val CHANNEL_REMINDERS = "traisms_sms_reminders_v1"
         const val CHANNEL_DIGEST = "traisms_daily_digest_v1"
-        const val NOTIFICATION_ID_DAILY_DIGEST = 780_001
+        // Outside the message range (1..268_435_455) and the reminder range (500_000_000+): 780_001 collided
+        // with message #780_001's notification once a large history was imported.
+        const val NOTIFICATION_ID_DAILY_DIGEST = 450_000_001
         const val EXTRA_OPEN_THREAD_KEY = "extra_open_thread_key"
         const val EXTRA_OPEN_LOCKED_VAULT = "extra_open_locked_vault"
         const val EXTRA_FOCUS_MESSAGE_ID = "extra_focus_message_id"

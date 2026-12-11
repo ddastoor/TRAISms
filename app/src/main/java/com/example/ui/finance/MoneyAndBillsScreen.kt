@@ -1066,7 +1066,9 @@ private fun MoneyOverviewTab(
             }
         }
 
-        if (snapshot.accountBreakdowns.isNotEmpty()) {
+        // Keep the chip row (and its "All Accounts" reset) visible while a filter is active, even when the
+        // selected account has no transactions in the current period; otherwise the filter cannot be cleared.
+        if (snapshot.accountBreakdowns.isNotEmpty() || snapshot.selectedAccountLast4 != null) {
             item(key = "account_chips") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(

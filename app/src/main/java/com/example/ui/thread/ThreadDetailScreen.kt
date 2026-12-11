@@ -3,12 +3,11 @@ package com.example.ui.thread
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -391,6 +390,7 @@ fun ThreadDetailScreen(
     val isDark = LocalIsDarkTheme.current
     val smsTextPrefs = LocalSmsTextPreferences.current
     val scope = rememberCoroutineScope()
+    var lastQuickReplySendAtMs by remember { mutableStateOf<Long?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
     val replyInputFocusRequester = remember { FocusRequester() }
@@ -554,7 +554,11 @@ fun ThreadDetailScreen(
     var pendingScamLinkUrl by remember(threadKey) { mutableStateOf<String?>(null) }
     var pendingScamChipAction by remember(threadKey) { mutableStateOf<SmartActionChip?>(null) }
     var pendingSaveAttachment by remember(threadKey) { mutableStateOf<MmsAttachmentEntity?>(null) }
-    val pendingAttachments = remember(threadKey) { mutableStateListOf<PendingMmsAttachment>() }
+    // Saveable like replyText: after rotation/theme/font changes the typed text survived but staged attachments
+    // vanished, so the reply could go out without the photo.
+    val pendingAttachments = rememberSaveable(threadKey, saver = PendingAttachmentsStateSaver) {
+        mutableStateListOf<PendingMmsAttachment>()
+    }
 
     val carrierMmsStatus = remember(systemSmsHelper, selectedSubscriptionId, activeSimSlots) {
         systemSmsHelper?.checkCarrierMmsSupport(selectedSubscriptionId)
@@ -1035,8 +1039,12 @@ fun ThreadDetailScreen(
                                         selectedMessages = selectedMessagesList,
                                         senderDisplay = displayHeaderTitle
                                     )
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    cm?.setPrimaryClip(ClipData.newPlainText("SMS Messages", formatted))
+                                    copyPlainTextToClipboard(
+                                        context,
+                                        "SMS Messages",
+                                        formatted,
+                                        sensitive = selectedMessagesList.any { it.extractedOtp != null }
+                                    )
                                     val count = selectedMessagesList.size
                                     isMessageMultiSelectMode = false
                                     selectedMessageIds = emptySet()
@@ -2121,6 +2129,12 @@ fun ThreadDetailScreen(
                                             IconButton(
                                                 onClick = {
                                                     val outgoing = template.trim()
+                                                    // The tiny send icon gives no immediate feedback; ignore a second
+                                                    // tap within 1 s so a double tap doesn't send the template twice.
+                                                    val tapAt = SystemClock.elapsedRealtime()
+                                                    val lastTapAt = lastQuickReplySendAtMs
+                                                    if (lastTapAt != null && tapAt - lastTapAt < 1_000L) return@IconButton
+                                                    lastQuickReplySendAtMs = tapAt
                                                     if (outgoing.isNotEmpty()) {
                                                         val wireOutgoing = formatReplyForSend(outgoing)
                                                         val targetRecipients = if (groupRecipients.size > 1) groupRecipients else listOf(rawAddress)
@@ -2234,7 +2248,18 @@ fun ThreadDetailScreen(
                                 mmsSubject.isNotBlank()
                             val canSchedule = replyText.isNotBlank()
                             IconButton(
-                                onClick = { showScheduleDialog = true },
+                                onClick = {
+                                    // Scheduling only sends the text; don't silently drop staged attachments/subject.
+                                    if (pendingAttachments.isNotEmpty() || mmsSubject.isNotBlank()) {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                "Scheduled messages are text-only. Remove the attachments and subject, or send now."
+                                            )
+                                        }
+                                    } else {
+                                        showScheduleDialog = true
+                                    }
+                                },
                                 enabled = canSchedule,
                                 modifier = Modifier
                                     .size(36.dp)
@@ -3442,8 +3467,12 @@ fun ThreadDetailScreen(
                         .clip(optionShape)
                         .clickable {
                             val bodyToCopy = resolveActionableMessageText(selectedMsg)
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("SMS", bodyToCopy))
+                            copyPlainTextToClipboard(
+                                context,
+                                "SMS",
+                                bodyToCopy,
+                                sensitive = selectedMsg.extractedOtp != null
+                            )
                             val copiedToast = context.getString(R.string.message_copied_toast)
                             actionMenuMessage = null
                             scope.launch {
@@ -4066,7 +4095,7 @@ fun ThreadDetailScreen(
             },
             messageText = candidateText,
             onCopyAll = {
-                copyPlainTextToClipboard(context, "SMS", candidateText)
+                copyPlainTextToClipboard(context, "SMS", candidateText, sensitive = candidate.extractedOtp != null)
                 partialTextSelectCandidate = null
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()

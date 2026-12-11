@@ -1407,7 +1407,11 @@ class SmsRepository(
                 val blockedKeys = database?.blockedSenderDao()?.getAllBlockedSenders()
                     ?.mapTo(HashSet()) { it.threadKey }
                     .orEmpty()
+                // Complete deletions made while we weren't the default app (if we are now), and never re-import
+                // provider rows the user deleted while we couldn't remove them.
+                runCatching { systemSmsHelper.flushDeletionsMadeWhileNotDefault() }
                 val alreadyImportedIds = smsDao.getImportedSystemSmsIds().toHashSet()
+                alreadyImportedIds.addAll(systemSmsHelper.getSmsIdsDeletedWhileNotDefault())
 
                 var runningImported = 0
                 systemSmsHelper.readSystemSmsInBatches(
@@ -1546,6 +1550,7 @@ class SmsRepository(
                 val importedMmsIds = smsDao.getImportedSystemMmsIds()
                     .filterNot { it in incompleteMmsBySysId }
                     .toHashSet()
+                importedMmsIds.addAll(systemSmsHelper.getMmsIdsDeletedWhileNotDefault())
                 systemSmsHelper.readSystemMmsInBatches(
                     batchSize = 100,
                     skipMmsIds = importedMmsIds
@@ -1923,13 +1928,38 @@ class SmsRepository(
         var folded = false
         var shouldNotify = false
 
+        // As the default SMS app we are the only writer of this SMS. Put it in the system provider BEFORE waiting
+        // on livePersistMutex: a backup restore or sync batch can hold the mutex far longer than the receiver's
+        // 8.5 s timeout, and a cancelled handler would otherwise lose the message for good. If we time out after
+        // this point, the next sync imports the provider row.
+        val isDefaultApp = systemSmsHelper.isDefaultSmsApp()
+        val earlySystemId = if (isDefaultApp) {
+            systemSmsHelper.insertIntoSystemProvider(
+                address = cleanAddress,
+                body = displayBody,
+                timestampMillis = safeTimestamp,
+                isIncoming = true,
+                isRead = autoMarkRead,
+                subscriptionId = subscriptionId
+            )
+        } else {
+            null
+        }
+
         livePersistMutex.withLock {
-            if (!systemSmsHelper.isDefaultSmsApp()) {
-                val syncedMatch = smsDao.findRecentSyncedIncomingSms(
-                    threadKey = threadKey,
-                    bodySha256 = bodySha,
-                    timestampMillis = safeTimestamp
-                )
+            run {
+                // Non-default: the default app wrote the provider row and a sync may already have imported it.
+                // Default: our own early insert can trigger a sync that imports the row before we get the mutex;
+                // in both cases notify from the synced row instead of inserting a duplicate (or staying silent).
+                val syncedMatch = if (!isDefaultApp) {
+                    smsDao.findRecentSyncedIncomingSms(
+                        threadKey = threadKey,
+                        bodySha256 = bodySha,
+                        timestampMillis = safeTimestamp
+                    )
+                } else {
+                    earlySystemId?.let { smsDao.findBySystemSmsId(it) }
+                }
                 if (syncedMatch != null) {
                     if ((isSenderBlocked || muteAutoMarkRead) && !syncedMatch.isRead) {
                         smsDao.markMessageReadById(syncedMatch.id)
@@ -1979,16 +2009,7 @@ class SmsRepository(
                 }
             }
 
-            val systemId = systemSmsHelper.insertIntoSystemProvider(
-                address = cleanAddress,
-                body = displayBody,
-                timestampMillis = safeTimestamp,
-                isIncoming = true,
-                isRead = autoMarkRead
-            )
-            if (systemId != null && smsDao.existsBySystemSmsId(systemId)) {
-                return@withLock
-            }
+            val systemId = earlySystemId
 
             val wasArchived = smsDao.isThreadCurrentlyArchived(threadKey)
             keepArchived = if (wasArchived && settings.unarchiveOnNewSms) {
@@ -2200,12 +2221,12 @@ class SmsRepository(
                 val statusCode = deliveryInd?.status ?: parsed.statusByte
                 val targetStatus = when (statusCode) {
                     MmsPduCodec.DELIVERY_STATUS_RETRIEVED,
-                    MmsPduCodec.DELIVERY_STATUS_FORWARDED,
-                    0x86 -> "DELIVERED"
+                    MmsPduCodec.DELIVERY_STATUS_FORWARDED -> "DELIVERED"
                     MmsPduCodec.DELIVERY_STATUS_EXPIRED,
                     MmsPduCodec.DELIVERY_STATUS_REJECTED,
                     MmsPduCodec.DELIVERY_STATUS_UNREACHABLE,
-                    0x87 -> "FAILED"
+                    MmsPduCodec.DELIVERY_STATUS_UNRECOGNIZED -> "FAILED"
+                    // DEFERRED / INDETERMINATE: outcome unknown, keep the current status.
                     else -> null
                 }
                 if (targetStatus != null) {
@@ -3959,7 +3980,10 @@ class SmsRepository(
             }
             total
         }
-        trashedCandidates.forEach { msgId ->
+        // Only the messages actually moved (snoozed threads were filtered out above); messages left active must
+        // keep their notifications, MMS watchdogs and reminder alarms.
+        val movedIds = messagesByThread.values.flatten().map { it.id }
+        movedIds.forEach { msgId ->
             cancelMmsSendWatchdog(msgId)
             if (msgId > 0L) {
                 SmsNotificationHelper.cancelNotification(
@@ -3973,7 +3997,7 @@ class SmsRepository(
                 SmsNotificationHelper.cancelNotificationsForThread(appContext, key)
             }
         }
-        pauseRemindersForMessageIds(trashedCandidates)
+        pauseRemindersForMessageIds(movedIds)
         if (moved > 0) TraiSmsWidgetUpdater.requestUpdate(appContext)
         moved
     }
@@ -4534,11 +4558,35 @@ class SmsRepository(
                 }
             }
 
-            for (chunk in updated.chunked(500)) {
-                smsDao.updateMessages(chunk)
+            // Write back only the classification columns of rows whose classification changed. A full-row
+            // @Update of this (possibly minutes-old) snapshot would revert concurrent changes: trash/restore,
+            // archive, read state, delivery status, folded reactions and systemSmsId links.
+            val changed = allMessages.zip(updated).mapNotNull { (before, after) ->
+                after.takeIf { hasClassificationChanged(before, it) }
+            }
+            for (chunk in changed.chunked(500)) {
+                runInTransaction { chunk.forEach { writeClassificationFields(it) } }
             }
             updated.size
         }
+    }
+
+    private fun hasClassificationChanged(before: SmsMessageEntity, after: SmsMessageEntity): Boolean =
+        before.contactName != after.contactName ||
+            before.category != after.category ||
+            before.extractedOtp != after.extractedOtp ||
+            before.confidenceScore != after.confidenceScore ||
+            before.classificationSource != after.classificationSource
+
+    private suspend fun writeClassificationFields(msg: SmsMessageEntity) {
+        smsDao.updateClassificationFields(
+            id = msg.id,
+            contactName = msg.contactName,
+            category = msg.category,
+            extractedOtp = msg.extractedOtp,
+            confidenceScore = msg.confidenceScore,
+            classificationSource = msg.classificationSource
+        )
     }
 
     /**
@@ -4574,8 +4622,10 @@ class SmsRepository(
                 toUpdate.add(updatedMsg)
             }
             if (toUpdate.isNotEmpty()) {
+                // Targeted column update: this runs on every sync, so a full-row write of the snapshot would
+                // undo concurrent read/trash/archive/delivery changes.
                 for (chunk in toUpdate.chunked(500)) {
-                    smsDao.updateMessages(chunk)
+                    runInTransaction { chunk.forEach { writeClassificationFields(it) } }
                 }
             }
             toUpdate.size
@@ -5371,7 +5421,8 @@ class SmsRepository(
                         appContext,
                         restoredSettings.dailyDigestEnabled,
                         restoredSettings.dailyDigestHour,
-                        restoredSettings.dailyDigestMinute
+                        restoredSettings.dailyDigestMinute,
+                        realign = true
                     )
                 }
                 runCatching { WorkScheduler.syncAutoDeleteWork(appContext, restoredSettings) }

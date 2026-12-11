@@ -193,7 +193,8 @@ fun SettingsScreen(
     onSaveChatLockPin: (String) -> Unit = {},
     onClearChatLockPin: () -> Unit = {},
     onToggleChatLockAllowBiometric: (Boolean) -> Unit = {},
-    onRequestDeviceLockResetForChatPin: (onVerified: () -> Unit) -> Unit = {}
+    onRequestDeviceLockResetForChatPin: (onVerified: () -> Unit) -> Unit = {},
+    onRequestDeviceLockForNewChatPin: ((onVerified: () -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1598,7 +1599,8 @@ fun SettingsScreen(
             },
             onToggleAllowBiometric = onToggleChatLockAllowBiometric,
             onRequestDeviceLockReset = onRequestDeviceLockResetForChatPin,
-            onDismiss = { showManageChatLockPinDialog = false }
+            onDismiss = { showManageChatLockPinDialog = false },
+            onRequestDeviceLockForNewPin = onRequestDeviceLockForNewChatPin
         )
     }
 

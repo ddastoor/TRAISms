@@ -183,14 +183,21 @@ object SmartEntityExtractor {
         """(?i)^\s*(?:is\s+(?:the\s+|your\s+)?(?:otp|verification\s+code|passcode|mpin|tpin|code|cvv|pin\b)|(?:otp|verification\s+code|passcode)\b)"""
     )
 
+    // The optional year must not swallow the hour of a following time ("15 Dec, 10:30 AM" is not 2010).
     private val dateMonthNameRegex = Regex(
-        """(?i)\b(\d{1,2})[-/\s](jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:[-/\s,]+(\d{2,4}))?\b"""
+        """(?i)\b(\d{1,2})[-/\s](jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:[-/\s,]+(\d{4}|\d{2}(?![:.]\d)))?\b"""
     )
+    // Not a date: ranges such as "3-5 days" / "2-3 working days" and the "24/7" helpline idiom.
     private val dateNumericRegex = Regex(
-        """\b(\d{1,2})[-/](\d{1,2})(?:[-/](\d{2,4}))?\b"""
+        """\b(?!24/7\b)(\d{1,2})[-/](\d{1,2})(?:[-/](\d{2,4}))?\b(?!\s*(?:days?|working|business|hrs?|hours?|weeks?|months?|mins?|minutes?)\b)"""
     )
+    // A full d-m-y date wins over an earlier year-less fragment ("EMI 3/12 ... due on 05-01-2027").
+    private val dateNumericWithYearRegex = Regex(
+        """\b(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\b"""
+    )
+    // "10:30", "10:30 AM", and the common Indian "6.30 PM" / "7 PM" forms.
     private val timeRegex = Regex(
-        """(?i)\b(\d{1,2}):(\d{2})(?:\s*(am|pm))?\b"""
+        """(?i)\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b|\b(\d{1,2}):(\d{2})\b"""
     )
 
     private val monthMap = mapOf(
@@ -674,7 +681,9 @@ object SmartEntityExtractor {
                 parsedYear = rawYear?.let { if (it < 100) 2000 + it else it }
             }
         } else {
-            val numMatch = dateNumericRegex.find(text)
+            val numMatch = dateNumericWithYearRegex.findAll(text).firstOrNull { m ->
+                m.groupValues[1].toIntOrNull() in 1..31 && m.groupValues[2].toIntOrNull() in 1..12
+            } ?: dateNumericRegex.find(text)
             if (numMatch != null) {
                 val day = numMatch.groupValues[1].toIntOrNull()
                 val monthNum = numMatch.groupValues[2].toIntOrNull()
@@ -700,8 +709,10 @@ object SmartEntityExtractor {
 
         val tMatch = timeRegex.find(text)
         if (tMatch != null) {
-            var hour = tMatch.groupValues[1].toIntOrNull() ?: defaultHour
-            val minute = tMatch.groupValues[2].toIntOrNull() ?: 0
+            // Groups 1-3: "6.30 PM" / "7 PM" / "10:30 am"; groups 4-5: 24-hour "18:30".
+            val has12h = tMatch.groupValues[3].isNotEmpty()
+            var hour = (if (has12h) tMatch.groupValues[1] else tMatch.groupValues[4]).toIntOrNull() ?: defaultHour
+            val minute = (if (has12h) tMatch.groupValues[2] else tMatch.groupValues[5]).toIntOrNull() ?: 0
             val amPm = tMatch.groupValues[3].lowercase(Locale.ROOT)
             if (amPm == "pm" && hour in 1..11) hour += 12
             if (amPm == "am" && hour == 12) hour = 0

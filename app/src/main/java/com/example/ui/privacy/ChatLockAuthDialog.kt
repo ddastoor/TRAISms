@@ -312,7 +312,8 @@ fun ManageChatLockPinDialog(
     onClearCustomPin: () -> Unit,
     onToggleAllowBiometric: (Boolean) -> Unit,
     onRequestDeviceLockReset: (onVerified: () -> Unit) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onRequestDeviceLockForNewPin: ((onVerified: () -> Unit) -> Unit)? = null
 ) {
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
@@ -371,7 +372,16 @@ fun ManageChatLockPinDialog(
                     }
                     Switch(
                         checked = allowBiometric,
-                        onCheckedChange = onToggleAllowBiometric,
+                        onCheckedChange = { enable ->
+                            // Re-enabling the biometric shortcut weakens the Lock PIN (any enrolled fingerprint opens
+                            // locked chats), so it needs the current PIN just like changing the PIN does.
+                            if (enable && hasCustomPin && !onVerifyCurrentPin(currentPin)) {
+                                errorMessage = "Enter your current Lock PIN below to turn on the biometric shortcut."
+                            } else {
+                                errorMessage = null
+                                onToggleAllowBiometric(enable)
+                            }
+                        },
                         modifier = Modifier.testTag("settings_chat_lock_biometric_toggle")
                     )
                 }
@@ -478,8 +488,19 @@ fun ManageChatLockPinDialog(
                     } else if (newPin != confirmPin) {
                         errorMessage = "PINs do not match."
                     } else {
-                        onSaveNewPin(newPin)
-                        onDismiss()
+                        val pinToSave = newPin
+                        val saveAndClose = {
+                            onSaveNewPin(pinToSave)
+                            onDismiss()
+                        }
+                        val requestDeviceLock = onRequestDeviceLockForNewPin
+                        if (!hasCustomPin && isDeviceSecure && requestDeviceLock != null) {
+                            // The first custom PIN replaces device-lock protection for locked chats and the vault,
+                            // so whoever sets it must prove they own the device first.
+                            requestDeviceLock { saveAndClose() }
+                        } else {
+                            saveAndClose()
+                        }
                     }
                 },
                 enabled = newPin.length >= ChatLockPinEngine.MIN_PIN_LENGTH &&

@@ -591,7 +591,9 @@ fun BigScreenShowDialog(
                     copyPlainTextToClipboard(
                         context,
                         label = "Message",
-                        value = highlightedCode?.takeIf { it.isNotBlank() } ?: messageText
+                        value = highlightedCode?.takeIf { it.isNotBlank() } ?: messageText,
+                        // highlightedCode is the extracted OTP; keep it out of clipboard previews/history.
+                        sensitive = !highlightedCode.isNullOrBlank()
                     )
                 },
                 modifier = Modifier.testTag("big_screen_copy_button")

@@ -16,8 +16,10 @@ object BrandThreadMerger {
 
     const val MERGED_THREAD_PREFIX = "MERGED_BRAND|"
 
-    private val traiPrefixRegex = Regex("^[A-Z]{2}[-_\\s]?")
-    private val traiSuffixRegex = Regex("[-_\\s]?[TSPG]$")
+    // Separators are required: without them "HDFCBK" lost "HD" and "VM-FLPKRT" lost its final "T", so the
+    // same brand produced different tokens and never merged.
+    private val traiPrefixRegex = Regex("^[A-Z]{2}[-_\\s]")
+    private val traiSuffixRegex = Regex("[-_\\s][TSPG]$")
     private val nonAlnumRegex = Regex("[^A-Z0-9]")
 
     data class MergedBrandSpec(

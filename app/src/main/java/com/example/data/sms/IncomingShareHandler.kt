@@ -76,6 +76,7 @@ object IncomingShareHandler {
             ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
 
         val streamUris = extractSharedStreamUris(intent, action)
+            .filter { systemSmsHelper.isSafeIncomingShareUri(it) }
         val fallbackMime = intent.type?.trim()?.takeIf { it.isNotEmpty() } ?: "image/jpeg"
         val stagedAttachments = streamUris
             .take(MAX_SHARED_ATTACHMENTS)

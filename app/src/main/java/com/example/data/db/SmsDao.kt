@@ -353,6 +353,28 @@ interface SmsDao {
     @Update
     suspend fun updateMessages(messages: List<SmsMessageEntity>)
 
+    /**
+     * Updates only the classification columns of one row. Background passes (re-categorization, contact
+     * backfill) must use this instead of writing back a stale full-row snapshot, which would revert concurrent
+     * user changes such as read/trash/archive state or delivery status.
+     */
+    @Query(
+        """
+        UPDATE sms_messages
+        SET contactName = :contactName, category = :category, extractedOtp = :extractedOtp,
+            confidenceScore = :confidenceScore, classificationSource = :classificationSource
+        WHERE id = :id
+        """
+    )
+    suspend fun updateClassificationFields(
+        id: Long,
+        contactName: String?,
+        category: SmsCategory,
+        extractedOtp: String?,
+        confidenceScore: Float,
+        classificationSource: String
+    )
+
     @Query("UPDATE sms_messages SET deliveryStatus = :status WHERE id = :id")
     suspend fun updateDeliveryStatus(id: Long, status: String)
 
@@ -678,6 +700,9 @@ interface SmsDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM sms_messages WHERE systemSmsId = :systemSmsId)")
     suspend fun existsBySystemSmsId(systemSmsId: Long): Boolean
+
+    @Query("SELECT * FROM sms_messages WHERE systemSmsId = :systemSmsId LIMIT 1")
+    suspend fun findBySystemSmsId(systemSmsId: Long): SmsMessageEntity?
 
     @Query("SELECT EXISTS(SELECT 1 FROM sms_messages WHERE systemMmsId = :systemMmsId)")
     suspend fun existsBySystemMmsId(systemMmsId: Long): Boolean
