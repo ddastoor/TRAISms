@@ -311,7 +311,7 @@ fun BlockedAndSpamScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "TRAI 1909 72-Hour UCC Window",
+                                    text = "TRAI 1909 7-Day Report Window",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold
                                 )

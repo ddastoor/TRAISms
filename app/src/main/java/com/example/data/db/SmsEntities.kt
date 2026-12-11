@@ -1,5 +1,6 @@
 package com.example.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Ignore
@@ -50,7 +51,10 @@ data class SmsMessageEntity(
     val isHiddenReaction: Boolean = false,
     val isTrashed: Boolean = false,
     val trashedAtMillis: Long? = null,
-    val trashGroupId: String? = null
+    val trashGroupId: String? = null,
+    /** SIM the SMS/MMS arrived on or was sent from (-1 = unknown / single SIM), so replies use the same SIM. */
+    @ColumnInfo(defaultValue = "-1")
+    val subscriptionId: Int = -1
 )
 
 @Entity(

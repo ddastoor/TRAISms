@@ -6,109 +6,74 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.crypto.SmsFontSize
 
+// Each weight maps to its own static font file. Earlier builds mapped the single Regular file to every weight, so
+// Compose treated it as genuinely bold and never emboldened it: every "Bold" / "SemiBold" heading rendered Regular.
 val PlusJakartaFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-    Font(R.font.plus_jakarta_sans, FontWeight.Medium),
-    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold)
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold)
 )
 
+/** Monospace for codes only (OTPs, reference / tracking numbers), where 0/O and 1/l must be unmistakable. */
 val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Normal),
-    Font(R.font.jetbrains_mono, FontWeight.Medium),
-    Font(R.font.jetbrains_mono, FontWeight.SemiBold)
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold),
+    Font(R.font.jetbrains_mono_bold, FontWeight.Bold)
+)
+
+// Material 3's own default: centre the glyphs in the line box so text sits optically centred in chips and pills.
+private val CenteredLineHeight = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None
+)
+
+/** Tabular (fixed-width) figures so amounts, times and counts line up in lists. */
+private const val TABULAR_FIGURES = "tnum"
+
+private fun jakarta(
+    weight: FontWeight,
+    size: TextUnit,
+    lineHeight: TextUnit,
+    tracking: TextUnit,
+    tabularFigures: Boolean = false
+): TextStyle = TextStyle(
+    fontFamily = PlusJakartaFamily,
+    fontWeight = weight,
+    fontSize = size,
+    lineHeight = lineHeight,
+    letterSpacing = tracking,
+    lineHeightStyle = CenteredLineHeight,
+    fontFeatureSettings = if (tabularFigures) TABULAR_FIGURES else null
 )
 
 val TraiSmsTypography = Typography(
-    headlineLarge = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.5).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.3).sp
-    ),
+    // Display sizes: the Material time picker's clock digits and the date picker's headline use these.
+    displayLarge = jakarta(FontWeight.Normal, 52.sp, 60.sp, (-1).sp, tabularFigures = true),
+    displayMedium = jakarta(FontWeight.Normal, 42.sp, 50.sp, (-0.75).sp, tabularFigures = true),
+    displaySmall = jakarta(FontWeight.Normal, 34.sp, 42.sp, (-0.5).sp, tabularFigures = true),
+    headlineLarge = jakarta(FontWeight.Bold, 28.sp, 34.sp, (-0.5).sp),
+    headlineMedium = jakarta(FontWeight.Bold, 22.sp, 28.sp, (-0.3).sp),
     // AlertDialog titles default to headlineSmall; without this ~18 dialogs fell back to 24sp Roboto.
-    headlineSmall = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 19.sp,
-        lineHeight = 25.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.5.sp,
-        lineHeight = 21.sp,
-        letterSpacing = 0.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.5.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.1.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.1.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.5.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.1.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = PlusJakartaFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.5.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.3.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = JetBrainsMonoFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 10.5.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.3.sp
-    )
+    headlineSmall = jakarta(FontWeight.SemiBold, 20.sp, 26.sp, (-0.2).sp),
+    titleLarge = jakarta(FontWeight.Bold, 19.sp, 25.sp, (-0.2).sp, tabularFigures = true),
+    titleMedium = jakarta(FontWeight.SemiBold, 15.5.sp, 21.sp, 0.sp, tabularFigures = true),
+    titleSmall = jakarta(FontWeight.SemiBold, 13.5.sp, 18.sp, 0.1.sp, tabularFigures = true),
+    bodyLarge = jakarta(FontWeight.Normal, 15.sp, 22.sp, 0.1.sp),
+    bodyMedium = jakarta(FontWeight.Normal, 14.sp, 20.sp, 0.1.sp),
+    bodySmall = jakarta(FontWeight.Normal, 12.sp, 16.sp, 0.2.sp),
+    labelLarge = jakarta(FontWeight.SemiBold, 13.5.sp, 18.sp, 0.1.sp, tabularFigures = true),
+    labelMedium = jakarta(FontWeight.Medium, 12.sp, 16.sp, 0.2.sp, tabularFigures = true),
+    // Timestamps, counts and badges: proportional Jakarta (it was monospace, which made every label read like code)
+    // at 11sp, the Material minimum, instead of 10.5sp.
+    labelSmall = jakarta(FontWeight.Medium, 11.sp, 15.sp, 0.2.sp, tabularFigures = true)
 )
 
 data class SmsTextStylePreferences(

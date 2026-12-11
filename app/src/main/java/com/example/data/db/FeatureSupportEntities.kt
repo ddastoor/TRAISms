@@ -1,5 +1,6 @@
 package com.example.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -14,6 +15,90 @@ object ScheduledSmsStatus {
     const val SENT = "SENT"
     const val FAILED = "FAILED"
     const val CANCELED = "CANCELED"
+}
+
+/**
+ * How a scheduled SMS repeats after it is sent (stored as text in `scheduled_messages.repeatRule`).
+ * Monthly rules carry their anchor day ("MONTHLY@31") so a message set for the 31st goes out on 31 Jan, 28 Feb,
+ * then 31 Mar again instead of drifting to the 28th for the rest of the year.
+ */
+object ScheduledRepeatRule {
+    const val NONE = "NONE"
+    const val WEEKLY = "WEEKLY"
+    const val MONTHLY = "MONTHLY"
+    private const val ANCHOR_SEPARATOR = '@'
+
+    /** NONE / WEEKLY / MONTHLY, ignoring any monthly anchor day. */
+    fun kind(raw: String?): String =
+        when (raw?.trim()?.uppercase(java.util.Locale.ROOT)?.substringBefore(ANCHOR_SEPARATOR)) {
+            WEEKLY -> WEEKLY
+            MONTHLY -> MONTHLY
+            else -> NONE
+        }
+
+    /** The monthly anchor day (1..31) stored with the rule, if any. */
+    fun anchorDay(raw: String?): Int? =
+        raw?.substringAfter(ANCHOR_SEPARATOR, "")?.trim()?.toIntOrNull()?.takeIf { it in 1..31 }
+
+    /** Canonical stored form of [raw] (unknown text becomes NONE; a valid monthly anchor is kept). */
+    fun normalize(raw: String?): String = when (kind(raw)) {
+        WEEKLY -> WEEKLY
+        MONTHLY -> anchorDay(raw)?.let { "$MONTHLY$ANCHOR_SEPARATOR$it" } ?: MONTHLY
+        else -> NONE
+    }
+
+    /** The value to store for a new schedule: monthly rules are anchored to the first send's day of month. */
+    fun forNewSchedule(
+        kind: String?,
+        scheduledAtMillis: Long,
+        timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+    ): String = when (kind(kind)) {
+        WEEKLY -> WEEKLY
+        MONTHLY -> {
+            val day = java.util.Calendar.getInstance(timeZone).apply { timeInMillis = scheduledAtMillis }
+                .get(java.util.Calendar.DAY_OF_MONTH)
+            "$MONTHLY$ANCHOR_SEPARATOR$day"
+        }
+        else -> NONE
+    }
+
+    /**
+     * The first occurrence after [afterMillis], stepping from [scheduledAtMillis] by the rule. Missed occurrences
+     * (phone off, app killed) are skipped rather than sent in a burst. Monthly uses the stored anchor day (or the
+     * scheduled day), clamped to shorter months. Returns null for [NONE].
+     */
+    fun nextOccurrenceMillis(
+        rule: String,
+        scheduledAtMillis: Long,
+        afterMillis: Long,
+        timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+    ): Long? {
+        val ruleKind = kind(rule)
+        if (ruleKind == NONE) return null
+        val origin = java.util.Calendar.getInstance(timeZone).apply { timeInMillis = scheduledAtMillis }
+        val dayOfMonth = anchorDay(rule) ?: origin.get(java.util.Calendar.DAY_OF_MONTH)
+        var step = 1
+        while (step < MAX_STEPS) {
+            val candidate = java.util.Calendar.getInstance(timeZone).apply {
+                timeInMillis = scheduledAtMillis
+                if (ruleKind == WEEKLY) {
+                    add(java.util.Calendar.WEEK_OF_YEAR, step)
+                } else {
+                    set(java.util.Calendar.DAY_OF_MONTH, 1)
+                    add(java.util.Calendar.MONTH, step)
+                    set(
+                        java.util.Calendar.DAY_OF_MONTH,
+                        minOf(dayOfMonth, getActualMaximum(java.util.Calendar.DAY_OF_MONTH))
+                    )
+                }
+            }.timeInMillis
+            if (candidate > afterMillis) return candidate
+            step++
+        }
+        return null
+    }
+
+    private const val MAX_STEPS = 10_000
 }
 
 @Entity(tableName = "pinned_threads")
@@ -51,7 +136,9 @@ data class ScheduledSmsEntity(
     val scheduledAtMillis: Long,
     val status: String = ScheduledSmsStatus.PENDING,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val failureReason: String? = null
+    val failureReason: String? = null,
+    @ColumnInfo(defaultValue = ScheduledRepeatRule.NONE)
+    val repeatRule: String = ScheduledRepeatRule.NONE
 )
 
 @Dao

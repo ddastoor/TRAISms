@@ -106,7 +106,7 @@ class SmsReminderFeatureSpecTest(unittest.TestCase):
 
     def test_room_v6_migration_and_trai_backup_support_reminders(self) -> None:
         db_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt"))
-        self.assertRegex(db_code, r"version\s*=\s*10")
+        self.assertRegex(db_code, r"version\s*=\s*11")
         self.assertIn("SmsReminderEntity::class", db_code)
         self.assertIn("MIGRATION_5_6", db_code)
         self.assertIn("CREATE TABLE IF NOT EXISTS `sms_reminders`", db_code)

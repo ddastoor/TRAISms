@@ -133,6 +133,7 @@ fun ComposeSmsScreen(
     onSelectSubscriptionId: (Int) -> Unit = {},
     onScheduleSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit)? = null,
     onScheduleSmsWithThread: ((recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<String>) -> Unit) -> Unit)? = null,
+    onScheduleRepeatingSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, repeatRule: String, onResult: (Result<String>) -> Unit) -> Unit)? = null,
     initialAttachments: List<PendingMmsAttachment> = emptyList(),
     recentConversations: List<ThreadSummary> = emptyList(),
     isFromShareTarget: Boolean = false
@@ -798,6 +799,24 @@ fun ComposeSmsScreen(
     if (showScheduleDialog && (onScheduleSms != null || onScheduleSmsWithThread != null)) {
         ScheduleSmsDialog(
             onDismiss = { showScheduleDialog = false },
+            onConfirmRepeating = onScheduleRepeatingSms?.let { scheduleRepeating ->
+                { scheduledAtMillis, repeatRule ->
+                    val recipientsToSchedule = allRecipients
+                    val bodyToSchedule = messageBody.trim()
+                    showScheduleDialog = false
+                    if (recipientsToSchedule.isNotEmpty() && bodyToSchedule.isNotEmpty()) {
+                        scheduleRepeating(recipientsToSchedule, bodyToSchedule, scheduledAtMillis, repeatRule) { result ->
+                            if (result.isFailure) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        result.exceptionOrNull()?.message ?: "Failed to schedule message"
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             onConfirmSchedule = { scheduledAtMillis ->
                 val recipientsToSchedule = allRecipients
                 val bodyToSchedule = messageBody.trim()

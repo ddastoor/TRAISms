@@ -451,7 +451,8 @@ class AutomationAndDigestRobolectricTest {
                     TraiSmsDatabase.MIGRATION_6_7,
                     TraiSmsDatabase.MIGRATION_7_8,
                     TraiSmsDatabase.MIGRATION_8_9,
-                    TraiSmsDatabase.MIGRATION_9_10
+                    TraiSmsDatabase.MIGRATION_9_10,
+                    TraiSmsDatabase.MIGRATION_10_11
                 )
                 .allowMainThreadQueries()
                 .build()

@@ -24,7 +24,7 @@ class MoneyAndBillsHubSpecTest(unittest.TestCase):
 
     def test_room_v7_migration_and_trai_backup_support_bill_payment_states(self) -> None:
         db_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt"))
-        self.assertRegex(db_code, r"version\s*=\s*10")
+        self.assertRegex(db_code, r"version\s*=\s*11")
         self.assertIn("BillPaymentStateEntity::class", db_code)
         self.assertIn("MIGRATION_6_7", db_code)
         self.assertIn("CREATE TABLE IF NOT EXISTS `bill_payment_states`", db_code)

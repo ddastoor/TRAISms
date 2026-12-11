@@ -137,17 +137,17 @@ class PromotionalAutoReadRobolectricTest {
             timestampMillis = baseTime + 3_000L
         )
 
-        // Categorization ran BEFORE insertIntoSystemProvider: all 3 inserts went directly to
-        // content://sms/inbox with READ = 1 and zero post-insert update calls.
+        // Since v1.0.77 the SMS is written to content://sms/inbox FIRST (before settings decryption, contact lookup,
+        // categorisation and SQLCipher opens, which can outlast the receiver's budget on a slow cold start), then
+        // marked READ/SEEN once it is known to be promotional: one update per message, final provider row read.
         assertEquals(3, smsProvider.recordedInserts.size)
-        assertTrue(
-            "Expected zero post-insert update calls when READ=1 is passed directly on insert",
-            smsProvider.recordedUpdates.isEmpty()
-        )
+        assertEquals(3, smsProvider.recordedUpdates.size)
+        smsProvider.recordedUpdates.forEach { update ->
+            assertEquals(1, update.values.getAsInteger(Telephony.Sms.READ))
+            assertEquals(1, update.values.getAsInteger(Telephony.Sms.SEEN))
+        }
         smsProvider.recordedInserts.forEach { recorded ->
             assertEquals(Telephony.Sms.Inbox.CONTENT_URI, recorded.uri)
-            assertEquals(1, recorded.values.getAsInteger(Telephony.Sms.READ))
-            assertEquals(1, recorded.values.getAsInteger(Telephony.Sms.SEEN))
             assertEquals(
                 Telephony.Sms.MESSAGE_TYPE_INBOX,
                 recorded.values.getAsInteger(Telephony.Sms.TYPE)

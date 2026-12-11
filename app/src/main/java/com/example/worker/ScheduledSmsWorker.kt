@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.TraiSmsApp
+import com.example.data.db.ScheduledRepeatRule
 import com.example.data.db.ScheduledSmsDao
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.ScheduledSmsStatus
@@ -121,7 +122,7 @@ class ScheduledSmsWorker(
                 kotlin.Result.failure(t)
             }
 
-            return if (sendResult.isSuccess) {
+            val sent = if (sendResult.isSuccess) {
                 scheduledDao.updateStatus(
                     id = entity.id,
                     status = ScheduledSmsStatus.SENT,
@@ -136,6 +137,33 @@ class ScheduledSmsWorker(
                 )
                 false
             }
+            queueNextRepeat(entity, scheduledDao)
+            return sent
+        }
+
+        /**
+         * Repeating messages: queue the next weekly / monthly occurrence as a fresh PENDING row (one failed send,
+         * e.g. no signal, must not end the series). Missed slots are skipped, never sent in a burst.
+         */
+        internal suspend fun queueNextRepeat(
+            entity: ScheduledSmsEntity,
+            scheduledDao: ScheduledSmsDao,
+            nowMillis: Long = System.currentTimeMillis()
+        ) {
+            val nextAt = ScheduledRepeatRule.nextOccurrenceMillis(
+                rule = entity.repeatRule,
+                scheduledAtMillis = entity.scheduledAtMillis,
+                afterMillis = nowMillis
+            ) ?: return
+            scheduledDao.insert(
+                entity.copy(
+                    id = 0L,
+                    scheduledAtMillis = nextAt,
+                    status = ScheduledSmsStatus.PENDING,
+                    createdAtMillis = nowMillis,
+                    failureReason = null
+                )
+            )
         }
     }
 }

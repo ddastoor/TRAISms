@@ -171,6 +171,7 @@ import com.example.data.crypto.ChatLockMode
 import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.db.MmsAttachmentEntity
+import com.example.data.db.ScheduledRepeatRule
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
@@ -292,6 +293,7 @@ fun ThreadDetailScreen(
     onSelectSubscriptionId: (Int) -> Unit = {},
     pendingScheduledMessages: List<ScheduledSmsEntity> = emptyList(),
     onScheduleSms: (recipients: List<String>, body: String, scheduledAtMillis: Long, onResult: (Result<Unit>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
+    onScheduleRepeatingSms: ((recipients: List<String>, body: String, scheduledAtMillis: Long, repeatRule: String, onResult: (Result<String>) -> Unit) -> Unit)? = null,
     onCancelScheduledSms: (Long) -> Unit = {},
     onMarkMessageRead: (Long) -> Unit = {},
     onSaveAttachmentToUri: (MmsAttachmentEntity, Uri, (Result<Long>) -> Unit) -> Unit = { _, _, cb ->
@@ -3992,38 +3994,50 @@ fun ThreadDetailScreen(
     }
 
     if (showScheduleDialog) {
-        ScheduleSmsDialog(
-            onDismiss = { showScheduleDialog = false },
-            onConfirmSchedule = { scheduledAtMillis ->
-                val outgoing = replyText.trim()
-                val targetRecipients = if (groupRecipients.size > 1) {
-                    groupRecipients
-                } else {
-                    listOf(rawAddress)
-                }
-                if (outgoing.isEmpty()) {
-                    showScheduleDialog = false
-                    scope.launch { snackbarHostState.showSnackbar("Enter a message before scheduling.") }
-                    return@ScheduleSmsDialog
-                }
+        fun submitSchedule(scheduledAtMillis: Long, repeatRule: String) {
+            val outgoing = replyText.trim()
+            val targetRecipients = if (groupRecipients.size > 1) {
+                groupRecipients
+            } else {
+                listOf(rawAddress)
+            }
+            if (outgoing.isEmpty()) {
                 showScheduleDialog = false
-                val wireOutgoing = formatReplyForSend(outgoing)
-                onScheduleSms(targetRecipients, wireOutgoing, scheduledAtMillis) { result ->
-                    if (result.isSuccess) {
-                        replyText = ""
-                        mmsSubject = ""
-                        showSubjectInput = false
-                        replyTargetId = null
-                        keyboardController?.hide()
-                        scope.launch { snackbarHostState.showSnackbar("Message scheduled offline") }
-                    } else {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                result.exceptionOrNull()?.message ?: "Failed to schedule message"
-                            )
-                        }
+                scope.launch { snackbarHostState.showSnackbar("Enter a message before scheduling.") }
+                return
+            }
+            showScheduleDialog = false
+            val wireOutgoing = formatReplyForSend(outgoing)
+            val onScheduled: (Result<*>) -> Unit = { result ->
+                if (result.isSuccess) {
+                    replyText = ""
+                    mmsSubject = ""
+                    showSubjectInput = false
+                    replyTargetId = null
+                    keyboardController?.hide()
+                    scope.launch { snackbarHostState.showSnackbar("Message scheduled offline") }
+                } else {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            result.exceptionOrNull()?.message ?: "Failed to schedule message"
+                        )
                     }
                 }
+            }
+            val repeating = onScheduleRepeatingSms
+            if (repeatRule != ScheduledRepeatRule.NONE && repeating != null) {
+                repeating(targetRecipients, wireOutgoing, scheduledAtMillis, repeatRule) { onScheduled(it) }
+            } else {
+                onScheduleSms(targetRecipients, wireOutgoing, scheduledAtMillis) { onScheduled(it) }
+            }
+        }
+        ScheduleSmsDialog(
+            onDismiss = { showScheduleDialog = false },
+            onConfirmSchedule = { submitSchedule(it, ScheduledRepeatRule.NONE) },
+            onConfirmRepeating = if (onScheduleRepeatingSms != null) {
+                { at, rule -> submitSchedule(at, rule) }
+            } else {
+                null
             }
         )
     }

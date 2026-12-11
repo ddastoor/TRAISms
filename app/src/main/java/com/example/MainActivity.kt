@@ -1786,6 +1786,7 @@ fun TraiSmsPrimaryApp(
                         onSelectSubscriptionId = viewModel::selectSubscriptionId,
                         pendingScheduledMessages = pendingScheduledMessages,
                         onScheduleSms = viewModel::scheduleSms,
+                        onScheduleRepeatingSms = viewModel::scheduleRepeatingSms,
                         onCancelScheduledSms = viewModel::cancelScheduledSms,
                         onMarkMessageRead = viewModel::markMessageAsRead,
                         onMarkThreadUnread = viewModel::markThreadUnread,
@@ -1949,6 +1950,15 @@ fun TraiSmsPrimaryApp(
                         onSelectSubscriptionId = viewModel::selectSubscriptionId,
                         onScheduleSmsWithThread = { recipients, body, scheduledAtMillis, onResult ->
                             viewModel.scheduleSmsWithThread(recipients, body, scheduledAtMillis) { res ->
+                                onResult(res)
+                                res.onSuccess { newThreadKey ->
+                                    safePopBackStack()
+                                    navController.openThreadDetail(newThreadKey)
+                                }
+                            }
+                        },
+                        onScheduleRepeatingSms = { recipients, body, scheduledAtMillis, repeatRule, onResult ->
+                            viewModel.scheduleRepeatingSms(recipients, body, scheduledAtMillis, repeatRule) { res ->
                                 onResult(res)
                                 res.onSuccess { newThreadKey ->
                                     safePopBackStack()

@@ -54,8 +54,11 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,7 +68,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -85,6 +91,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.db.ScheduledRepeatRule
 import com.example.data.db.ScheduledSmsEntity
 import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ExportFormat
@@ -453,11 +460,12 @@ fun SimSelectorPill(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ScheduleSmsDialog(
     onDismiss: () -> Unit,
-    onConfirmSchedule: (Long) -> Unit
+    onConfirmSchedule: (Long) -> Unit,
+    onConfirmRepeating: ((scheduledAtMillis: Long, repeatRule: String) -> Unit)? = null
 ) {
     val now = remember { System.currentTimeMillis() }
     val preset15m = remember(now) { now + 15L * 60L * 1000L }
@@ -477,9 +485,20 @@ fun ScheduleSmsDialog(
     var showCustomInput by remember { mutableStateOf(false) }
     var customMinutesText by remember { mutableStateOf("30") }
     var validationError by remember { mutableStateOf<String?>(null) }
+    // A calendar-picked time (e.g. rent on the 1st); null while a preset or the minutes field is in use.
+    var pickedMillis by remember { mutableStateOf<Long?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var pendingUtcDateMillis by remember { mutableLongStateOf(todayUtcDateMillis()) }
+    var repeatRule by remember { mutableStateOf(ScheduledRepeatRule.NONE) }
 
     val formattedTime = remember(selectedMillis) {
         SimpleDateFormat("EEE, dd MMM yyyy • HH:mm", Locale.getDefault()).format(Date(selectedMillis))
+    }
+    val repeatSuffix = when (repeatRule) {
+        ScheduledRepeatRule.WEEKLY -> " • repeats weekly"
+        ScheduledRepeatRule.MONTHLY -> " • repeats monthly"
+        else -> ""
     }
 
     AlertDialog(
@@ -503,9 +522,10 @@ fun ScheduleSmsDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
-                        selected = !showCustomInput && selectedMillis == preset15m,
+                        selected = !showCustomInput && pickedMillis == null && selectedMillis == preset15m,
                         onClick = {
                             showCustomInput = false
+                            pickedMillis = null
                             validationError = null
                             selectedMillis = preset15m
                         },
@@ -513,9 +533,10 @@ fun ScheduleSmsDialog(
                         modifier = Modifier.testTag("schedule_preset_15m")
                     )
                     FilterChip(
-                        selected = !showCustomInput && selectedMillis == preset1h,
+                        selected = !showCustomInput && pickedMillis == null && selectedMillis == preset1h,
                         onClick = {
                             showCustomInput = false
+                            pickedMillis = null
                             validationError = null
                             selectedMillis = preset1h
                         },
@@ -523,9 +544,10 @@ fun ScheduleSmsDialog(
                         modifier = Modifier.testTag("schedule_preset_1h")
                     )
                     FilterChip(
-                        selected = !showCustomInput && selectedMillis == presetTomorrow9am,
+                        selected = !showCustomInput && pickedMillis == null && selectedMillis == presetTomorrow9am,
                         onClick = {
                             showCustomInput = false
+                            pickedMillis = null
                             validationError = null
                             selectedMillis = presetTomorrow9am
                         },
@@ -533,14 +555,49 @@ fun ScheduleSmsDialog(
                         modifier = Modifier.testTag("schedule_preset_tomorrow_9am")
                     )
                     FilterChip(
+                        selected = !showCustomInput && pickedMillis != null,
+                        onClick = {
+                            validationError = null
+                            showDatePicker = true
+                        },
+                        label = { Text("Pick date & time") },
+                        modifier = Modifier.testTag("schedule_pick_date_time_button")
+                    )
+                    FilterChip(
                         selected = showCustomInput,
                         onClick = {
                             showCustomInput = true
+                            pickedMillis = null
                             validationError = null
                         },
                         label = { Text("Custom") },
                         modifier = Modifier.testTag("schedule_custom_datetime_button")
                     )
+                }
+
+                if (onConfirmRepeating != null) {
+                    Text(
+                        text = "Repeat",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            ScheduledRepeatRule.NONE to "Never",
+                            ScheduledRepeatRule.WEEKLY to "Weekly",
+                            ScheduledRepeatRule.MONTHLY to "Monthly"
+                        ).forEach { (rule, label) ->
+                            FilterChip(
+                                selected = repeatRule == rule,
+                                onClick = { repeatRule = rule },
+                                label = { Text(label) },
+                                modifier = Modifier.testTag("schedule_repeat_${rule.lowercase(Locale.ROOT)}")
+                            )
+                        }
+                    }
                 }
 
                 if (showCustomInput) {
@@ -567,7 +624,7 @@ fun ScheduleSmsDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Scheduled for: $formattedTime",
+                        text = "Scheduled for: $formattedTime$repeatSuffix",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(10.dp)
@@ -600,7 +657,11 @@ fun ScheduleSmsDialog(
                         validationError = "Scheduled time must be in the future."
                         return@Button
                     }
-                    onConfirmSchedule(targetMillis)
+                    if (repeatRule != ScheduledRepeatRule.NONE && onConfirmRepeating != null) {
+                        onConfirmRepeating(targetMillis, repeatRule)
+                    } else {
+                        onConfirmSchedule(targetMillis)
+                    }
                 },
                 modifier = Modifier.testTag("schedule_confirm_button")
             ) {
@@ -619,6 +680,74 @@ fun ScheduleSmsDialog(
             .semantics { testTagsAsResourceId = true }
             .testTag("schedule_sms_dialog")
     )
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = pendingUtcDateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingUtcDateMillis = datePickerState.selectedDateMillis ?: pendingUtcDateMillis
+                        showDatePicker = false
+                        showTimePicker = true
+                    },
+                    modifier = Modifier.testTag("schedule_datepicker_next")
+                ) {
+                    Text("Next")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(initialHour = 9, initialMinute = 0, is24Hour = false)
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Send at") },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val picked = combineUtcDateWithLocalTime(
+                            utcDateMillis = pendingUtcDateMillis,
+                            hourOfDay = timePickerState.hour,
+                            minute = timePickerState.minute
+                        )
+                        showTimePicker = false
+                        if (picked <= System.currentTimeMillis() + 60_000L) {
+                            validationError = "Please choose a time at least 1 minute in the future."
+                        } else {
+                            showCustomInput = false
+                            validationError = null
+                            pickedMillis = picked
+                            selectedMillis = picked
+                        }
+                    },
+                    modifier = Modifier.testTag("schedule_timepicker_confirm")
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+/** Today's local calendar date as the UTC-midnight millis Material 3's DatePicker expects. */
+private fun todayUtcDateMillis(): Long {
+    val local = Calendar.getInstance()
+    return Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
 }
 
 @Composable
@@ -652,7 +781,11 @@ fun ScheduledSmsBannerCard(
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Scheduled for $timeLabel",
+                    text = when (ScheduledRepeatRule.kind(item.repeatRule)) {
+                        ScheduledRepeatRule.WEEKLY -> "Scheduled for $timeLabel • repeats weekly"
+                        ScheduledRepeatRule.MONTHLY -> "Scheduled for $timeLabel • repeats monthly"
+                        else -> "Scheduled for $timeLabel"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
