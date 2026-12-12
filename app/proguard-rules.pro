@@ -59,3 +59,10 @@
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+
+# Conservative R8 setup: MySms' own classes are kept exactly as written (nothing removed or renamed), so only the
+# libraries are shrunk and optimized. Names and line numbers stay, so crash reports from the in-app feedback are
+# readable, and nothing that looks a class up by name can break.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
+-keep class com.example.** { *; }
