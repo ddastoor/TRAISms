@@ -1,4 +1,4 @@
-# MySms v1.0.93 — Sharing Photos Fixed & Clearer Sending (Zero Internet Permission)
+# MySms v1.0.94 — Second Review Fixes (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.93-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.94-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.93-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.94-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,19 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.94 (versionCode 95)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions. Fixes from a second review of the last few releases.
+
+- **Unblocking works for numbers blocked in v1.0.89–v1.0.90:** "Block calls too" also puts a number on your phone's own block list. Since v1.0.91, unblocking in MySms only lifts the blocks MySms added, but it wasn't tracking blocks made before that change, so unblocking someone blocked back then left them blocked on the phone (no calls, no texts). MySms now picks those up once, on first launch.
+- **Locked chats leave the share sheet after updating:** people whose chat is locked or hidden (or everyone, while App Lock is on) are now removed from Android's share sheet every time MySms starts, including ones added by an older version.
+- **A share never overrides what you tapped next:** if you share a large video to MySms and tap a message notification while it's still copying, MySms now opens the message you tapped instead of jumping to the composer afterwards.
+- **"Sharing an OTP?" keeps your text:** if the screen rotates or the theme changes while that warning is open, your message is put back in the box instead of disappearing. And if you leave a chat while MySms is still checking a message for a code you just received, it finishes the check first and doesn't send if it finds one.
+- **Gas cylinder:** "Cylinder will be delivered on or before 15-Dec" now counts as a booking, not a delivery.
+- **Complaints & tickets:** "Your ticket no … has been closed" now marks the ticket resolved, a service request mentioning a screen repair is no longer mistaken for a movie ticket, and "complaint ticket no 123…" is recognised.
 
 ---
 

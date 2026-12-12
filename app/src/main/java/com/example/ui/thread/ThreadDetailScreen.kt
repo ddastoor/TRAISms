@@ -285,6 +285,7 @@ import com.example.ui.theme.LocalSmsTextPreferences
 import com.example.ui.theme.smsMessageBodyStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -447,6 +448,14 @@ fun ThreadDetailScreen(
     var pendingUndoSend by remember { mutableStateOf<PendingGuardedSend?>(null) }
     // OTP-sharing warning: the text contains a code received in the last few minutes.
     var otpShareConfirm by remember { mutableStateOf<Pair<String, PendingGuardedSend>?>(null) }
+    // The text waiting on that warning, kept in saved state so a rotation or theme change puts it back in the box.
+    var otpWarningDraft by rememberSaveable(threadKey) { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        if (otpWarningDraft.isNotEmpty() && otpShareConfirm == null) {
+            if (replyText.isEmpty()) replyText = otpWarningDraft
+            otpWarningDraft = ""
+        }
+    }
     val guardScope = rememberCoroutineScope()
     // Keeps sends in the order they were tapped while an OTP check is still running.
     val guardMutex = remember { Mutex() }
@@ -476,11 +485,22 @@ fun ThreadDetailScreen(
                     val lookup = if (needsOtpCheck && finder != null) runCatching { finder(text) } else null
                     (lookup?.exceptionOrNull() as? CancellationException)?.let { throw it }
                     val source = lookup?.getOrNull()
-                    if (source != null) otpShareConfirm = source to send else stageOrDispatch(send)
+                    if (source != null) {
+                        otpWarningDraft = text
+                        otpShareConfirm = source to send
+                    } else {
+                        stageOrDispatch(send)
+                    }
                 }
             } catch (cancelled: CancellationException) {
-                // The chat closed mid-check. The user tapped Send and leaving a chat always sends at once.
-                send.dispatch()
+                // The chat closed mid-check. Leaving a chat sends a tapped message at once, but only if the check
+                // (finished here without the screen) finds no code the user just received.
+                val otpSource = if (needsOtpCheck && finder != null) {
+                    withContext(NonCancellable) { runCatching { finder(text) }.getOrNull() }
+                } else {
+                    null
+                }
+                if (otpSource == null) send.dispatch()
                 throw cancelled
             }
         }
@@ -3918,6 +3938,7 @@ fun ThreadDetailScreen(
         AlertDialog(
             onDismissRequest = {
                 otpShareConfirm = null
+                otpWarningDraft = ""
                 send.restore()
             },
             title = { Text("Sharing an OTP?") },
@@ -3931,6 +3952,7 @@ fun ThreadDetailScreen(
                 TextButton(
                     onClick = {
                         otpShareConfirm = null
+                        otpWarningDraft = ""
                         stageOrDispatch(send)
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -3941,6 +3963,7 @@ fun ThreadDetailScreen(
                 TextButton(
                     onClick = {
                         otpShareConfirm = null
+                        otpWarningDraft = ""
                         send.restore()
                     },
                     modifier = Modifier.testTag("otp_share_dont_send")

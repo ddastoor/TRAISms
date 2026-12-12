@@ -88,6 +88,7 @@ class TraiSmsApp : Application() {
                 container.smsRepository.recoverStaleSendingMessages()
                 container.smsRepository.migrateLegacyBrandLockRuleKeys()
                 container.smsRepository.expireTimedMutes()
+                container.smsRepository.reconcileSharingAndSystemBlocks()
                 WorkScheduler.syncBirthdayWishSchedule(this@TraiSmsApp, settings.birthdayWishesEnabled)
             }
         }

@@ -160,6 +160,7 @@ import com.example.ui.trash.TrashScreen
 import com.example.ui.travel.TripsAndParcelsScreen
 import com.example.widget.TraiSmsHomeWidgetProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -251,6 +252,12 @@ data class PendingExternalAction(
  */
 class PendingExternalActionHolder : ViewModel() {
     val actionState = mutableStateOf<PendingExternalAction?>(null)
+
+    /** Bumped for every new intent, so a share still copying files can't replace a newer action (e.g. a tapped notification). */
+    var intentGeneration: Int = 0
+
+    /** The share-staging copy in flight, cancelled when a newer intent arrives. */
+    var stagingJob: Job? = null
 }
 
 class MainActivity : ComponentActivity() {
@@ -570,6 +577,10 @@ class MainActivity : ComponentActivity() {
         intent: Intent?,
         systemSmsHelper: SystemSmsHelper
     ): PendingExternalAction? {
+        // A newer intent wins over a share whose files are still being copied.
+        pendingActionHolder.intentGeneration++
+        pendingActionHolder.stagingJob?.cancel()
+        pendingActionHolder.stagingJob = null
         if (intent == null) return null
         // Relaunched from Recents after the task's root was finished (Back on API <= 30): the task still carries
         // the original notification/share/deep-link intent, which was already handled. Don't replay it.
@@ -712,7 +723,8 @@ class MainActivity : ComponentActivity() {
             // `pendingExternalAction = <this function's null result>` right after would wipe it, so the share
             // opened the inbox instead of the composer. Posting guarantees the action lands after that assignment.
             val holder = pendingActionHolder
-            holder.viewModelScope.launch(Dispatchers.Main) {
+            val generation = holder.intentGeneration
+            holder.stagingJob = holder.viewModelScope.launch(Dispatchers.Main) {
                 val staged = withContext(Dispatchers.IO) {
                     IncomingShareHandler.stageSharedAttachments(
                         shareResult.pendingStreamUris,
@@ -720,7 +732,8 @@ class MainActivity : ComponentActivity() {
                         systemSmsHelper
                     )
                 }
-                if (staged.isNotEmpty() || shareAction.composeBody?.isNotEmpty() == true) {
+                val stillCurrent = holder.intentGeneration == generation
+                if (stillCurrent && (staged.isNotEmpty() || shareAction.composeBody?.isNotEmpty() == true)) {
                     holder.actionState.value = shareAction.copy(sharedAttachments = staged)
                 }
             }

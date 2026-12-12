@@ -32,6 +32,12 @@ object SystemBlockList {
         }.getOrDefault(false)
     }
 
+    /** True if this phone number is on Android's block list. */
+    fun isOnList(context: Context, rawAddress: String): Boolean {
+        if (!isPhoneNumber(rawAddress) || !canEdit(context)) return false
+        return runCatching { BlockedNumberContract.isBlocked(context, rawAddress.trim()) }.getOrDefault(false)
+    }
+
     fun unblock(context: Context, rawAddress: String): Boolean {
         if (!isPhoneNumber(rawAddress) || !canEdit(context)) return false
         return runCatching { BlockedNumberContract.unblock(context, rawAddress.trim()) > 0 }.getOrDefault(false)

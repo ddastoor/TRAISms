@@ -128,6 +128,8 @@ data class AppSettings(
     val alsoBlockCalls: Boolean = true,
     /** Chats whose number MySms itself put on Android's block list, so unblocking never touches the user's own blocks. */
     val systemBlockAddedThreadKeys: Set<String> = emptySet(),
+    /** One-time: numbers blocked by v1.0.89/v1.0.90 (before tracking) have been added to the set above. */
+    val systemBlockTrackingSeeded: Boolean = false,
     /** "Mute for a while": thread key -> epoch millis when the mute ends (the mute row itself is in muted_threads). */
     val timedMuteUntil: Map<String, Long> = emptyMap(),
     val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,
