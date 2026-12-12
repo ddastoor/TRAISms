@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.101 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.101 (versionCode 102) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.102 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.102 (versionCode 103) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.101",
-  "versionCode": 102,
-  "tag": "v1.0.101",
-  "headline": "MySms v1.0.101 — Recovers Instead of Crashing (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T10:59:27Z",
-  "commit": "8bf8fab85ff12992dc23fd2398820ae85df121a1",
+  "version": "1.0.102",
+  "versionCode": 103,
+  "tag": "v1.0.102",
+  "headline": "MySms v1.0.102 — SIP Receipts Aren't Bills (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T17:06:33Z",
+  "commit": "bbd7e40c9fd88467458d5ed7e0a9f18febd078ad",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,48 +972,53 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.101",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.102",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.101-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.101/MySms-v1.0.101-release.apk",
+      "name": "MySms-v1.0.102-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.102/MySms-v1.0.102-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.101-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.101/MySms-v1.0.101-debug.apk",
+      "name": "MySms-v1.0.102-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.102/MySms-v1.0.102-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.101/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.102/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "A lost encryption key no longer crashes MySms",
+      "heading": "SIP receipts are no longer \"Upcoming\" bills",
       "bullets": [
-        "if Android's secure key storage ever loses or damages the key that unlocks MySms' encrypted copy of your messages (rare: a system update or a storage problem), MySms used to crash every time you opened it. It now shows a recovery screen instead. **Try again** reopens MySms if the key comes back. **Start fresh** (after confirming, and with your screen lock if the phone has one) deletes only the copy that can't be unlocked and rebuilds MySms from your phone's own SMS storage, so your texts come back; stars, notes, reminders and rules come back from a .trai backup. Photos and other attachment files are never deleted."
+        "a mutual fund message saying your SIP installment \"is processed @NAV ... units are allotted\" reports money already invested, but Money & Bills listed it on the Bills tab as an upcoming bill notice. Processed installments and fund allotments now stay off the Bills tab; SIP reminders that money *will* be taken (\"will be debited on …\", \"due on …\") still show there."
       ]
     },
     {
-      "heading": "Damaged storage doesn't stop MySms opening",
+      "heading": "SIPs are named after their fund",
       "bullets": [
-        "if Android's background-task storage can't be opened (storage full or damaged), MySms used to crash at every launch. Now it opens normally and only background jobs (cleanups, the daily digest, scheduled backups) pause until the storage works again."
-      ]
-    },
-    {
-      "heading": "The Backup screen says what a backup holds",
-      "bullets": [
-        "every text (including the words in picture messages), stars, pins, reminders, rules, nicknames, locked and blocked lists, and settings. Photos, videos, voice notes and other attachments aren't included; tap Save on one to keep a copy."
+        "on the Subs tab the same SIP showed as \"Rs. 4999.75 is processed @NAV of Rs. 159\". It's now \"quant Multi Asset Allocation Fund\" (or whichever fund), and each month's installment groups into one monthly SIP. Amounts are never taken as merchant or biller names any more."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.101",
+      "tag": "v1.0.101",
+      "title": "A lost encryption key no longer crashes MySms",
+      "highlights": [
+        "A lost encryption key no longer crashes MySms",
+        "Damaged storage doesn't stop MySms opening",
+        "The Backup screen says what a backup holds"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.101"
+    },
     {
       "version": "1.0.100",
       "tag": "v1.0.100",
@@ -1054,17 +1059,6 @@
         "Chats open faster"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.97"
-    },
-    {
-      "version": "1.0.96",
-      "tag": "v1.0.96",
-      "title": "An incoming picture message is never lost",
-      "highlights": [
-        "An incoming picture message is never lost",
-        "Texts are kept even if MySms can't open its database",
-        "Notification replies give feedback when MySms is busy"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.96"
     }
   ]
 }

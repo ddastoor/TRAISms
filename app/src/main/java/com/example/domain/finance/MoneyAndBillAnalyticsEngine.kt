@@ -214,6 +214,11 @@ object MoneyAndBillAnalyticsEngine {
     private val paymentConfirmationRegex = Regex(
         """(?i)\b(?:payment\s+(?:of|received|successful|confirmed|processed)|thank\s+you\s+for\s+(?:your\s+)?pay(?:ment|ing)|bill\s+paid|paid\s+successfully|we\s+have\s+received\s+(?:your\s+)?payment)\b"""
     )
+    // A processed instalment or investment ("SIP installment ... is processed @NAV ... units are allotted") is a
+    // receipt for money already taken, not a bill to pay. "Will be processed" is future and stays a bill.
+    private val completedProcessingRegex = Regex(
+        """(?i)(?:\b(?:is|has\s+been|have\s+been|was|were)\s+(?:successfully\s+)?processed\b|\bprocessed\s+successfully\b|\bunits?\s+(?:(?:are|is|have\s+been|has\s+been|were|was)\s+)?allot+ed\b|\ballotment\s+of\s+units\b|@\s*nav\b|\bnav\s+of\b)"""
+    )
     private val billDueSignalRegex = Regex(
         """(?i)\b(?:bill\s+(?:for|of|is|generated|due)|statement\s+(?:for|generated|ready)|due\s+(?:date|on|by)|total\s+(?:amt|amount)?\s*due|payable\s+(?:by|on)|emi\s+(?:of|due)|sip\s+(?:installment|instalment)|electricity\s+bill|broadband\s+bill|postpaid\s+bill|gas\s+bill|water\s+bill|credit\s+card\s+bill)\b"""
     )
@@ -258,6 +263,8 @@ object MoneyAndBillAnalyticsEngine {
     private val merchantStopRegex = Regex(
         """(?i)\b(?:on|ref|utr|rrn|avl|bal|available|not\s+you|if\s+not|call|sms|upi|via|using|dated|for\s+more|info|a/c|acct|card|ending|xx\d+|has\s+been|was\s+debited|is\s+debited|will\s+be|debited|credited|successfully)\b.*$"""
     )
+    // A currency marker or a bare number ("Rs. 4999.75", "4,999.75 is ...") - not brands like "1mg" or "7-Eleven".
+    private val amountLedMerchantRegex = Regex("""(?i)^(?:(?:rs\.?|inr|₹|usd|\$|eur|€|gbp|£)(?:\s|\d|$)|[\d,]+(?:\.\d+)?(?:\s|$))""")
     private val maskedMerchantRegex = Regex("""(?i)^(?:a/c|acct|account|card|xx\d+|\*+\d+|\d+)$""")
     private val vpaRegex = Regex("""\b[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}\b""")
     private val hardFailedTxnGuardRegex = Regex(
@@ -479,6 +486,7 @@ object MoneyAndBillAnalyticsEngine {
             if (!msg.isIncoming) continue
             val isFuturePreDebit = isFuturePreDebitNotice(msg.body)
             if (paymentConfirmationRegex.containsMatchIn(msg.body) && !isFuturePreDebit) continue
+            if (completedProcessingRegex.containsMatchIn(msg.body) && !isFuturePreDebit) continue
             val isOtpMsg = msg.category == SmsCategory.OTP ||
                 otpOnlyGuardRegex.containsMatchIn(secrecyClauseRegex.replace(msg.body, " "))
             if (isOtpMsg) continue
@@ -1120,7 +1128,9 @@ object MoneyAndBillAnalyticsEngine {
                 .trim()
             if (cleaned.length >= 2) {
                 val firstTok = cleaned.lowercase(Locale.ROOT).split(Regex("\\s+")).firstOrNull().orEmpty()
-                if (!maskedMerchantRegex.matches(cleaned) && !maskedMerchantRegex.matches(firstTok)) {
+                // "for Rs. 4999.75 is processed" names an amount, not a merchant.
+                val isAmount = amountLedMerchantRegex.containsMatchIn(cleaned)
+                if (!isAmount && !maskedMerchantRegex.matches(cleaned) && !maskedMerchantRegex.matches(firstTok)) {
                     return cleaned.take(40)
                 }
             }

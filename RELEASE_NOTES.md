@@ -1,4 +1,4 @@
-# MySms v1.0.101 — Recovers Instead of Crashing (Zero Internet Permission)
+# MySms v1.0.102 — SIP Receipts Aren't Bills (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.99-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.102-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.99-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.102-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,15 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.102 (versionCode 103)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions.
+
+- **SIP receipts are no longer "Upcoming" bills:** a mutual fund message saying your SIP installment "is processed @NAV ... units are allotted" reports money already invested, but Money & Bills listed it on the Bills tab as an upcoming bill notice. Processed installments and fund allotments now stay off the Bills tab; SIP reminders that money *will* be taken ("will be debited on …", "due on …") still show there.
+- **SIPs are named after their fund:** on the Subs tab the same SIP showed as "Rs. 4999.75 is processed @NAV of Rs. 159". It's now "quant Multi Asset Allocation Fund" (or whichever fund), and each month's installment groups into one monthly SIP. Amounts are never taken as merchant or biller names any more.
 
 ---
 
