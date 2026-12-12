@@ -1691,6 +1691,28 @@ class SystemSmsHelper(private val context: Context) {
         }
     }
 
+    /**
+     * The id of an SMS already in the phone's SMS store with exactly this address, text, time and direction, or null.
+     * Used by restore so a retried restore (after an interruption) doesn't add every message to the store again.
+     */
+    fun findSystemSmsId(address: String, body: String, timestampMillis: Long, isIncoming: Boolean): Long? {
+        if (!isDefaultSmsApp()) return null
+        return runCatching {
+            val typeClause = if (isIncoming) {
+                "${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_INBOX}"
+            } else {
+                "${Telephony.Sms.TYPE} != ${Telephony.Sms.MESSAGE_TYPE_INBOX}"
+            }
+            appContext.contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms._ID),
+                "${Telephony.Sms.DATE} = ? AND ${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.BODY} = ? AND $typeClause",
+                arrayOf(timestampMillis.toString(), address, body),
+                null
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+        }.getOrNull()
+    }
+
     fun insertIntoSystemProvider(
         address: String,
         body: String,

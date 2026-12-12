@@ -194,6 +194,9 @@ class TraiSuffixSimulationAndFlowsRobolectricTest {
 
     @Test
     fun `TraiMessageSimulator runs all TRAI underscore, phone-only, OTP, RCS, and MMS scenarios accurately`() {
+        // MySms only downloads an incoming MMS itself as the default SMS app (otherwise it imports the default app's
+        // copy), so the MMS scenarios run with the role held.
+        grantDefaultSmsRole()
         runBlocking {
             val repo = app.container.smsRepository
             val dao = app.container.database.smsDao()
@@ -592,6 +595,7 @@ class TraiSuffixSimulationAndFlowsRobolectricTest {
 
     @Test
     fun `MMS WAP Push download, quoted reply to blank-body MMS, reaction toggle, and trai backup restore round-trip`() {
+        grantDefaultSmsRole()
         runBlocking {
             val repo = app.container.smsRepository
             val dao = app.container.database.smsDao()
@@ -804,5 +808,13 @@ class TraiSuffixSimulationAndFlowsRobolectricTest {
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
         override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
         override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    }
+
+    private fun grantDefaultSmsRole() {
+        org.robolectric.shadows.ShadowRoleManager.addRoleHolder(
+            android.app.role.RoleManager.ROLE_SMS,
+            context.packageName,
+            android.os.Process.myUserHandle()
+        )
     }
 }

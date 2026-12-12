@@ -228,7 +228,10 @@ class GoogleAndDefaultAppsIntegrationsSpecTest(unittest.TestCase):
             self.assertIn(token, extractor)
         self.assertIn('PACKAGE_GOOGLE_MEET = "com.google.android.apps.tachyon"', app_helper)
         self.assertIn("https://meet.google.com/new", app_helper)
-        self.assertIn("allowGatedExternalChipsOnScam = true", row_item)
+        # Inbox rows get their chips from ThreadRowInsights (computed off the UI thread and cached).
+        self.assertIn("ThreadRowInsights.get(thread)", row_item)
+        row_insights = read_text("app/src/main/java/com/example/ui/common/ThreadRowInsights.kt")
+        self.assertIn("allowGatedExternalChipsOnScam = true", row_insights)
         self.assertIn("ScamLinkConfirmDialog", row_item)
         self.assertIn('smart_meet_chip_${msg.id}_$idx', thread_detail)
         self.assertIn('testTag("thread_start_meet_action")', thread_detail)

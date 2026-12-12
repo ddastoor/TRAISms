@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.95 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.95 (versionCode 96) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.96 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.96 (versionCode 97) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.95",
-  "versionCode": 96,
-  "tag": "v1.0.95",
-  "headline": "MySms v1.0.95 — Your Data, Safer (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T04:20:31Z",
-  "commit": "6e8dbb4d5e59dfc7df96d302ea211e9b1426f256",
+  "version": "1.0.96",
+  "versionCode": 97,
+  "tag": "v1.0.96",
+  "headline": "MySms v1.0.96 — Messages Never Lost, Smoother Lists (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T04:45:44Z",
+  "commit": "82cd7c1b358d154f4bf9c05415e9e89b89a810c9",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,84 +972,77 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.95",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.96",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.95-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.95/MySms-v1.0.95-release.apk",
+      "name": "MySms-v1.0.96-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.96/MySms-v1.0.96-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.95-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.95/MySms-v1.0.95-debug.apk",
+      "name": "MySms-v1.0.96-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.96/MySms-v1.0.96-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.95/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.96/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Settings can't be wiped by a hiccup",
+      "heading": "An incoming picture message is never lost",
       "bullets": [
-        "if Android's key store is briefly unavailable when MySms starts (it happens on some phones right after a reboot), MySms used to fall back to default settings and save them, which could switch App Lock off and erase your lock PIN, private notes and budgets. Now it waits for the key, keeps MySms locked in the meantime, and never overwrites your real settings. A truly damaged settings file is kept aside before starting fresh."
+        "Android gives MySms about 10 seconds to handle each incoming message. If MySms was busy (for example restoring a backup), an incoming MMS could be dropped for good, and a text could be saved without a notification. MySms now finishes the job in the background instead, and a message that's already saved is never saved twice."
       ]
     },
     {
-      "heading": "Auto-delete asks first",
+      "heading": "Texts are kept even if MySms can't open its database",
       "bullets": [
-        "choosing a period for personal, bank, service or all messages now shows what will be permanently deleted and asks you to confirm. Promotions and OTPs still apply with one tap. Auto-delete also never touches pinned chats or messages with a reminder (as well as starred, archived and locked ones)."
+        "in the rare case MySms' encrypted database can't be opened when a text arrives, the text is still saved in your phone's own SMS store, and MySms picks it up later."
       ]
     },
     {
-      "heading": "Restoring a backup is gentler",
+      "heading": "Notification replies give feedback when MySms is busy",
       "bullets": [
-        "it adds the backup's private notes and budgets to the ones on your phone instead of replacing them, and it never switches auto-delete back on (which could otherwise delete the very messages you just restored)."
+        "if a reply from a notification can't finish in time, the notification is cleared and MySms says *\"Reply may not have been sent, open MySms to check\"* instead of spinning forever (where a second reply could have sent it twice)."
       ]
     },
     {
-      "heading": "Backups are really verified",
+      "heading": "No duplicate picture messages when MySms isn't your default SMS app",
       "bullets": [
-        "each new backup is decrypted and checked before it replaces the old one, and read back after saving. A full disk or a storage error is reported as a failure instead of \"Success\"."
+        "your default app downloads the MMS and MySms imports its copy, instead of saving and downloading a second one."
       ]
     },
     {
-      "heading": "Your clipboard is safe",
+      "heading": "Restoring a backup never duplicates texts in your phone's SMS store",
       "bullets": [
-        "the OTP auto-clear no longer wipes something you copied in another app afterwards."
+        "a restore that was interrupted and run again (or a restore onto a phone that already has those texts) reuses the existing ones."
       ]
     },
     {
-      "heading": "Home-screen widget locked down",
+      "heading": "Smoother inbox and chats",
       "bullets": [
-        "other apps can no longer trigger the widget's actions."
-      ]
-    },
-    {
-      "heading": "MMS sends aren't marked failed too early",
-      "bullets": [
-        "MySms now waits up to 5 minutes for the carrier (it waited 45 seconds, so slow networks showed \"Failed\" and a Retry sent the picture twice)."
-      ]
-    },
-    {
-      "heading": "Daily digest is steadier",
-      "bullets": [
-        "small network clock corrections no longer push it to the next day, and it reads only recent messages, so it works on phones with huge inboxes."
-      ]
-    },
-    {
-      "heading": "Smoother with big inboxes",
-      "bullets": [
-        "sorting, filtering and searching conversations now happens off the screen's thread, and the locked-chats list no longer re-reads every message when nothing is locked."
+        "the scam check and smart chips for each conversation and message are now worked out in the background and remembered, instead of being recalculated on screen every time a row scrolls into view or a new message arrives."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.95",
+      "tag": "v1.0.95",
+      "title": "Settings can't be wiped by a hiccup",
+      "highlights": [
+        "Settings can't be wiped by a hiccup",
+        "Auto-delete asks first",
+        "Restoring a backup is gentler"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.95"
+    },
     {
       "version": "1.0.94",
       "tag": "v1.0.94",
@@ -1093,17 +1086,6 @@
         "No QR codes for scams"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.91"
-    },
-    {
-      "version": "1.0.90",
-      "tag": "v1.0.90",
-      "title": "Android Auto",
-      "highlights": [
-        "Android Auto",
-        "Wear OS watches",
-        "On the phone"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.90"
     }
   ]
 }

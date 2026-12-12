@@ -16,6 +16,7 @@ import com.example.data.db.SmsCategory
 import com.example.data.db.LockedThreadEntity
 import com.example.data.db.SmsMessageEntity
 import com.example.data.sms.ConversationShortcuts
+import com.example.data.sms.TraiMessageSimulator
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.example.domain.finance.GasBookingStage
@@ -270,6 +271,25 @@ class ReviewFixesRobolectricTest {
         assertEquals(0, restored.autoDeleteDaysFor(SmsCategory.PERSONAL))
         assertEquals(0, restored.autoDeleteDaysFor(SmsCategory.PROMOTIONAL))
         backupFile.delete()
+    }
+
+    @Test
+    fun aRetriedIncomingSmsIsSavedOnceAndAnMmsNoticeIsLeftToTheDefaultApp(): Unit = runBlocking {
+        val repo = app.container.smsRepository
+        val dao = app.container.database.smsDao()
+        // The receiver ran out of time after saving; the background retry must recognise the saved message.
+        repo.handleIncomingSms("+919811001100", "Reached the station", 1_765_000_000_000L)
+        repo.handleIncomingSms("+919811001100", "Reached the station", 1_765_000_000_000L, isRetry = true)
+        assertEquals(1, dao.getMessagesInThreadSnapshot("NUM_9811001100").size)
+        // A retry for a message the first attempt never saved still saves it.
+        repo.handleIncomingSms("+919811001100", "Platform 4", 1_765_000_060_000L, isRetry = true)
+        assertEquals(2, dao.getMessagesInThreadSnapshot("NUM_9811001100").size)
+
+        // Not the default SMS app: an MMS notice is the default app's to download; MySms imports its copy on sync.
+        val notice = TraiMessageSimulator.buildDefaultScenarios().first { it.id == "mms_wap_push_pending" }
+        val before = dao.getTotalMessageCount()
+        TraiMessageSimulator.simulateScenario(repo, dao, notice, 1_765_000_120_000L)
+        assertEquals(before, dao.getTotalMessageCount())
     }
 
     @Test

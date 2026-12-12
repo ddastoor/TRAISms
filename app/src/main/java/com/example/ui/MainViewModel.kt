@@ -56,7 +56,9 @@ import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.domain.travel.TripsAndParcelsSnapshot
 import com.example.domain.travel.TripsParcelsStripSummary
+import com.example.ui.common.MessageInsights
 import com.example.ui.common.SnoozedThreadEntry
+import com.example.ui.common.ThreadRowInsights
 import com.example.ui.privacy.NoisySender
 import com.example.ui.privacy.NoisySenderAction
 import com.example.worker.WorkScheduler
@@ -296,7 +298,8 @@ class MainViewModel(
         } else {
             repository.searchActiveThreads(query)
         }
-    }.flowOn(Dispatchers.Default).stateIn(
+    }.onEach { threads -> ThreadRowInsights.warm(threads) }
+        .flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList()
@@ -786,6 +789,9 @@ class MainViewModel(
         } else {
             repository.observeThreadMessagesWithAttachments(threadKey)
         }
+            // Scam checks and smart chips for the conversation, computed here off the UI thread.
+            .onEach { rows -> MessageInsights.warm(rows.map { it.message }) }
+            .flowOn(Dispatchers.Default)
 
     fun refreshActiveSimSlots() {
         val slots = SimSubscriptionHelper.getActiveSimSlots(container.appContext)

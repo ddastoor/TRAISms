@@ -8,10 +8,12 @@ import android.provider.Telephony
 import android.telephony.SubscriptionManager
 import com.example.TraiSmsApp
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.worker.IncomingMessageRetryWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -77,27 +79,83 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             return
         }
 
+        val fullBodies = groupedBodies.mapValues { it.value.toString() }.filterValues { it.isNotEmpty() }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val finished = HashSet<String>()
+            var inProgress: String? = null
             try {
+                val repository = try {
+                    app.container.smsRepository
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                }
+                if (repository == null) {
+                    // MySms' database can't be opened right now (e.g. its key is unavailable). Never lose the text:
+                    // as the default SMS app, keep it in the phone's own SMS store; MySms imports it from there later.
+                    saveToPhoneStoreOnly(app, fullBodies, fallbackNow, subscriptionId, groupedTimestamps)
+                    return@launch
+                }
                 withTimeout(8_500L) {
-                    for ((sender, bodyBuilder) in groupedBodies) {
-                        val fullBody = bodyBuilder.toString()
-                        if (fullBody.isNotEmpty()) {
-                            app.container.smsRepository.handleIncomingSms(
-                                rawAddress = sender,
-                                body = fullBody,
-                                timestampMillis = fallbackNow,
-                                subscriptionId = subscriptionId,
-                                sentTimestampMillis = groupedTimestamps[sender]
-                            )
-                        }
+                    for ((sender, fullBody) in fullBodies) {
+                        inProgress = sender
+                        repository.handleIncomingSms(
+                            rawAddress = sender,
+                            body = fullBody,
+                            timestampMillis = fallbackNow,
+                            subscriptionId = subscriptionId,
+                            sentTimestampMillis = groupedTimestamps[sender]
+                        )
+                        finished += sender
+                        inProgress = null
                     }
+                }
+            } catch (_: TimeoutCancellationException) {
+                // Out of time (a restore or big sync is holding the database): finish in the background so the
+                // message is saved and notified. The one already under way is retried as a retry (it is already in
+                // the phone's SMS store); any not started yet are handled normally.
+                for ((sender, fullBody) in fullBodies) {
+                    if (sender in finished) continue
+                    IncomingMessageRetryWorker.enqueueSms(
+                        context = app,
+                        address = sender,
+                        body = fullBody,
+                        timestampMillis = fallbackNow,
+                        subscriptionId = subscriptionId,
+                        sentTimestampMillis = groupedTimestamps[sender],
+                        isRetry = sender == inProgress
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
             } finally {
                 runCatching { pendingResult?.finish() }
+            }
+        }
+    }
+
+    private fun saveToPhoneStoreOnly(
+        app: TraiSmsApp,
+        messages: Map<String, String>,
+        receivedAt: Long,
+        subscriptionId: Int,
+        sentTimestamps: Map<String, Long>
+    ) {
+        val helper = runCatching { app.container.systemSmsHelper }.getOrNull() ?: return
+        if (!runCatching { helper.isDefaultSmsApp() }.getOrDefault(false)) return
+        for ((sender, body) in messages) {
+            runCatching {
+                helper.insertIntoSystemProvider(
+                    address = sender,
+                    body = body,
+                    timestampMillis = receivedAt,
+                    isIncoming = true,
+                    isRead = false,
+                    subscriptionId = subscriptionId,
+                    dateSentMillis = sentTimestamps[sender]
+                )
             }
         }
     }
