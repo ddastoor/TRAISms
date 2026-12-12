@@ -30,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -64,6 +65,7 @@ import com.example.data.db.SmsCategory
 import com.example.data.db.ThreadSummary
 import com.example.data.sms.OtpClipboardHelper
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.ThreadRowItem
 import com.example.ui.common.copyOtpToClipboard
@@ -214,7 +216,7 @@ fun ArchiveScreen(
                         }
                     },
                     title = {
-                        Text(
+                        AutoShrinkText(
                             text = if (isMultiSelect) "${selectedThreadKeys.size} Selected"
                             else stringResource(R.string.nav_archive),
                             style = MaterialTheme.typography.titleLarge,

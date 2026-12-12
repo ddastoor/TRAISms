@@ -782,7 +782,11 @@ class UiLayoutAndPolishContractsSpecTest(unittest.TestCase):
 
         # MainActivity: NavigationRail inset consumption, single-line nav labels, AppLock scroll, screenshot safety
         self.assertIn(".consumeWindowInsets(WindowInsets.safeDrawing)", main_code)
-        self.assertGreaterEqual(main_code.count("TextOverflow.Ellipsis"), 2)
+        # Nav labels (bar + rail) stay on one line: they shrink to fit, then ellipsise (AutoShrinkText).
+        self.assertGreaterEqual(main_code.count("AutoShrinkText("), 2)
+        shrink_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/ui/common/AutoShrinkText.kt"))
+        self.assertIn("maxLines = 1", shrink_code)
+        self.assertIn("TextOverflow.Ellipsis", shrink_code)
         self.assertIn(".safeDrawingPadding()", main_code)
         self.assertIn(".heightIn(min = 50.dp)", main_code)
         self.assertIn("window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)", main_code)

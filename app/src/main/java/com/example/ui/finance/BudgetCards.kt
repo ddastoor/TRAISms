@@ -9,11 +9,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Savings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.finance.BudgetCategory
 import com.example.domain.finance.BudgetEngine
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningAmberDark
@@ -125,11 +127,14 @@ fun SetBudgetsDialog(
             BudgetCategory.entries.forEach { put(it.name, budgets[it.name]?.toLong()?.toString().orEmpty()) }
         }
     }
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Monthly budgets") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 BudgetCategory.entries.forEach { category ->
                     OutlinedTextField(
                         value = values[category.name].orEmpty(),

@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,6 +39,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,7 +74,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationManagerCompat
 import com.example.R
 import com.example.data.db.AutomationRuleAction
@@ -83,6 +82,8 @@ import com.example.data.db.SmsCategory
 import com.example.domain.automation.DailyDigestSummary
 import com.example.domain.automation.InboxAutomationEngine
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.ui.common.AutoShrinkText
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.twoLineTopAppBarHeight
 import kotlinx.coroutines.launch
 
@@ -140,12 +141,10 @@ fun AutomationAndDigestScreen(
                 expandedHeight = twoLineTopAppBarHeight(),
                 title = {
                     Column {
-                        Text(
+                        AutoShrinkText(
                             text = stringResource(R.string.automation_and_digest_title),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "100% offline • Local rules & evening summary",
@@ -186,11 +185,7 @@ fun AutomationAndDigestScreen(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     text = {
-                        Text(
-                            text = "Rules (${rules.size})",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        AutoShrinkText(text = "Rules (${rules.size})", style = LocalTextStyle.current)
                     },
                     modifier = Modifier.testTag("automation_tab_rules")
                 )
@@ -198,11 +193,7 @@ fun AutomationAndDigestScreen(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     text = {
-                        Text(
-                            text = "Daily Digest",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        AutoShrinkText(text = "Daily Digest", style = LocalTextStyle.current)
                     },
                     modifier = Modifier.testTag("automation_tab_digest")
                 )
@@ -847,9 +838,8 @@ private fun RuleEditorDialog(
         SmsCategory.OTP.name to "OTP"
     )
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text(if (initial == null) "New Automation Rule" else "Edit Automation Rule") },
         text = {
             Column(
@@ -1009,8 +999,6 @@ private fun RuleEditorDialog(
             }
         },
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
             .semantics { testTagsAsResourceId = true }
             .testTag("automation_rule_editor_dialog")
     )

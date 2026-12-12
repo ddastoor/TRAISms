@@ -76,7 +76,6 @@ import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -91,6 +90,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -138,7 +138,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.BuildConfig
@@ -165,8 +164,10 @@ import com.example.domain.classifier.SearchDateRange
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyStripSummary
 import com.example.domain.travel.TripsParcelsStripSummary
+import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.FeedbackAndGitHubDialog
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.MuteForAWhileDialog
@@ -566,12 +567,10 @@ fun MessagesScreen(
                             }
                         },
                         title = {
-                            Text(
+                            AutoShrinkText(
                                 text = "${selectedThreadKeys.size} selected",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("inbox_multi_select_count")
                             )
                         },
@@ -2323,9 +2322,8 @@ fun MessagesScreen(
         val lookupPool = remember(threads, powerFilteredThreads) {
             (threads + powerFilteredThreads).associateBy { it.threadKey }
         }
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { showBatchCategoryDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
             title = { Text("Move ${selectedThreadKeys.size} conversation${if (selectedThreadKeys.size == 1) "" else "s"}") },
             text = {
                 Column(
@@ -2396,17 +2394,13 @@ fun MessagesScreen(
             },
             modifier = Modifier
                 .semantics { testTagsAsResourceId = true }
-                .fillMaxWidth()
-                .widthIn(max = 420.dp)
-                .padding(horizontal = 20.dp)
                 .testTag("inbox_batch_category_dialog")
         )
     }
 
     confirmMarkAllUnreadCategory?.let { targetCat ->
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { confirmMarkAllUnreadCategory = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
             title = {
                 Text(
                     text = stringResource(R.string.mark_all_unread_in_tab, targetCat.title),
@@ -2415,10 +2409,12 @@ fun MessagesScreen(
                 )
             },
             text = {
-                Text(
-                    text = "Mark the latest incoming message of every active conversation in ${targetCat.title} as unread? Other categories and Archive will not be affected.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "Mark the latest incoming message of every active conversation in ${targetCat.title} as unread? Other categories and Archive will not be affected.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             },
             confirmButton = {
                 Button(
@@ -2449,9 +2445,6 @@ fun MessagesScreen(
             },
             modifier = Modifier
                 .semantics { testTagsAsResourceId = true }
-                .fillMaxWidth()
-                .widthIn(max = 420.dp)
-                .padding(horizontal = 20.dp)
                 .testTag("confirm_mark_all_unread_dialog")
         )
     }

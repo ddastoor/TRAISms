@@ -14,10 +14,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
@@ -58,7 +57,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.domain.NormalizedRedactionRect
 import com.example.domain.ScreenshotRedactorEngine
 import kotlinx.coroutines.Dispatchers
@@ -149,11 +147,10 @@ fun ScreenshotRedactorDialog(
 
     Dialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnClickOutside = false
-        )
+        properties = safeDialogProperties(dismissOnClickOutside = false)
     ) {
+        // All the room between the system bars, measured by the platform (see SafeDialogWindow.kt).
+        SizeDialogWindow(DialogWindowSize.FullScreen)
         Surface(
             color = Color(CANVAS_BACKDROP_COLOR),
             modifier = modifier
@@ -163,8 +160,7 @@ fun ScreenshotRedactorDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .safeDrawingPadding()
             ) {
                 RedactorTopBar(
                     canUndo = committedRects.isNotEmpty() && !isSaving,

@@ -51,7 +51,6 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -81,7 +80,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.sms.AppIntegrationHelper
 import com.example.data.sms.ExportFormat
 import com.example.data.sms.SendToDestination
@@ -335,16 +333,18 @@ fun ReportFraudDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Security, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         title = { Text("Report fraud") },
         text = {
-            Text(
-                "Report this suspicious message to the government's Chakshu service (Sanchar Saathi). MySms copies the " +
-                    "sender, time and text so you can paste them into the form.\n\nAlready lost money? Call the cyber " +
-                    "fraud helpline $CYBER_FRAUD_HELPLINE right away."
-            )
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Report this suspicious message to the government's Chakshu service (Sanchar Saathi). MySms copies " +
+                        "the sender, time and text so you can paste them into the form.\n\nAlready lost money? Call the " +
+                        "cyber fraud helpline $CYBER_FRAUD_HELPLINE right away."
+                )
+            }
         },
         confirmButton = {
             TextButton(
@@ -386,7 +386,7 @@ fun ScamLinkConfirmDialog(
     onDismiss: () -> Unit,
     onProceed: (String) -> Unit
 ) {
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -550,7 +550,7 @@ fun SenderNicknameDialog(
 ) {
     var draft by remember(initialNickname) { mutableStateOf(initialNickname) }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
         title = { Text("Local Sender Nickname") },
@@ -627,7 +627,7 @@ fun Dnd1909ConfirmDialog(
         )
     }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -720,7 +720,7 @@ fun ExportOptionsDialog(
     onExportIcsCalendar: (() -> Unit)? = null,
     onPrint: (() -> Unit)? = null
 ) {
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Download, contentDescription = null) },
         title = { Text("Export $title") },
@@ -882,9 +882,8 @@ fun SendMessageToDialog(
     onSelectDestination: (SendToDestination) -> Unit,
     onReadAloud: (() -> Unit)? = null
 ) {
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         icon = { Icon(Icons.Outlined.Share, contentDescription = null) },
         title = { Text("Send To") },
         text = {
@@ -952,8 +951,6 @@ fun SendMessageToDialog(
             }
         },
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
             .semantics { testTagsAsResourceId = true }
             .testTag("send_to_dialog")
     )
@@ -967,9 +964,8 @@ fun WhatsAppFormatChoiceDialog(
     onDismiss: () -> Unit,
     onSelectFormat: (includeSenderHeader: Boolean) -> Unit
 ) {
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         icon = { Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = null) },
         title = { Text("Send to WhatsApp") },
         text = {
@@ -1056,8 +1052,6 @@ fun WhatsAppFormatChoiceDialog(
             }
         },
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
             .semantics { testTagsAsResourceId = true }
             .testTag("whatsapp_format_choice_dialog")
     )

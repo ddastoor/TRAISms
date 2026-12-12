@@ -62,7 +62,6 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -120,6 +119,9 @@ import com.example.data.sms.ReplyQuoteFormatter
 import com.example.data.sms.SimpleContact
 import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.VcfCardParser
+import com.example.ui.common.FullWidthAlertDialog
+import com.example.ui.common.SizeDialogWindow
+import com.example.ui.common.safeDialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -294,7 +296,7 @@ fun ContactVCardPickerDialog(
         }
     }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("contact_vcard_picker_dialog"),
         title = { Text("Share Contact Card") },
@@ -360,12 +362,15 @@ fun OfflineLocationTextDialog(
 ) {
     var locationText by remember { mutableStateOf("") }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("location_text_share_dialog"),
         title = { Text("Share Offline Location Note") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 Text(
                     text = "MySms uses zero location or internet permissions. Enter an address, landmark, or meeting spot to share.",
                     style = MaterialTheme.typography.bodySmall,
@@ -569,7 +574,8 @@ fun MmsAttachmentBubbleContent(
                     }
 
                     if (showFullScreenImage && bitmap != null) {
-                        Dialog(onDismissRequest = { showFullScreenImage = false }) {
+                        Dialog(onDismissRequest = { showFullScreenImage = false }, properties = safeDialogProperties()) {
+                            SizeDialogWindow()
                             Surface(
                                 color = Color.Black,
                                 shape = RoundedCornerShape(12.dp),
@@ -609,7 +615,7 @@ fun MmsAttachmentBubbleContent(
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(max = 480.dp)
+                                            .weight(1f, fill = false)
                                             .padding(bottom = 16.dp)
                                     )
                                 }
@@ -1107,7 +1113,8 @@ fun RbmRichCardCarousel(
                 }
 
                 fullScreenCardBitmap?.let { zoomBmp ->
-                    Dialog(onDismissRequest = { fullScreenCardBitmap = null }) {
+                    Dialog(onDismissRequest = { fullScreenCardBitmap = null }, properties = safeDialogProperties()) {
+                        SizeDialogWindow()
                         Surface(
                             color = Color.Black,
                             shape = RoundedCornerShape(12.dp),
@@ -1129,7 +1136,7 @@ fun RbmRichCardCarousel(
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(max = 480.dp)
+                                        .weight(1f, fill = false)
                                         .padding(bottom = 16.dp)
                                 )
                             }
@@ -1477,7 +1484,7 @@ fun ReplyQuoteModeDialog(
         ReplyQuoteFormatter.calculateSmsSegments(previewText)
     }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

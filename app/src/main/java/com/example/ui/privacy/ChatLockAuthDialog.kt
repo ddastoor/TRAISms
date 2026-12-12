@@ -20,7 +20,6 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Pin
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.crypto.ChatLockMode
 import com.example.data.crypto.ChatLockPinEngine
 import com.example.domain.classifier.BrandThreadMerger
+import com.example.ui.common.FullWidthAlertDialog
 
 /**
  * Prompts the user to verify their Custom 4-6 digit Conversation Lock PIN (with an optional
@@ -75,7 +75,7 @@ fun ChatLockPinVerifyDialog(
         }
     }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -94,7 +94,9 @@ fun ChatLockPinVerifyDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
             ) {
                 Text(
                     text = subtitle,
@@ -185,7 +187,7 @@ fun LockConversationModeDialog(
 ) {
     val mergedSpec = remember(threadKey) { BrandThreadMerger.parseMergedBrandThreadKey(threadKey) }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -326,7 +328,7 @@ fun ManageChatLockPinDialog(
     var confirmPin by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(

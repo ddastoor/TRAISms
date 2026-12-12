@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.99",
-  "versionCode": 100,
-  "tag": "v1.0.99",
-  "headline": "MySms v1.0.99 — Installs Again (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T07:45:42Z",
-  "commit": "6e4e28f98c17be8d5ccf1ea5409fc54d8e67fd47",
+  "version": "1.0.100",
+  "versionCode": 101,
+  "tag": "v1.0.100",
+  "headline": "MySms v1.0.100 — Every Screen Fits at Large Text (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T09:41:36Z",
+  "commit": "e09ce9a4ca4eebd3ad318fe4d9eb492c9a94689f",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,36 +17,69 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.99",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.100",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.99-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.99/MySms-v1.0.99-release.apk",
+      "name": "MySms-v1.0.100-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.100/MySms-v1.0.100-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.99-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.99/MySms-v1.0.99-debug.apk",
+      "name": "MySms-v1.0.100-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.100/MySms-v1.0.100-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.99/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.100/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Installs again",
+      "heading": "Dialogs never run off the screen any more",
       "bullets": [
-        "v1.0.98 was the first build made with Android's code optimizer (R8), and it wouldn't install on at least one phone. This release is built the way v1.0.97 and earlier were, so it installs as an update as before. It keeps v1.0.98's settings safeguard (MySms never resets settings it can't read; it stays locked instead)."
+        "on Android 15 and later, Feedback & GitHub and 17 other dialogs (Send To, Snooze, Reminders, Export, Rule editor, Jump to date, Conversation info and more) could be taller than the screen at large text sizes, with their buttons cut off under the gesture bar. Every dialog now fits between the status bar and the navigation bar (and above the keyboard), keeps its buttons on screen, and scrolls its contents."
+      ]
+    },
+    {
+      "heading": "Every dialog scrolls",
+      "bullets": [
+        "the dozen dialogs whose text couldn't scroll (fraud report, OTP warning, delete-for-good confirmations, PIN entry, QR code, budgets, time pickers…) now do, so nothing is cut off at large text."
+      ]
+    },
+    {
+      "heading": "No more cut-off labels",
+      "bullets": [
+        "bottom-tab labels (\"Messa…\"), tab labels (\"Trips & Tickets…\"), and screen titles (\"Blocked & Spam (190…\") now shrink slightly to fit instead of being cut, all five bottom tabs at the same size."
+      ]
+    },
+    {
+      "heading": "Tidier rows at large text",
+      "bullets": [
+        "sender names in Snoozed and Blocked & Spam no longer get squeezed to a few letters by buttons and badges; snooze times and message counts wrap neatly; a message's Remind and Delete buttons stay together instead of Delete sitting alone on a line; the compose screen shows \"38 chars • 1 SMS\" instead of \"38 chars…\"."
+      ]
+    },
+    {
+      "heading": "Same look as before at normal text sizes",
+      "bullets": [
+        "dialogs are full width with even margins (at most 560dp wide on tablets)."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.99",
+      "tag": "v1.0.99",
+      "title": "Installs again",
+      "highlights": [
+        "Installs again"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.99"
+    },
     {
       "version": "1.0.98",
       "tag": "v1.0.98",
@@ -89,17 +122,6 @@
         "Restoring a backup is gentler"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.95"
-    },
-    {
-      "version": "1.0.94",
-      "tag": "v1.0.94",
-      "title": "Unblocking works for numbers blocked in v1.0.89–v1.0.90",
-      "highlights": [
-        "Unblocking works for numbers blocked in v1.0.89–v1.0.90",
-        "Locked chats leave the share sheet after updating",
-        "A share never overrides what you tapped next"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.94"
     }
   ]
 }

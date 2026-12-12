@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,19 +17,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PhoneDisabled
 import androidx.compose.material.icons.outlined.Report
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
@@ -67,13 +71,15 @@ import com.example.data.sms.SystemBlockList
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.security.PrivacyAndFocusPolicy
+import com.example.ui.common.AutoShrinkText
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.twoLineTopAppBarHeight
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun BlockedAndSpamScreen(
     blockedSenders: List<BlockedSenderEntity>,
@@ -118,11 +124,9 @@ fun BlockedAndSpamScreen(
                 expandedHeight = twoLineTopAppBarHeight(),
                 title = {
                     Column {
-                        Text(
+                        AutoShrinkText(
                             text = "Blocked & Spam (1909)",
                             style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -183,19 +187,19 @@ fun BlockedAndSpamScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Blocked (${blockedSenders.size})", maxLines = 1) },
+                    text = { AutoShrinkText(text = "Blocked (${blockedSenders.size})", style = LocalTextStyle.current) },
                     modifier = Modifier.testTag("blocked_tab_senders")
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("1909 (${eligibleCandidates.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = { AutoShrinkText(text = "1909 (${eligibleCandidates.size})", style = LocalTextStyle.current) },
                     modifier = Modifier.testTag("blocked_tab_1909")
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = { Text("Noisy (${noisySenders.size})", maxLines = 1) },
+                    text = { AutoShrinkText(text = "Noisy (${noisySenders.size})", style = LocalTextStyle.current) },
                     modifier = Modifier.testTag("blocked_tab_noisy")
                 )
             }
@@ -460,9 +464,11 @@ fun BlockedAndSpamScreen(
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
+                                            // The status pill wraps under the sender when both don't fit (large
+                                            // fonts), instead of squeezing the sender ID to a few letters.
+                                            FlowRow(
                                                 horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Text(
@@ -471,7 +477,9 @@ fun BlockedAndSpamScreen(
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f)
+                                                    modifier = Modifier
+                                                        .align(Alignment.CenterVertically)
+                                                        .padding(end = 8.dp)
                                                 )
                                                 Surface(
                                                     color = if (eligible) {
@@ -524,11 +532,14 @@ fun BlockedAndSpamScreen(
                 timestampMillis = msg.timestampMillis
             )
         }
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { showBatchConfirmDialog = false },
             title = { Text("Report ${complaints.size} SMS to TRAI 1909?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
                     Text(
                         text = "MySms will send ${complaints.size} standard TRAI UCC complaint SMS directly to 1909 from your SIM:",
                         style = MaterialTheme.typography.bodySmall

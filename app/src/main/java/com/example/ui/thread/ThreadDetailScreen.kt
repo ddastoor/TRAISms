@@ -116,7 +116,6 @@ import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -128,6 +127,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -225,10 +225,12 @@ import com.example.domain.classifier.ThreadInsightsAndSearchEngine
 import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.classifier.UnknownContactNameExtractor
 import com.example.domain.finance.ExpensePackAndSplitEngine
+import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.BigScreenShowDialog
 import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.Dnd1909ConfirmDialog
 import com.example.ui.common.ExportOptionsDialog
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.MessageInsights
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.MuteForAWhileDialog
@@ -1164,12 +1166,10 @@ fun ThreadDetailScreen(
                             }
                         },
                         title = {
-                            Text(
+                            AutoShrinkText(
                                 text = "${selectedMessageIds.size} selected",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("thread_multi_select_count")
                             )
                         },
@@ -3811,101 +3811,109 @@ fun ThreadDetailScreen(
                         } else {
                             stringResource(R.string.remind_pill_label)
                         }
-                        Surface(
-                            onClick = { remindCandidate = actionableMsg },
-                            color = remindPillBg,
-                            contentColor = remindPillFg,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier
-                                .align(Alignment.CenterVertically)
-                                .testTag("remind_action_${msg.id}")
+                        // Remind, the duplicate badge and Delete wrap as one group, so a narrow or large-font row never
+                        // leaves the delete icon alone on a line of its own.
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.NotificationsActive,
-                                    contentDescription = null, // label text is adjacent
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = remindPillLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        if (collapsedGroup != null && collapsedGroup.hasDuplicates) {
-                            val isExpanded = msg.id in expandedDuplicatePrimaryIds
                             Surface(
-                                onClick = {
-                                    expandedDuplicatePrimaryIds = if (isExpanded) {
-                                        expandedDuplicatePrimaryIds - msg.id
-                                    } else {
-                                        expandedDuplicatePrimaryIds + msg.id
-                                    }
-                                },
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                onClick = { remindCandidate = actionableMsg },
+                                color = remindPillBg,
+                                contentColor = remindPillFg,
                                 shape = RoundedCornerShape(999.dp),
                                 modifier = Modifier
                                     .align(Alignment.CenterVertically)
-                                    .testTag("duplicate_collapse_badge_${msg.id}")
+                                    .testTag("remind_action_${msg.id}")
                             ) {
-                                Text(
-                                    text = if (isExpanded) {
-                                        val dupCount = collapsedGroup.duplicateMessages.size
-                                        "Hide $dupCount duplicate${if (dupCount == 1) "" else "s"}"
-                                    } else {
-                                        "×${collapsedGroup.totalCount} identical"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.NotificationsActive,
+                                        contentDescription = null, // label text is adjacent
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = remindPillLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (collapsedGroup != null && collapsedGroup.hasDuplicates) {
+                                val isExpanded = msg.id in expandedDuplicatePrimaryIds
+                                Surface(
+                                    onClick = {
+                                        expandedDuplicatePrimaryIds = if (isExpanded) {
+                                            expandedDuplicatePrimaryIds - msg.id
+                                        } else {
+                                            expandedDuplicatePrimaryIds + msg.id
+                                        }
+                                    },
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier
+                                        .align(Alignment.CenterVertically)
+                                        .testTag("duplicate_collapse_badge_${msg.id}")
+                                ) {
+                                    Text(
+                                        text = if (isExpanded) {
+                                            val dupCount = collapsedGroup.duplicateMessages.size
+                                            "Hide $dupCount duplicate${if (dupCount == 1) "" else "s"}"
+                                        } else {
+                                            "×${collapsedGroup.totalCount} identical"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    val idToDelete = msg.id
+                                    if (replyTargetId == idToDelete) {
+                                        replyTargetId = null
+                                    }
+                                    onDeleteSingleMessage(idToDelete)
+                                    if (onNotifyTransientMessage != null) {
+                                        onNotifyTransientMessage("Moved to Trash")
+                                    } else {
+                                        scope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(
+                                                message = "Moved to Trash",
+                                                duration = SnackbarDuration.Short
+                                            )
+                                        }
+                                    }
+                                    if (messages.size <= 1 && !didInvokeBack) {
+                                        didInvokeBack = true
+                                        onBack()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .size(28.dp)
+                                    .testTag("delete_single_msg_${msg.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Delete message",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
-                        }
-                        IconButton(
-                            onClick = {
-                                val idToDelete = msg.id
-                                if (replyTargetId == idToDelete) {
-                                    replyTargetId = null
-                                }
-                                onDeleteSingleMessage(idToDelete)
-                                if (onNotifyTransientMessage != null) {
-                                    onNotifyTransientMessage("Moved to Trash")
-                                } else {
-                                    scope.launch {
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        snackbarHostState.showSnackbar(
-                                            message = "Moved to Trash",
-                                            duration = SnackbarDuration.Short
-                                        )
-                                    }
-                                }
-                                if (messages.size <= 1 && !didInvokeBack) {
-                                    didInvokeBack = true
-                                    onBack()
-                                }
-                            },
-                            modifier = Modifier
-                                .align(Alignment.CenterVertically)
-                                .size(28.dp)
-                                .testTag("delete_single_msg_${msg.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = "Delete message",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(15.dp)
-                            )
                         }
                     }
                     }
@@ -3917,7 +3925,7 @@ fun ThreadDetailScreen(
     }
 
     otpShareConfirm?.let { (source, send) ->
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = {
                 otpShareConfirm = null
                 otpWarningDraft = ""
@@ -3925,10 +3933,12 @@ fun ThreadDetailScreen(
             },
             title = { Text("Sharing an OTP?") },
             text = {
-                Text(
-                    "This message has the code you just got from $source. Banks, delivery agents and " +
-                        "customer care never need your OTP by SMS. Only send it if you're sure who it's for."
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "This message has the code you just got from $source. Banks, delivery agents and " +
+                            "customer care never need your OTP by SMS. Only send it if you're sure who it's for."
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
@@ -4008,6 +4018,7 @@ fun ThreadDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp)
             ) {
                 Text(
@@ -5090,7 +5101,7 @@ private const val UNDO_SEND_MILLIS = 5_000L
 @Composable
 private fun PrivateNoteDialog(initialText: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember(initialText) { mutableStateOf(initialText) }
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Private note") },
         text = {

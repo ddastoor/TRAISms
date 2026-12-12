@@ -78,7 +78,10 @@ class TripsAndParcelsHubSpecTest(unittest.TestCase):
 
         screen_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/ui/travel/TripsAndParcelsScreen.kt"))
         self.assertIn("ScamLinkConfirmDialog", screen_code)
-        self.assertIn("DialogProperties(usePlatformDefaultWidth = false)", screen_code)
+        # Full-width dialogs go through FullWidthAlertDialog: usePlatformDefaultWidth = false ran tall dialogs
+        # off the bottom of the screen on Android 15+ (see test_dialog_window_sizing_spec.py).
+        self.assertIn("FullWidthAlertDialog(", screen_code)
+        self.assertNotIn("usePlatformDefaultWidth = false", screen_code)
 
 
 if __name__ == "__main__":

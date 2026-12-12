@@ -47,6 +47,8 @@ import com.example.data.sms.PendingMmsAttachment
 import com.example.data.sms.SendToDestination
 import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
+import com.example.ui.archive.ArchiveScreen
+import com.example.ui.backup.BackupScreen
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.SendMessageToDialog
 import com.example.domain.automation.DailyDigestSummary
@@ -166,14 +168,37 @@ open class VisualRegressionScreenshotTest {
     private fun captureAndAudit(node: SemanticsNodeInteraction, fileName: String) {
         val findings = UiLayoutAudit.collect(composeRule)
         UiLayoutAudit.report(stressProfile?.name ?: "goldens", fileName.removeSuffix(".png"), findings)
-        if (stressProfile == null) {
+        val profile = stressProfile
+        if (profile == null) {
             node.captureRoboImage(filePath = screenshotPath(fileName), roborazziOptions = roborazziOptions)
+        } else {
+            // Not compared with anything: written for a person to review under build/reports/ui-stress-renders/.
+            saveReviewRender(File(File("build/reports/ui-stress-renders/${profile.name}").apply { mkdirs() }, fileName))
         }
         assertTrue(
             "Layout defects in ${fileName.removeSuffix(".png")} (${stressProfile?.name ?: "golden size"}):\n" +
                 findings.joinToString("\n"),
             findings.isEmpty()
         )
+    }
+
+    /** The screen, with any open dialog drawn centred over a dimmed copy of it. */
+    private fun saveReviewRender(target: File) {
+        val screen = composeRule.activity.window.decorView
+        if (screen.width <= 0 || screen.height <= 0) return
+        val bitmap = android.graphics.Bitmap.createBitmap(screen.width, screen.height, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        screen.draw(canvas)
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            ?.takeIf { it.isShowing }?.window?.decorView
+        if (dialog != null && dialog.width > 0 && dialog.height > 0) {
+            canvas.drawColor(android.graphics.Color.argb(128, 0, 0, 0))
+            canvas.save()
+            canvas.translate((screen.width - dialog.width) / 2f, (screen.height - dialog.height) / 2f)
+            dialog.draw(canvas)
+            canvas.restore()
+        }
+        target.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun screenshotPath(fileName: String): String {
@@ -2299,5 +2324,44 @@ open class VisualRegressionScreenshotTest {
         }
         composeRule.waitForIdle()
         captureAndAudit(composeRule.onRoot(), "43_tts_audio_bar_dark_compact.png")
+    }
+
+    @Test
+    fun capture44_archiveScreen_light_tall() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                ArchiveScreen(
+                    archivedThreads = sampleTransactionalThreads().map { it.copy(isArchived = true) } +
+                        sampleOtpThreads().map { it.copy(isArchived = true) },
+                    onOpenThread = {},
+                    onSetThreadArchived = { _, _ -> },
+                    onSetThreadsArchived = { _, _ -> },
+                    onDeleteThreads = {},
+                    onAssignSenderCategory = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        captureAndAudit(composeRule.onRoot(), "44_archive_screen_light_tall.png")
+    }
+
+    @Test
+    fun capture45_backupScreen_dark_tall() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.DARK) {
+                BackupScreen(
+                    settings = AppSettings(),
+                    totalMessagesInDb = 12_480,
+                    isBackupInProgress = false,
+                    onSaveDriveDestination = { _, _ -> },
+                    onSaveBackupPassphrase = {},
+                    onUpdateBackupSchedule = { _, _ -> },
+                    onRunManualBackupNow = {},
+                    onRunRestoreFromUri = { _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        captureAndAudit(composeRule.onRoot(), "45_backup_screen_dark_tall.png")
     }
 }

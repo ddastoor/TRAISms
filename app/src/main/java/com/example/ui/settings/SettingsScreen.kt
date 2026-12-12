@@ -62,7 +62,6 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -72,6 +71,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -123,7 +123,9 @@ import com.example.domain.FeedbackHelper
 import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.tile.AddTileRequestOutcome
 import com.example.tile.QuickSettingsTileUpdater
+import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.FeedbackAndGitHubDialog
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.GlobalDeleteAllMessagesDialog
 import com.example.ui.onboarding.RestrictedSettingsGuidanceCard
 import com.example.ui.privacy.ManageChatLockPinDialog
@@ -296,16 +298,18 @@ fun SettingsScreen(
         }
     }
     pendingAutoDeleteChange?.let { change ->
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { pendingAutoDeleteChange = null },
             title = { Text("Delete old messages for good?") },
             text = {
-                Text(
-                    "${change.category?.let { "${it.title} messages" } ?: "Messages in every section, including your personal chats,"} " +
-                        "older than ${change.label} will be permanently deleted from MySms and from your phone's SMS " +
-                        "store, now and every day from now on. They don't go to Trash. Starred, archived and locked " +
-                        "messages, pinned chats and messages with a reminder are kept."
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "${change.category?.let { "${it.title} messages" } ?: "Messages in every section, including your personal chats,"} " +
+                            "older than ${change.label} will be permanently deleted from MySms and from your phone's SMS " +
+                            "store, now and every day from now on. They don't go to Trash. Starred, archived and locked " +
+                            "messages, pinned chats and messages with a reminder are kept."
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
@@ -362,7 +366,7 @@ fun SettingsScreen(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
                     title = {
-                        Text(
+                        AutoShrinkText(
                             text = stringResource(R.string.nav_settings),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
@@ -1819,16 +1823,18 @@ fun SettingsScreen(
     }
 
     editingQuickReplyIndex?.let { editIdx ->
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { editingQuickReplyIndex = null },
             title = { Text("Edit Quick Reply") },
             text = {
-                OutlinedTextField(
-                    value = editingQuickReplyText,
-                    onValueChange = { editingQuickReplyText = it.take(160) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = editingQuickReplyText,
+                        onValueChange = { editingQuickReplyText = it.take(160) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 Button(

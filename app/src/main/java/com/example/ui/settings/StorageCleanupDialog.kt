@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +26,7 @@ import com.example.data.sms.STORAGE_OTP_AGE_DAYS
 import com.example.data.sms.STORAGE_PROMO_AGE_DAYS
 import com.example.data.sms.StorageCleanupSummary
 import com.example.data.sms.formatStorageSize
+import com.example.ui.common.FullWidthAlertDialog
 
 /**
  * "Free up space": old promotions and old OTPs can be moved to Trash in one tap (restorable from Trash until it is
@@ -41,7 +41,7 @@ fun StorageCleanupDialog(
     onTrashOldOtps: () -> Unit,
     onOpenConversation: (String) -> Unit
 ) {
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Free up space") },
         text = {

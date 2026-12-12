@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.RestoreFromTrash
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -40,6 +39,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -71,7 +71,9 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.db.TrashItem
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.CategoryBadgePill
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.formatFullDateTime
 import com.example.ui.common.formatSmsTimestamp
 import com.example.ui.common.twoLineTopAppBarHeight
@@ -119,11 +121,9 @@ fun TrashScreen(
                     ),
                     title = {
                         Column {
-                            Text(
+                            AutoShrinkText(
                                 text = stringResource(R.string.nav_trash),
                                 style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 fontWeight = FontWeight.Bold
                             )
                             if (trashItems.isNotEmpty()) {
@@ -298,7 +298,7 @@ fun TrashScreen(
     }
 
     if (showEmptyTrashDialog) {
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { showEmptyTrashDialog = false },
             modifier = Modifier
                 .semantics { testTagsAsResourceId = true }

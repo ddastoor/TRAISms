@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -80,7 +79,10 @@ import com.example.R
 import com.example.data.crypto.AppSettings
 import com.example.data.crypto.BackupSchedule
 import com.example.data.sms.RestoreSummary
+import com.example.ui.common.AutoShrinkText
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.formatFullDateTime
+import com.example.ui.common.twoLineTopAppBarHeight
 import com.example.ui.theme.EmeraldTertiary
 import com.example.ui.theme.EmeraldTertiaryContainer
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -156,8 +158,10 @@ fun BackupScreen(
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
+                    expandedHeight = twoLineTopAppBarHeight(),
                     title = {
-                        Text(
+                        // One line that shrinks a little at large font sizes instead of wrapping out of the bar.
+                        AutoShrinkText(
                             text = stringResource(R.string.backup_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
@@ -520,7 +524,7 @@ fun BackupScreen(
 
     // Restore Passphrase Verification Dialog
     pendingRestoreUri?.let { uriToRestore ->
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { pendingRestoreUri = null },
             title = { Text("Decrypt & Restore Backup") },
             text = {
