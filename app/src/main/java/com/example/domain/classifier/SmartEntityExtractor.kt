@@ -372,11 +372,11 @@ object SmartEntityExtractor {
             }
 
             val isBankReceipt = bankTransactionAlertRegex.containsMatchIn(trimmedBody)
-            val liteRtPrediction = attachedIntentClassifier?.classify(rawAddress, trimmedBody)
-            val liteRtSaysFinancial = liteRtPrediction != null &&
-                (liteRtPrediction.intent == SmsSemanticIntent.BANK_TRANSACTION_ALERT ||
-                    liteRtPrediction.intent == SmsSemanticIntent.FUTURE_PRE_DEBIT_NOTICE) &&
-                liteRtPrediction.confidence >= LITERT_VETO_CONFIDENCE
+            // The classifier is the costliest step here, so it's only asked when a chip below depends on it.
+            val liteRtSaysFinancial by lazy(LazyThreadSafetyMode.NONE) {
+                val prediction = attachedIntentClassifier?.classify(rawAddress, trimmedBody)
+                prediction != null && prediction.probabilityOf(SmsSemanticIntent.FINANCIAL) >= LITERT_VETO_CONFIDENCE
+            }
 
             // 5. Movie / Concert / Event Ticket
             if (movieEventContextRegex.containsMatchIn(trimmedBody) &&
@@ -405,8 +405,10 @@ object SmartEntityExtractor {
             val doctorMatch = doctorNameRegex.find(trimmedBody)
             val hasAppointmentSignal = appointmentContextRegex.containsMatchIn(trimmedBody) || doctorMatch != null
             val hasExplicitBooking = explicitAppointmentBookingRegex.containsMatchIn(trimmedBody)
-            val vetoAppointmentAsFinancial = (isBankReceipt || liteRtSaysFinancial) && !hasExplicitBooking
-            if (hasAppointmentSignal && !vetoAppointmentAsFinancial && hasExplicitDate(trimmedBody)) {
+            if (hasAppointmentSignal &&
+                hasExplicitDate(trimmedBody) &&
+                !((isBankReceipt || liteRtSaysFinancial) && !hasExplicitBooking)
+            ) {
                 val venue = extractVenue(trimmedBody)
                 val doctor = doctorMatch?.groupValues?.get(1)?.let { "Dr. $it" }
                 val location = venue ?: doctor
@@ -429,11 +431,10 @@ object SmartEntityExtractor {
 
             // 7. Hotel / Stay Booking (LiteRT + deterministic bank-receipt guard)
             val hasExplicitHotelBooking = explicitHotelBookingRegex.containsMatchIn(trimmedBody)
-            val vetoHotelAsFinancial = (isBankReceipt || liteRtSaysFinancial) && !hasExplicitHotelBooking
             if (hotelContextRegex.containsMatchIn(trimmedBody) &&
                 !hasFlightContext &&
-                !vetoHotelAsFinancial &&
-                hasExplicitDate(trimmedBody)
+                hasExplicitDate(trimmedBody) &&
+                !((isBankReceipt || liteRtSaysFinancial) && !hasExplicitHotelBooking)
             ) {
                 val venue = extractVenue(trimmedBody)
                 val dateRange = resolveEventWindow(trimmedBody, messageTimestampMillis, defaultHour = 14, durationMinutes = 120)

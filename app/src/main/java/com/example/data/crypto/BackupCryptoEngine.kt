@@ -193,7 +193,9 @@ data class BackupSettingsSnapshot(
     val threadLockModes: Map<String, ChatLockMode> = emptyMap(),
     val lockedBrandRules: Map<String, ChatLockMode> = emptyMap(),
     val excludedMoneyMessageIds: List<Long> = emptyList(),
-    val excludedMoneyMessageFingerprints: List<String> = emptyList()
+    val excludedMoneyMessageFingerprints: List<String> = emptyList(),
+    /** "Not a bill" choices: sender and wording, so they restore onto any phone without message ids. */
+    val notABillRules: List<NotABillRule> = emptyList()
 )
 
 @Serializable

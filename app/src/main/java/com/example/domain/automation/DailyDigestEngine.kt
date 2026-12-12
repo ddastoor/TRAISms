@@ -1,5 +1,6 @@
 package com.example.domain.automation
 
+import com.example.data.crypto.NotABillRule
 import com.example.data.db.BillPaymentStateEntity
 import com.example.data.db.ParcelDeliveryStateEntity
 import com.example.data.db.SmsCategory
@@ -44,7 +45,8 @@ object DailyDigestEngine {
         billStates: Map<Long, BillPaymentStateEntity>,
         parcelStates: Map<Long, ParcelDeliveryStateEntity>,
         pendingReminders: List<SmsReminderEntity>,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        notABillRules: List<NotABillRule> = emptyList()
     ): DailyDigestSummary {
         val nonTrashed = messages.filter { !it.isTrashed && !it.isHiddenReaction }
         val cutoff24h = nowMillis - DAY_MS
@@ -53,7 +55,8 @@ object DailyDigestEngine {
             messages = nonTrashed,
             paymentStates = billStates,
             period = MoneyPeriod.LAST_90_DAYS,
-            nowMillis = nowMillis
+            nowMillis = nowMillis,
+            notABillRules = notABillRules
         )
         val last24hDebits = moneySnap.transactions.filter { tx ->
             tx.direction == MoneyDirection.DEBIT &&

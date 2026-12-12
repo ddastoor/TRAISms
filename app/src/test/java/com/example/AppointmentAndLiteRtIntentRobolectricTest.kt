@@ -52,7 +52,7 @@ class AppointmentAndLiteRtIntentRobolectricTest {
     @Test
     fun test1_bundledLiteRtModelAsset_existsWithValidTfl3HeaderAndCompactSize() {
         val bytes = context.assets.open("models/sms_intent_classifier.tflite").use { it.readBytes() }
-        assertTrue("Expected non-empty TFLite model", bytes.size in 10_000..100_000)
+        assertTrue("Expected a compact TFLite model", bytes.size in 10_000..400_000)
         val magic = String(bytes, 4, 4, Charsets.US_ASCII)
         assertEquals("Expected TFL3 FlatBuffer identifier", "TFL3", magic)
     }

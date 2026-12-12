@@ -81,6 +81,21 @@ enum class ChatLockMode(val label: String) {
     HIDDEN_VAULT("Hide in Vault")
 }
 
+/**
+ * One "Not a bill" choice: messages from [senderKey] worded like [wording] never show as bills.
+ *
+ * [wording] is the message's words with every number masked as `#`, so next month's message (new amount, date and
+ * reference number) still matches. [senderLabel] and [sample] are only for showing the choice back to the person.
+ */
+@Serializable
+data class NotABillRule(
+    val senderKey: String,
+    val wording: String,
+    val senderLabel: String = "",
+    val sample: String = "",
+    val createdAtMillis: Long = 0L
+)
+
 @Serializable
 data class AppSettings(
     val promoAutoDeleteDays: Int = 0, // Default: 0 = Off (0, 1, 3, 7, 15, 30, 90)
@@ -174,7 +189,9 @@ data class AppSettings(
     val appLockGraceMinutes: Int = 0,
     // One-time copy of brand-lock rules from the v1.0.75 brand tokens to the corrected tokens.
     val brandLockRulesMigratedV2: Boolean = false,
-    val excludedMoneyMessageIds: List<Long> = emptyList()
+    val excludedMoneyMessageIds: List<Long> = emptyList(),
+    /** "Not a bill" choices (NotABillMemory): sender + wording of messages never to show as bills. */
+    val notABillRules: List<NotABillRule> = emptyList()
 ) {
     fun hasCustomChatLockPin(): Boolean =
         chatLockPinSaltHex.isNotBlank() && chatLockPinHashHex.isNotBlank()

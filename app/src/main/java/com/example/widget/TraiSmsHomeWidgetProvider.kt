@@ -270,7 +270,8 @@ class TraiSmsHomeWidgetProvider : AppWidgetProvider() {
                     messages = recent,
                     billStates = database.billPaymentStateDao().getAllStates().associateBy { it.messageId },
                     parcelStates = database.parcelDeliveryStateDao().getAllStates().associateBy { it.messageId },
-                    pendingReminders = pendingReminders
+                    pendingReminders = pendingReminders,
+                    notABillRules = settings.notABillRules
                 )
             }.getOrNull()
             val parcelsToday = today?.outForDeliveryCount ?: 0

@@ -1671,7 +1671,10 @@ fun TraiSmsPrimaryApp(
                             confirmedUnusualDebitIds = settings.confirmedUnusualDebitIds,
                             onConfirmUnusualDebit = viewModel::confirmUnusualDebit,
                             monthlyBudgets = settings.monthlyBudgets,
-                            onSaveMonthlyBudgets = viewModel::saveMonthlyBudgets
+                            onSaveMonthlyBudgets = viewModel::saveMonthlyBudgets,
+                            notABillRules = settings.notABillRules,
+                            onMarkNotABill = viewModel::markNotABill,
+                            onForgetNotABill = viewModel::forgetNotABill
                         )
                     }
                 }

@@ -1,5 +1,6 @@
 package com.example.domain.finance
 
+import com.example.data.crypto.NotABillRule
 import com.example.data.db.BillPaymentStateEntity
 import com.example.data.db.BillPaymentStatus
 import com.example.data.db.SmsCategory
@@ -388,8 +389,10 @@ object MoneyAndBillAnalyticsEngine {
         period: MoneyPeriod = MoneyPeriod.THIS_MONTH,
         selectedAccountLast4: String? = null,
         nowMillis: Long = System.currentTimeMillis(),
-        excludedMessageIds: Set<Long> = emptySet()
+        excludedMessageIds: Set<Long> = emptySet(),
+        notABillRules: List<NotABillRule> = emptyList()
     ): MoneyRadarSnapshot {
+        val notABill = NotABillMemory.Matcher(notABillRules)
         val eligible = messages.filter { msg ->
             !msg.isTrashed &&
                 !msg.isHiddenReaction &&
@@ -484,6 +487,8 @@ object MoneyAndBillAnalyticsEngine {
         val bills = ArrayList<BillRadarItem>()
         for (msg in eligible) {
             if (!msg.isIncoming) continue
+            // The person said messages like this aren't bills ("Not a bill").
+            if (notABill.matches(msg.rawAddress, msg.body) != null) continue
             val isFuturePreDebit = isFuturePreDebitNotice(msg.body)
             if (paymentConfirmationRegex.containsMatchIn(msg.body) && !isFuturePreDebit) continue
             if (completedProcessingRegex.containsMatchIn(msg.body) && !isFuturePreDebit) continue
@@ -505,13 +510,18 @@ object MoneyAndBillAnalyticsEngine {
             val hasCompletedDebit = debitSignalRegex.containsMatchIn(msg.body) && !isFuturePreDebit
             if (hasCompletedDebit && billChip == null) continue
 
+            val storedState = paymentStates[msg.id]
+            // The rules see a bill; the on-device model overrules them when it is confident the message is a
+            // receipt instead (payment done, money received, an investment, a mandate set-up or an ad). Never for
+            // "will be debited" notices, nor for a bill the person marked paid or unpaid themselves.
+            if (storedState == null && !isFuturePreDebit && modelSaysSettled(msg.body)) continue
+
             val parsedAmount = parsePrimaryAmount(msg.body)
             val senderDisplay = resolveDisplaySender(msg, nicknamesBySender)
             val accountLast4 = extractAccountLast4(msg.body)
             val upiChip = chips.firstOrNull { it.kind == SmartEntityKind.UPI_PAY }
             val dueMillis = billChip?.eventStartMillis ?: extractDueDateMillis(msg.body, msg.timestampMillis)
             val billerKey = canonicalBillerKey(senderDisplay, msg.threadKey)
-            val storedState = paymentStates[msg.id]
 
             // Attempt automatic "Likely Paid" matching when user has not explicitly overridden
             val autoMatch = if (storedState == null && parsedAmount != null) {
@@ -971,6 +981,9 @@ object MoneyAndBillAnalyticsEngine {
 
     private const val LITERT_FUTURE_PREDEBIT_CONFIDENCE = 0.85f
 
+    // scripts/train_sms_intent_litert.py refuses to export a model that gives a held-out real bill this much.
+    internal const val MODEL_RECEIPT_OVERRULE_CONFIDENCE = 0.85f
+
     fun attachIntentClassifier(classifier: LiteRtSmsIntentClassifier?) {
         attachedIntentClassifier = classifier
     }
@@ -981,8 +994,14 @@ object MoneyAndBillAnalyticsEngine {
         if (explicitCompletedDebitRegex.containsMatchIn(body)) return false
         if (futurePreDebitSignalRegex.containsMatchIn(body)) return true
         val pred = attachedIntentClassifier?.classify("", body) ?: return false
-        return pred.intent == SmsSemanticIntent.FUTURE_PRE_DEBIT_NOTICE &&
-            pred.confidence >= LITERT_FUTURE_PREDEBIT_CONFIDENCE
+        // "Will be debited" and "bill due" both mean money still to go out.
+        return pred.probabilityOf(SmsSemanticIntent.BILL) >= LITERT_FUTURE_PREDEBIT_CONFIDENCE
+    }
+
+    /** The on-device model is confident [body] is a receipt, credit, investment, mandate set-up or ad: not a bill. */
+    internal fun modelSaysSettled(body: String): Boolean {
+        val pred = attachedIntentClassifier?.classify("", body) ?: return false
+        return pred.probabilityOf(SmsSemanticIntent.SETTLED) >= MODEL_RECEIPT_OVERRULE_CONFIDENCE
     }
 
     internal fun isFuturePreCreditNotice(body: String): Boolean {

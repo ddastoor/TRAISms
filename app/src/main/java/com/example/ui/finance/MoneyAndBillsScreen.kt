@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CurrencyExchange
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Event
@@ -70,6 +71,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -103,6 +105,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.crypto.NotABillRule
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsReminderEntity
 import com.example.data.sms.AppIntegrationHelper
@@ -185,7 +188,10 @@ fun MoneyAndBillsScreen(
     confirmedUnusualDebitIds: Set<Long> = emptySet(),
     onConfirmUnusualDebit: (Long) -> Unit = {},
     monthlyBudgets: Map<String, Double> = emptyMap(),
-    onSaveMonthlyBudgets: (Map<String, Double>) -> Unit = {}
+    onSaveMonthlyBudgets: (Map<String, Double>) -> Unit = {},
+    notABillRules: List<NotABillRule> = emptyList(),
+    onMarkNotABill: ((BillRadarItem) -> NotABillRule)? = null,
+    onForgetNotABill: (NotABillRule) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -197,6 +203,7 @@ fun MoneyAndBillsScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var showPackSplitDialog by remember { mutableStateOf(initialShowPackDialog) }
     var showExcludedDialog by remember { mutableStateOf(false) }
+    var showNotABillDialog by remember { mutableStateOf(false) }
     // Saveable: rotating/theme change while the system "Save as" picker is open must not write an empty file.
     var pendingSaveFormat by rememberSaveable { mutableStateOf<ExportFormat?>(null) }
     var remindBillTarget by remember { mutableStateOf<BillRadarItem?>(null) }
@@ -544,6 +551,22 @@ fun MoneyAndBillsScreen(
                     onClearBillOverride(bill.messageId)
                     showNotice("Restored ${bill.billerTitle} to unpaid")
                 },
+                onNotABill = onMarkNotABill?.let { mark ->
+                    { bill ->
+                        val rule = mark(bill)
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            val res = snackbarHostState.showSnackbar(
+                                message = "Removed from Bills. Messages like this from ${bill.billerTitle} won't show as bills.",
+                                actionLabel = "Undo",
+                                duration = SnackbarDuration.Long
+                            )
+                            if (res == SnackbarResult.ActionPerformed) onForgetNotABill(rule)
+                        }
+                    }
+                },
+                notABillCount = notABillRules.size,
+                onOpenNotABillDialog = { showNotABillDialog = true },
                 onOpenSms = onOpenThreadMessage,
                 modifier = Modifier
                     .fillMaxSize()
@@ -1020,6 +1043,97 @@ fun MoneyAndBillsScreen(
             modifier = Modifier.testTag("money_excluded_dialog")
         )
     }
+
+    if (showNotABillDialog) {
+        NotABillDialog(
+            rules = notABillRules,
+            onForget = { rule ->
+                onForgetNotABill(rule)
+                showNotice("${rule.senderLabel} messages can show as bills again")
+            },
+            onDismiss = { showNotABillDialog = false }
+        )
+    }
+}
+
+/** The "Not a bill" choices, newest first, each with a way back. */
+@Composable
+private fun NotABillDialog(
+    rules: List<NotABillRule>,
+    onForget: (NotABillRule) -> Unit,
+    onDismiss: () -> Unit
+) {
+    FullWidthAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Not bills (${rules.size})",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = "Messages like these never show as bills. Bring one back if you removed it by mistake.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (rules.isEmpty()) {
+                    Text(
+                        text = "Nothing here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("not_a_bill_dialog_empty")
+                    )
+                }
+                rules.asReversed().forEachIndexed { index, rule ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(start = 10.dp, top = 8.dp, end = 4.dp, bottom = 2.dp)) {
+                            Text(
+                                text = rule.senderLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = rule.sample,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            TextButton(
+                                onClick = { onForget(rule) },
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .testTag("not_a_bill_forget_$index")
+                            ) {
+                                Text("Show as bills again")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("not_a_bill_dialog_close")) {
+                Text("Close")
+            }
+        },
+        modifier = Modifier.testTag("not_a_bill_dialog")
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1669,7 +1783,10 @@ private fun BillsAndSubscriptionsTab(
     onMarkUnpaid: (BillRadarItem) -> Unit,
     onClearOverride: (BillRadarItem) -> Unit,
     onOpenSms: (threadKey: String, messageId: Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onNotABill: ((BillRadarItem) -> Unit)? = null,
+    notABillCount: Int = 0,
+    onOpenNotABillDialog: () -> Unit = {}
 ) {
     if (bills.isEmpty() && recurring.isEmpty()) {
         Column(
@@ -1700,6 +1817,10 @@ private fun BillsAndSubscriptionsTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+            if (notABillCount > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                NotABillManageButton(count = notABillCount, onClick = onOpenNotABillDialog)
+            }
         }
         return
     }
@@ -1748,8 +1869,15 @@ private fun BillsAndSubscriptionsTab(
                     onMarkPaid = { onMarkPaid(bill) },
                     onMarkUnpaid = { onMarkUnpaid(bill) },
                     onUndoPaid = { onClearOverride(bill) },
-                    onOpenSms = { onOpenSms(bill.threadKey, bill.messageId) }
+                    onOpenSms = { onOpenSms(bill.threadKey, bill.messageId) },
+                    onNotABill = onNotABill?.let { handler -> { handler(bill) } }
                 )
+            }
+        }
+
+        if (notABillCount > 0) {
+            item(key = "bills_not_a_bill_manage") {
+                NotABillManageButton(count = notABillCount, onClick = onOpenNotABillDialog)
             }
         }
 
@@ -1783,6 +1911,19 @@ private fun BillsAndSubscriptionsTab(
     }
 }
 
+/** "Not bills (3)": opens the list of messages the person said aren't bills. */
+@Composable
+private fun NotABillManageButton(count: Int, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.testTag("bills_not_a_bill_manage")
+    ) {
+        Icon(Icons.Outlined.DoNotDisturbOn, contentDescription = null, modifier = Modifier.size(15.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text("Not bills ($count)")
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BillRadarCard(
@@ -1793,7 +1934,8 @@ private fun BillRadarCard(
     onMarkPaid: () -> Unit,
     onMarkUnpaid: () -> Unit,
     onUndoPaid: () -> Unit,
-    onOpenSms: () -> Unit
+    onOpenSms: () -> Unit,
+    onNotABill: (() -> Unit)? = null
 ) {
     val (badgeBg, badgeFg, badgeLabel) = when (bill.status) {
         BillRadarStatus.OVERDUE -> Triple(
@@ -2006,6 +2148,17 @@ private fun BillRadarCard(
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("SMS")
+                }
+                if (onNotABill != null) {
+                    TextButton(
+                        onClick = onNotABill,
+                        contentPadding = compact,
+                        modifier = Modifier.testTag("bill_not_a_bill_${bill.messageId}")
+                    ) {
+                        Icon(Icons.Outlined.DoNotDisturbOn, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Not a bill")
+                    }
                 }
             }
         }

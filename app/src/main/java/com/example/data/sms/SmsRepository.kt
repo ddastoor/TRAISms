@@ -21,6 +21,7 @@ import com.example.data.crypto.EncryptedBackupPayload
 import com.example.data.crypto.EncryptedSettingsStore
 import com.example.data.crypto.LockedThreadBackupRecord
 import com.example.data.crypto.MutedThreadBackupRecord
+import com.example.data.crypto.NotABillRule
 import com.example.data.crypto.ParcelDeliveryBackupRecord
 import com.example.data.crypto.ScheduledBackupRecord
 import com.example.data.crypto.SenderNicknameBackupRecord
@@ -65,6 +66,7 @@ import com.example.domain.classifier.SmsCategorizationPipeline
 import com.example.domain.finance.BudgetCategory
 import com.example.domain.finance.BudgetEngine
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.domain.finance.NotABillMemory
 import com.example.domain.security.IncomingNotificationDecision
 import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.tile.QuickSettingsTileUpdater
@@ -5321,7 +5323,8 @@ class SmsRepository(
                     threadLockModes = s.threadLockModes,
                     lockedBrandRules = s.lockedBrandRules,
                     excludedMoneyMessageIds = s.excludedMoneyMessageIds,
-                    excludedMoneyMessageFingerprints = excludedMoneyFingerprints
+                    excludedMoneyMessageFingerprints = excludedMoneyFingerprints,
+                    notABillRules = s.notABillRules
                 )
             }
 
@@ -5862,7 +5865,8 @@ class SmsRepository(
                             needsReplyDismissedMessageIds = resolvedDismissed,
                             threadLockModes = mergedThreadLockModes,
                             lockedBrandRules = mergedLockedBrandRules,
-                            excludedMoneyMessageIds = mergedExcludedMoney
+                            excludedMoneyMessageIds = mergedExcludedMoney,
+                            notABillRules = NotABillMemory.merge(current.notABillRules, snap.notABillRules)
                         ).also { updatedSettingsSnapshot = it }
                     }
                 }
@@ -6133,6 +6137,21 @@ class SmsRepository(
                 current.excludedMoneyMessageIds.filterNot { it == messageId }
             }
             current.copy(excludedMoneyMessageIds = updated)
+        }
+    }
+
+    /** "Not a bill": remember [rule] so messages like it never show as bills again. */
+    suspend fun addNotABillRule(rule: NotABillRule) = withContext(Dispatchers.IO) {
+        if (rule.senderKey.isBlank() || rule.wording.isBlank()) return@withContext
+        settingsStore.updateSettings { current ->
+            current.copy(notABillRules = NotABillMemory.add(current.notABillRules, rule))
+        }
+    }
+
+    /** Undo or "Show as a bill again": forget [rule]. */
+    suspend fun removeNotABillRule(rule: NotABillRule) = withContext(Dispatchers.IO) {
+        settingsStore.updateSettings { current ->
+            current.copy(notABillRules = NotABillMemory.remove(current.notABillRules, rule))
         }
     }
 

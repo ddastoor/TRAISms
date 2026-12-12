@@ -1,4 +1,4 @@
-# MySms v1.0.102 — SIP Receipts Aren't Bills (Zero Internet Permission)
+# MySms v1.0.103 — Smarter Bills: Retrained On-Device Model & "Not a Bill" (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.102-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.103-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.102-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.103-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,21 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.103 (versionCode 104)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions. Everything below runs on the phone.
+
+- **A retrained on-device model for money messages:** MySms's built-in classifier (a small neural network run by Google's LiteRT, formerly TensorFlow Lite) was trained on 76 hand-written examples and knew 6 kinds of message. It now knows 11, including bill due, payment done, money received, investment done (SIP processed, units allotted), mandate set up and promotion. It was retrained on about 6,700 examples covering the big banks, card issuers, fund houses, and phone, power, gas and insurance billers. The new model file is 117 KB.
+  - On messages written separately and never used for training, it is right **92%** of the time.
+  - No real bill among them comes close to being mistaken for a receipt.
+- **Receipts the rules mistook for bills now stay off the Bills tab:** Money & Bills still finds bills, amounts and due dates with its exact rules. When the model is very sure a "bill" is really a receipt, a credit, an investment, a mandate set-up or an ad (for example a cashback on your electricity bill payment, or a shop's e-bill), it leaves the Bills tab. The model never overrules "will be debited" reminders, or a bill you marked paid or unpaid yourself.
+- **Reminders the rules missed now show as bills:** the model also catches bill reminders worded in ways the rules don't recognise, such as "NACH presentation … is scheduled" or "maintenance … is pending, pay by the 10th".
+- **New "Not a bill" button on every bill card:** one tap removes the card, with Undo. MySms remembers the sender and the wording, with amounts and dates ignored, so next month's look-alike message never shows up either. Other bills from the same sender still show. "Not bills (n)" at the bottom of the Bills tab lists your choices and lets you bring any back.
+  - Your choices are kept in the encrypted settings and included in your `.trai` backups.
+  - The daily digest and home-screen widget bill counts follow them.
 
 ---
 

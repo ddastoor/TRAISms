@@ -10,6 +10,7 @@ import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.ChatLockMode
 import com.example.data.crypto.LeftSwipeAction
+import com.example.data.crypto.NotABillRule
 import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.crypto.SmsFontSize
@@ -44,10 +45,12 @@ import com.example.domain.classifier.NeedsReplyCandidate
 import com.example.domain.classifier.NeedsReplyRadarEngine
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
+import com.example.domain.finance.BillRadarItem
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyPeriod
 import com.example.domain.finance.MoneyRadarSnapshot
 import com.example.domain.finance.MoneyStripSummary
+import com.example.domain.finance.NotABillMemory
 import com.example.domain.finance.PendingRefundSnapshot
 import com.example.domain.finance.PendingRefundTrackerEngine
 import com.example.domain.finance.SubscriptionAndAutoPayEngine
@@ -450,10 +453,14 @@ class MainViewModel(
         repository.observeBillPaymentStates(),
         senderNicknames,
         _moneyPeriod,
-        combine(_selectedMoneyAccount, settings.map { it.excludedMoneyMessageIds }.distinctUntilChanged()) { acc, excl ->
-            acc to excl
+        combine(
+            _selectedMoneyAccount,
+            settings.map { it.excludedMoneyMessageIds }.distinctUntilChanged(),
+            settings.map { it.notABillRules }.distinctUntilChanged()
+        ) { acc, excl, notABill ->
+            Triple(acc, excl, notABill)
         }
-    ) { messages, paymentStates, nicknames, period, (accountLast4, excludedIds) ->
+    ) { messages, paymentStates, nicknames, period, (accountLast4, excludedIds, notABillRules) ->
         withContext(Dispatchers.Default) {
             MoneyAndBillAnalyticsEngine.analyze(
                 messages = messages,
@@ -461,7 +468,8 @@ class MainViewModel(
                 nicknamesBySender = nicknames,
                 period = period,
                 selectedAccountLast4 = accountLast4,
-                excludedMessageIds = excludedIds.toHashSet()
+                excludedMessageIds = excludedIds.toHashSet(),
+                notABillRules = notABillRules
             )
         }
     }.onEach { _moneyRadarReady.value = true }.stateIn(
@@ -577,14 +585,16 @@ class MainViewModel(
         nonTrashedMessages,
         repository.observeBillPaymentStates(),
         repository.observeParcelDeliveryStates(),
-        activeReminders
-    ) { messages, billStates, parcelStates, reminders ->
+        activeReminders,
+        settings.map { it.notABillRules }.distinctUntilChanged()
+    ) { messages, billStates, parcelStates, reminders, notABillRules ->
         withContext(Dispatchers.Default) {
             DailyDigestEngine.buildDigest(
                 messages = messages,
                 billStates = billStates,
                 parcelStates = parcelStates,
-                pendingReminders = reminders
+                pendingReminders = reminders,
+                notABillRules = notABillRules
             )
         }
     }.stateIn(
@@ -1798,6 +1808,25 @@ class MainViewModel(
     fun markBillUnpaid(messageId: Long, threadKey: String) {
         viewModelScope.launch {
             runCatching { repository.setBillPaymentStatus(messageId, threadKey, BillPaymentStatus.UNPAID) }
+        }
+    }
+
+    /**
+     * "Not a bill": remembers [bill]'s sender and wording so it and messages like it leave the Bills tab.
+     * Returns the rule so the screen can offer Undo.
+     */
+    fun markNotABill(bill: BillRadarItem): NotABillRule {
+        val rule = NotABillMemory.ruleFor(bill.sourceMessage, bill.billerTitle, System.currentTimeMillis())
+        viewModelScope.launch {
+            runCatching { repository.addNotABillRule(rule) }
+        }
+        return rule
+    }
+
+    /** Undo, or "Show as bills again" for a remembered choice. */
+    fun forgetNotABill(rule: NotABillRule) {
+        viewModelScope.launch {
+            runCatching { repository.removeNotABillRule(rule) }
         }
     }
 
