@@ -150,6 +150,7 @@ object SubscriptionAndAutoPayEngine {
     )
 
     private val merchantNormalizeRegex = Regex("[^a-z0-9]+")
+    private val fundNameRegex = Regex("""(?i)\b(?:under|in)\s+((?:[A-Za-z0-9&'.]+\s+){0,7}?(?:fund|scheme))\b""")
     private val failedMandateGuardRegex = Regex(
         """(?i)\b(?:declined|failed|unsuccessful|insufficient\s+funds|cancelled|revoked|could\s+not\s+be\s+processed)\b"""
     )
@@ -187,8 +188,12 @@ object SubscriptionAndAutoPayEngine {
 
             val extractedMerchant = MoneyAndBillAnalyticsEngine.extractMerchant(body)
             val nickname = nicknamesBySender[PowerSearchMatcher.canonicalKey(msg.threadKey)]
+            // A SIP is named after its fund ("... under quant Multi Asset Allocation Fund - Regular Plan"), so each
+            // month's instalment groups as one recurring item whatever the amount and NAV were.
+            val fundName = if (isEmiSip) fundNameRegex.find(body)?.groupValues?.get(1)?.trim() else null
             val displayBiller = when {
                 matchedBrand != null -> formatBrandTitle(matchedBrand)
+                !fundName.isNullOrBlank() -> fundName
                 extractedMerchant.isNotBlank() -> extractedMerchant
                 !nickname.isNullOrBlank() -> nickname
                 !msg.contactName.isNullOrBlank() -> msg.contactName
