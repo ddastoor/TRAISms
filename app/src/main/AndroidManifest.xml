@@ -136,6 +136,19 @@
                 android:resource="@xml/mms_file_paths" />
         </provider>
 
+        <!-- WorkManager starts on demand from TraiSmsApp's configuration (with a handler for a damaged data store)
+             instead of automatically at app start. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
         <!-- Internal BroadcastReceiver for SMS/MMS sent, delivery & download callbacks -->
         <receiver
             android:name=".data.sms.SmsMmsStatusReceiver"

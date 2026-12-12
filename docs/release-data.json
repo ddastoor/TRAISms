@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.100",
-  "versionCode": 101,
-  "tag": "v1.0.100",
-  "headline": "MySms v1.0.100 — Every Screen Fits at Large Text (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T09:41:36Z",
-  "commit": "e09ce9a4ca4eebd3ad318fe4d9eb492c9a94689f",
+  "version": "1.0.101",
+  "versionCode": 102,
+  "tag": "v1.0.101",
+  "headline": "MySms v1.0.101 — Recovers Instead of Crashing (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T10:59:27Z",
+  "commit": "8bf8fab85ff12992dc23fd2398820ae85df121a1",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,60 +17,59 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.100",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.101",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.100-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.100/MySms-v1.0.100-release.apk",
+      "name": "MySms-v1.0.101-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.101/MySms-v1.0.101-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.100-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.100/MySms-v1.0.100-debug.apk",
+      "name": "MySms-v1.0.101-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.101/MySms-v1.0.101-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.100/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.101/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Dialogs never run off the screen any more",
+      "heading": "A lost encryption key no longer crashes MySms",
       "bullets": [
-        "on Android 15 and later, Feedback & GitHub and 17 other dialogs (Send To, Snooze, Reminders, Export, Rule editor, Jump to date, Conversation info and more) could be taller than the screen at large text sizes, with their buttons cut off under the gesture bar. Every dialog now fits between the status bar and the navigation bar (and above the keyboard), keeps its buttons on screen, and scrolls its contents."
+        "if Android's secure key storage ever loses or damages the key that unlocks MySms' encrypted copy of your messages (rare: a system update or a storage problem), MySms used to crash every time you opened it. It now shows a recovery screen instead. **Try again** reopens MySms if the key comes back. **Start fresh** (after confirming, and with your screen lock if the phone has one) deletes only the copy that can't be unlocked and rebuilds MySms from your phone's own SMS storage, so your texts come back; stars, notes, reminders and rules come back from a .trai backup. Photos and other attachment files are never deleted."
       ]
     },
     {
-      "heading": "Every dialog scrolls",
+      "heading": "Damaged storage doesn't stop MySms opening",
       "bullets": [
-        "the dozen dialogs whose text couldn't scroll (fraud report, OTP warning, delete-for-good confirmations, PIN entry, QR code, budgets, time pickers…) now do, so nothing is cut off at large text."
+        "if Android's background-task storage can't be opened (storage full or damaged), MySms used to crash at every launch. Now it opens normally and only background jobs (cleanups, the daily digest, scheduled backups) pause until the storage works again."
       ]
     },
     {
-      "heading": "No more cut-off labels",
+      "heading": "The Backup screen says what a backup holds",
       "bullets": [
-        "bottom-tab labels (\"Messa…\"), tab labels (\"Trips & Tickets…\"), and screen titles (\"Blocked & Spam (190…\") now shrink slightly to fit instead of being cut, all five bottom tabs at the same size."
-      ]
-    },
-    {
-      "heading": "Tidier rows at large text",
-      "bullets": [
-        "sender names in Snoozed and Blocked & Spam no longer get squeezed to a few letters by buttons and badges; snooze times and message counts wrap neatly; a message's Remind and Delete buttons stay together instead of Delete sitting alone on a line; the compose screen shows \"38 chars • 1 SMS\" instead of \"38 chars…\"."
-      ]
-    },
-    {
-      "heading": "Same look as before at normal text sizes",
-      "bullets": [
-        "dialogs are full width with even margins (at most 560dp wide on tablets)."
+        "every text (including the words in picture messages), stars, pins, reminders, rules, nicknames, locked and blocked lists, and settings. Photos, videos, voice notes and other attachments aren't included; tap Save on one to keep a copy."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.100",
+      "tag": "v1.0.100",
+      "title": "Dialogs never run off the screen any more",
+      "highlights": [
+        "Dialogs never run off the screen any more",
+        "Every dialog scrolls",
+        "No more cut-off labels"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.100"
+    },
     {
       "version": "1.0.99",
       "tag": "v1.0.99",
@@ -111,17 +110,6 @@
         "Notification replies give feedback when MySms is busy"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.96"
-    },
-    {
-      "version": "1.0.95",
-      "tag": "v1.0.95",
-      "title": "Settings can't be wiped by a hiccup",
-      "highlights": [
-        "Settings can't be wiped by a hiccup",
-        "Auto-delete asks first",
-        "Restoring a backup is gentler"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.95"
     }
   ]
 }

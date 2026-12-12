@@ -50,7 +50,7 @@ class TinkKeyManager(context: Context) {
             handle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
         } catch (e: Exception) {
             if (hasAndroidKeyStore()) {
-                throw IllegalStateException("AndroidKeyStore initialization failed", e)
+                throw DatabaseKeyUnavailableException("AndroidKeyStore initialization failed", e)
             }
             // Fallback only for local JVM/Robolectric unit tests where AndroidKeyStore provider is absent
             val handle = KeysetHandle.generateNew(KeyTemplates.get("AES256_GCM"))
@@ -75,7 +75,7 @@ class TinkKeyManager(context: Context) {
                         return decrypted
                     }
                 } catch (e: Exception) {
-                    val dbExists = appContext.getDatabasePath("traisms_encrypted_vault.db").exists()
+                    val dbExists = appContext.getDatabasePath(DB_FILE_NAME).exists()
                     if (dbExists) {
                         cachedAead = null
                         try {
@@ -85,11 +85,11 @@ class TinkKeyManager(context: Context) {
                             }
                         } catch (retryErr: Exception) {
                             if (hasAndroidKeyStore()) {
-                                throw IllegalStateException("Unable to unlock database key from Android Keystore", retryErr)
+                                throw DatabaseKeyUnavailableException("Unable to unlock database key from Android Keystore", retryErr)
                             }
                         }
                         if (hasAndroidKeyStore()) {
-                            throw IllegalStateException("Unable to unlock database key from Android Keystore", e)
+                            throw DatabaseKeyUnavailableException("Unable to unlock database key from Android Keystore", e)
                         }
                     }
                 }
@@ -104,11 +104,62 @@ class TinkKeyManager(context: Context) {
         }
     }
 
+    /**
+     * Whether MySms' encrypted database can be unlocked, without creating or changing anything that exists: the
+     * keystore-backed key must load, and an existing database's key file must decrypt. Checked before the inbox
+     * opens, so a lost key shows the recovery screen instead of crashing MySms at every launch.
+     */
+    fun checkDatabaseKey(): DatabaseKeyState {
+        // JVM/Robolectric tests have no AndroidKeyStore; their fallback key only lives as long as the process.
+        if (!hasAndroidKeyStore()) return DatabaseKeyState.Ok
+        val aead = try {
+            getAead()
+        } catch (e: Exception) {
+            return DatabaseKeyState.Unavailable(DatabaseKeyFailure.KEYSTORE, e)
+        }
+        val databaseExists = appContext.getDatabasePath(DB_FILE_NAME).exists()
+        if (!databaseExists) return DatabaseKeyState.Ok // nothing to unlock yet: a new key is made on first open
+        val keyFile = File(appContext.noBackupFilesDir, DB_PASSPHRASE_FILE)
+        if (!keyFile.exists() || keyFile.length() == 0L) {
+            // A database without its key file can never be opened again: a new key would not match it.
+            return DatabaseKeyState.Unavailable(DatabaseKeyFailure.KEY_FILE, null)
+        }
+        return try {
+            val passphrase = aead.decrypt(keyFile.readBytes(), DB_KEY_ASSOCIATED_DATA)
+            val usable = passphrase.size == 32
+            passphrase.fill(0)
+            if (usable) DatabaseKeyState.Ok else DatabaseKeyState.Unavailable(DatabaseKeyFailure.KEY_FILE, null)
+        } catch (e: Exception) {
+            DatabaseKeyState.Unavailable(DatabaseKeyFailure.KEY_FILE, e)
+        }
+    }
+
     companion object {
+        /** MySms' encrypted database file (TraiSmsDatabase's DB_NAME). */
+        internal const val DB_FILE_NAME = "traisms_encrypted_vault.db"
+        internal const val KEYSET_PREFERENCES_FILE = "traisms_tink_keyset_store"
+        internal const val MASTER_KEY_ALIAS = "traisms_hardware_master_key_v1"
         private const val KEYSET_NAME = "traisms_tink_master_keyset_v1"
-        private const val KEYSET_PREF_FILE = "traisms_tink_keyset_store"
+        private const val KEYSET_PREF_FILE = KEYSET_PREFERENCES_FILE
         private const val MASTER_KEY_URI = "android-keystore://traisms_hardware_master_key_v1"
-        private const val DB_PASSPHRASE_FILE = "traisms_sqlcipher_passphrase.enc"
+        internal const val DB_PASSPHRASE_FILE = "traisms_sqlcipher_passphrase.enc"
         private val DB_KEY_ASSOCIATED_DATA = "traisms_sqlcipher_db_v1".toByteArray(Charsets.UTF_8)
     }
 }
+
+/** Why MySms' database can't be unlocked. */
+enum class DatabaseKeyFailure {
+    /** Android's keystore no longer has (or can't use) the key that protects MySms' keys. */
+    KEYSTORE,
+
+    /** The keystore works, but the database's own key file is missing or damaged. */
+    KEY_FILE
+}
+
+sealed interface DatabaseKeyState {
+    data object Ok : DatabaseKeyState
+    data class Unavailable(val failure: DatabaseKeyFailure, val cause: Throwable?) : DatabaseKeyState
+}
+
+/** The key that unlocks MySms' encrypted database can't be loaded on this phone. */
+class DatabaseKeyUnavailableException(message: String, cause: Throwable?) : IllegalStateException(message, cause)
