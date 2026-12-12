@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Schedule
@@ -215,6 +216,44 @@ fun BackupScreen(
                             Text(
                                 text = "Google Drive authentication and cloud sync run inside the Android OS & Google Drive app via SAF — MySms keeps zero internet permissions.",
                                 style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+
+                // What a backup holds, and that MMS attachments aren't in it.
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("backup_contents_note")
+                ) {
+                    Row(modifier = Modifier.padding(14.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "What a backup holds",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Every text (including the words in picture messages), with stars, pins, " +
+                                    "reminders, rules, nicknames, locked and blocked lists, and your settings.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = "Not included: photos, videos, voice notes and other files attached to " +
+                                    "picture messages. To keep one, tap Save on it in the conversation.",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }

@@ -1,4 +1,4 @@
-# MySms v1.0.100 — Every Screen Fits at Large Text (Zero Internet Permission)
+# MySms v1.0.101 — Recovers Instead of Crashing (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -48,6 +48,16 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.101 (versionCode 102)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions. A hardening release for rare failures, each tested on an Android 17 phone (emulator).
+
+- **A lost encryption key no longer crashes MySms:** if Android's secure key storage ever loses or damages the key that unlocks MySms' encrypted copy of your messages (rare: a system update or a storage problem), MySms used to crash every time you opened it. It now shows a recovery screen instead. **Try again** reopens MySms if the key comes back. **Start fresh** (after confirming, and with your screen lock if the phone has one) deletes only the copy that can't be unlocked and rebuilds MySms from your phone's own SMS storage, so your texts come back; stars, notes, reminders and rules come back from a .trai backup. Photos and other attachment files are never deleted.
+- **Damaged storage doesn't stop MySms opening:** if Android's background-task storage can't be opened (storage full or damaged), MySms used to crash at every launch. Now it opens normally and only background jobs (cleanups, the daily digest, scheduled backups) pause until the storage works again.
+- **The Backup screen says what a backup holds:** every text (including the words in picture messages), stars, pins, reminders, rules, nicknames, locked and blocked lists, and settings. Photos, videos, voice notes and other attachments aren't included; tap Save on one to keep a copy.
 
 ---
 

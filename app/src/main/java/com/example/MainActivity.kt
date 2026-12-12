@@ -22,6 +22,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -93,6 +94,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -129,6 +131,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.ChatLockMode
+import com.example.data.crypto.DatabaseKeyFailure
+import com.example.data.crypto.DatabaseKeyState
+import com.example.data.crypto.VaultRecovery
 import com.example.data.db.SmsCategory
 import com.example.data.sms.CarrierMmsUnsupportedException
 import com.example.data.sms.DueSmsReminderEvent
@@ -156,6 +161,7 @@ import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.privacy.BlockedAndSpamScreen
 import com.example.ui.privacy.ChatLockPinVerifyDialog
 import com.example.ui.privacy.LockedVaultScreen
+import com.example.ui.recovery.VaultRecoveryScreen
 import com.example.ui.reminders.RemindersScreen
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.starred.StarredVaultScreen
@@ -437,6 +443,13 @@ class MainActivity : ComponentActivity() {
             )
         )
         val appContainer = (applicationContext as TraiSmsApp).container
+        // Before anything opens the database: if its key can't be unlocked, explain and offer recovery instead of
+        // crashing at every launch.
+        val databaseKey = VaultRecovery.check(appContainer)
+        if (databaseKey is DatabaseKeyState.Unavailable) {
+            showVaultRecovery(appContainer, databaseKey.failure)
+            return
+        }
         if (savedInstanceState == null) {
             pendingExternalAction = parseExternalIntent(intent, appContainer.systemSmsHelper)
         }
@@ -567,6 +580,47 @@ class MainActivity : ComponentActivity() {
                     lastBackgroundDurationMillis = lastBackgroundDurationMillis,
                     onRequestDefaultSmsPopup = { maybePromptDefaultSmsRoleOnLaunch(mainViewModel.systemSmsHelper) },
                     onRequestCompanionPermissionsIfNeeded = { maybePromptCompanionPermissions(mainViewModel.systemSmsHelper) }
+                )
+            }
+        }
+    }
+
+    /** Restarts MySms after a fresh start (its keys and database are held open by this process); tests replace it. */
+    @VisibleForTesting
+    internal var restartAfterVaultReset: () -> Unit = {
+        startActivity(
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        Runtime.getRuntime().exit(0)
+    }
+
+    private fun showVaultRecovery(appContainer: AppContainer, failure: DatabaseKeyFailure) {
+        val asksForScreenLock = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+        setContent {
+            TraiSmsTheme {
+                var stillLocked by rememberSaveable { mutableStateOf(false) }
+                VaultRecoveryScreen(
+                    failure = failure,
+                    stillLocked = stillLocked,
+                    asksForScreenLock = asksForScreenLock,
+                    onTryAgain = {
+                        if (VaultRecovery.check(appContainer) is DatabaseKeyState.Ok) recreate() else stillLocked = true
+                    },
+                    onStartFresh = {
+                        val startFresh = {
+                            VaultRecovery.startFresh(this, failure)
+                            restartAfterVaultReset()
+                        }
+                        // Deleting MySms' data needs the phone's owner: the screen lock, when the phone has one.
+                        if (asksForScreenLock) {
+                            launchLegacyDeviceCredentialConfirm(
+                                title = "Start MySms fresh",
+                                subtitle = "Confirm it's you to delete MySms' locked copy"
+                            ) { confirmed -> if (confirmed) startFresh() }
+                        } else {
+                            startFresh()
+                        }
+                    }
                 )
             }
         }

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.crypto.AppSettings
 import com.example.data.crypto.AppThemeMode
+import com.example.data.crypto.DatabaseKeyFailure
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.crypto.SmsFontSize
@@ -62,6 +63,7 @@ import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.privacy.BlockedAndSpamScreen
 import com.example.ui.privacy.LockedVaultScreen
+import com.example.ui.recovery.VaultRecoveryScreen
 import com.example.ui.reminders.RemindersScreen
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.starred.StarredVaultScreen
@@ -2363,5 +2365,22 @@ open class VisualRegressionScreenshotTest {
         }
         composeRule.waitForIdle()
         captureAndAudit(composeRule.onRoot(), "45_backup_screen_dark_tall.png")
+    }
+
+    @Test
+    fun capture46_vaultRecoveryScreen_light_tall() {
+        composeRule.setContent {
+            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
+                VaultRecoveryScreen(
+                    failure = DatabaseKeyFailure.KEYSTORE,
+                    stillLocked = true,
+                    asksForScreenLock = true,
+                    onTryAgain = {},
+                    onStartFresh = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        captureAndAudit(composeRule.onRoot(), "46_vault_recovery_screen_light_tall.png")
     }
 }

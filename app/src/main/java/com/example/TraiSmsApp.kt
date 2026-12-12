@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.StrictMode
+import android.util.Log
+import androidx.work.Configuration
 import com.example.data.crypto.EncryptedSettingsStore
 import com.example.data.crypto.TinkKeyManager
 import com.example.data.db.TraiSmsDatabase
@@ -54,7 +56,20 @@ class AppContainer(context: Context) {
     }
 }
 
-class TraiSmsApp : Application() {
+class TraiSmsApp : Application(), Configuration.Provider {
+
+    /**
+     * WorkManager starts on demand with this configuration (its automatic start-up is removed in the manifest). If
+     * its own data store can't be opened (storage full or damaged), WorkManager would otherwise crash MySms at every
+     * launch; with the handler MySms opens normally and only background jobs (cleanups, digest, scheduled backups)
+     * pause until the storage works again.
+     */
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setInitializationExceptionHandler { error ->
+                Log.e(TAG, "WorkManager can't open its data store; background jobs are paused", error)
+            }
+            .build()
 
     lateinit var container: AppContainer
         private set
@@ -92,6 +107,10 @@ class TraiSmsApp : Application() {
                 WorkScheduler.syncBirthdayWishSchedule(this@TraiSmsApp, settings.birthdayWishesEnabled)
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "TraiSmsApp"
     }
 
     private fun enableDebugStrictModeIfApplicable() {

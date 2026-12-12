@@ -406,13 +406,17 @@ class EncryptedSettingsStore(
         return updated
     }
 
-    private companion object {
-        const val READ_RETRIES = 3L
-        const val READ_RETRY_DELAY_MILLIS = 500L
-        const val SLOW_RETRY_DELAY_MILLIS = 5_000L
+    companion object {
+        /** The settings file in no_backup (the same name the store opens above). */
+        internal const val SETTINGS_FILE_NAME = "traisms_secure_settings.pb"
+
+        private const val READ_RETRIES = 3L
+        private const val READ_RETRY_DELAY_MILLIS = 500L
+        private const val SLOW_RETRY_DELAY_MILLIS = 5_000L
 
         // Shown only while the real settings can't be read: locked, and no cleanup or sending features act on it
         // because writes are refused.
-        val FAIL_CLOSED_SETTINGS = AppSettings(appLockEnabled = true, initialSyncCompleted = true, onboardingDismissed = true)
+        private val FAIL_CLOSED_SETTINGS =
+            AppSettings(appLockEnabled = true, initialSyncCompleted = true, onboardingDismissed = true)
     }
 }
