@@ -1904,7 +1904,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(singleImgIntent).use { scenario ->
             try {
-                waitForPendingAttachmentsStrip(scenario)
+                waitForPendingAttachmentsStrip()
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Single receipt photo")
                 composeTestRule.onNodeWithText("receipt_1.jpg").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("compose_recent_conversations_row").assertIsDisplayed()
@@ -1923,7 +1923,7 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         }
         ActivityScenario.launch<MainActivity>(multiImgIntent).use { scenario ->
             try {
-                waitForPendingAttachmentsStrip(scenario)
+                waitForPendingAttachmentsStrip()
                 composeTestRule.onNodeWithTag("compose_body_input").assertTextContains("Batch Photos")
                 composeTestRule.onNodeWithText("receipt_1.jpg").assertIsDisplayed()
                 composeTestRule.onNodeWithText("receipt_2.jpg").assertIsDisplayed()
@@ -2152,20 +2152,14 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
     }
 
     /**
-     * Waits for the shared attachments to reach the composer. Intermittently (about 1 full-suite run in 3) the inbox
-     * is shown instead; one recreate is allowed (the attachments must survive a recreate anyway), and the failure dump
-     * records the pending share action, the staging job and the main looper so the cause can be pinned down.
+     * Waits for the shared attachments to reach the composer. This used to fail intermittently: the staged share was
+     * wiped by MainActivity's own `pendingExternalAction = null` when a small file's copy finished before the staging
+     * coroutine suspended (fixed in v1.0.93). The dump records the pending action, staging job, main looper and the
+     * debug navigation trail in case it ever comes back.
      */
-    private fun waitForPendingAttachmentsStrip(scenario: ActivityScenario<MainActivity>? = null) {
+    private fun waitForPendingAttachmentsStrip() {
         try {
-            try {
-                waitForStrip(UI_WAIT_MILLIS)
-            } catch (firstTimeout: androidx.compose.ui.test.ComposeTimeoutException) {
-                if (scenario == null) throw firstTimeout
-                System.err.println("share-target: composer not shown after launch; recreating once.\n" + semanticsTreeDump())
-                scenario.recreate()
-                waitForStrip(UI_WAIT_MILLIS)
-            }
+            waitForStrip(UI_WAIT_MILLIS)
         } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
             val workers = Thread.getAllStackTraces().filterKeys { it.name.startsWith("DefaultDispatcher-worker") }
             val screen = runCatching {
@@ -2216,6 +2210,10 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
                 appendLine("Settings read: $settingsProbe")
                 appendLine("Activities: $activities")
                 appendLine("MainViewModel: $vmProbe")
+                appendLine(
+                    "Navigation trail: " + org.robolectric.shadows.ShadowLog.getLogsForTag(NAV_LOG_TAG)
+                        .takeLast(30).joinToString(" | ") { it.msg }
+                )
                 appendLine("DefaultDispatcher workers: ${workers.size}")
                 workers.entries
                     .filterNot { (_, frames) -> frames.any { it.methodName == "tryPark" } }

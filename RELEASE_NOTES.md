@@ -1,4 +1,4 @@
-# MySms v1.0.92 — Money Cards Polish (Zero Internet Permission)
+# MySms v1.0.93 — Sharing Photos Fixed & Clearer Sending (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.92-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.93-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.92-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.93-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,16 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.93 (versionCode 94)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions.
+
+- **Sharing a photo to MySms always opens the composer:** sharing a photo or file from another app (Gallery, Files, a browser) could occasionally open the inbox instead of a new message with the photo attached. It happened when a small file was copied very quickly. Fixed.
+- **Undo Send shows what's going:** the bar now reads, for example, *Sending "Running 10 min late"* instead of just "Sending…", so you know which message you'd be undoing.
+- **No duplicate reply chips:** a suggested reply that's already one of your quick-reply templates (like "On my way") is no longer shown twice above the message box.
 
 ---
 

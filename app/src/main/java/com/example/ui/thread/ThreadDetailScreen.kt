@@ -463,7 +463,7 @@ fun ThreadDetailScreen(
         pendingUndoSend = send
     }
     fun requestGuardedSend(text: String, dispatch: () -> Unit, restore: () -> Unit) {
-        val send = PendingGuardedSend(dispatch, restore)
+        val send = PendingGuardedSend(dispatch, restore, preview = text.trim().replace('\n', ' '))
         val finder = findSharedOtpSource
         val needsOtpCheck = finder != null && text.any { it.isDigit() }
         if (!needsOtpCheck && !guardMutex.isLocked) {
@@ -2384,8 +2384,12 @@ fun ThreadDetailScreen(
                         val suggestionSource = remember(messages) {
                             messages.lastOrNull()?.takeIf { it.isIncoming && it.category == SmsCategory.PERSONAL }
                         }
-                        val replySuggestions = remember(suggestionSource?.id, suggestionSource?.body) {
+                        // A suggestion that is already one of the user's quick-reply templates (shown in the row
+                        // below) isn't repeated.
+                        val replySuggestions = remember(suggestionSource?.id, suggestionSource?.body, quickReplyTemplates) {
+                            val templates = quickReplyTemplates.map { it.trim().lowercase() }.toSet()
                             suggestionSource?.let { ReplySuggestionEngine.suggest(it.body) }.orEmpty()
+                                .filterNot { it.trim().lowercase() in templates }
                         }
                         if (replySuggestions.isNotEmpty() && replyText.isEmpty() && replyTarget == null) {
                             LazyRow(
@@ -2561,8 +2565,10 @@ fun ThreadDetailScreen(
                                     modifier = Modifier.padding(start = 16.dp, end = 4.dp)
                                 ) {
                                     Text(
-                                        text = "Sending…",
+                                        text = if (staged.preview.isBlank()) "Sending…" else "Sending “${staged.preview}”",
                                         style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
                                     TextButton(
@@ -5068,7 +5074,7 @@ private const val MIN_MESSAGE_TEXT_ZOOM = 0.8f
 private const val MAX_MESSAGE_TEXT_ZOOM = 2.2f
 
 /** A message the user tapped Send on, held for Undo Send or the OTP-sharing check. */
-private class PendingGuardedSend(val dispatch: () -> Unit, val restore: () -> Unit)
+private class PendingGuardedSend(val dispatch: () -> Unit, val restore: () -> Unit, val preview: String = "")
 
 private const val UNDO_SEND_MILLIS = 5_000L
 

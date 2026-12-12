@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Telephony
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -706,8 +707,12 @@ class MainActivity : ComponentActivity() {
             if (shareResult.pendingStreamUris.isEmpty()) return shareAction
             // Copying shared files (several photos or a large video) on the UI thread risked an ANR. Stage them on
             // IO in the retained holder (survives rotation) and open the composer once they are ready.
+            // Dispatchers.Main (not Main.immediate): if a small file's copy finished before this coroutine suspended,
+            // an immediate start would set the staged action synchronously, and the caller's
+            // `pendingExternalAction = <this function's null result>` right after would wipe it, so the share
+            // opened the inbox instead of the composer. Posting guarantees the action lands after that assignment.
             val holder = pendingActionHolder
-            holder.viewModelScope.launch {
+            holder.viewModelScope.launch(Dispatchers.Main) {
                 val staged = withContext(Dispatchers.IO) {
                     IncomingShareHandler.stageSharedAttachments(
                         shareResult.pendingStreamUris,
@@ -960,6 +965,17 @@ fun TraiSmsPrimaryApp(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    if (BuildConfig.DEBUG) {
+        // Debug builds only: a trail of screen changes, so an intermittent test failure shows how it got there.
+        DisposableEffect(navController) {
+            val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+                Log.d(NAV_LOG_TAG, "destination ${destination.route}")
+            }
+            navController.addOnDestinationChangedListener(listener)
+            Log.d(NAV_LOG_TAG, "nav controller created")
+            onDispose { navController.removeOnDestinationChangedListener(listener) }
+        }
+    }
 
     val navigateTopLevel: (Any) -> Unit = { targetRoute ->
         navController.navigate(targetRoute) {
@@ -989,6 +1005,7 @@ fun TraiSmsPrimaryApp(
         val action = pendingExternalAction ?: return@LaunchedEffect
         // BoxWithConstraints composes NavHost during layout; wait until the graph is attached.
         snapshotFlow { navBackStackEntry }.first { it != null }
+        if (BuildConfig.DEBUG) Log.d(NAV_LOG_TAG, "external action share=${action.isShareTarget} atts=${action.sharedAttachments.size}")
         if (action.openLockedVault) {
             navController.navigate(LockedVaultRoute) {
                 launchSingleTop = true
@@ -2146,6 +2163,7 @@ fun TraiSmsPrimaryApp(
 
 /** Below this width five bottom-nav labels at 12sp no longer fit whole ("Messages" ellipsised at 360dp). */
 private const val NARROW_NAV_WIDTH_DP = 400
+internal const val NAV_LOG_TAG = "MySmsNav"
 
 @Composable
 fun BottomNavigationBar(

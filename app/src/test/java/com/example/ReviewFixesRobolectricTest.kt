@@ -2,8 +2,12 @@ package com.example
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -99,6 +103,8 @@ class ReviewFixesRobolectricTest {
         composeRule.onNodeWithTag("thread_reply_input").performTextInput("ok")
         composeRule.onNodeWithTag("thread_send_button").performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
+        // The Undo bar says which message is on its way.
+        composeRule.onNodeWithText("Sending “ok”").assertIsDisplayed()
         composeRule.onNodeWithTag("thread_reply_input").performTextInput("thanks 2")
         composeRule.onNodeWithTag("thread_send_button").performClick()
         composeRule.mainClock.advanceTimeBy(500)
@@ -108,6 +114,30 @@ class ReviewFixesRobolectricTest {
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
         assertEquals(listOf("ok", "thanks 2"), sent)
+    }
+
+    @Test
+    fun replySuggestionsSkipTheUsersOwnQuickReplies() {
+        val incoming = sms("+919811001100", "Where are you?", category = SmsCategory.PERSONAL, contactName = "Asha")
+            .copy(threadKey = "NUM_9811001100", id = 8L)
+        composeRule.setContent {
+            TraiSmsTheme {
+                ThreadDetailScreen(
+                    threadKey = incoming.threadKey,
+                    messages = listOf(incoming),
+                    onBack = {},
+                    onMarkThreadRead = {},
+                    onSendReply = { _, _, _ -> },
+                    onDeleteSingleMessage = {},
+                    onToggleArchive = { _, _ -> },
+                    onAssignCategory = { _, _, _, _ -> },
+                    quickReplyTemplates = listOf("On my way")
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reply_suggestion_strip").assertIsDisplayed()
+        composeRule.onAllNodesWithText("On my way").assertCountEquals(1)
     }
 
     @Test
