@@ -435,6 +435,16 @@ class MainViewModel(
     private val _selectedMoneyAccount = MutableStateFlow<String?>(null)
     val selectedMoneyAccount: StateFlow<String?> = _selectedMoneyAccount.asStateFlow()
 
+    // The Money and Trips screens collect their (heavy) analyses only while open, so the first open of a session
+    // shows a spinner until the first real result instead of a misleading "No transactions". (A flag, not an identity
+    // check: an empty result equals the placeholder, and StateFlow skips equal values.)
+    private val moneyRadarPlaceholder = MoneyAndBillAnalyticsEngine.analyze(messages = emptyList(), paymentStates = emptyMap())
+    private val tripsPlaceholder = TripsAndParcelsEngine.analyze(messages = emptyList(), deliveryStates = emptyMap())
+    private val _moneyRadarReady = MutableStateFlow(false)
+    val moneyRadarReady: StateFlow<Boolean> = _moneyRadarReady.asStateFlow()
+    private val _tripsReady = MutableStateFlow(false)
+    val tripsReady: StateFlow<Boolean> = _tripsReady.asStateFlow()
+
     val moneyRadarSnapshot: StateFlow<MoneyRadarSnapshot> = combine(
         nonTrashedMessages,
         repository.observeBillPaymentStates(),
@@ -454,13 +464,10 @@ class MainViewModel(
                 excludedMessageIds = excludedIds.toHashSet()
             )
         }
-    }.stateIn(
+    }.onEach { _moneyRadarReady.value = true }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = MoneyAndBillAnalyticsEngine.analyze(
-            messages = emptyList(),
-            paymentStates = emptyMap()
-        )
+        initialValue = moneyRadarPlaceholder
     )
 
     val subscriptionRadarSnapshot: StateFlow<SubscriptionRadarSnapshot> = combine(
@@ -542,13 +549,10 @@ class MainViewModel(
                 nicknamesBySender = nicknames
             )
         }
-    }.stateIn(
+    }.onEach { _tripsReady.value = true }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = TripsAndParcelsEngine.analyze(
-            messages = emptyList(),
-            deliveryStates = emptyMap()
-        )
+        initialValue = tripsPlaceholder
     )
 
     val svcHubStrip: StateFlow<TripsParcelsStripSummary?> = tripsAndParcelsSnapshot

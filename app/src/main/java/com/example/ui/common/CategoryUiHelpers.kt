@@ -141,6 +141,22 @@ fun SmsCategory.visualStyle(isDark: Boolean): CategoryVisualStyle = if (!isDark)
     }
 }
 
+// Inbox rows and bubbles format a time on every recomposition: reuse formatters (per thread, as SimpleDateFormat isn't
+// thread-safe) instead of building a new one each time. Keyed by locale and time zone so a change is picked up.
+private val cachedDateFormats = object : ThreadLocal<HashMap<String, SimpleDateFormat>>() {
+    override fun initialValue(): HashMap<String, SimpleDateFormat> = HashMap()
+}
+
+private fun dateFormat(pattern: String): SimpleDateFormat {
+    val locale = Locale.getDefault()
+    val zone = java.util.TimeZone.getDefault()
+    val key = "$pattern|$locale|${zone.id}"
+    val formats = cachedDateFormats.get() ?: HashMap<String, SimpleDateFormat>().also { cachedDateFormats.set(it) }
+    return formats.getOrPut(key) { SimpleDateFormat(pattern, locale).apply { timeZone = zone } }
+}
+
+private val whitespaceRegex = Regex("\\s+")
+
 fun formatSmsTimestamp(epochMillis: Long): String {
     if (epochMillis <= 0L) return ""
     val now = Calendar.getInstance()
@@ -149,26 +165,26 @@ fun formatSmsTimestamp(epochMillis: Long): String {
     val sameDay = now.get(Calendar.YEAR) == target.get(Calendar.YEAR) &&
         now.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR)
     if (sameDay) {
-        return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epochMillis))
+        return dateFormat("HH:mm").format(Date(epochMillis))
     }
 
     val sameYear = now.get(Calendar.YEAR) == target.get(Calendar.YEAR)
     return if (sameYear) {
-        SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(epochMillis))
+        dateFormat("dd MMM").format(Date(epochMillis))
     } else {
-        SimpleDateFormat("dd/MM/yy", Locale.getDefault()).format(Date(epochMillis))
+        dateFormat("dd/MM/yy").format(Date(epochMillis))
     }
 }
 
 fun formatFullDateTime(epochMillis: Long): String {
     if (epochMillis <= 0L) return "Never"
-    return SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(epochMillis))
+    return dateFormat("dd MMM yyyy, HH:mm").format(Date(epochMillis))
 }
 
 /** Clock time shown under a chat bubble; the day itself is carried by the [formatChatDayHeader] above the group. */
 fun formatMessageTime(epochMillis: Long): String {
     if (epochMillis <= 0L) return ""
-    return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epochMillis))
+    return dateFormat("HH:mm").format(Date(epochMillis))
 }
 
 /** Calendar-day key (local time zone) used to group chat messages under one day header. */
@@ -259,7 +275,7 @@ fun buildSenderAvatarLabel(displayTitle: String): String {
             return takeFirstCodePoints(traiParts[1], 2).uppercase(Locale.ROOT)
         }
     }
-    val words = clean.split(Regex("\\s+")).filter { it.isNotBlank() }
+    val words = clean.split(whitespaceRegex).filter { it.isNotBlank() }
     val letters = clean.filter { it.isLetter() }
     if (letters.length >= 2) {
         return if (words.size >= 2) {

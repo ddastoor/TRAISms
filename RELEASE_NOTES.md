@@ -1,4 +1,4 @@
-# MySms v1.0.96 — Messages Never Lost, Smoother Lists (Zero Internet Permission)
+# MySms v1.0.97 — Smoother Everywhere (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.96-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.97-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.96-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.97-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.97 (versionCode 98)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions. A smoothness release.
+
+- **Less work in the background of every screen:** the Money, Subscriptions, Refunds, Trips and digest analyses (which read every message) used to re-run on every new message, mark-as-read and sync batch, even while you were just reading your inbox. Now each runs only while its screen is open. The first time you open Money or Trips you may see a spinner for a moment.
+- **Returning to MySms is lighter:** each time you came back, MySms read the text of every message in your phone's SMS store just to find the new ones. It now checks the message list first and reads only what's new.
+- **Chats open faster:** a chat opens straight at the newest message instead of scrolling through the whole conversation, and the open/close fade is quicker.
+- **Typing in search keeps up:** the inbox search box no longer drops letters or jumps the cursor when you type fast.
+- **Lighter inbox rows:** times and sender initials are formatted without rebuilding the same helpers for every row.
 
 ---
 

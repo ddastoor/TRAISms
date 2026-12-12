@@ -388,13 +388,23 @@ class SystemSmsHelper(private val context: Context) {
             Telephony.Sms.READ
         )
 
+        // Cheap first pass over ids only. On most syncs (every resume, and after MySms' own writes) nothing is new,
+        // and the full scan used to stream every message's text out of the SMS store just to skip it.
+        val newIds = findSmsIdsNotIn(skipIds)
+        if (newIds != null && newIds.isEmpty()) return
+        val targetedSelection = if (newIds != null && newIds.size <= TARGETED_SCAN_MAX_IDS) {
+            "${Telephony.Sms._ID} IN (${newIds.joinToString(",")})"
+        } else {
+            null
+        }
+
         var threadAddressIndex: Map<Long, List<String>>? = null
         val buffer = ArrayList<RawSystemSms>(safeBatchSize)
         queryWithColumnFallback(
             uri = Telephony.Sms.CONTENT_URI,
             primaryProjection = primaryProjection,
             fallbackProjection = fallbackProjection,
-            selection = null,
+            selection = targetedSelection,
             selectionArgs = null,
             sortOrder = "${Telephony.Sms.DATE} DESC"
         )?.use { cursor ->
@@ -456,6 +466,26 @@ class SystemSmsHelper(private val context: Context) {
             buffer.clear()
         }
     }
+
+    /** Ids in the SMS store that aren't in [skipIds] (newest first), or null if the store can't be listed. */
+    private fun findSmsIdsNotIn(skipIds: Set<Long>): List<Long>? = runCatching {
+        appContext.contentResolver.query(
+            Telephony.Sms.CONTENT_URI,
+            arrayOf(Telephony.Sms._ID),
+            null,
+            null,
+            "${Telephony.Sms.DATE} DESC"
+        )?.use { cursor ->
+            val idIdx = cursor.getColumnIndex(Telephony.Sms._ID)
+            if (idIdx < 0) return@use null
+            val ids = ArrayList<Long>()
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idIdx)
+                if (id !in skipIds) ids.add(id)
+            }
+            ids
+        }
+    }.getOrNull()
 
     /**
      * Streams existing device MMS & RCS-bridged MMS messages in chunks of [batchSize]
@@ -2487,6 +2517,8 @@ class SystemSmsHelper(private val context: Context) {
     }
 
     companion object {
+        // Above this many new messages (a first import) one full scan is cheaper than an id list.
+        private const val TARGETED_SCAN_MAX_IDS = 900
         private const val TOMBSTONE_KIND_SMS = "sms"
         private const val TOMBSTONE_KIND_MMS = "mms"
         private const val REQ_SMS_SENT = 1

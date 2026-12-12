@@ -1129,9 +1129,13 @@ fun ThreadDetailScreen(
             }
         }
         if (!hasCompletedInitialScroll || newMessageArrived) {
+            val isFirstPosition = !hasCompletedInitialScroll
             hasCompletedInitialScroll = true
             lastObservedMessageId = latestId
-            listState.animateScrollToItem(headerItemCount + displayedMessageRows.lastIndex.coerceAtLeast(0))
+            val lastIndex = headerItemCount + displayedMessageRows.lastIndex.coerceAtLeast(0)
+            // Opening a chat jumps straight to the newest message (animating there scrolled through, and composed,
+            // the whole conversation); only a message arriving while it's open glides into view.
+            if (isFirstPosition) listState.scrollToItem(lastIndex) else listState.animateScrollToItem(lastIndex)
         }
     }
 
