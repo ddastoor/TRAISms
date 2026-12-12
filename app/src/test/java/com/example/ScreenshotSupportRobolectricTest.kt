@@ -620,6 +620,22 @@ class ScreenshotSupportRobolectricTest {
                 "A copy of the unreadable settings file must be kept",
                 File(corruptDir, "traisms_secure_settings.pb.unreadable").exists()
             )
+
+            // 4. Authentic (decrypts fine) but unparseable by this version: NOT corruption. The store fails closed
+            // (locked) and never overwrites the real file, even when something tries to save.
+            val unparseable = app.container.tinkKeyManager
+                .getAead()
+                .encrypt("""{"onboardingDismissed":"not-a-boolean"}""".encodeToByteArray(), associatedData)
+            val keepDir = createIsolatedDir("unparseable_settings_store")
+            val keepFile = File(keepDir, "traisms_secure_settings.pb").apply { writeBytes(unparseable) }
+            val keepStore = EncryptedSettingsStore(
+                context = buildIsolatedStoreContext(context, keepDir),
+                tinkKeyManager = app.container.tinkKeyManager
+            )
+            assertTrue("Unreadable settings must fail closed (App Lock on)", keepStore.getSettingsSnapshot().appLockEnabled)
+            keepStore.updateSettings { it.copy(appLockEnabled = false, promoAutoDeleteDays = 7) }
+            assertArrayEquals("The real settings file must never be overwritten", unparseable, keepFile.readBytes())
+            assertFalse(File(keepDir, "traisms_secure_settings.pb.unreadable").exists())
         }
     }
 

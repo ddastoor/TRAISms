@@ -1,4 +1,4 @@
-# MySms v1.0.97 — Smoother Everywhere (Zero Internet Permission)
+# MySms v1.0.98 — Optimized Build (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.97-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.98-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.97-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.98-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,15 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.98 (versionCode 99)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions.
+
+- **Optimized build:** the APK is now built with Android's code optimizer (R8), which makes the screen libraries MySms uses (Jetpack Compose and friends) faster: smoother scrolling, quicker start-up, and an APK about 11 MB smaller (about 42 MB instead of 53 MB). MySms' own code is kept exactly as written, so this changes how fast it runs, not what it does. If anything looks off after updating, please tell me and I'll fix it right away.
+- **Settings are never reset by a version mismatch:** if a version of MySms can't read your (intact, encrypted) settings, it now stays locked and leaves them untouched instead of starting over with defaults.
 
 ---
 

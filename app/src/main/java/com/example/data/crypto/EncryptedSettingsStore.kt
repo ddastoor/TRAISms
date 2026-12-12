@@ -291,12 +291,15 @@ class TinkAppSettingsSerializer(
         } catch (e: GeneralSecurityException) {
             throw CorruptionException("Settings could not be decrypted", e)
         }
+        // Decryption succeeded, so AES-GCM has proven the file is intact. If this version still can't parse it, that
+        // is a code problem (e.g. an older build after an update), not damage: fail closed and keep the real file
+        // rather than replacing it with defaults.
         return try {
             json.decodeFromString(AppSettings.serializer(), decrypted.decodeToString())
         } catch (e: SerializationException) {
-            throw CorruptionException("Settings could not be read", e)
+            throw IOException("Settings could not be read by this version", e)
         } catch (e: IllegalArgumentException) {
-            throw CorruptionException("Settings could not be read", e)
+            throw IOException("Settings could not be read by this version", e)
         }
     }
 

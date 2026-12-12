@@ -106,7 +106,9 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      // R8 optimizes and shrinks the libraries (Compose, coroutines, Room, ...) for smoother scrolling and faster
+      // startup; MySms' own code is kept exactly as written (see proguard-rules.pro).
+      isMinifyEnabled = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

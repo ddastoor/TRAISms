@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.97",
-  "versionCode": 98,
-  "tag": "v1.0.97",
-  "headline": "MySms v1.0.97 — Smoother Everywhere (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T05:06:59Z",
-  "commit": "dd5b0bfedbc52d7ceb88d9703b3734fc87786b80",
+  "version": "1.0.98",
+  "versionCode": 99,
+  "tag": "v1.0.98",
+  "headline": "MySms v1.0.98 — Optimized Build (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T05:47:02Z",
+  "commit": "b27358149c0824b3def180b201dd24c0c40898ac",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,60 +17,53 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.97",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.98",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.97-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.97/MySms-v1.0.97-release.apk",
+      "name": "MySms-v1.0.98-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.98/MySms-v1.0.98-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.97-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.97/MySms-v1.0.97-debug.apk",
+      "name": "MySms-v1.0.98-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.98/MySms-v1.0.98-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.97/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.98/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Less work in the background of every screen",
+      "heading": "Optimized build",
       "bullets": [
-        "the Money, Subscriptions, Refunds, Trips and digest analyses (which read every message) used to re-run on every new message, mark-as-read and sync batch, even while you were just reading your inbox. Now each runs only while its screen is open. The first time you open Money or Trips you may see a spinner for a moment."
+        "the APK is now built with Android's code optimizer (R8), which makes the screen libraries MySms uses (Jetpack Compose and friends) faster: smoother scrolling, quicker start-up, and an APK about 11 MB smaller (about 42 MB instead of 53 MB). MySms' own code is kept exactly as written, so this changes how fast it runs, not what it does. If anything looks off after updating, please tell me and I'll fix it right away."
       ]
     },
     {
-      "heading": "Returning to MySms is lighter",
+      "heading": "Settings are never reset by a version mismatch",
       "bullets": [
-        "each time you came back, MySms read the text of every message in your phone's SMS store just to find the new ones. It now checks the message list first and reads only what's new."
-      ]
-    },
-    {
-      "heading": "Chats open faster",
-      "bullets": [
-        "a chat opens straight at the newest message instead of scrolling through the whole conversation, and the open/close fade is quicker."
-      ]
-    },
-    {
-      "heading": "Typing in search keeps up",
-      "bullets": [
-        "the inbox search box no longer drops letters or jumps the cursor when you type fast."
-      ]
-    },
-    {
-      "heading": "Lighter inbox rows",
-      "bullets": [
-        "times and sender initials are formatted without rebuilding the same helpers for every row."
+        "if a version of MySms can't read your (intact, encrypted) settings, it now stays locked and leaves them untouched instead of starting over with defaults."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.97",
+      "tag": "v1.0.97",
+      "title": "Less work in the background of every screen",
+      "highlights": [
+        "Less work in the background of every screen",
+        "Returning to MySms is lighter",
+        "Chats open faster"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.97"
+    },
     {
       "version": "1.0.96",
       "tag": "v1.0.96",
@@ -114,17 +107,6 @@
         "No duplicate reply chips"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.93"
-    },
-    {
-      "version": "1.0.92",
-      "tag": "v1.0.92",
-      "title": "Large text looks right",
-      "highlights": [
-        "Large text looks right",
-        "Clearer names",
-        "Budget warning colour"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.92"
     }
   ]
 }
