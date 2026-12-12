@@ -744,6 +744,35 @@ class SmsRepository(
         }
     }
 
+    /**
+     * Startup upkeep for features added in v1.0.88–v1.0.91:
+     * - Direct share: removes people whose chat is locked or hidden (or everyone while App Lock is on), including
+     *   share targets an older version published before those rules existed.
+     * - "Block calls too": once, records which MySms-blocked numbers are on Android's block list, so unblocking in
+     *   MySms still removes the blocks v1.0.89/v1.0.90 added before MySms started tracking them.
+     */
+    suspend fun reconcileSharingAndSystemBlocks() = withContext(Dispatchers.IO) {
+        val settings = settingsStore.getSettingsSnapshot()
+        if (settings.appLockEnabled) {
+            ConversationShortcuts.removeAllConversations(appContext)
+        } else {
+            val locked = database?.lockedThreadDao()?.getAllLockedThreads()?.map { it.threadKey }.orEmpty()
+            ConversationShortcuts.removeConversationsForThreads(appContext, locked)
+        }
+        if (!settings.systemBlockTrackingSeeded) {
+            val onSystemList = database?.blockedSenderDao()?.getAllBlockedSenders().orEmpty()
+                .filter { SystemBlockList.isOnList(appContext, it.rawAddress) }
+                .map { it.threadKey }
+                .toSet()
+            settingsStore.updateSettings {
+                it.copy(
+                    systemBlockAddedThreadKeys = it.systemBlockAddedThreadKeys + onSystemList,
+                    systemBlockTrackingSeeded = true
+                )
+            }
+        }
+    }
+
     /** Direct share may list this person: App Lock is off and their chat isn't locked or hidden. */
     suspend fun mayShowInDirectShare(rawAddress: String): Boolean = withContext(Dispatchers.IO) {
         if (settingsStore.getSettingsSnapshot().appLockEnabled) return@withContext false

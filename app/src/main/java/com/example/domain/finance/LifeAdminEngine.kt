@@ -109,7 +109,7 @@ object LifeAdminEngine {
     private val gasBookedRegex = Regex("""(?i)\b(?:booked|booking\s+(?:is\s+)?(?:confirmed|successful|accepted|registered)|refill\s+booking)\b""")
     // Past tense only: a booking SMS saying "will be delivered" or "cash memo generated" is not a delivery.
     private val gasDeliveredRegex = Regex(
-        """(?i)\b(?:has\s+been\s+delivered|was\s+delivered|is\s+delivered|delivered\s+(?:on|to|at|successfully|today)|delivery\s+(?:done|completed|successful))\b"""
+        """(?i)\b(?:has\s+been\s+delivered|was\s+delivered|is\s+delivered|(?<!be\s)delivered\s+(?:on|to|at|successfully|today)|delivery\s+(?:done|completed|successful))\b"""
     )
     private val gasBookingNoRegex = Regex(
         """(?i)\b(?:booking|order|ref(?:erence)?)\s*(?:no\.?|number|id)?\s*(?:is)?\s*[:#.-]?\s*([A-Z0-9]{5,20})\b"""
@@ -139,14 +139,15 @@ object LifeAdminEngine {
     }
 
     private val complaintNumberRegex = Regex(
-        """(?i)\b(?:complaint|ticket|service\s+request|grievance|docket|sr|case)\s*(?:no\.?|number|id|ref(?:erence)?)?\s*(?:is)?\s*[:#.-]?\s*([A-Z0-9][A-Z0-9-]{4,19})\b"""
+        // The number must contain a digit, so "complaint ticket no 123…" doesn't take "ticket" as the number.
+        """(?i)\b(?:complaint|ticket|service\s+request|grievance|docket|sr|case)\s*(?:no\.?|number|id|ref(?:erence)?)?\s*(?:is)?\s*[:#.-]?\s*((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,19})\b"""
     )
     // A ticket number alone isn't a complaint: train, flight, bus and movie tickets have them too.
     private val complaintContextRegex = Regex(
         """(?i)\b(?:complaint|grievance|service\s+request|docket|registered|raised|lodged|logged|issue|problem)\b"""
     )
     private val tripTicketRegex = Regex(
-        """(?i)\b(?:pnr|train|flight|bus|seat|coach|berth|boarding|departure|journey|movie|showtime|show\s+time|screen|bookmyshow|redbus|irctc|e-?ticket)\b"""
+        """(?i)\b(?:pnr|train|flight|bus|coach|berth|boarding|departure|journey|movie|showtime|show\s+time|bookmyshow|redbus|irctc|e-?ticket)\b"""
     )
     private val complaintResolvedRegex = Regex(
         """(?i)\b(?:resolved|closed|has\s+been\s+(?:addressed|completed)|completed\s+successfully|issue\s+fixed)\b"""
@@ -170,12 +171,16 @@ object LifeAdminEngine {
             ) {
                 continue
             }
-            if (tripTicketRegex.containsMatchIn(msg.body) || !complaintContextRegex.containsMatchIn(msg.body)) continue
             val number = complaintNumberRegex.findAll(msg.body)
                 .map { it.groupValues[1].trimEnd('-') }
                 .firstOrNull { value -> value.count { it.isDigit() } >= 4 }
+                ?.uppercase(Locale.ROOT)
                 ?: continue
-            byNumber.getOrPut(number.uppercase(Locale.ROOT)) { ArrayList() }.add(msg)
+            // Only a new number needs complaint wording (and mustn't be a trip ticket); later messages about a known
+            // number ("your ticket no 23456789 has been closed") always attach to it.
+            val isKnown = byNumber.containsKey(number)
+            if (!isKnown && (tripTicketRegex.containsMatchIn(msg.body) || !complaintContextRegex.containsMatchIn(msg.body))) continue
+            byNumber.getOrPut(number) { ArrayList() }.add(msg)
         }
         return byNumber.map { (number, msgs) ->
             val latest = msgs.last()

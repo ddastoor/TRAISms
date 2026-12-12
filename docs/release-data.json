@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.93",
-  "versionCode": 94,
-  "tag": "v1.0.93",
-  "headline": "MySms v1.0.93 — Sharing Photos Fixed & Clearer Sending (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T00:33:44Z",
-  "commit": "13c2d9a6bca116f9e66464e6f00e4e6463ec99db",
+  "version": "1.0.94",
+  "versionCode": 95,
+  "tag": "v1.0.94",
+  "headline": "MySms v1.0.94 — Second Review Fixes (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T00:54:50Z",
+  "commit": "ac0fc34c8a41f3421eebac6c2bf4521d4e9bae52",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,48 +17,77 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.93",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.94",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.93-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.93/MySms-v1.0.93-release.apk",
+      "name": "MySms-v1.0.94-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.94/MySms-v1.0.94-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.93-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.93/MySms-v1.0.93-debug.apk",
+      "name": "MySms-v1.0.94-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.94/MySms-v1.0.94-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.93/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.94/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Sharing a photo to MySms always opens the composer",
+      "heading": "Unblocking works for numbers blocked in v1.0.89–v1.0.90",
       "bullets": [
-        "sharing a photo or file from another app (Gallery, Files, a browser) could occasionally open the inbox instead of a new message with the photo attached. It happened when a small file was copied very quickly. Fixed."
+        "\"Block calls too\" also puts a number on your phone's own block list. Since v1.0.91, unblocking in MySms only lifts the blocks MySms added, but it wasn't tracking blocks made before that change, so unblocking someone blocked back then left them blocked on the phone (no calls, no texts). MySms now picks those up once, on first launch."
       ]
     },
     {
-      "heading": "Undo Send shows what's going",
+      "heading": "Locked chats leave the share sheet after updating",
       "bullets": [
-        "the bar now reads, for example, *Sending \"Running 10 min late\"* instead of just \"Sending…\", so you know which message you'd be undoing."
+        "people whose chat is locked or hidden (or everyone, while App Lock is on) are now removed from Android's share sheet every time MySms starts, including ones added by an older version."
       ]
     },
     {
-      "heading": "No duplicate reply chips",
+      "heading": "A share never overrides what you tapped next",
       "bullets": [
-        "a suggested reply that's already one of your quick-reply templates (like \"On my way\") is no longer shown twice above the message box."
+        "if you share a large video to MySms and tap a message notification while it's still copying, MySms now opens the message you tapped instead of jumping to the composer afterwards."
+      ]
+    },
+    {
+      "heading": "\"Sharing an OTP?\" keeps your text",
+      "bullets": [
+        "if the screen rotates or the theme changes while that warning is open, your message is put back in the box instead of disappearing. And if you leave a chat while MySms is still checking a message for a code you just received, it finishes the check first and doesn't send if it finds one."
+      ]
+    },
+    {
+      "heading": "Gas cylinder",
+      "bullets": [
+        "\"Cylinder will be delivered on or before 15-Dec\" now counts as a booking, not a delivery."
+      ]
+    },
+    {
+      "heading": "Complaints & tickets",
+      "bullets": [
+        "\"Your ticket no … has been closed\" now marks the ticket resolved, a service request mentioning a screen repair is no longer mistaken for a movie ticket, and \"complaint ticket no 123…\" is recognised."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.93",
+      "tag": "v1.0.93",
+      "title": "Sharing a photo to MySms always opens the composer",
+      "highlights": [
+        "Sharing a photo to MySms always opens the composer",
+        "Undo Send shows what's going",
+        "No duplicate reply chips"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.93"
+    },
     {
       "version": "1.0.92",
       "tag": "v1.0.92",
@@ -102,17 +131,6 @@
         "Alarms and timers from messages"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.89"
-    },
-    {
-      "version": "1.0.88",
-      "tag": "v1.0.88",
-      "title": "Direct share",
-      "highlights": [
-        "Direct share",
-        "Camera and voice notes",
-        "Search image"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.88"
     }
   ]
 }

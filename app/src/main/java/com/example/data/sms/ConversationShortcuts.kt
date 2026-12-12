@@ -55,7 +55,7 @@ object ConversationShortcuts {
                     val recipient = recipientFromShortcutId(id) ?: return@filter false
                     PhoneAndSenderNormalizer.normalizeThreadKey(recipient) in threadKeys
                 }
-            if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+            if (ids.isNotEmpty()) removeShortcuts(context, ids)
         }
     }
 
@@ -63,8 +63,14 @@ object ConversationShortcuts {
     fun removeAllConversations(context: Context) {
         runCatching {
             val ids = ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id }.filter { it.startsWith(ID_PREFIX) }
-            if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+            if (ids.isNotEmpty()) removeShortcuts(context, ids)
         }
+    }
+
+    /** Dynamic list first, then the long-lived copies the system caches for the share sheet. */
+    private fun removeShortcuts(context: Context, ids: List<String>) {
+        ShortcutManagerCompat.removeDynamicShortcuts(context, ids)
+        runCatching { ShortcutManagerCompat.removeLongLivedShortcuts(context, ids) }
     }
 
     /** Publishes (or refreshes) the share target for a person you just texted. Phone numbers only. */

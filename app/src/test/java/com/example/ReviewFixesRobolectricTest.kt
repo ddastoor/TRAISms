@@ -13,7 +13,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.crypto.AppSettings
 import com.example.data.db.SmsCategory
+import com.example.data.db.LockedThreadEntity
 import com.example.data.db.SmsMessageEntity
+import com.example.data.sms.ConversationShortcuts
+import com.example.domain.classifier.PhoneAndSenderNormalizer
+import androidx.core.content.pm.ShortcutManagerCompat
 import com.example.domain.finance.GasBookingStage
 import com.example.domain.finance.LifeAdminEngine
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
@@ -182,6 +186,53 @@ class ReviewFixesRobolectricTest {
 
         val real = flagsFor("VM-HDFCBK-T", "Rs 25,000 debited from a/c 4812. Not you? Call 1800-202-6161")
         assertEquals("1800-202-6161", real[101]!!.second)
+    }
+
+    @Test
+    fun complaintFollowUpsAttachAndFutureGasDeliveryIsStillABooking() {
+        val now = System.currentTimeMillis()
+        val complaints = LifeAdminEngine.detectComplaints(
+            listOf(
+                sms("VM-BWSSB-S", "Your complaint ticket no 23456789 for low water pressure is registered.", ageMillis = 5 * day),
+                sms("VM-BWSSB-S", "Your ticket no 23456789 has been closed.", ageMillis = day),
+                sms("AX-SAMSNG-S", "Service request SR12345678 for screen replacement has been registered.", ageMillis = 2 * day)
+            ),
+            nowMillis = now
+        )
+        assertEquals(setOf("23456789", "SR12345678"), complaints.map { it.number }.toSet())
+        assertTrue(complaints.first { it.number == "23456789" }.isResolved)
+
+        val gas = LifeAdminEngine.analyzeGasCylinder(
+            listOf(
+                sms("VM-HPGAS-S", "Your HP Gas refill has been delivered. Cash memo 111222.", ageMillis = 50 * day),
+                sms("VM-HPGAS-S", "HP Gas refill booking confirmed. Booking no. 4455667788. Cylinder will be delivered on or before 15-Dec.")
+            ),
+            now
+        )
+        assertEquals(GasBookingStage.BOOKED, gas!!.stage)
+    }
+
+    @Test
+    fun startupRemovesLockedChatsFromDirectShareAndSeedsBlockTracking(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ConversationShortcuts.pushConversation(context, "+919811001100", "Asha")
+        ConversationShortcuts.pushConversation(context, "+919822002200", "Ravi")
+        assertEquals(2, ShortcutManagerCompat.getDynamicShortcuts(context).size)
+        val lockedKey = PhoneAndSenderNormalizer.normalizeThreadKey("+919811001100")
+        app.container.database.lockedThreadDao().lockThread(LockedThreadEntity(threadKey = lockedKey, lockedAtMillis = 1L))
+
+        app.container.smsRepository.reconcileSharingAndSystemBlocks()
+
+        assertEquals(
+            listOf(ConversationShortcuts.shortcutIdFor("+919822002200")),
+            ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id }
+        )
+        assertTrue(app.container.settingsStore.getSettingsSnapshot().systemBlockTrackingSeeded)
+
+        app.container.settingsStore.updateSettings { it.copy(appLockEnabled = true) }
+        app.container.smsRepository.reconcileSharingAndSystemBlocks()
+        assertTrue(ShortcutManagerCompat.getDynamicShortcuts(context).isEmpty())
+        app.container.database.lockedThreadDao().unlockThread(lockedKey)
     }
 
     @Test
