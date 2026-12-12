@@ -1302,20 +1302,28 @@ class InboxUiRefinementsRobolectricTest {
 
                 // Click shortened Txn tab and verify Show unread toggle filters read vs unread
                 composeTestRule.onNodeWithTag("tab_transactional").performScrollTo().performClick()
-                composeTestRule.waitForIdle()
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
+                    composeTestRule.onAllNodesWithTag("thread_row_VM-UNREADTXN-T").fetchSemanticsNodes().isNotEmpty()
+                }
 
                 composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOn()
                 composeTestRule.onNodeWithTag("thread_row_VM-UNREADTXN-T").assertIsDisplayed()
                 composeTestRule.onAllNodesWithTag("thread_row_VM-READTXN-T").assertCountEquals(0)
 
+                // The switch writes the encrypted settings and the list re-queries off the main thread, so wait for
+                // the rows rather than asserting on the very next frame.
                 composeTestRule.onNodeWithTag("category_unread_only_switch").performClick()
-                composeTestRule.waitForIdle()
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
+                    composeTestRule.onAllNodesWithTag("thread_row_VM-READTXN-T").fetchSemanticsNodes().isNotEmpty()
+                }
                 composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOff()
                 composeTestRule.onNodeWithTag("thread_row_VM-UNREADTXN-T").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("thread_row_VM-READTXN-T").assertIsDisplayed()
 
                 composeTestRule.onNodeWithTag("category_unread_only_switch").performClick()
-                composeTestRule.waitForIdle()
+                composeTestRule.waitUntil(timeoutMillis = 15_000) {
+                    composeTestRule.onAllNodesWithTag("thread_row_VM-READTXN-T").fetchSemanticsNodes().isEmpty()
+                }
                 composeTestRule.onNodeWithTag("category_unread_only_switch").assertIsOn()
                 composeTestRule.onAllNodesWithTag("thread_row_VM-READTXN-T").assertCountEquals(0)
             } finally {
