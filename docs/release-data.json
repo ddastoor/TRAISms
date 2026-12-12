@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.98",
-  "versionCode": 99,
-  "tag": "v1.0.98",
-  "headline": "MySms v1.0.98 — Optimized Build (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T05:47:02Z",
-  "commit": "b27358149c0824b3def180b201dd24c0c40898ac",
+  "version": "1.0.99",
+  "versionCode": 100,
+  "tag": "v1.0.99",
+  "headline": "MySms v1.0.99 — Installs Again (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T07:45:42Z",
+  "commit": "6e4e28f98c17be8d5ccf1ea5409fc54d8e67fd47",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,42 +17,46 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.98",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.99",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.98-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.98/MySms-v1.0.98-release.apk",
+      "name": "MySms-v1.0.99-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.99/MySms-v1.0.99-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.98-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.98/MySms-v1.0.98-debug.apk",
+      "name": "MySms-v1.0.99-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.99/MySms-v1.0.99-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.98/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.99/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Optimized build",
+      "heading": "Installs again",
       "bullets": [
-        "the APK is now built with Android's code optimizer (R8), which makes the screen libraries MySms uses (Jetpack Compose and friends) faster: smoother scrolling, quicker start-up, and an APK about 11 MB smaller (about 42 MB instead of 53 MB). MySms' own code is kept exactly as written, so this changes how fast it runs, not what it does. If anything looks off after updating, please tell me and I'll fix it right away."
-      ]
-    },
-    {
-      "heading": "Settings are never reset by a version mismatch",
-      "bullets": [
-        "if a version of MySms can't read your (intact, encrypted) settings, it now stays locked and leaves them untouched instead of starting over with defaults."
+        "v1.0.98 was the first build made with Android's code optimizer (R8), and it wouldn't install on at least one phone. This release is built the way v1.0.97 and earlier were, so it installs as an update as before. It keeps v1.0.98's settings safeguard (MySms never resets settings it can't read; it stays locked instead)."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.98",
+      "tag": "v1.0.98",
+      "title": "Optimized build",
+      "highlights": [
+        "Optimized build",
+        "Settings are never reset by a version mismatch"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.98"
+    },
     {
       "version": "1.0.97",
       "tag": "v1.0.97",
@@ -96,17 +100,6 @@
         "A share never overrides what you tapped next"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.94"
-    },
-    {
-      "version": "1.0.93",
-      "tag": "v1.0.93",
-      "title": "Sharing a photo to MySms always opens the composer",
-      "highlights": [
-        "Sharing a photo to MySms always opens the composer",
-        "Undo Send shows what's going",
-        "No duplicate reply chips"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.93"
     }
   ]
 }
