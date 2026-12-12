@@ -22,6 +22,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
@@ -61,6 +64,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -814,26 +818,18 @@ fun TraiSmsPrimaryApp(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchFilter by viewModel.searchFilter.collectAsStateWithLifecycle()
     val activeThreads by viewModel.activeThreads.collectAsStateWithLifecycle()
-    val allActiveThreads by viewModel.allActiveThreads.collectAsStateWithLifecycle()
     val powerSearchThreads by viewModel.powerSearchThreads.collectAsStateWithLifecycle()
-    val archivedThreads by viewModel.archivedThreads.collectAsStateWithLifecycle()
     val categoryCounts by viewModel.categoryCounts.collectAsStateWithLifecycle()
     val archivedCount by viewModel.archivedMessageCount.collectAsStateWithLifecycle()
     val totalMessageCount by viewModel.totalMessageCount.collectAsStateWithLifecycle()
-    val trashItems by viewModel.trashItems.collectAsStateWithLifecycle()
     val trashItemCount by viewModel.trashItemCount.collectAsStateWithLifecycle()
     val trashedMessageCount by viewModel.trashedMessageCount.collectAsStateWithLifecycle()
     val activeReminders by viewModel.activeReminders.collectAsStateWithLifecycle()
-    val moneyRadarSnapshot by viewModel.moneyRadarSnapshot.collectAsStateWithLifecycle()
-    val subscriptionRadarSnapshot by viewModel.subscriptionRadarSnapshot.collectAsStateWithLifecycle()
-    val pendingRefundSnapshot by viewModel.pendingRefundSnapshot.collectAsStateWithLifecycle()
     val snoozedThreadEntries by viewModel.snoozedThreadEntries.collectAsStateWithLifecycle()
     val needsReplyCandidates by viewModel.needsReplyCandidates.collectAsStateWithLifecycle()
     val txnMoneyStrip by viewModel.txnMoneyStrip.collectAsStateWithLifecycle()
-    val tripsAndParcelsSnapshot by viewModel.tripsAndParcelsSnapshot.collectAsStateWithLifecycle()
     val svcHubStrip by viewModel.svcHubStrip.collectAsStateWithLifecycle()
     val automationRules by viewModel.automationRules.collectAsStateWithLifecycle()
-    val dailyDigestSummary by viewModel.dailyDigestSummary.collectAsStateWithLifecycle()
     val transientNotice by viewModel.transientNotice.collectAsStateWithLifecycle()
     var foregroundDueReminder by remember { mutableStateOf<DueSmsReminderEvent?>(null) }
     var pendingFocusMessage by remember { mutableStateOf<Pair<String, Long>?>(null) }
@@ -846,19 +842,13 @@ fun TraiSmsPrimaryApp(
     val pinnedThreadKeys by viewModel.pinnedThreadKeys.collectAsStateWithLifecycle()
     val senderNicknames by viewModel.senderNicknames.collectAsStateWithLifecycle()
     val mutedThreadKeys by viewModel.mutedThreadKeys.collectAsStateWithLifecycle()
-    val storageCleanupSummary by viewModel.storageCleanupSummary.collectAsStateWithLifecycle()
-    val noisySenders by viewModel.noisySenders.collectAsStateWithLifecycle()
     val lockedThreadKeys by viewModel.lockedThreadKeys.collectAsStateWithLifecycle()
-    val lockedThreads by viewModel.lockedThreads.collectAsStateWithLifecycle()
     val blockedSenders by viewModel.blockedSenders.collectAsStateWithLifecycle()
     val blockedThreadKeys by viewModel.blockedThreadKeys.collectAsStateWithLifecycle()
-    val blockedMessages by viewModel.blockedMessages.collectAsStateWithLifecycle()
-    val spam1909Candidates by viewModel.spam1909Candidates.collectAsStateWithLifecycle()
     val reported1909MessageIds by viewModel.reported1909MessageIds.collectAsStateWithLifecycle()
     val vipSenders by viewModel.vipSenders.collectAsStateWithLifecycle()
     val vipThreadKeys by viewModel.vipThreadKeys.collectAsStateWithLifecycle()
     val starredMessageIds by viewModel.starredMessageIds.collectAsStateWithLifecycle()
-    val starredMessages by viewModel.starredMessages.collectAsStateWithLifecycle()
     val activeSimSlots by viewModel.activeSimSlots.collectAsStateWithLifecycle()
     val selectedSubscriptionId by viewModel.selectedSubscriptionId.collectAsStateWithLifecycle()
     val activeRegionBadge by viewModel.activeRegionBadge.collectAsStateWithLifecycle()
@@ -1285,6 +1275,7 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<ArchiveRoute> {
+                    val archivedThreads by viewModel.archivedThreads.collectAsStateWithLifecycle()
                     ArchiveScreen(
                         archivedThreads = archivedThreads,
                         onOpenThread = { key ->
@@ -1307,6 +1298,7 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<TrashRoute> {
+                    val trashItems by viewModel.trashItems.collectAsStateWithLifecycle()
                     TrashScreen(
                         trashItems = trashItems,
                         trashedMessageCount = trashedMessageCount,
@@ -1331,6 +1323,7 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<SettingsRoute> {
+                    val storageCleanupSummary by viewModel.storageCleanupSummary.collectAsStateWithLifecycle()
                     SettingsScreen(
                         settings = settings,
                         isDefaultSmsApp = isDefaultSmsApp,
@@ -1474,6 +1467,7 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<StarredVaultRoute> {
+                    val starredMessages by viewModel.starredMessages.collectAsStateWithLifecycle()
                     StarredVaultScreen(
                         starredMessages = starredMessages,
                         onBack = safePopBackStack,
@@ -1533,6 +1527,11 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<MoneyAndBillsRoute> { entry ->
+                    // Collected here, not at the top of the app: the money, subscription and refund analyses (over every
+                    // message) then only run while this screen is open, not on every database change everywhere.
+                    val moneyRadarSnapshot by viewModel.moneyRadarSnapshot.collectAsStateWithLifecycle()
+                    val subscriptionRadarSnapshot by viewModel.subscriptionRadarSnapshot.collectAsStateWithLifecycle()
+                    val pendingRefundSnapshot by viewModel.pendingRefundSnapshot.collectAsStateWithLifecycle()
                     val requiresMoneyBillsLock = settings.moneyBillsLockEnabled && isDeviceSecure
                     val entryLifecycleState by entry.lifecycle.currentStateAsState()
                     val isEntryResumed = entryLifecycleState == Lifecycle.State.RESUMED
@@ -1578,7 +1577,10 @@ fun TraiSmsPrimaryApp(
                         )
                     } else {
                         BackHandler(onBack = exitMoneyAndBills)
-                        MoneyAndBillsScreen(
+                        val moneyRadarReady by viewModel.moneyRadarReady.collectAsStateWithLifecycle()
+                        if (!moneyRadarReady) {
+                            AnalysisLoadingBox(testTag = "money_analysis_loading")
+                        } else MoneyAndBillsScreen(
                             snapshot = moneyRadarSnapshot,
                             subscriptionSnapshot = subscriptionRadarSnapshot,
                             refundSnapshot = pendingRefundSnapshot,
@@ -1619,7 +1621,11 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<TripsAndParcelsRoute> {
-                    TripsAndParcelsScreen(
+                    val tripsAndParcelsSnapshot by viewModel.tripsAndParcelsSnapshot.collectAsStateWithLifecycle()
+                    val tripsReady by viewModel.tripsReady.collectAsStateWithLifecycle()
+                    if (!tripsReady) {
+                        AnalysisLoadingBox(testTag = "trips_analysis_loading")
+                    } else TripsAndParcelsScreen(
                         snapshot = tripsAndParcelsSnapshot,
                         nicknamesBySender = senderNicknames,
                         onBack = safePopBackStack,
@@ -1640,6 +1646,7 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<AutomationAndDigestRoute> {
+                    val dailyDigestSummary by viewModel.dailyDigestSummary.collectAsStateWithLifecycle()
                     AutomationAndDigestScreen(
                         rules = automationRules,
                         digestSummary = dailyDigestSummary,
@@ -1666,6 +1673,7 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<LockedVaultRoute> { entry ->
+                    val lockedThreads by viewModel.lockedThreads.collectAsStateWithLifecycle()
                     val deviceSecure = remember(foregroundEpoch) {
                         val km = activity.getSystemService(KeyguardManager::class.java)
                         km?.isDeviceSecure == true
@@ -1723,6 +1731,9 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<BlockedAndSpamRoute> {
+                    val blockedMessages by viewModel.blockedMessages.collectAsStateWithLifecycle()
+                    val spam1909Candidates by viewModel.spam1909Candidates.collectAsStateWithLifecycle()
+                    val noisySenders by viewModel.noisySenders.collectAsStateWithLifecycle()
                     BlockedAndSpamScreen(
                         blockedSenders = blockedSenders,
                         blockedMessages = blockedMessages,
@@ -1745,7 +1756,15 @@ fun TraiSmsPrimaryApp(
                     LaunchedEffect(Unit) { viewModel.refreshNoisySenders() }
                 }
 
-                composable<ThreadDetailRoute> { entry ->
+                // Opening / leaving a chat (the most frequent move) uses a quick fade instead of the 700 ms default,
+                // during which both screens are drawn.
+                composable<ThreadDetailRoute>(
+                    enterTransition = { fadeIn(animationSpec = tween(NAV_FADE_IN_MILLIS)) },
+                    exitTransition = { fadeOut(animationSpec = tween(NAV_FADE_OUT_MILLIS)) },
+                    popEnterTransition = { fadeIn(animationSpec = tween(NAV_FADE_IN_MILLIS)) },
+                    popExitTransition = { fadeOut(animationSpec = tween(NAV_FADE_OUT_MILLIS)) }
+                ) { entry ->
+                    val lockedThreads by viewModel.lockedThreads.collectAsStateWithLifecycle()
                     val route = entry.toRoute<ThreadDetailRoute>()
                     val activeLockMode = viewModel.lockModeForConversation(route.threadKey, lockedThreadKeys, settings)
                     if (activeLockMode != null && !isVaultUnlocked && unlockedSingleThreadKey != route.threadKey) {
@@ -1955,6 +1974,7 @@ fun TraiSmsPrimaryApp(
                 }
 
                 composable<ComposeSmsRoute> { entry ->
+                    val allActiveThreads by viewModel.allActiveThreads.collectAsStateWithLifecycle()
                     val route = entry.toRoute<ComposeSmsRoute>()
                     val decodedInitialAttachments = remember(route.sharedAttachmentsJson) {
                         if (route.sharedAttachmentsJson.isBlank()) {
@@ -2177,6 +2197,8 @@ fun TraiSmsPrimaryApp(
 /** Below this width five bottom-nav labels at 12sp no longer fit whole ("Messages" ellipsised at 360dp). */
 private const val NARROW_NAV_WIDTH_DP = 400
 internal const val NAV_LOG_TAG = "MySmsNav"
+private const val NAV_FADE_IN_MILLIS = 200
+private const val NAV_FADE_OUT_MILLIS = 200
 
 @Composable
 fun BottomNavigationBar(
@@ -2891,3 +2913,17 @@ private fun isUserCancellation(errorCode: Int): Boolean =
         errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED ||
         errorCode == BIOMETRIC_ERROR_NEGATIVE_BUTTON ||
         errorCode == BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT
+
+/** Shown for the moment a screen's analysis (Money, Trips) first runs, instead of a misleading empty state. */
+@Composable
+private fun AnalysisLoadingBox(testTag: String) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag(testTag)
+    ) {
+        CircularProgressIndicator()
+    }
+}

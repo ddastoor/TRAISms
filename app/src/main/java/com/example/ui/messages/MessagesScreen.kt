@@ -1034,15 +1034,27 @@ fun MessagesScreen(
 
                 AnimatedVisibility(visible = isSearchExpanded && !isInboxMultiSelectMode) {
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        // The field keeps its own text: round-tripping every keystroke through the ViewModel's
+                        // StateFlow lags a frame, which drops characters and jumps the cursor when typing fast.
+                        var searchFieldText by rememberSaveable { mutableStateOf(searchQuery) }
+                        LaunchedEffect(searchQuery) {
+                            if (searchQuery.isEmpty() && searchFieldText.isNotEmpty()) searchFieldText = ""
+                        }
                         OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = onSearchQueryChange,
+                            value = searchFieldText,
+                            onValueChange = { text ->
+                                searchFieldText = text
+                                onSearchQueryChange(text)
+                            },
                             singleLine = true,
                             placeholder = { Text(stringResource(R.string.search_messages_hint)) },
                             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                             trailingIcon = {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { onSearchQueryChange("") }) {
+                                if (searchFieldText.isNotEmpty()) {
+                                    IconButton(onClick = {
+                                        searchFieldText = ""
+                                        onSearchQueryChange("")
+                                    }) {
                                         Icon(Icons.Outlined.Close, contentDescription = "Clear search")
                                     }
                                 }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.96 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.96 (versionCode 97) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.97 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.97 (versionCode 98) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.96",
-  "versionCode": 97,
-  "tag": "v1.0.96",
-  "headline": "MySms v1.0.96 — Messages Never Lost, Smoother Lists (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T04:45:44Z",
-  "commit": "82cd7c1b358d154f4bf9c05415e9e89b89a810c9",
+  "version": "1.0.97",
+  "versionCode": 98,
+  "tag": "v1.0.97",
+  "headline": "MySms v1.0.97 — Smoother Everywhere (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T05:06:59Z",
+  "commit": "dd5b0bfedbc52d7ceb88d9703b3734fc87786b80",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,66 +972,71 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.96",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.97",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.96-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.96/MySms-v1.0.96-release.apk",
+      "name": "MySms-v1.0.97-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.97/MySms-v1.0.97-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.96-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.96/MySms-v1.0.96-debug.apk",
+      "name": "MySms-v1.0.97-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.97/MySms-v1.0.97-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.96/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.97/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "An incoming picture message is never lost",
+      "heading": "Less work in the background of every screen",
       "bullets": [
-        "Android gives MySms about 10 seconds to handle each incoming message. If MySms was busy (for example restoring a backup), an incoming MMS could be dropped for good, and a text could be saved without a notification. MySms now finishes the job in the background instead, and a message that's already saved is never saved twice."
+        "the Money, Subscriptions, Refunds, Trips and digest analyses (which read every message) used to re-run on every new message, mark-as-read and sync batch, even while you were just reading your inbox. Now each runs only while its screen is open. The first time you open Money or Trips you may see a spinner for a moment."
       ]
     },
     {
-      "heading": "Texts are kept even if MySms can't open its database",
+      "heading": "Returning to MySms is lighter",
       "bullets": [
-        "in the rare case MySms' encrypted database can't be opened when a text arrives, the text is still saved in your phone's own SMS store, and MySms picks it up later."
+        "each time you came back, MySms read the text of every message in your phone's SMS store just to find the new ones. It now checks the message list first and reads only what's new."
       ]
     },
     {
-      "heading": "Notification replies give feedback when MySms is busy",
+      "heading": "Chats open faster",
       "bullets": [
-        "if a reply from a notification can't finish in time, the notification is cleared and MySms says *\"Reply may not have been sent, open MySms to check\"* instead of spinning forever (where a second reply could have sent it twice)."
+        "a chat opens straight at the newest message instead of scrolling through the whole conversation, and the open/close fade is quicker."
       ]
     },
     {
-      "heading": "No duplicate picture messages when MySms isn't your default SMS app",
+      "heading": "Typing in search keeps up",
       "bullets": [
-        "your default app downloads the MMS and MySms imports its copy, instead of saving and downloading a second one."
+        "the inbox search box no longer drops letters or jumps the cursor when you type fast."
       ]
     },
     {
-      "heading": "Restoring a backup never duplicates texts in your phone's SMS store",
+      "heading": "Lighter inbox rows",
       "bullets": [
-        "a restore that was interrupted and run again (or a restore onto a phone that already has those texts) reuses the existing ones."
-      ]
-    },
-    {
-      "heading": "Smoother inbox and chats",
-      "bullets": [
-        "the scam check and smart chips for each conversation and message are now worked out in the background and remembered, instead of being recalculated on screen every time a row scrolls into view or a new message arrives."
+        "times and sender initials are formatted without rebuilding the same helpers for every row."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.96",
+      "tag": "v1.0.96",
+      "title": "An incoming picture message is never lost",
+      "highlights": [
+        "An incoming picture message is never lost",
+        "Texts are kept even if MySms can't open its database",
+        "Notification replies give feedback when MySms is busy"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.96"
+    },
     {
       "version": "1.0.95",
       "tag": "v1.0.95",
@@ -1075,17 +1080,6 @@
         "Budget warning colour"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.92"
-    },
-    {
-      "version": "1.0.91",
-      "tag": "v1.0.91",
-      "title": "Undo Send never loses a message",
-      "highlights": [
-        "Undo Send never loses a message",
-        "\"Call bank\" only uses your real bank's number",
-        "No QR codes for scams"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.91"
     }
   ]
 }
