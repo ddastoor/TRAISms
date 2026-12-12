@@ -561,6 +561,8 @@ class InboxUiRefinementsRobolectricTest {
                 composeTestRule.onNodeWithTag("auto_delete_preset_90")
                     .performScrollTo()
                     .performClick()
+                // All sections include personal chats: the app asks before deleting them for good.
+                composeTestRule.onNodeWithTag("auto_delete_confirm_button").performClick()
                 composeTestRule.mainClock.advanceTimeBy(5_000)
                 composeTestRule.waitForIdle()
                 waitForCondition {

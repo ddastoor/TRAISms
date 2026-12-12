@@ -163,9 +163,11 @@
         </receiver>
 
         <!-- 100% Offline Home-Screen Widget (Latest OTP copy, Next Reminder, Unread Personal) -->
+        <!-- Not exported: only the system widget host (and MySms' own buttons) may talk to it, so other apps can't
+             drive refreshes or the copy-OTP action. -->
         <receiver
             android:name=".widget.TraiSmsHomeWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

@@ -236,6 +236,43 @@ class ReviewFixesRobolectricTest {
     }
 
     @Test
+    fun restoreMergesNotesAndBudgetsAndNeverSwitchesOnAutoDelete(): Unit = runBlocking {
+        val repo = app.container.smsRepository
+        val store = app.container.settingsStore
+        app.container.database.smsDao().insertMessage(sms("+919811001100", "Hello", category = SmsCategory.PERSONAL))
+        store.updateSettings {
+            it.copy(
+                conversationNotes = mapOf("NUM_A" to "from backup", "NUM_SHARED" to "old note"),
+                monthlyBudgets = mapOf("FUEL" to 2000.0),
+                promoAutoDeleteDays = 7
+            ).withSectionAutoDeleteDays(SmsCategory.PERSONAL, 30)
+        }
+        val backupFile = java.io.File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "merge_test.trai")
+        assertTrue(repo.exportEncryptedBackupToUri(android.net.Uri.fromFile(backupFile), "MergePass#1").isSuccess)
+
+        // Later on the phone: new notes and budgets, and auto-delete switched off.
+        store.updateSettings {
+            AppSettings(
+                initialSyncCompleted = true,
+                onboardingDismissed = true,
+                conversationNotes = mapOf("NUM_B" to "newer", "NUM_SHARED" to "current note"),
+                monthlyBudgets = mapOf("SHOPPING" to 5000.0)
+            )
+        }
+        repo.restoreEncryptedBackupFromUri(android.net.Uri.fromFile(backupFile), "MergePass#1").getOrThrow()
+
+        val restored = store.getSettingsSnapshot()
+        assertEquals(
+            mapOf("NUM_A" to "from backup", "NUM_B" to "newer", "NUM_SHARED" to "current note"),
+            restored.conversationNotes
+        )
+        assertEquals(mapOf("FUEL" to 2000.0, "SHOPPING" to 5000.0), restored.monthlyBudgets)
+        assertEquals(0, restored.autoDeleteDaysFor(SmsCategory.PERSONAL))
+        assertEquals(0, restored.autoDeleteDaysFor(SmsCategory.PROMOTIONAL))
+        backupFile.delete()
+    }
+
+    @Test
     fun travelTicketsAreNotComplaintsAndGasBookingIsNotADelivery() {
         val complaints = LifeAdminEngine.detectComplaints(
             listOf(

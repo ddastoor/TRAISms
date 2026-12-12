@@ -283,6 +283,46 @@ fun SettingsScreen(
         90 to "90 days"
     )
     var selectedAutoDeleteScope by rememberSaveable { mutableStateOf("ALL") }
+    var pendingAutoDeleteChange by remember { mutableStateOf<PendingAutoDeleteChange?>(null) }
+    fun applySectionAutoDelete(category: SmsCategory?, days: Int, label: String) {
+        onUpdateSectionAutoDelete(category, days)
+        val targetLabel = category?.title ?: "All sections"
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                if (days == 0) "$targetLabel auto-delete disabled"
+                else "$targetLabel messages older than $label will auto-delete"
+            )
+        }
+    }
+    pendingAutoDeleteChange?.let { change ->
+        AlertDialog(
+            onDismissRequest = { pendingAutoDeleteChange = null },
+            title = { Text("Delete old messages for good?") },
+            text = {
+                Text(
+                    "${change.category?.let { "${it.title} messages" } ?: "Messages in every section, including your personal chats,"} " +
+                        "older than ${change.label} will be permanently deleted from MySms and from your phone's SMS " +
+                        "store, now and every day from now on. They don't go to Trash. Starred, archived and locked " +
+                        "messages, pinned chats and messages with a reminder are kept."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingAutoDeleteChange = null
+                        applySectionAutoDelete(change.category, change.days, change.label)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("auto_delete_confirm_button")
+                ) { Text("Delete older than ${change.label}") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingAutoDeleteChange = null }) { Text("Cancel") }
+            },
+            modifier = Modifier.testTag("auto_delete_confirm_dialog")
+        )
+    }
     val isTrashAutoDeleteSelected = selectedAutoDeleteScope == "TRASH"
     val selectedAutoDeleteCategory = remember(selectedAutoDeleteScope) {
         if (selectedAutoDeleteScope == "ALL" || selectedAutoDeleteScope == "TRASH") null
@@ -687,16 +727,11 @@ fun SettingsScreen(
                                                 else "Trash items older than $label will be permanently deleted"
                                             )
                                         }
+                                    } else if (days > 0 && selectedAutoDeleteCategory !in ROUTINE_AUTO_DELETE_CATEGORIES) {
+                                        // Personal, bank and service history is deleted for good: ask first.
+                                        pendingAutoDeleteChange = PendingAutoDeleteChange(selectedAutoDeleteCategory, days, label)
                                     } else {
-                                        onUpdateSectionAutoDelete(selectedAutoDeleteCategory, days)
-                                        val targetLabel = selectedAutoDeleteCategory?.title ?: "All sections"
-                                        scope.launch {
-                                            snackbarHostState.currentSnackbarData?.dismiss()
-                                            snackbarHostState.showSnackbar(
-                                                if (days == 0) "$targetLabel auto-delete disabled"
-                                                else "$targetLabel messages older than $label will auto-delete"
-                                            )
-                                        }
+                                        applySectionAutoDelete(selectedAutoDeleteCategory, days, label)
                                     }
                                 },
                                 label = { Text(label) },
@@ -1932,3 +1967,9 @@ private fun AppLockGraceSelector(
         }
     }
 }
+
+/** A section retention change waiting for the user's confirmation (it permanently deletes history). */
+private data class PendingAutoDeleteChange(val category: SmsCategory?, val days: Int, val label: String)
+
+/** Sections where auto-delete is routine (promotions, codes), so a period applies without a confirmation. */
+private val ROUTINE_AUTO_DELETE_CATEGORIES: Set<SmsCategory?> = setOf(SmsCategory.PROMOTIONAL, SmsCategory.OTP)

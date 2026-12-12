@@ -636,7 +636,8 @@ class FullSpecSweepAndCrossAppRegressionRobolectricTest {
         assertEquals(SmsFontSize.LARGE, restoredSettings.smsFontSize)
         assertEquals(LeftSwipeAction.DELETE, restoredSettings.leftSwipeAction)
         assertEquals(listOf("Custom Template 1"), restoredSettings.quickReplyTemplates)
-        assertEquals(7, restoredSettings.autoDeleteDaysFor(SmsCategory.OTP))
+        // Retention is deliberately not restored: it would immediately delete the old messages just restored.
+        assertEquals(0, restoredSettings.autoDeleteDaysFor(SmsCategory.OTP))
 
         // 2. Thread delete cleans up muted_threads & scheduled_messages + >550 threads chunked delete never hits 999 bind limit
         repo.setThreadMuted("NUM_9892046247", true)

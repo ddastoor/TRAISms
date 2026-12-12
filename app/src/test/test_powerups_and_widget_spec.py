@@ -43,7 +43,9 @@ class PowerUpsAndWidgetSpecTest(unittest.TestCase):
         receivers = {r.attrib.get(f"{ANDROID_NS}name"): r for r in app_elem.findall("receiver")}
         self.assertIn(".widget.TraiSmsHomeWidgetProvider", receivers)
         widget_rec = receivers[".widget.TraiSmsHomeWidgetProvider"]
-        self.assertEqual(widget_rec.attrib.get(f"{ANDROID_NS}exported"), "true")
+        # Not exported: the system AppWidget service can still deliver updates, but other apps can't send the
+        # widget's refresh / copy-OTP actions.
+        self.assertEqual(widget_rec.attrib.get(f"{ANDROID_NS}exported"), "false")
 
         actions = [
             a.attrib.get(f"{ANDROID_NS}name")

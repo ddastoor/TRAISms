@@ -108,7 +108,9 @@ class InboxUiRefinementsSpecTest(unittest.TestCase):
         self.assertNotIn("settings_otp_auto_delete_card", settings_code)
         self.assertNotIn("promo_preset_", settings_code)
         self.assertNotIn("otp_preset_", settings_code)
-        self.assertIn("onUpdateSectionAutoDelete(selectedAutoDeleteCategory, days)", settings_code)
+        # Personal / bank / service periods are confirmed first (they delete history for good), then applied.
+        self.assertIn("onUpdateSectionAutoDelete(category, days)", settings_code)
+        self.assertIn("auto_delete_confirm_button", settings_code)
         self.assertGreaterEqual(
             settings_code.count("snackbarHostState.currentSnackbarData?.dismiss()"),
             1,

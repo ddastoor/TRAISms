@@ -34,9 +34,11 @@ class SmsReminderBootReceiver : BroadcastReceiver() {
                             enabled = settings.dailyDigestEnabled,
                             hourOfDay = settings.dailyDigestHour,
                             minute = settings.dailyDigestMinute,
-                            // Wall-clock/time-zone changes and app updates must re-anchor the digest time;
-                            // a plain reboot keeps the existing WorkManager schedule.
-                            realign = action != Intent.ACTION_BOOT_COMPLETED
+                            // Only a time-zone change or an app update re-anchors the digest time. Plain reboots
+                            // (incl. fast-boot variants), small network-time corrections (TIME_SET fires for any
+                            // shift over a second) and the exact-alarm toggle keep the existing schedule, so the
+                            // digest isn't pushed to tomorrow or cancelled mid-run.
+                            realign = action in REALIGN_DIGEST_ACTIONS
                         )
                     }
                     com.example.widget.TraiSmsWidgetUpdater.requestUpdate(app.container.appContext)
@@ -52,6 +54,8 @@ class SmsReminderBootReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private val REALIGN_DIGEST_ACTIONS = setOf(Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED)
+
         private const val ACTION_SCHEDULE_EXACT_ALARM_CHANGED =
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
 

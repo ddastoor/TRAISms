@@ -1186,6 +1186,7 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
                 // Select All Sections -> 90 days sets all 8 sections and enqueues offline WorkManager job
                 composeTestRule.onNodeWithTag("auto_delete_section_radio_ALL").performScrollTo().performClick()
                 composeTestRule.onNodeWithTag("auto_delete_preset_90").performScrollTo().performClick()
+                composeTestRule.onNodeWithTag("auto_delete_confirm_button").performClick()
                 composeTestRule.mainClock.advanceTimeBy(5_000)
                 composeTestRule.waitForIdle()
                 runBlocking {
@@ -1203,6 +1204,7 @@ class BubblesMmsReadAutoDeleteRobolectricTest {
                 // Select TRANSACTIONAL -> 15 days, PERSONAL -> Off (0) => Mixed across All Sections
                 composeTestRule.onNodeWithTag("auto_delete_section_radio_TRANSACTIONAL").performScrollTo().performClick()
                 composeTestRule.onNodeWithTag("auto_delete_preset_15").performScrollTo().performClick()
+                composeTestRule.onNodeWithTag("auto_delete_confirm_button").performClick()
                 composeTestRule.onNodeWithTag("auto_delete_section_radio_PERSONAL").performScrollTo().performClick()
                 composeTestRule.onNodeWithTag("auto_delete_preset_0").performScrollTo().performClick()
                 composeTestRule.mainClock.advanceTimeBy(5_000)

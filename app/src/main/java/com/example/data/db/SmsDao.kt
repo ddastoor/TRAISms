@@ -437,7 +437,8 @@ interface SmsDao {
     )
     suspend fun getLatestIncomingMessagesInActiveCategory(category: SmsCategory): List<SmsMessageEntity>
 
-    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages) AND threadKey NOT IN (SELECT threadKey FROM locked_threads)")
+    // Auto-delete never touches starred, archived or locked messages, pinned chats, or a message with a pending reminder.
+    @Query("SELECT id FROM sms_messages WHERE category = :category AND isArchived = 0 AND isTrashed = 0 AND timestampMillis < :cutoffMillis AND id NOT IN (SELECT messageId FROM starred_messages) AND threadKey NOT IN (SELECT threadKey FROM locked_threads) AND threadKey NOT IN (SELECT threadKey FROM pinned_threads) AND id NOT IN (SELECT messageId FROM sms_reminders WHERE status = 'PENDING')")
     suspend fun getExpiredActiveUnstarredIdsByCategory(category: SmsCategory, cutoffMillis: Long): List<Long>
 
     /** Storage cleanup: conversations ranked by the size of their (non-trashed) MMS attachments. */

@@ -27,7 +27,10 @@ class DailyDigestWorker(
                 db.lockedThreadDao().getAllLockedThreads().map { it.threadKey } +
                     db.blockedSenderDao().getAllBlockedSenders().map { it.threadKey }
                 ).toHashSet()
-            val messages = db.smsDao().getAllMessagesSnapshot()
+            // Last ~6 months, without Trash: enough for bills and trips booked well ahead, and it keeps a phone with
+            // a huge inbox from running out of memory (or time) every morning.
+            val since = System.currentTimeMillis() - DIGEST_WINDOW_MILLIS
+            val messages = db.smsDao().getNonTrashedMessagesSince(since)
                 .filterNot { it.threadKey in hiddenKeys }
             val billStates = db.billPaymentStateDao().getAllStates().associateBy { it.messageId }
             val parcelStates = db.parcelDeliveryStateDao().getAllStates().associateBy { it.messageId }
@@ -62,3 +65,5 @@ class DailyDigestWorker(
         const val UNIQUE_WORK_NAME = "traisms_daily_digest_work"
     }
 }
+
+private const val DIGEST_WINDOW_MILLIS = 180L * 24L * 60L * 60L * 1000L

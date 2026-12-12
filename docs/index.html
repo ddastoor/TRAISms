@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.94 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.94 (versionCode 95) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.95 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.95 (versionCode 96) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.94",
-  "versionCode": 95,
-  "tag": "v1.0.94",
-  "headline": "MySms v1.0.94 — Second Review Fixes (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T00:54:50Z",
-  "commit": "ac0fc34c8a41f3421eebac6c2bf4521d4e9bae52",
+  "version": "1.0.95",
+  "versionCode": 96,
+  "tag": "v1.0.95",
+  "headline": "MySms v1.0.95 — Your Data, Safer (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T04:20:31Z",
+  "commit": "6e8dbb4d5e59dfc7df96d302ea211e9b1426f256",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,66 +972,95 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.94",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.95",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.94-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.94/MySms-v1.0.94-release.apk",
+      "name": "MySms-v1.0.95-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.95/MySms-v1.0.95-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.94-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.94/MySms-v1.0.94-debug.apk",
+      "name": "MySms-v1.0.95-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.95/MySms-v1.0.95-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.94/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.95/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Unblocking works for numbers blocked in v1.0.89–v1.0.90",
+      "heading": "Settings can't be wiped by a hiccup",
       "bullets": [
-        "\"Block calls too\" also puts a number on your phone's own block list. Since v1.0.91, unblocking in MySms only lifts the blocks MySms added, but it wasn't tracking blocks made before that change, so unblocking someone blocked back then left them blocked on the phone (no calls, no texts). MySms now picks those up once, on first launch."
+        "if Android's key store is briefly unavailable when MySms starts (it happens on some phones right after a reboot), MySms used to fall back to default settings and save them, which could switch App Lock off and erase your lock PIN, private notes and budgets. Now it waits for the key, keeps MySms locked in the meantime, and never overwrites your real settings. A truly damaged settings file is kept aside before starting fresh."
       ]
     },
     {
-      "heading": "Locked chats leave the share sheet after updating",
+      "heading": "Auto-delete asks first",
       "bullets": [
-        "people whose chat is locked or hidden (or everyone, while App Lock is on) are now removed from Android's share sheet every time MySms starts, including ones added by an older version."
+        "choosing a period for personal, bank, service or all messages now shows what will be permanently deleted and asks you to confirm. Promotions and OTPs still apply with one tap. Auto-delete also never touches pinned chats or messages with a reminder (as well as starred, archived and locked ones)."
       ]
     },
     {
-      "heading": "A share never overrides what you tapped next",
+      "heading": "Restoring a backup is gentler",
       "bullets": [
-        "if you share a large video to MySms and tap a message notification while it's still copying, MySms now opens the message you tapped instead of jumping to the composer afterwards."
+        "it adds the backup's private notes and budgets to the ones on your phone instead of replacing them, and it never switches auto-delete back on (which could otherwise delete the very messages you just restored)."
       ]
     },
     {
-      "heading": "\"Sharing an OTP?\" keeps your text",
+      "heading": "Backups are really verified",
       "bullets": [
-        "if the screen rotates or the theme changes while that warning is open, your message is put back in the box instead of disappearing. And if you leave a chat while MySms is still checking a message for a code you just received, it finishes the check first and doesn't send if it finds one."
+        "each new backup is decrypted and checked before it replaces the old one, and read back after saving. A full disk or a storage error is reported as a failure instead of \"Success\"."
       ]
     },
     {
-      "heading": "Gas cylinder",
+      "heading": "Your clipboard is safe",
       "bullets": [
-        "\"Cylinder will be delivered on or before 15-Dec\" now counts as a booking, not a delivery."
+        "the OTP auto-clear no longer wipes something you copied in another app afterwards."
       ]
     },
     {
-      "heading": "Complaints & tickets",
+      "heading": "Home-screen widget locked down",
       "bullets": [
-        "\"Your ticket no … has been closed\" now marks the ticket resolved, a service request mentioning a screen repair is no longer mistaken for a movie ticket, and \"complaint ticket no 123…\" is recognised."
+        "other apps can no longer trigger the widget's actions."
+      ]
+    },
+    {
+      "heading": "MMS sends aren't marked failed too early",
+      "bullets": [
+        "MySms now waits up to 5 minutes for the carrier (it waited 45 seconds, so slow networks showed \"Failed\" and a Retry sent the picture twice)."
+      ]
+    },
+    {
+      "heading": "Daily digest is steadier",
+      "bullets": [
+        "small network clock corrections no longer push it to the next day, and it reads only recent messages, so it works on phones with huge inboxes."
+      ]
+    },
+    {
+      "heading": "Smoother with big inboxes",
+      "bullets": [
+        "sorting, filtering and searching conversations now happens off the screen's thread, and the locked-chats list no longer re-reads every message when nothing is locked."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.94",
+      "tag": "v1.0.94",
+      "title": "Unblocking works for numbers blocked in v1.0.89–v1.0.90",
+      "highlights": [
+        "Unblocking works for numbers blocked in v1.0.89–v1.0.90",
+        "Locked chats leave the share sheet after updating",
+        "A share never overrides what you tapped next"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.94"
+    },
     {
       "version": "1.0.93",
       "tag": "v1.0.93",
@@ -1075,17 +1104,6 @@
         "On the phone"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.90"
-    },
-    {
-      "version": "1.0.89",
-      "tag": "v1.0.89",
-      "title": "Report fraud",
-      "highlights": [
-        "Report fraud",
-        "Block calls too",
-        "Alarms and timers from messages"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.89"
     }
   ]
 }
