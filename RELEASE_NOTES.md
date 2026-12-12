@@ -1,4 +1,4 @@
-# MySms v1.0.99 — Installs Again (Zero Internet Permission)
+# MySms v1.0.100 — Every Screen Fits at Large Text (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -48,6 +48,18 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.100 (versionCode 101)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions. A layout and polish release, checked on an Android 17 Pixel 7 at 1.3x text and on every screen and dialog up to Android's largest (2x) text.
+
+- **Dialogs never run off the screen any more:** on Android 15 and later, Feedback & GitHub and 17 other dialogs (Send To, Snooze, Reminders, Export, Rule editor, Jump to date, Conversation info and more) could be taller than the screen at large text sizes, with their buttons cut off under the gesture bar. Every dialog now fits between the status bar and the navigation bar (and above the keyboard), keeps its buttons on screen, and scrolls its contents.
+- **Every dialog scrolls:** the dozen dialogs whose text couldn't scroll (fraud report, OTP warning, delete-for-good confirmations, PIN entry, QR code, budgets, time pickers…) now do, so nothing is cut off at large text.
+- **No more cut-off labels:** bottom-tab labels ("Messa…"), tab labels ("Trips & Tickets…"), and screen titles ("Blocked & Spam (190…") now shrink slightly to fit instead of being cut, all five bottom tabs at the same size.
+- **Tidier rows at large text:** sender names in Snoozed and Blocked & Spam no longer get squeezed to a few letters by buttons and badges; snooze times and message counts wrap neatly; a message's Remind and Delete buttons stay together instead of Delete sitting alone on a line; the compose screen shows "38 chars • 1 SMS" instead of "38 chars…".
+- **Same look as before at normal text sizes:** dialogs are full width with even margins (at most 560dp wide on tablets).
 
 ---
 

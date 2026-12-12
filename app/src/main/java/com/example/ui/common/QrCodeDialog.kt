@@ -6,9 +6,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,14 +79,16 @@ fun renderQrBitmap(payload: String, sizePx: Int = 640): Bitmap? = runCatching {
 @Composable
 fun QrCodeDialog(content: QrContent, onDismiss: () -> Unit) {
     val bitmap = remember(content.payload) { renderQrBitmap(content.payload) }
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("QR code") },
         text = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.testTag("qr_code_dialog")
+                modifier = Modifier
+                    .testTag("qr_code_dialog")
+                    .verticalScroll(rememberScrollState())
             ) {
                 if (bitmap != null) {
                     Box(modifier = Modifier.background(Color.White).padding(8.dp)) {
@@ -92,7 +97,9 @@ fun QrCodeDialog(content: QrContent, onDismiss: () -> Unit) {
                             contentDescription = "QR code",
                             filterQuality = FilterQuality.None,
                             modifier = Modifier
-                                .size(240.dp)
+                                .widthIn(max = 240.dp)
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
                                 .testTag("qr_code_image")
                         )
                     }

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -55,7 +54,6 @@ import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,6 +64,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -103,7 +102,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsReminderEntity
@@ -134,6 +132,8 @@ import com.example.domain.finance.SubscriptionAndAutoPayEngine
 import com.example.domain.finance.SubscriptionKind
 import com.example.domain.finance.SubscriptionRadarSnapshot
 import com.example.data.crypto.ReminderDestination
+import com.example.ui.common.AutoShrinkText
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.common.twoLineTopAppBarHeight
@@ -325,11 +325,9 @@ fun MoneyAndBillsScreen(
                     },
                     title = {
                         Column {
-                            Text(
+                            AutoShrinkText(
                                 text = stringResource(R.string.money_and_bills_title),
                                 style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -593,9 +591,8 @@ fun MoneyAndBillsScreen(
     }
 
     if (showExportDialog) {
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { showExportDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
             icon = { Icon(Icons.Outlined.Download, contentDescription = null) },
             title = { Text("Export & Google Suite") },
             text = {
@@ -734,8 +731,6 @@ fun MoneyAndBillsScreen(
             },
             modifier = Modifier
                 .semantics { testTagsAsResourceId = true }
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
                 .testTag("money_export_dialog")
         )
     }
@@ -946,7 +941,7 @@ fun MoneyAndBillsScreen(
     }
 
     if (showExcludedDialog && onRestoreExcludedTransaction != null) {
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { showExcludedDialog = false },
             title = {
                 Text(
@@ -2478,9 +2473,8 @@ private fun ExpensePackAndSplitDialog(
     }
     val hasSelection = selectedTransactions.isNotEmpty()
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -2793,9 +2787,6 @@ private fun ExpensePackAndSplitDialog(
         },
         modifier = Modifier
             .semantics { testTagsAsResourceId = true }
-            .fillMaxWidth()
-            .widthIn(max = 520.dp)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
             .testTag("expense_pack_split_dialog")
     )
 }

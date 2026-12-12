@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -35,6 +33,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -63,7 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.crypto.ReminderDestination
 import com.example.data.db.SmsReminderEntity
@@ -173,10 +171,9 @@ fun SmsReminderDialog(
         computeTargetMillis(openedAtMillis)
     }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = {
             Text(
                 text = stringResource(R.string.remind_dialog_title),
@@ -252,11 +249,10 @@ fun SmsReminderDialog(
                                 )
                             },
                             label = {
-                                Text(
+                                AutoShrinkText(
                                     text = stringResource(R.string.remind_destination_in_app),
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    style = LocalTextStyle.current,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             },
                             shape = destChipShape,
@@ -279,11 +275,10 @@ fun SmsReminderDialog(
                                 )
                             },
                             label = {
-                                Text(
+                                AutoShrinkText(
                                     text = stringResource(R.string.remind_destination_calendar),
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    style = LocalTextStyle.current,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             },
                             shape = destChipShape,
@@ -592,9 +587,6 @@ fun SmsReminderDialog(
         },
         modifier = Modifier
             .semantics { testTagsAsResourceId = true }
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .widthIn(max = 420.dp)
             .testTag("sms_reminder_dialog")
     )
 
@@ -604,6 +596,7 @@ fun SmsReminderDialog(
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
+            properties = safeDialogProperties(),
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -629,6 +622,7 @@ fun SmsReminderDialog(
                 .semantics { testTagsAsResourceId = true }
                 .testTag("remind_date_picker_dialog")
         ) {
+            SizeDialogWindow(minWidth = 360.dp)
             DatePicker(state = datePickerState)
         }
     }
@@ -642,11 +636,13 @@ fun SmsReminderDialog(
             initialMinute = initialCal.get(Calendar.MINUTE),
             is24Hour = false
         )
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { showTimePicker = false },
             title = { Text("Select Reminder Time") },
             text = {
-                TimePicker(state = timePickerState)
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    TimePicker(state = timePickerState)
+                }
             },
             confirmButton = {
                 TextButton(

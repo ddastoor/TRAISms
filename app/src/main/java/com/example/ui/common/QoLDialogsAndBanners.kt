@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Snooze
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,7 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.db.SmsMessageEntity
 import com.example.data.sms.ThreadSnoozePreset
 import com.example.data.sms.ThreadSnoozeScheduler
@@ -79,7 +78,7 @@ data class SnoozedThreadEntry(
 /**
  * Feature #3: Snooze a conversation until a chosen preset or custom date/time.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ThreadSnoozeDialog(
     senderTitle: String,
@@ -94,9 +93,8 @@ fun ThreadSnoozeDialog(
     }
     var validationError by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         icon = {
             Icon(
                 imageVector = Icons.Outlined.Snooze,
@@ -136,20 +134,27 @@ fun ThreadSnoozeDialog(
                             .fillMaxWidth()
                             .testTag("snooze_preset_${preset.name.lowercase()}")
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        // Wraps the time under the label when both don't fit on one line (large fonts).
+                        FlowRow(
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(
                                 text = preset.label,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .padding(end = 8.dp)
                             )
                             Text(
                                 text = ThreadSnoozeScheduler.formatWakeUpLabel(wakeUp, openedAtMillis),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             )
                         }
                     }
@@ -192,9 +197,6 @@ fun ThreadSnoozeDialog(
         },
         modifier = Modifier
             .semantics { testTagsAsResourceId = true }
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .widthIn(max = 420.dp)
             .testTag("thread_snooze_dialog")
     )
 
@@ -202,6 +204,7 @@ fun ThreadSnoozeDialog(
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = pendingUtcDateMillis)
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
+            properties = safeDialogProperties(),
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -218,6 +221,7 @@ fun ThreadSnoozeDialog(
                 TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
             }
         ) {
+            SizeDialogWindow(minWidth = 360.dp)
             DatePicker(state = datePickerState)
         }
     }
@@ -233,10 +237,14 @@ fun ThreadSnoozeDialog(
             initialMinute = defaultCal.get(Calendar.MINUTE),
             is24Hour = false
         )
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { showTimePicker = false },
             title = { Text("Select Wake-Up Time") },
-            text = { TimePicker(state = timePickerState) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    TimePicker(state = timePickerState)
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -268,7 +276,7 @@ fun ThreadSnoozeDialog(
 /**
  * Feature #3: Sheet/Dialog to inspect all snoozed threads and unsnooze any of them early.
  */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun SnoozedThreadsDialog(
     entries: List<SnoozedThreadEntry>,
@@ -276,9 +284,8 @@ fun SnoozedThreadsDialog(
     onOpenThread: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         icon = {
             Icon(
                 imageVector = Icons.Outlined.Snooze,
@@ -321,40 +328,47 @@ fun SnoozedThreadsDialog(
                                 }
                                 .testTag("snoozed_thread_card_${item.threadKey}")
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                            // Name and preview get the full width; the wake-up time and Unsnooze share a row
+                            // below that wraps at large font sizes, so the name is never squeezed to a few letters.
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                Text(
+                                    text = item.displayTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (item.previewSnippet.isNotBlank()) {
                                     Text(
-                                        text = item.displayTitle,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
+                                        text = item.previewSnippet,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (item.previewSnippet.isNotBlank()) {
-                                        Text(
-                                            text = item.previewSnippet,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                ) {
                                     Text(
                                         text = "Wakes ${ThreadSnoozeScheduler.formatWakeUpLabel(item.wakeUpMillis)}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterVertically)
+                                            .padding(end = 8.dp)
                                     )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                FilledTonalButton(
-                                    onClick = { onUnsnooze(item.threadKey) },
-                                    modifier = Modifier.testTag("unsnooze_thread_${item.threadKey}")
-                                ) {
-                                    Text("Unsnooze")
+                                    FilledTonalButton(
+                                        onClick = { onUnsnooze(item.threadKey) },
+                                        modifier = Modifier.testTag("unsnooze_thread_${item.threadKey}")
+                                    ) {
+                                        Text("Unsnooze")
+                                    }
                                 }
                             }
                         }
@@ -372,9 +386,6 @@ fun SnoozedThreadsDialog(
         },
         modifier = Modifier
             .semantics { testTagsAsResourceId = true }
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .widthIn(max = 440.dp)
             .testTag("snoozed_threads_dialog")
     )
 }
@@ -390,9 +401,8 @@ fun PartialTextSelectDialog(
     onCopyAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -466,9 +476,6 @@ fun PartialTextSelectDialog(
         },
         modifier = Modifier
             .semantics { testTagsAsResourceId = true }
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .widthIn(max = 440.dp)
             .testTag("partial_text_select_dialog")
     )
 }
@@ -488,9 +495,8 @@ fun BigScreenShowDialog(
     val context = LocalContext.current
     var fontSizeSp by remember { mutableFloatStateOf(26f) }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -605,9 +611,6 @@ fun BigScreenShowDialog(
         },
         modifier = Modifier
             .semantics { testTagsAsResourceId = true }
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .widthIn(max = 460.dp)
             .testTag("big_screen_show_dialog")
     )
 }
@@ -742,11 +745,15 @@ fun MuteForAWhileDialog(
     onPick: (Long) -> Unit
 ) {
     val options = remember { timedMuteOptions() }
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Mute for a while") },
         text = {
-            Column(modifier = Modifier.testTag("timed_mute_dialog")) {
+            Column(
+                modifier = Modifier
+                    .testTag("timed_mute_dialog")
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Text(
                     text = "No notifications from this conversation until then. It unmutes by itself.",
                     style = MaterialTheme.typography.bodyMedium,

@@ -14,19 +14,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,13 +40,13 @@ import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -70,7 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.domain.FeedbackHelper
 import com.example.domain.FeedbackType
 import com.example.domain.SafeDeviceDiagnostics
@@ -86,10 +83,11 @@ private const val MAX_DESCRIPTION_LENGTH = 4000
  * 100% offline Feedback, Bug Report & GitHub Repository dialog with built-in
  * irreversible blackout Screenshot Redactor.
  *
- * Uses a bounded, edge-to-edge-safe `Dialog` with a pinned header, independently
- * scrollable body (`weight(1f, fill = false)`), and pinned bottom action bar so primary
- * actions ("Close" / "Submit on GitHub") and top controls are NEVER clipped on short
- * viewports, high font scales (`1.3x`–`1.5x`), Android 15–17 edge-to-edge bars, or open IME.
+ * Uses a platform-measured `Dialog` window (see SafeDialogWindow.kt) with a pinned header, an
+ * independently scrollable body (`weight(1f, fill = false)`), and a pinned bottom action bar, so
+ * the primary actions ("Close" / "GitHub Issue") and top controls stay on screen on short
+ * viewports, at large font scales (up to 2x), with Android 15–17 system bars, and with the
+ * keyboard open.
  */
 @Composable
 fun FeedbackAndGitHubDialog(
@@ -190,19 +188,15 @@ fun FeedbackAndGitHubDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+        properties = safeDialogProperties()
     ) {
+        // The platform measures this window, so it always fits between the system bars and above the keyboard;
+        // the body below scrolls and the header and action bar stay pinned (see SafeDialogWindow.kt).
+        SizeDialogWindow()
         Box(
-            contentAlignment = Alignment.Center,
             modifier = modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .safeDrawingPadding()
+                .padding(vertical = 12.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
@@ -211,7 +205,6 @@ fun FeedbackAndGitHubDialog(
                 shadowElevation = 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 520.dp)
                     .testTag("feedback_github_dialog")
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -333,14 +326,9 @@ fun FeedbackAndGitHubDialog(
     }
 
     if (showUnredactedGitHubWarning && selectedScreenshotUri != null) {
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { showUnredactedGitHubWarning = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 460.dp)
-                .statusBarsPadding()
-                .navigationBarsPadding()
                 .testTag("feedback_unredacted_warning_dialog"),
             icon = {
                 Icon(
@@ -421,7 +409,7 @@ private fun FeedbackDialogHeader(onDismiss: () -> Unit) {
                 text = "Feedback & GitHub",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -444,14 +432,16 @@ private fun FeedbackDialogHeader(onDismiss: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FeedbackDialogFooter(
     onDismiss: () -> Unit,
     onSubmitGitHub: () -> Unit
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    // Wraps the GitHub button onto its own line at the largest font sizes on narrow phones instead of cutting it.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -459,11 +449,12 @@ private fun FeedbackDialogFooter(
         TextButton(
             onClick = onDismiss,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = Modifier.testTag("feedback_cancel_button")
+            modifier = Modifier
+                .align(Alignment.CenterVertically)
+                .testTag("feedback_cancel_button")
         ) {
-            Text("Close", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AutoShrinkText(text = "Close", style = LocalTextStyle.current)
         }
-        Spacer(modifier = Modifier.weight(1f))
         Button(
             onClick = onSubmitGitHub,
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -477,7 +468,8 @@ private fun FeedbackDialogFooter(
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("GitHub Issue", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Shrinks a little rather than showing "GitHu…" at the largest font sizes on narrow phones.
+            AutoShrinkText(text = "GitHub Issue", style = LocalTextStyle.current)
         }
     }
 }
@@ -562,7 +554,7 @@ private fun FeedbackDialogBody(
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
+                        AutoShrinkText(
                             text = shortLabel,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
@@ -570,9 +562,7 @@ private fun FeedbackDialogBody(
                                 MaterialTheme.colorScheme.onSecondaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            }
                         )
                     }
                 }

@@ -43,7 +43,6 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Train
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,6 +51,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
@@ -86,7 +86,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsReminderEntity
@@ -105,6 +104,8 @@ import com.example.domain.travel.TripOrTicketKind
 import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.domain.travel.TripsAndParcelsSnapshot
 import com.example.data.crypto.ReminderDestination
+import com.example.ui.common.AutoShrinkText
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.ScamLinkConfirmDialog
 import com.example.ui.common.SmsReminderDialog
 import com.example.ui.common.copyPlainTextToClipboard
@@ -323,12 +324,10 @@ fun TripsAndParcelsScreen(
                 expandedHeight = twoLineTopAppBarHeight(),
                 title = {
                     Column {
-                        Text(
+                        AutoShrinkText(
                             text = stringResource(R.string.trips_and_parcels_title),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "100% offline • SQLCipher vault",
@@ -380,11 +379,7 @@ fun TripsAndParcelsScreen(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     text = {
-                        Text(
-                            text = "Parcels (${snapshot.parcels.size})",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        AutoShrinkText(text = "Parcels (${snapshot.parcels.size})", style = LocalTextStyle.current)
                     },
                     modifier = Modifier.testTag("trips_tab_parcels")
                 )
@@ -392,11 +387,7 @@ fun TripsAndParcelsScreen(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     text = {
-                        Text(
-                            text = "Trips & Tickets (${snapshot.tripsAndTickets.size})",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        AutoShrinkText(text = "Trips & Tickets (${snapshot.tripsAndTickets.size})", style = LocalTextStyle.current)
                     },
                     modifier = Modifier.testTag("trips_tab_trips")
                 )
@@ -596,9 +587,8 @@ fun TripsAndParcelsScreen(
     }
 
     if (showExportDialog) {
-        AlertDialog(
+        FullWidthAlertDialog(
             onDismissRequest = { showExportDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
             title = { Text("Export Trips & Parcels") },
             text = {
                 Column(
@@ -707,8 +697,6 @@ fun TripsAndParcelsScreen(
                 }
             },
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
                 .semantics { testTagsAsResourceId = true }
                 .testTag("trips_export_dialog")
         )

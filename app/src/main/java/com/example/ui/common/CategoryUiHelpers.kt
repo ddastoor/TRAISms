@@ -35,7 +35,6 @@ import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -479,7 +478,7 @@ fun GlobalDeleteAllMessagesDialog(
     var typedConfirmation by remember { mutableStateOf("") }
     val isConfirmed = typedConfirmation.trim() == "DELETE"
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.semantics { testTagsAsResourceId = true },
         icon = {

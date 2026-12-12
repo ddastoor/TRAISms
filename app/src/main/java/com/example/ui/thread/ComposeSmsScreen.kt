@@ -48,6 +48,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -91,6 +92,7 @@ import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimpleContact
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.PhoneAndSenderNormalizer
+import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.SimSelectorPill
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalSmsTextPreferences
@@ -239,7 +241,7 @@ fun ComposeSmsScreen(
                         }
                     },
                     title = {
-                        Text(
+                        AutoShrinkText(
                             text = stringResource(R.string.compose_new_sms),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
@@ -391,12 +393,15 @@ fun ComposeSmsScreen(
                                     "MMS • ${pendingAttachments.size} file(s)"
                                 } else {
                                     // Emoji / Indian scripts switch to Unicode: 70 characters per SMS part instead of 160.
-                                    "${messageBody.length} chars • $segments SMS part(s)" +
+                                    // Non-breaking spaces: when it wraps, it wraps at a "•", never inside "1 SMS".
+                                    "${messageBody.length}\u00A0chars • " +
+                                        (if (segments == 1) "1\u00A0SMS" else "$segments\u00A0SMS\u00A0parts") +
                                         if (segmentMetrics.isUnicode) " • Unicode" else ""
                                 },
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                // Two lines at large font sizes rather than "38 chars…" next to the Send button.
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("compose_char_counter")
                             )

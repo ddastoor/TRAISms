@@ -65,6 +65,7 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -145,6 +146,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.archive.ArchiveScreen
 import com.example.ui.automation.AutomationAndDigestScreen
 import com.example.ui.backup.BackupScreen
+import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.InAppDueReminderBanner
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.twoLineTopAppBarHeight
@@ -2055,11 +2057,9 @@ fun TraiSmsPrimaryApp(
                                 )
                             },
                             label = {
-                                Text(
+                                AutoShrinkText(
                                     text = stringResource(item.labelRes),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
+                                    style = LocalTextStyle.current
                                 )
                             },
                             modifier = Modifier.testTag(item.testTag)
@@ -2196,6 +2196,10 @@ fun TraiSmsPrimaryApp(
 
 /** Below this width five bottom-nav labels at 12sp no longer fit whole ("Messages" ellipsised at 360dp). */
 private const val NARROW_NAV_WIDTH_DP = 400
+/** Horizontal room a bottom-nav item keeps around its label. */
+private val NAV_LABEL_SLOT_PADDING = 12.dp
+/** Bottom-nav labels never shrink below this share of their size; past it they are ellipsised. */
+private const val MIN_NAV_LABEL_SCALE = 0.6f
 internal const val NAV_LOG_TAG = "MySmsNav"
 private const val NAV_FADE_IN_MILLIS = 200
 private const val NAV_FADE_OUT_MILLIS = 200
@@ -2209,11 +2213,30 @@ fun BottomNavigationBar(
     onNavigate: (Any) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isNarrowPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < NARROW_NAV_WIDTH_DP
-    val navLabelStyle = if (isNarrowPhone) {
+    val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val isNarrowPhone = screenWidthDp < NARROW_NAV_WIDTH_DP
+    val baseNavLabelStyle = if (isNarrowPhone) {
         MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
     } else {
         MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp)
+    }
+    // One size for all five labels: at large font sizes the widest label ("Messages") sets how much they all
+    // shrink, so the tabs don't end up in different sizes. AutoShrinkText still guards each label on its own.
+    val labels = PrimaryBottomDestinations.map { stringResource(it.labelRes) }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val navLabelStyle = remember(labels, baseNavLabelStyle, screenWidthDp, density) {
+        val slotWidthPx = with(density) { (screenWidthDp.dp / labels.size - NAV_LABEL_SLOT_PADDING).toPx() }
+        val widestPx = labels.maxOf { label ->
+            measurer.measure(
+                text = label,
+                style = baseNavLabelStyle.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                maxLines = 1,
+                softWrap = false
+            ).size.width
+        }
+        val scale = (slotWidthPx / widestPx).coerceIn(MIN_NAV_LABEL_SCALE, 1f)
+        if (scale >= 1f) baseNavLabelStyle else baseNavLabelStyle.copy(fontSize = baseNavLabelStyle.fontSize * scale)
     }
     Column(modifier = modifier) {
         androidx.compose.material3.HorizontalDivider(
@@ -2246,16 +2269,13 @@ fun BottomNavigationBar(
                         )
                     },
                     label = {
-                        Text(
+                        // Five tabs share a phone's width: narrow phones get 11sp with neutral tracking, and at large
+                        // font sizes the label shrinks to fit its fifth of the bar instead of showing "Messa…".
+                        AutoShrinkText(
                             text = stringResource(item.labelRes),
-                            // Five tabs share a 360dp phone: 12sp "Messages" ran ~2dp over its slot and showed
-                            // "Messag…". Narrow phones get 11sp with neutral tracking so every label fits whole.
                             style = navLabelStyle,
                             fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold
-                            else androidx.compose.ui.text.font.FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            else androidx.compose.ui.text.font.FontWeight.Medium
                         )
                     },
                     modifier = Modifier.testTag(item.testTag)
@@ -2672,11 +2692,9 @@ internal fun MoneyBillsLockGateScreen(
                 expandedHeight = twoLineTopAppBarHeight(),
                 title = {
                     Column {
-                        Text(
+                        AutoShrinkText(
                             text = "Money & Bills",
                             style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Bold
                         )
                         Text(

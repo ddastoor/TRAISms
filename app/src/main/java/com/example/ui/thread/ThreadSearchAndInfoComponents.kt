@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +31,6 @@ import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -61,12 +59,12 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.example.domain.classifier.ExtractedContactSuggestion
 import com.example.domain.classifier.ThreadDateBucket
 import com.example.domain.classifier.ThreadInfoSnapshot
 import com.example.domain.finance.MoneyAndBillAnalyticsEngine
 import com.example.domain.finance.MoneyDirection
+import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.theme.JetBrainsMonoFamily
 import java.text.SimpleDateFormat
@@ -166,16 +164,15 @@ fun ThreadInSearchBar(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ThreadJumpToDateDialog(
     buckets: List<ThreadDateBucket>,
     onSelectBucket: (ThreadDateBucket) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -217,20 +214,27 @@ fun ThreadJumpToDateDialog(
                                 .fillMaxWidth()
                                 .testTag("jump_date_row_${bucket.dayKey}")
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                            // Wraps the count under the date when both don't fit on one line (large fonts).
+                            FlowRow(
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Text(
                                     text = bucket.dateLabel,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterVertically)
+                                        .padding(end = 8.dp)
                                 )
                                 Text(
                                     text = "${bucket.messageCount} msg${if (bucket.messageCount == 1) "" else "s"}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.align(Alignment.CenterVertically)
                                 )
                             }
                         }
@@ -248,9 +252,6 @@ fun ThreadJumpToDateDialog(
         },
         modifier = Modifier
             .semantics { testTagsAsResourceId = true }
-            .fillMaxWidth()
-            .widthIn(max = 420.dp)
-            .padding(horizontal = 20.dp)
             .testTag("thread_jump_date_dialog")
     )
 }
@@ -275,9 +276,8 @@ fun ThreadInfoAndMediaDialog(
         onNotice("Copied $label")
     }
 
-    AlertDialog(
+    FullWidthAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -607,9 +607,6 @@ fun ThreadInfoAndMediaDialog(
         },
         modifier = Modifier
             .semantics { testTagsAsResourceId = true }
-            .fillMaxWidth()
-            .widthIn(max = 520.dp)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
             .testTag("thread_info_drawer_dialog")
     )
 }
