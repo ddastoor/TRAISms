@@ -41,7 +41,8 @@ class DailyDigestWorker(
                 messages = messages,
                 billStates = billStates,
                 parcelStates = parcelStates,
-                pendingReminders = pendingReminders
+                pendingReminders = pendingReminders,
+                notABillRules = settings.notABillRules
             )
             if (digest.hasHighlights || settings.appLockEnabled) {
                 val (title, body) = DailyDigestEngine.formatNotificationContent(

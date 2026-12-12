@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.102",
-  "versionCode": 103,
-  "tag": "v1.0.102",
-  "headline": "MySms v1.0.102 — SIP Receipts Aren't Bills (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T17:06:33Z",
-  "commit": "bbd7e40c9fd88467458d5ed7e0a9f18febd078ad",
+  "version": "1.0.103",
+  "versionCode": 104,
+  "tag": "v1.0.103",
+  "headline": "MySms v1.0.103 — Smarter Bills: Retrained On-Device Model & \"Not a Bill\" (Zero Internet Permission)",
+  "publishedAt": "2026-12-12T18:10:14Z",
+  "commit": "168c1e56b003957fedd446ffacb80951099f1161",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,42 +17,68 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.102",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.103",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.102-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.102/MySms-v1.0.102-release.apk",
+      "name": "MySms-v1.0.103-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.103/MySms-v1.0.103-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.102-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.102/MySms-v1.0.102-debug.apk",
+      "name": "MySms-v1.0.103-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.103/MySms-v1.0.103-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.102/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.103/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "SIP receipts are no longer \"Upcoming\" bills",
+      "heading": "A retrained on-device model for money messages",
       "bullets": [
-        "a mutual fund message saying your SIP installment \"is processed @NAV ... units are allotted\" reports money already invested, but Money & Bills listed it on the Bills tab as an upcoming bill notice. Processed installments and fund allotments now stay off the Bills tab; SIP reminders that money *will* be taken (\"will be debited on …\", \"due on …\") still show there."
+        "MySms's built-in classifier (a small neural network run by Google's LiteRT, formerly TensorFlow Lite) was trained on 76 hand-written examples and knew 6 kinds of message. It now knows 11, including bill due, payment done, money received, investment done (SIP processed, units allotted), mandate set up and promotion. It was retrained on about 6,700 examples covering the big banks, card issuers, fund houses, and phone, power, gas and insurance billers. The new model file is 117 KB.",
+        "On messages written separately and never used for training, it is right **92%** of the time.",
+        "No real bill among them comes close to being mistaken for a receipt."
       ]
     },
     {
-      "heading": "SIPs are named after their fund",
+      "heading": "Receipts the rules mistook for bills now stay off the Bills tab",
       "bullets": [
-        "on the Subs tab the same SIP showed as \"Rs. 4999.75 is processed @NAV of Rs. 159\". It's now \"quant Multi Asset Allocation Fund\" (or whichever fund), and each month's installment groups into one monthly SIP. Amounts are never taken as merchant or biller names any more."
+        "Money & Bills still finds bills, amounts and due dates with its exact rules. When the model is very sure a \"bill\" is really a receipt, a credit, an investment, a mandate set-up or an ad (for example a cashback on your electricity bill payment, or a shop's e-bill), it leaves the Bills tab. The model never overrules \"will be debited\" reminders, or a bill you marked paid or unpaid yourself."
+      ]
+    },
+    {
+      "heading": "Reminders the rules missed now show as bills",
+      "bullets": [
+        "the model also catches bill reminders worded in ways the rules don't recognise, such as \"NACH presentation … is scheduled\" or \"maintenance … is pending, pay by the 10th\"."
+      ]
+    },
+    {
+      "heading": "New \"Not a bill\" button on every bill card",
+      "bullets": [
+        "one tap removes the card, with Undo. MySms remembers the sender and the wording, with amounts and dates ignored, so next month's look-alike message never shows up either. Other bills from the same sender still show. \"Not bills (n)\" at the bottom of the Bills tab lists your choices and lets you bring any back.",
+        "Your choices are kept in the encrypted settings and included in your `.trai` backups.",
+        "The daily digest and home-screen widget bill counts follow them."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.102",
+      "tag": "v1.0.102",
+      "title": "SIP receipts are no longer \"Upcoming\" bills",
+      "highlights": [
+        "SIP receipts are no longer \"Upcoming\" bills",
+        "SIPs are named after their fund"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.102"
+    },
     {
       "version": "1.0.101",
       "tag": "v1.0.101",
@@ -93,17 +119,6 @@
         "Settings are never reset by a version mismatch"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.98"
-    },
-    {
-      "version": "1.0.97",
-      "tag": "v1.0.97",
-      "title": "Less work in the background of every screen",
-      "highlights": [
-        "Less work in the background of every screen",
-        "Returning to MySms is lighter",
-        "Chats open faster"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.97"
     }
   ]
 }

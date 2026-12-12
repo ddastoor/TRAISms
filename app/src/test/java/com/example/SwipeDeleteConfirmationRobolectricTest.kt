@@ -261,9 +261,11 @@ class SwipeDeleteConfirmationRobolectricTest {
                 // a) Swipe-Delete immediately moves Alice's conversation to Trash with NO confirmation dialog and shows "Moved to Trash"
                 ShadowDialog.reset()
                 composeTestRule.onNodeWithTag("thread_row_NUM_9811112222").performTouchInput { swipeLeft() }
+                // Notifications are cleared just after the database write, so wait for both.
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9811112222").isEmpty() &&
-                        dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9811112222" }.all { it.isTrashed && it.trashGroupId != null }
+                        dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9811112222" }.all { it.isTrashed && it.trashGroupId != null } &&
+                        aliceNotifIds.all { shadowNotif.getNotification(it) == null }
                 }
                 assertNull("Ordinary swipe-delete must NOT open a confirmation dialog", ShadowDialog.getLatestDialog())
                 assertEquals(0, host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)
@@ -283,7 +285,8 @@ class SwipeDeleteConfirmationRobolectricTest {
                 composeTestRule.onNodeWithTag("thread_row_NUM_9822223333").performTouchInput { swipeLeft() }
                 waitForCondition {
                     dao.getMessagesInThreadSnapshot("NUM_9822223333").isEmpty() &&
-                        dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9822223333" }.all { it.isTrashed }
+                        dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9822223333" }.all { it.isTrashed } &&
+                        bobNotifIds.all { shadowNotif.getNotification(it) == null }
                 }
                 assertNull("Ordinary swipe-delete must NOT open a confirmation dialog", ShadowDialog.getLatestDialog())
                 bobNotifIds.forEach { assertNull("Bob notification $it must be cancelled", shadowNotif.getNotification(it)) }
