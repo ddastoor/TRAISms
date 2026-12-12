@@ -452,7 +452,11 @@ class SecurityHardeningNonRegressionSpecTest(unittest.TestCase):
             read_text("app/src/main/java/com/example/data/crypto/EncryptedSettingsStore.kt")
         )
         self.assertIn("class TinkAppSettingsSerializer", store_code)
-        self.assertIn("tinkKeyManager.getAead().decrypt(encryptedBytes, ASSOCIATED_DATA)", store_code)
+        # The AEAD comes from the Tink/Keystore manager (with a short retry), and an unreadable file is reported
+        # as corruption instead of being silently replaced by defaults.
+        self.assertIn("tinkKeyManager.getAead()", store_code)
+        self.assertIn("aead.decrypt(encryptedBytes, ASSOCIATED_DATA)", store_code)
+        self.assertIn("CorruptionException", store_code)
         self.assertIn("tinkKeyManager.getAead().encrypt(jsonBytes, ASSOCIATED_DATA)", store_code)
         self.assertIn('"traisms_encrypted_datastore_v1"', store_code)
 

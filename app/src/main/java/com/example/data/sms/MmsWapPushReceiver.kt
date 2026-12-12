@@ -67,7 +67,8 @@ class MmsWapPushReceiver : BroadcastReceiver() {
                             rawAddress = "MMS-GATEWAY",
                             body = "[Incoming Multimedia Message (MMS) notification received. Carrier data fetch is disabled in 100% Offline Mode.]",
                             timestampMillis = System.currentTimeMillis(),
-                            subscriptionId = subscriptionId
+                            subscriptionId = subscriptionId,
+                            writeToSystemProvider = false
                         )
                     }
                 }

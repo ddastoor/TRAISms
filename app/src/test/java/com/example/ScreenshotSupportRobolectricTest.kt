@@ -602,12 +602,24 @@ class ScreenshotSupportRobolectricTest {
                 decryptedRewritten.contains("userForcedFlagSecureInStream")
             )
 
-            // 3. Corrupted or wrong-AAD ciphertext falls back safely to defaultValue without crashing
+            // 3. Corrupted or wrong-AAD ciphertext is reported as corruption (not silently replaced): the store's
+            // corruption handler keeps a copy of the unreadable file and only then starts from defaults.
             val wrongAadCiphertext = app.container.tinkKeyManager
                 .getAead()
                 .encrypt(legacyJson, "wrong_aad".toByteArray(Charsets.UTF_8))
-            val fallback = serializer.readFrom(ByteArrayInputStream(wrongAadCiphertext))
-            assertEquals(AppSettings(), fallback)
+            val corruption = runCatching { serializer.readFrom(ByteArrayInputStream(wrongAadCiphertext)) }.exceptionOrNull()
+            assertTrue("Unreadable settings must be reported as corruption", corruption is androidx.datastore.core.CorruptionException)
+            val corruptDir = createIsolatedDir("corrupt_settings_store")
+            File(corruptDir, "traisms_secure_settings.pb").writeBytes(wrongAadCiphertext)
+            val recovered = EncryptedSettingsStore(
+                context = buildIsolatedStoreContext(context, corruptDir),
+                tinkKeyManager = app.container.tinkKeyManager
+            ).getSettingsSnapshot()
+            assertEquals(AppSettings(), recovered)
+            assertTrue(
+                "A copy of the unreadable settings file must be kept",
+                File(corruptDir, "traisms_secure_settings.pb.unreadable").exists()
+            )
         }
     }
 

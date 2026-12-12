@@ -1,4 +1,4 @@
-# MySms v1.0.94 — Second Review Fixes (Zero Internet Permission)
+# MySms v1.0.95 — Your Data, Safer (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.94-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.95-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.94-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.95-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,22 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.95 (versionCode 96)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions. This release comes from four independent reviews of the whole app, focused on never losing your data.
+
+- **Settings can't be wiped by a hiccup:** if Android's key store is briefly unavailable when MySms starts (it happens on some phones right after a reboot), MySms used to fall back to default settings and save them, which could switch App Lock off and erase your lock PIN, private notes and budgets. Now it waits for the key, keeps MySms locked in the meantime, and never overwrites your real settings. A truly damaged settings file is kept aside before starting fresh.
+- **Auto-delete asks first:** choosing a period for personal, bank, service or all messages now shows what will be permanently deleted and asks you to confirm. Promotions and OTPs still apply with one tap. Auto-delete also never touches pinned chats or messages with a reminder (as well as starred, archived and locked ones).
+- **Restoring a backup is gentler:** it adds the backup's private notes and budgets to the ones on your phone instead of replacing them, and it never switches auto-delete back on (which could otherwise delete the very messages you just restored).
+- **Backups are really verified:** each new backup is decrypted and checked before it replaces the old one, and read back after saving. A full disk or a storage error is reported as a failure instead of "Success".
+- **Your clipboard is safe:** the OTP auto-clear no longer wipes something you copied in another app afterwards.
+- **Home-screen widget locked down:** other apps can no longer trigger the widget's actions.
+- **MMS sends aren't marked failed too early:** MySms now waits up to 5 minutes for the carrier (it waited 45 seconds, so slow networks showed "Failed" and a Retry sent the picture twice).
+- **Daily digest is steadier:** small network clock corrections no longer push it to the next day, and it reads only recent messages, so it works on phones with huge inboxes.
+- **Smoother with big inboxes:** sorting, filtering and searching conversations now happens off the screen's thread, and the locked-chats list no longer re-reads every message when nothing is locked.
 
 ---
 

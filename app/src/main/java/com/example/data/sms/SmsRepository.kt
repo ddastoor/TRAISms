@@ -84,6 +84,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -387,7 +388,7 @@ class SmsRepository(
                 query = query,
                 filter = filter
             )
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     suspend fun getExportableMessagesForCategory(category: SmsCategory): List<ExportableMessage> = withContext(Dispatchers.IO) {
@@ -506,7 +507,7 @@ class SmsRepository(
                     enriched
                 }
             }
-        }
+        }.flowOn(Dispatchers.Default) // copying, regex and sorting thousands of threads: never on the UI thread
     }
 
     fun observePinnedThreadKeys(): Flow<Set<String>> {
@@ -678,8 +679,20 @@ class SmsRepository(
         return dao.observeLockedThreadKeys().map { it.toHashSet() }
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun observeLockedThreads(): Flow<List<ThreadSummary>> {
         val lockedFlow = database?.lockedThreadDao()?.observeLockedThreadKeys() ?: flowOf(emptyList())
+        // Most people lock nothing: then don't watch (and decrypt) the whole message table at all.
+        return lockedFlow
+            .map { it.isEmpty() }
+            .distinctUntilChanged()
+            .flatMapLatest { noneLocked ->
+                if (noneLocked) flowOf(emptyList()) else observeLockedThreadsFrom(lockedFlow)
+            }
+            .flowOn(Dispatchers.Default)
+    }
+
+    private fun observeLockedThreadsFrom(lockedFlow: Flow<List<String>>): Flow<List<ThreadSummary>> {
         val allMsgsFlow = smsDao.observeAllNonTrashedMessages()
         val nicknameFlow = database?.senderNicknameDao()?.observeAllNicknames() ?: flowOf(emptyList())
         val lockModesFlow = settingsStore.settingsFlow
@@ -1974,7 +1987,10 @@ class SmsRepository(
         body: String,
         timestampMillis: Long,
         subscriptionId: Int = -1,
-        sentTimestampMillis: Long? = null
+        sentTimestampMillis: Long? = null,
+        // False for MySms' own notices (e.g. an unreadable MMS push): they live in MySms only, never in the phone's
+        // real SMS store, where other apps and system backups would see a message nobody sent.
+        writeToSystemProvider: Boolean = true
     ) = withContext(Dispatchers.IO) {
         val safeTimestamp = normalizeEpochMillis(timestampMillis, System.currentTimeMillis())
         val parsedRbm = RcsInteropCodec.parseRbmPayload(body)
@@ -1995,7 +2011,7 @@ class SmsRepository(
         // receiver's 8.5 s timeout). A cancelled handler would otherwise lose the message for good; if we time out
         // after this point, the next sync imports the provider row.
         val isDefaultApp = systemSmsHelper.isDefaultSmsApp()
-        val earlySystemId = if (isDefaultApp) {
+        val earlySystemId = if (isDefaultApp && writeToSystemProvider) {
             systemSmsHelper.insertIntoSystemProvider(
                 address = cleanAddress,
                 body = displayBody,
@@ -2362,7 +2378,8 @@ class SmsRepository(
             handleIncomingSms(
                 rawAddress = "MMS-GATEWAY",
                 body = "[Incoming Multimedia Message (MMS) notification received in 100% Offline Mode.]",
-                timestampMillis = safeFallbackTimestamp
+                timestampMillis = safeFallbackTimestamp,
+                writeToSystemProvider = false
             )
             return@withContext
         }
@@ -5312,6 +5329,11 @@ class SmsRepository(
                 settingsSnapshot = backupSettings
             )
             val encryptedBytes = BackupCryptoEngine.encryptPayload(payload, passphrase)
+            // Prove the new backup can be restored BEFORE the old file is replaced: decrypting it here also enforces
+            // the restore size limit, so a backup that could never be restored fails now, loudly, with the old one kept.
+            val restoredCount = runCatching { BackupCryptoEngine.decryptPayload(encryptedBytes, passphrase).messages.size }
+                .getOrElse { throw IllegalStateException("This backup couldn't be verified, so the previous backup was kept.", it) }
+            check(restoredCount == messages.size) { "This backup couldn't be verified, so the previous backup was kept." }
 
             val outputStream = runCatching {
                 appContext.contentResolver.openOutputStream(targetUri, "wt")
@@ -5322,6 +5344,11 @@ class SmsRepository(
             outputStream.use { out ->
                 out.write(encryptedBytes)
                 out.flush()
+            }
+            // Read it back: a full disk or a storage provider error must not be reported as a good backup.
+            val writtenBytes = appContext.contentResolver.openInputStream(targetUri)?.use { it.readBytes() }
+            check(writtenBytes != null && writtenBytes.contentEquals(encryptedBytes)) {
+                "The backup file didn't save completely. Check free space and try again."
             }
 
             val now = System.currentTimeMillis()
@@ -5767,9 +5794,9 @@ class SmsRepository(
                         val mergedRefundOverrides = current.refundStatusOverrides + resolvedRefundOverrides
                         val mergedThreadLockModes = current.threadLockModes + snap.threadLockModes
                         val mergedLockedBrandRules = current.lockedBrandRules + snap.lockedBrandRules
+                        // Retention (auto-delete) is deliberately NOT restored: a backup taken with "delete promotions
+                        // after 7 days" would otherwise switch deletion back on and wipe the messages just restored.
                         current.copy(
-                            promoAutoDeleteDays = snap.promoAutoDeleteDays,
-                            otpAutoDeleteDays = snap.otpAutoDeleteDays,
                             leftSwipeAction = snap.leftSwipeAction,
                             rightSwipeAction = snap.rightSwipeAction,
                             unarchiveOnNewSms = snap.unarchiveOnNewSms,
@@ -5781,7 +5808,6 @@ class SmsRepository(
                             autoDownloadMms = snap.autoDownloadMms,
                             sendReadReceipts = snap.sendReadReceipts,
                             themeMode = snap.themeMode,
-                            sectionAutoDeleteDays = snap.sectionAutoDeleteDays,
                             markOtpReadOnCopy = snap.markOtpReadOnCopy,
                             autoClearOtpClipboard = snap.autoClearOtpClipboard,
                             autoMarkMutedRead = snap.autoMarkMutedRead,
@@ -5789,12 +5815,12 @@ class SmsRepository(
                             deliveryDayCardEnabled = snap.deliveryDayCardEnabled,
                             travelDayCardEnabled = snap.travelDayCardEnabled,
                             undoSendEnabled = snap.undoSendEnabled,
-                            conversationNotes = snap.conversationNotes,
-                            monthlyBudgets = snap.monthlyBudgets,
+                            // Merged, the phone's own entries win: an older backup never erases newer notes or budgets.
+                            conversationNotes = snap.conversationNotes + current.conversationNotes,
+                            monthlyBudgets = snap.monthlyBudgets + current.monthlyBudgets,
                             birthdayWishesEnabled = snap.birthdayWishesEnabled,
                             alsoBlockCalls = snap.alsoBlockCalls,
                             quickReplyTemplates = snap.quickReplyTemplates,
-                            trashAutoDeleteDays = AppSettings.sanitizeAutoDeleteDays(snap.trashAutoDeleteDays),
                             dailyDigestEnabled = snap.dailyDigestEnabled,
                             dailyDigestHour = snap.dailyDigestHour.coerceIn(0, 23),
                             dailyDigestMinute = snap.dailyDigestMinute.coerceIn(0, 59),
@@ -6129,7 +6155,9 @@ class SmsRepository(
     companion object {
         private const val CHAT_LOCK_PIN_FREE_ATTEMPTS = 5
         private const val CHAT_LOCK_PIN_BASE_LOCKOUT_MS = 30_000L
-        const val DEFAULT_MMS_SEND_TIMEOUT_MS = 45_000L
+        // The system MMS service can take ~1 minute just to bring up the MMS connection, plus a minute per HTTP
+        // attempt: 45 s used to fail sends that were still going, and a Retry then sent the MMS twice.
+        const val DEFAULT_MMS_SEND_TIMEOUT_MS = 300_000L
         const val STALE_SENDING_RECOVERY_AGE_MS = 120_000L
     }
 }

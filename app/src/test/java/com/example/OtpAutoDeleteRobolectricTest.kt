@@ -464,6 +464,8 @@ class OtpAutoDeleteRobolectricTest {
         composeTestRule.onNodeWithTag("auto_delete_preset_90")
             .performScrollTo()
             .performClick()
+        // Personal / bank / service history is deleted for good, so the app asks first.
+        composeTestRule.onNodeWithTag("auto_delete_confirm_button").performClick()
         composeTestRule.mainClock.advanceTimeBy(5_000)
         composeTestRule.waitForIdle()
         val all90Snapshot = app.container.settingsStore.getSettingsSnapshot()

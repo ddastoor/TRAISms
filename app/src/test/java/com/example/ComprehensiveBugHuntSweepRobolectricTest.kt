@@ -445,14 +445,9 @@ class ComprehensiveBugHuntSweepRobolectricTest {
         assertFalse(afterOneTap.manualQuietModeEnabled)
         assertFalse(afterOneTap.quietHoursEnabled)
 
-        // OtpClipboardHelper handles background null primaryClip safely
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val cleared = OtpClipboardHelper.clearClipboardIfMatches(
-                context = context,
-                expectedOtp = "123456",
-                allowBackgroundClearWhenUnchanged = true
-            )
-            assertTrue("Background clear with unchanged clip should succeed without crashing", cleared)
-        }
+        // OtpClipboardHelper handles an unreadable (background, null) clipboard safely: it never clears what it
+        // can't verify, so a clip the user copied in another app is never wiped.
+        val cleared = OtpClipboardHelper.clearClipboardIfMatches(context = context, expectedOtp = "123456")
+        assertFalse("A clipboard MySms can't read must not be cleared", cleared)
     }
 }

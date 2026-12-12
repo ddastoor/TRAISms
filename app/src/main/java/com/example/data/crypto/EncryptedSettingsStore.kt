@@ -1,20 +1,28 @@
 package com.example.data.crypto
 
 import android.content.Context
+import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.example.data.db.SmsCategory
+import com.google.crypto.tink.Aead
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.GeneralSecurityException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.InputStream
-import java.io.OutputStream
 
 @Serializable
 enum class LeftSwipeAction(val label: String) {
@@ -275,12 +283,30 @@ class TinkAppSettingsSerializer(
     override suspend fun readFrom(input: InputStream): AppSettings {
         val encryptedBytes = input.readBytes()
         if (encryptedBytes.isEmpty()) return defaultValue
-        return try {
-            val decryptedBytes = tinkKeyManager.getAead().decrypt(encryptedBytes, ASSOCIATED_DATA)
-            json.decodeFromString(AppSettings.serializer(), decryptedBytes.decodeToString())
-        } catch (_: Exception) {
-            defaultValue
+        // The Keystore can be briefly unavailable (just after boot, OEM quirks). That is NOT corruption: fail the read
+        // (IOException) so nothing is ever written over the real settings, and let the store retry.
+        val aead = obtainAeadOrNull() ?: throw IOException("Settings key is not available right now")
+        val decrypted = try {
+            aead.decrypt(encryptedBytes, ASSOCIATED_DATA)
+        } catch (e: GeneralSecurityException) {
+            throw CorruptionException("Settings could not be decrypted", e)
         }
+        return try {
+            json.decodeFromString(AppSettings.serializer(), decrypted.decodeToString())
+        } catch (e: SerializationException) {
+            throw CorruptionException("Settings could not be read", e)
+        } catch (e: IllegalArgumentException) {
+            throw CorruptionException("Settings could not be read", e)
+        }
+    }
+
+    private suspend fun obtainAeadOrNull(): Aead? {
+        repeat(AEAD_ATTEMPTS) { attempt ->
+            val aead = runCatching { tinkKeyManager.getAead() }.getOrNull()
+            if (aead != null) return aead
+            if (attempt < AEAD_ATTEMPTS - 1) delay(AEAD_RETRY_DELAY_MILLIS * (attempt + 1))
+        }
+        return null
     }
 
     override suspend fun writeTo(t: AppSettings, output: OutputStream) {
@@ -291,6 +317,8 @@ class TinkAppSettingsSerializer(
 
     companion object {
         private val ASSOCIATED_DATA = "traisms_encrypted_datastore_v1".toByteArray(Charsets.UTF_8)
+        private const val AEAD_ATTEMPTS = 3
+        private const val AEAD_RETRY_DELAY_MILLIS = 300L
     }
 }
 
@@ -301,10 +329,18 @@ class EncryptedSettingsStore(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private val settingsFile = File(appContext.noBackupFilesDir, "traisms_secure_settings.pb")
+
     private val dataStore: DataStore<AppSettings> = DataStoreFactory.create(
         serializer = TinkAppSettingsSerializer(tinkKeyManager),
+        // Truly unreadable (wrong key, damaged file): keep a copy of the old file before starting fresh, so it can
+        // still be recovered by hand. A key that is only temporarily unavailable never reaches this handler.
+        corruptionHandler = ReplaceFileCorruptionHandler {
+            runCatching { settingsFile.copyTo(File(settingsFile.path + ".unreadable"), overwrite = true) }
+            AppSettings()
+        },
         scope = scope,
-        produceFile = { File(appContext.noBackupFilesDir, "traisms_secure_settings.pb") }
+        produceFile = { settingsFile }
     )
 
     @Volatile
@@ -312,32 +348,68 @@ class EncryptedSettingsStore(
 
     fun cachedAppLockEnabledOrNull(): Boolean? = cachedAppLockEnabled
 
+    /**
+     * Settings as they change. If they can't be read after a few retries (the key is unavailable), this falls back to
+     * fail-closed values held only in memory: App Lock on, nothing else changed. They are never written: writes
+     * re-read the file first and are refused until it can be read again.
+     */
     val settingsFlow: Flow<AppSettings> = dataStore.data
+        .retryWhen { cause, attempt ->
+            if (cause !is IOException) return@retryWhen false
+            // After a few quick retries, show the locked fallback once, then keep trying quietly so the real
+            // settings come back as soon as the key is available again.
+            if (attempt == READ_RETRIES) emit(FAIL_CLOSED_SETTINGS)
+            delay(if (attempt < READ_RETRIES) READ_RETRY_DELAY_MILLIS * (attempt + 1) else SLOW_RETRY_DELAY_MILLIS)
+            true
+        }
 
-    suspend fun getSettingsSnapshot(): AppSettings = dataStore.data.first().also {
+    suspend fun getSettingsSnapshot(): AppSettings = settingsFlow.first().also {
         cachedAppLockEnabled = it.appLockEnabled
     }
 
+    /** Applies [transform]; if the settings can't be read right now, nothing is written (the real file is kept). */
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        val updated = dataStore.updateData(transform)
+        val updated = try {
+            dataStore.updateData(transform)
+        } catch (_: IOException) {
+            return
+        }
         cachedAppLockEnabled = updated.appLockEnabled
     }
 
     suspend fun setSectionAutoDeleteDays(category: SmsCategory?, days: Int): AppSettings {
         var updated = getSettingsSnapshot()
-        dataStore.updateData { current ->
-            updated = current.withSectionAutoDeleteDays(category, days)
-            updated
+        try {
+            dataStore.updateData { current ->
+                updated = current.withSectionAutoDeleteDays(category, days)
+                updated
+            }
+        } catch (_: IOException) {
+            return getSettingsSnapshot()
         }
         return updated
     }
 
     suspend fun setTrashAutoDeleteDays(days: Int): AppSettings {
         var updated = getSettingsSnapshot()
-        dataStore.updateData { current ->
-            updated = current.withTrashAutoDeleteDays(days)
-            updated
+        try {
+            dataStore.updateData { current ->
+                updated = current.withTrashAutoDeleteDays(days)
+                updated
+            }
+        } catch (_: IOException) {
+            return getSettingsSnapshot()
         }
         return updated
+    }
+
+    private companion object {
+        const val READ_RETRIES = 3L
+        const val READ_RETRY_DELAY_MILLIS = 500L
+        const val SLOW_RETRY_DELAY_MILLIS = 5_000L
+
+        // Shown only while the real settings can't be read: locked, and no cleanup or sending features act on it
+        // because writes are refused.
+        val FAIL_CLOSED_SETTINGS = AppSettings(appLockEnabled = true, initialSyncCompleted = true, onboardingDismissed = true)
     }
 }

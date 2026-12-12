@@ -128,7 +128,7 @@ class MmsStuckSendingFailFastSpecTest(unittest.TestCase):
         app_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/TraiSmsApp.kt"))
 
         for token in (
-            "const val DEFAULT_MMS_SEND_TIMEOUT_MS = 45_000L",
+            "const val DEFAULT_MMS_SEND_TIMEOUT_MS = 300_000L",
             "const val STALE_SENDING_RECOVERY_AGE_MS = 120_000L",
             "var mmsSendTimeoutMs: Long = DEFAULT_MMS_SEND_TIMEOUT_MS",
             "ConcurrentHashMap<Long, Job>()",
