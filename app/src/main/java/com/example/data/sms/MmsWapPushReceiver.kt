@@ -7,10 +7,12 @@ import android.os.Build
 import android.provider.Telephony
 import android.telephony.SubscriptionManager
 import com.example.TraiSmsApp
+import com.example.worker.IncomingMessageRetryWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.util.Locale
@@ -72,9 +74,19 @@ class MmsWapPushReceiver : BroadcastReceiver() {
                         )
                     }
                 }
+            } catch (_: TimeoutCancellationException) {
+                // Out of time (a restore or big sync is holding the database): finish in the background, or the
+                // MMS notice is gone for good. Safe to repeat: an already-saved notice is recognised.
+                if (pduBytes != null && pduBytes.isNotEmpty()) {
+                    IncomingMessageRetryWorker.enqueueMmsPush(app, pduBytes, subscriptionId, System.currentTimeMillis())
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
+                // E.g. MySms' database can't be opened right now: try again in the background rather than drop it.
+                if (pduBytes != null && pduBytes.isNotEmpty()) {
+                    IncomingMessageRetryWorker.enqueueMmsPush(app, pduBytes, subscriptionId, System.currentTimeMillis())
+                }
             } finally {
                 runCatching { pendingResult?.finish() }
             }

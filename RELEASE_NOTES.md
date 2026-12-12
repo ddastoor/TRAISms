@@ -1,4 +1,4 @@
-# MySms v1.0.95 — Your Data, Safer (Zero Internet Permission)
+# MySms v1.0.96 — Messages Never Lost, Smoother Lists (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.95-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.96-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.95-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.96-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,19 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.96 (versionCode 97)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions.
+
+- **An incoming picture message is never lost:** Android gives MySms about 10 seconds to handle each incoming message. If MySms was busy (for example restoring a backup), an incoming MMS could be dropped for good, and a text could be saved without a notification. MySms now finishes the job in the background instead, and a message that's already saved is never saved twice.
+- **Texts are kept even if MySms can't open its database:** in the rare case MySms' encrypted database can't be opened when a text arrives, the text is still saved in your phone's own SMS store, and MySms picks it up later.
+- **Notification replies give feedback when MySms is busy:** if a reply from a notification can't finish in time, the notification is cleared and MySms says *"Reply may not have been sent, open MySms to check"* instead of spinning forever (where a second reply could have sent it twice).
+- **No duplicate picture messages when MySms isn't your default SMS app:** your default app downloads the MMS and MySms imports its copy, instead of saving and downloading a second one.
+- **Restoring a backup never duplicates texts in your phone's SMS store:** a restore that was interrupted and run again (or a restore onto a phone that already has those texts) reuses the existing ones.
+- **Smoother inbox and chats:** the scam check and smart chips for each conversation and message are now worked out in the background and remembered, instead of being recalculated on screen every time a row scrolls into view or a new message arrives.
 
 ---
 

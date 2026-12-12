@@ -18,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -208,12 +209,20 @@ class SmsNotificationActionReceiver : BroadcastReceiver() {
                             postToastOnMain(context, "Reply failed — open MySms to retry")
                         }
                     }
+                } catch (_: TimeoutCancellationException) {
+                    // MySms was busy (a restore or big sync): don't leave the reply spinning in the shade, where a
+                    // second reply could send it twice. The chat shows whether it went.
+                    if (hasNotificationId || !threadKey.isNullOrEmpty()) {
+                        SmsNotificationHelper.cancelNotification(context, notificationId)
+                    }
+                    postToastOnMain(context, "Reply may not have been sent — open MySms to check")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Throwable) {
                     if (hasNotificationId || !threadKey.isNullOrEmpty()) {
                         SmsNotificationHelper.cancelNotification(context, notificationId)
                     }
+                    postToastOnMain(context, "Reply failed — open MySms to retry")
                 } finally {
                     runCatching { pendingResult?.finish() }
                 }

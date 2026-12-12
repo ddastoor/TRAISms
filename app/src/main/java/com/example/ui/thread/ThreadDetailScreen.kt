@@ -220,17 +220,16 @@ import com.example.domain.classifier.ReplySuggestionEngine
 import com.example.domain.classifier.SenderAddressType
 import com.example.domain.classifier.SenderDirectory
 import com.example.domain.classifier.SmartActionChip
-import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmartEntityKind
 import com.example.domain.classifier.ThreadInsightsAndSearchEngine
 import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.classifier.UnknownContactNameExtractor
 import com.example.domain.finance.ExpensePackAndSplitEngine
-import com.example.domain.security.ScamShieldDetector
 import com.example.ui.common.BigScreenShowDialog
 import com.example.ui.common.CategoryBadgePill
 import com.example.ui.common.Dnd1909ConfirmDialog
 import com.example.ui.common.ExportOptionsDialog
+import com.example.ui.common.MessageInsights
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.MuteForAWhileDialog
 import com.example.ui.common.OtpCountdownLabel
@@ -970,24 +969,10 @@ fun ThreadDetailScreen(
         }
     }
 
+    // Cached per message (filled in the background by the conversation's data stream), so a new message doesn't
+    // re-run the scam check for the whole conversation on the UI thread.
     val scamAssessmentsByMessageId = remember(messages) {
-        messages.associate { msg ->
-            msg.id to if (msg.isIncoming) {
-                ScamShieldDetector.assess(
-                    rawAddress = msg.rawAddress,
-                    body = msg.body,
-                    isSavedContact = msg.contactName != null,
-                    category = msg.category
-                )
-            } else {
-                ScamShieldDetector.assess(
-                    rawAddress = msg.rawAddress,
-                    body = "",
-                    isSavedContact = true,
-                    category = msg.category
-                )
-            }
-        }
+        messages.associate { msg -> msg.id to MessageInsights.scam(msg) }
     }
     val flaggedAssessments = remember(scamAssessmentsByMessageId) {
         scamAssessmentsByMessageId.values.filter { it.isSuspicious }
@@ -3436,14 +3421,7 @@ fun ThreadDetailScreen(
                             }
 
                             val smartChips = remember(msg.id, msg.body, msg.category, msg.timestampMillis, msgScamAssessment?.isSuspicious) {
-                                SmartEntityExtractor.extract(
-                                    rawAddress = msg.rawAddress,
-                                    body = msg.body,
-                                    category = msg.category,
-                                    messageTimestampMillis = msg.timestampMillis,
-                                    isSuspiciousScam = msgScamAssessment?.isSuspicious == true,
-                                    allowGatedExternalChipsOnScam = true
-                                )
+                                MessageInsights.chips(msg, msgScamAssessment?.isSuspicious == true)
                             }
                             if (smartChips.isNotEmpty()) {
                                 // Chips already carry 48dp touch boxes; extra spacing produced ~25dp visual gaps.

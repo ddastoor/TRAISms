@@ -1990,7 +1990,10 @@ class SmsRepository(
         sentTimestampMillis: Long? = null,
         // False for MySms' own notices (e.g. an unreadable MMS push): they live in MySms only, never in the phone's
         // real SMS store, where other apps and system backups would see a message nobody sent.
-        writeToSystemProvider: Boolean = true
+        writeToSystemProvider: Boolean = true,
+        // A second attempt (the receiver ran out of time): the first attempt already wrote the provider row, and it
+        // or a sync may already have saved the message, so match by content instead of inserting a duplicate.
+        isRetry: Boolean = false
     ) = withContext(Dispatchers.IO) {
         val safeTimestamp = normalizeEpochMillis(timestampMillis, System.currentTimeMillis())
         val parsedRbm = RcsInteropCodec.parseRbmPayload(body)
@@ -2011,7 +2014,7 @@ class SmsRepository(
         // receiver's 8.5 s timeout). A cancelled handler would otherwise lose the message for good; if we time out
         // after this point, the next sync imports the provider row.
         val isDefaultApp = systemSmsHelper.isDefaultSmsApp()
-        val earlySystemId = if (isDefaultApp && writeToSystemProvider) {
+        val earlySystemId = if (isDefaultApp && writeToSystemProvider && !isRetry) {
             systemSmsHelper.insertIntoSystemProvider(
                 address = cleanAddress,
                 body = displayBody,
@@ -2092,12 +2095,21 @@ class SmsRepository(
                 // Non-default: the default app wrote the provider row and a sync may already have imported it.
                 // Default: our own early insert can trigger a sync that imports the row before we get the mutex;
                 // in both cases notify from the synced row instead of inserting a duplicate (or staying silent).
-                val syncedMatch = if (!isDefaultApp) {
+                val syncedMatch = if (!isDefaultApp || isRetry) {
                     smsDao.findRecentSyncedIncomingSms(
                         threadKey = threadKey,
                         bodySha256 = bodySha,
                         timestampMillis = safeTimestamp
-                    )
+                    ) ?: if (isRetry) {
+                        smsDao.findMatchingUnsyncedSms(
+                            threadKey = threadKey,
+                            bodySha256 = bodySha,
+                            isIncoming = true,
+                            timestampMillis = safeTimestamp
+                        )
+                    } else {
+                        null
+                    }
                 } else {
                     earlySystemId?.let { smsDao.findBySystemSmsId(it) }
                 }
@@ -2461,6 +2473,10 @@ class SmsRepository(
                 )
             }
             MmsPduType.NOTIFICATION_IND -> {
+                // Not the default SMS app: the default app downloads this MMS and MySms imports its copy on the next
+                // sync. Saving our own pending copy (and downloading it again) showed every incoming MMS twice and
+                // fetched it from the carrier twice.
+                if (!systemSmsHelper.isDefaultSmsApp()) return@withContext
                 val settings = runCatching { settingsStore.getSettingsSnapshot() }.getOrDefault(AppSettings())
                 val txId = parsed.transactionId ?: "mms_${safeFallbackTimestamp}"
                 val rawSender = parsed.fromAddress?.trim()?.ifEmpty { "MMS-GATEWAY" } ?: "MMS-GATEWAY"
@@ -5429,13 +5445,16 @@ class SmsRepository(
                     }
 
                     val sysId = if (!record.isHiddenReaction && !record.isTrashed && record.transportType == "SMS") {
-                        systemSmsHelper.insertIntoSystemProvider(
-                            address = record.rawAddress,
-                            body = record.body,
-                            timestampMillis = record.timestampMillis,
-                            isIncoming = record.isIncoming,
-                            isRead = record.isRead
-                        )
+                        // The phone's SMS store isn't part of this transaction: after an interrupted restore its rows
+                        // stay, so reuse a matching row instead of adding the message to the store a second time.
+                        systemSmsHelper.findSystemSmsId(record.rawAddress, record.body, record.timestampMillis, record.isIncoming)
+                            ?: systemSmsHelper.insertIntoSystemProvider(
+                                address = record.rawAddress,
+                                body = record.body,
+                                timestampMillis = record.timestampMillis,
+                                isIncoming = record.isIncoming,
+                                isRead = record.isRead
+                            )
                     } else null
 
                     record.replyToFingerprint?.takeIf { it.isNotBlank() }?.let { targetFp ->

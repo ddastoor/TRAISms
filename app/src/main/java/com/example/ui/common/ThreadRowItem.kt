@@ -73,8 +73,6 @@ import com.example.domain.classifier.OtpDetector
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.SenderDirectory
 import com.example.domain.classifier.SmartActionChip
-import com.example.domain.classifier.SmartEntityExtractor
-import com.example.domain.security.ScamShieldDetector
 import com.example.ui.theme.CategoryOtpBg
 import com.example.ui.theme.CategoryOtpFg
 import com.example.ui.theme.DarkCategoryOtpBg
@@ -293,24 +291,13 @@ fun ThreadRowItem(
                 ?: PhoneAndSenderNormalizer.formatDisplaySender(thread.rawAddress)
             val senderDisplay = customNickname ?: baseSenderDisplay
             val style = thread.category.visualStyle(isDark)
-            val scamAssessment = remember(thread.rawAddress, thread.latestBody, thread.contactName, thread.category) {
-                ScamShieldDetector.assess(
-                    rawAddress = thread.rawAddress,
-                    body = thread.latestBody,
-                    isSavedContact = thread.contactName != null,
-                    category = thread.category
-                )
+            // Scam check + smart chips come from a cache the thread list fills in the background, so scrolling a
+            // row back into view doesn't re-run dozens of regexes and the classifier on the UI thread.
+            val rowInsights = remember(thread.rawAddress, thread.latestBody, thread.contactName, thread.category, thread.latestTimestampMillis) {
+                ThreadRowInsights.get(thread)
             }
-            val smartRowChips = remember(thread.rawAddress, thread.latestBody, thread.category, thread.latestTimestampMillis, scamAssessment.isSuspicious) {
-                SmartEntityExtractor.extract(
-                    rawAddress = thread.rawAddress,
-                    body = thread.latestBody,
-                    category = thread.category,
-                    messageTimestampMillis = thread.latestTimestampMillis,
-                    isSuspiciousScam = scamAssessment.isSuspicious,
-                    allowGatedExternalChipsOnScam = true
-                ).take(2)
-            }
+            val scamAssessment = rowInsights.scam
+            val smartRowChips = rowInsights.chips
             var pendingScamGateChip by remember { mutableStateOf<SmartActionChip?>(null) }
             val otpBg = if (isDark) DarkCategoryOtpBg else CategoryOtpBg
             val otpFg = if (isDark) DarkCategoryOtpFg else CategoryOtpFg
