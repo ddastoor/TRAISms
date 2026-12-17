@@ -283,6 +283,23 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
         assertEquals("content", stagedUri.scheme)
         assertEquals("${context.packageName}.mmsfileprovider", stagedUri.authority)
 
+        // "Send to → Gmail" targets Gmail with the subject, the body and the staged CSV attached.
+        val gmailIntent = AppIntegrationHelper.buildEmailStatementIntent(
+            context = context,
+            subject = "Expense Ledger",
+            bodyText = "2 messages",
+            attachmentUri = stagedUri,
+            attachmentMimeType = "text/csv"
+        )
+        assertEquals(Intent.ACTION_SEND, gmailIntent.action)
+        assertEquals(AppIntegrationHelper.PACKAGE_GMAIL, gmailIntent.`package`)
+        assertEquals("text/csv", gmailIntent.type)
+        assertEquals("Expense Ledger", gmailIntent.getStringExtra(Intent.EXTRA_SUBJECT))
+        assertEquals("2 messages", gmailIntent.getStringExtra(Intent.EXTRA_TEXT))
+        @Suppress("DEPRECATION")
+        assertEquals(stagedUri, gmailIntent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+        assertTrue((gmailIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+
         // Verify direct Google Sheets intent & ActivityNotFoundException chooser fallback
         val directCtx = CapturingContextWrapper(context) { pkg -> false }
         val directRes = MessageExportEngine.launchOpenInGoogleSheets(directCtx, "sheets_direct", "Expense Ledger", ledgerMsgs)

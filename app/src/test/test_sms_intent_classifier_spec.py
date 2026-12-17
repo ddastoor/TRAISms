@@ -1,9 +1,9 @@
 """MySms's on-device SMS intent classifier: the training script and the app must agree.
 
 The model is trained by scripts/train_sms_intent_litert.py (pure Python) and run by LiteRtSmsIntentClassifier.kt
-(LiteRT on a phone, Kotlin in JVM tests). These checks keep the two in step: labels and their order, the
-"settled" labels and cut-off Money & Bills uses, the feature regexes, the shipped files, and that the held-out
-test messages were never trained on.
+(LiteRT on a phone, Kotlin in JVM tests). These checks keep the two in step: labels and their order, the "bill"
+labels and cut-off the amount parser uses, the feature regexes, the shipped files, and that the held-out test
+messages were never trained on.
 """
 
 from __future__ import annotations
@@ -23,9 +23,7 @@ TRAIN = SCRIPTS / "train_sms_intent_litert.py"
 DATA = SCRIPTS / "sms_intent_training_data.py"
 MODELS = REPO / "app" / "src" / "main" / "assets" / "models"
 CLASSIFIER_KT = REPO / "app" / "src" / "main" / "java" / "com" / "example" / "domain" / "classifier" / "LiteRtSmsIntentClassifier.kt"
-ENGINE_KT = REPO / "app" / "src" / "main" / "java" / "com" / "example" / "domain" / "finance" / "MoneyAndBillAnalyticsEngine.kt"
-REPOSITORY_KT = REPO / "app" / "src" / "main" / "java" / "com" / "example" / "data" / "sms" / "SmsRepository.kt"
-BACKUP_KT = REPO / "app" / "src" / "main" / "java" / "com" / "example" / "data" / "crypto" / "BackupCryptoEngine.kt"
+PARSER_KT = REPO / "app" / "src" / "main" / "java" / "com" / "example" / "domain" / "finance" / "MoneyTextParser.kt"
 FIXTURE = REPO / "app" / "src" / "test" / "resources" / "sms_intent_parity_fixture.json"
 
 
@@ -42,7 +40,7 @@ class SmsIntentClassifierSpec(unittest.TestCase):
         cls.train = _load(TRAIN, "train_sms_intent_litert_spec")
         cls.data = cls.train.DATA
         cls.kotlin = CLASSIFIER_KT.read_text(encoding="utf-8")
-        cls.engine = ENGINE_KT.read_text(encoding="utf-8")
+        cls.parser = PARSER_KT.read_text(encoding="utf-8")
 
     def _kotlin_enum(self) -> list[str]:
         body = re.search(r"enum class SmsSemanticIntent \{(.*?);\s*companion object", self.kotlin, re.S).group(1)
@@ -56,15 +54,19 @@ class SmsIntentClassifierSpec(unittest.TestCase):
     def test_labels_match_the_kotlin_enum_in_order(self) -> None:
         self.assertEqual(self.data.INTENT_LABELS, self._kotlin_enum())
 
-    def test_bill_and_settled_groups_and_cutoff_match_money_and_bills(self) -> None:
-        self.assertEqual(set(self.train.SETTLED_LABELS), self._kotlin_set("SETTLED"))
+    def test_bill_group_and_cutoff_match_the_amount_parser(self) -> None:
         self.assertEqual(set(self.train.BILL_LABELS), self._kotlin_set("BILL"))
-        self.assertFalse(set(self.train.SETTLED_LABELS) & set(self.train.BILL_LABELS))
-        cutoff = float(re.search(r"MODEL_RECEIPT_OVERRULE_CONFIDENCE = ([0-9.]+)f", self.engine).group(1))
-        self.assertAlmostEqual(self.train.BILL_OVERRULE_MIN_SETTLED, cutoff)
-        # The overrule never applies to "will be debited" notices or bills the person marked themselves.
-        self.assertIn("if (storedState == null && !isFuturePreDebit && modelSaysSettled(msg.body)) continue", self.engine)
-        self.assertIn("probabilityOf(SmsSemanticIntent.SETTLED) >= MODEL_RECEIPT_OVERRULE_CONFIDENCE", self.engine)
+        self.assertFalse(set(self.train.RECEIPT_LABELS) & set(self.train.BILL_LABELS))
+        cutoff = float(re.search(r"LITERT_FUTURE_PREDEBIT_CONFIDENCE = ([0-9.]+)f", self.parser).group(1))
+        self.assertAlmostEqual(self.train.PREDEBIT_MIN_BILL, cutoff)
+        # The model is asked only when the regexes can't tell; a completed debit is never a future one.
+        self.assertIn("if (explicitCompletedDebitRegex.containsMatchIn(body)) return false", self.parser)
+        self.assertIn("pred.probabilityOf(SmsSemanticIntent.BILL) >= LITERT_FUTURE_PREDEBIT_CONFIDENCE", self.parser)
+        fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(fixture["bill_labels"], self.train.BILL_LABELS)
+        self.assertAlmostEqual(fixture["predebit_min_bill"], self.train.PREDEBIT_MIN_BILL)
+        # The "settled" group only served the removed Money & Bills overrule.
+        self.assertNotIn("SETTLED", self.kotlin)
 
     def test_every_feature_regex_is_mirrored_exactly_in_kotlin(self) -> None:
         for name, pattern in self.train.SIGNAL_PATTERNS:
@@ -124,21 +126,6 @@ class SmsIntentClassifierSpec(unittest.TestCase):
                     self.assertIn(name, allowed, f"{path.name} imports {name}")
         # The app reads the model from its own assets; nothing is downloaded.
         self.assertNotRegex(self.kotlin, r"https?://|URL\(|HttpURLConnection|downloadModel")
-
-    def test_not_a_bill_choices_are_used_everywhere_bills_are_counted_and_backed_up(self) -> None:
-        self.assertIn("if (notABill.matches(msg.rawAddress, msg.body) != null) continue", self.engine)
-        backup = BACKUP_KT.read_text(encoding="utf-8")
-        self.assertIn("val notABillRules: List<NotABillRule> = emptyList()", backup)
-        repository = REPOSITORY_KT.read_text(encoding="utf-8")
-        self.assertIn("notABillRules = s.notABillRules", repository)
-        self.assertIn("notABillRules = NotABillMemory.merge(current.notABillRules, snap.notABillRules)", repository)
-        for caller in (
-            REPO / "app/src/main/java/com/example/worker/DailyDigestWorker.kt",
-            REPO / "app/src/main/java/com/example/widget/TraiSmsHomeWidgetProvider.kt",
-        ):
-            self.assertIn("notABillRules = settings.notABillRules", caller.read_text(encoding="utf-8"), caller.name)
-        view_model = (REPO / "app/src/main/java/com/example/ui/MainViewModel.kt").read_text(encoding="utf-8")
-        self.assertEqual(view_model.count("notABillRules = notABillRules"), 2)
 
 
 if __name__ == "__main__":

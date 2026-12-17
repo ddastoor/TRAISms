@@ -429,18 +429,7 @@ class SmsReminderRobolectricTest {
         }
 
         val migratedDb = Room.databaseBuilder(context, TraiSmsDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(
-                TraiSmsDatabase.MIGRATION_1_2,
-                TraiSmsDatabase.MIGRATION_2_3,
-                TraiSmsDatabase.MIGRATION_3_4,
-                TraiSmsDatabase.MIGRATION_4_5,
-                TraiSmsDatabase.MIGRATION_5_6,
-                TraiSmsDatabase.MIGRATION_6_7,
-                TraiSmsDatabase.MIGRATION_7_8,
-                TraiSmsDatabase.MIGRATION_8_9,
-                    TraiSmsDatabase.MIGRATION_9_10,
-                    TraiSmsDatabase.MIGRATION_10_11
-            )
+            .addMigrations(*TraiSmsDatabase.ALL_MIGRATIONS)
             .allowMainThreadQueries()
             .build()
         try {

@@ -139,7 +139,8 @@ class DialogWindowSizingSpecTest(unittest.TestCase):
                 text = top_level_param(block, "text")
                 if text is not None and "verticalScroll" not in text and "LazyColumn" not in text:
                     offenders.append(f"{path.name}:{line}")
-        self.assertGreaterEqual(dialogs, 40)
+        # 37 since v1.0.104 removed Money & Bills, Trips & Parcels and Automation & Digest with their dialogs.
+        self.assertGreaterEqual(dialogs, 35)
         self.assertEqual([], offenders, "A dialog's text slot is height-limited; long content must scroll")
 
     def test_safe_dialog_window_contract(self):

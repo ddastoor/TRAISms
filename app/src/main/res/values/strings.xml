@@ -42,9 +42,6 @@
     <string name="notif_action_done">Done</string>
     <string name="starred_vault_title">Starred Vault</string>
     <string name="reminders_title">Reminders</string>
-    <string name="money_and_bills_title">Money &amp; Bills</string>
-    <string name="trips_and_parcels_title">Trips &amp; Parcels</string>
-    <string name="automation_and_digest_title">Automation &amp; Digest</string>
     <string name="widget_name">MySms Quick Hub</string>
     <string name="widget_description">100% offline OTP 1-tap copy, next due SMS reminder, and unread Personal count (App Lock aware).</string>
     <string name="read_aloud_action">Read Aloud (Offline)</string>
@@ -167,8 +164,6 @@
     <string name="qs_tile_copy_otp_label">Copy OTP</string>
     <string name="shortcut_compose_short">New SMS</string>
     <string name="shortcut_compose_long">Compose new SMS</string>
-    <string name="shortcut_money_short">Money</string>
-    <string name="shortcut_money_long">Money &amp; Bills</string>
     <string name="shortcut_reminders_short">Reminders</string>
     <string name="shortcut_reminders_long">SMS Reminders</string>
     <string name="shortcut_vault_short">Vault</string>

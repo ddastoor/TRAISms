@@ -231,7 +231,7 @@ fun LockedVaultScreen(
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "Hidden threads never appear in Inbox, Search, Home Widget, or Daily Digest, and incoming alerts redact sender and preview.",
+                                text = "Hidden threads never appear in Inbox, Search or the Home Widget, and incoming alerts redact sender and preview.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -297,7 +297,7 @@ fun LockedVaultScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Hidden from Inbox, Search, Home Widget & Daily Digest. Incoming alerts show only \"New message\".",
+                                text = "Hidden from Inbox, Search & Home Widget. Incoming alerts show only \"New message\".",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(12.dp)

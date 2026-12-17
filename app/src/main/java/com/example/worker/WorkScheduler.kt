@@ -73,10 +73,6 @@ class WorkScheduler(context: Context) {
         syncTrashCleanupSchedule(appContext, trashAutoDeleteDays)
     }
 
-    fun syncDailyDigestSchedule(enabled: Boolean, hourOfDay: Int, minute: Int, realign: Boolean = false) {
-        syncDailyDigestSchedule(appContext, enabled, hourOfDay, minute, realign)
-    }
-
     fun syncBackupSchedule(schedule: BackupSchedule, customDays: Int) {
         val workManager = runCatching { WorkManager.getInstance(appContext) }.getOrNull() ?: return
         val intervalDays = when (schedule) {
@@ -154,6 +150,23 @@ class WorkScheduler(context: Context) {
             )
         }
 
+        /**
+         * Money & Bills, Automation & Digest and Trips & Parcels were removed in v1.0.104. Cancels whatever they
+         * left scheduled on an updated phone (the daily digest and travel-day cards). WorkManager tags every request
+         * with its worker's class name, which still matches after the classes are gone.
+         */
+        fun cancelRemovedFeatureWork(context: Context) {
+            val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            REMOVED_UNIQUE_WORK.forEach { runCatching { workManager.cancelUniqueWork(it) } }
+            REMOVED_WORKER_TAGS.forEach { runCatching { workManager.cancelAllWorkByTag(it) } }
+        }
+
+        private val REMOVED_UNIQUE_WORK = listOf("traisms_daily_digest_work")
+        private val REMOVED_WORKER_TAGS = listOf(
+            "com.example.worker.DailyDigestWorker",
+            "com.example.worker.TravelDayCardWorker"
+        )
+
         /** Daily birthday check at about 9 AM (or cancelled when the user turned it off). */
         fun syncBirthdayWishSchedule(context: Context, enabled: Boolean) {
             val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
@@ -162,7 +175,7 @@ class WorkScheduler(context: Context) {
                 return
             }
             val request = PeriodicWorkRequestBuilder<BirthdayWishWorker>(24, TimeUnit.HOURS)
-                .setInitialDelay(computeDailyDigestInitialDelayMillis(9, 0), TimeUnit.MILLISECONDS)
+                .setInitialDelay(computeDailyInitialDelayMillis(9, 0), TimeUnit.MILLISECONDS)
                 .build()
             workManager.enqueueUniquePeriodicWork(
                 BirthdayWishWorker.UNIQUE_WORK_NAME,
@@ -200,7 +213,7 @@ class WorkScheduler(context: Context) {
             )
         }
 
-        fun computeDailyDigestInitialDelayMillis(
+        fun computeDailyInitialDelayMillis(
             hourOfDay: Int,
             minute: Int,
             nowMillis: Long = System.currentTimeMillis()
@@ -218,39 +231,6 @@ class WorkScheduler(context: Context) {
                 }
             }
             return (target.timeInMillis - nowMillis).coerceAtLeast(60_000L)
-        }
-
-        /**
-         * [realign] = true re-anchors the 24 h period to [hourOfDay]:[minute] (time setting changed, clock/time zone
-         * changed, app updated). Routine calls (every process start, boot) use KEEP: with UPDATE, WorkManager keeps
-         * the original enqueue time and adds the freshly computed delay to it, so a cold start fired the digest
-         * early, and after its first run hour/minute changes were ignored for good.
-         */
-        fun syncDailyDigestSchedule(
-            context: Context,
-            enabled: Boolean,
-            hourOfDay: Int,
-            minute: Int,
-            realign: Boolean = false
-        ) {
-            val workManager = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
-            if (!enabled) {
-                workManager.cancelUniqueWork(DailyDigestWorker.UNIQUE_WORK_NAME)
-                return
-            }
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
-                .build()
-            val initialDelayMs = computeDailyDigestInitialDelayMillis(hourOfDay, minute)
-            val request = PeriodicWorkRequestBuilder<DailyDigestWorker>(24, TimeUnit.HOURS)
-                .setInitialDelay(initialDelayMs, TimeUnit.MILLISECONDS)
-                .setConstraints(constraints)
-                .build()
-            workManager.enqueueUniquePeriodicWork(
-                DailyDigestWorker.UNIQUE_WORK_NAME,
-                if (realign) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP,
-                request
-            )
         }
     }
 }

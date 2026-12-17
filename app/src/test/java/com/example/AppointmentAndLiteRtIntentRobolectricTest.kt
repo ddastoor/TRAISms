@@ -3,17 +3,11 @@ package com.example
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.db.SmsCategory
-import com.example.data.db.SmsMessageEntity
 import com.example.domain.classifier.LiteRtSmsIntentClassifier
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmartEntityKind
 import com.example.domain.classifier.SmsSemanticIntent
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
-import com.example.domain.finance.MoneyDirection
-import com.example.domain.travel.TripOrTicketKind
-import com.example.domain.travel.TripsAndParcelsEngine
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,12 +23,6 @@ class AppointmentAndLiteRtIntentRobolectricTest {
     private lateinit var context: Context
     private lateinit var classifier: LiteRtSmsIntentClassifier
 
-    private val dec10At1201Pm: Long = Calendar.getInstance().apply {
-        clear()
-        set(2026, Calendar.DECEMBER, 10, 12, 1, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
     private val dec10At0748Am: Long = Calendar.getInstance().apply {
         clear()
         set(2026, Calendar.DECEMBER, 10, 7, 48, 0)
@@ -46,7 +34,6 @@ class AppointmentAndLiteRtIntentRobolectricTest {
         context = ApplicationProvider.getApplicationContext()
         classifier = LiteRtSmsIntentClassifier(context)
         SmartEntityExtractor.attachIntentClassifier(classifier)
-        MoneyAndBillAnalyticsEngine.attachIntentClassifier(classifier)
     }
 
     @Test
@@ -85,11 +72,6 @@ class AppointmentAndLiteRtIntentRobolectricTest {
             chips.none { it.kind == SmartEntityKind.APPOINTMENT }
         )
 
-        // TripsAndParcelsEngine must NOT surface it as an upcoming appointment or trip
-        val msg = sampleMsg(100L, "VM_AXISBK_S", "VM-AXISBK-S", axisBody, dec10At0748Am, SmsCategory.SERVICE)
-        val snap = TripsAndParcelsEngine.analyze(listOf(msg), emptyMap(), nowMillis = dec10At1201Pm)
-        assertTrue("Bank ACH-DR debit must NEVER appear in Trips & Tickets", snap.tripsAndTickets.isEmpty())
-        assertEquals(0, snap.stripSummary.upcomingTripCount)
     }
 
     @Test
@@ -144,89 +126,4 @@ class AppointmentAndLiteRtIntentRobolectricTest {
         )
         assertEquals(SmsSemanticIntent.EVENT_OR_MOVIE_TICKET, moviePred.intent)
     }
-
-    @Test
-    fun test5_sameDayPastExplicitClockTime_isMarkedPastNotUpcomingWhileFutureSameDayRemainsUpcoming() {
-        val pastMorningAppt = sampleMsg(
-            id = 201L,
-            threadKey = "AD_APOLLO_S",
-            rawAddress = "AD-APOLLO-S",
-            body = "Apollo Clinic: Your doctor appointment with Dr. Mehta is scheduled on 10-12-2026 at 07:14 AM.",
-            timestampMillis = dec10At0748Am - 3_600_000L,
-            category = SmsCategory.SERVICE
-        )
-        val futureAfternoonAppt = sampleMsg(
-            id = 202L,
-            threadKey = "AD_PRACTO_S",
-            rawAddress = "AD-PRACTO-S",
-            body = "Practo: Your dental appointment with Dr. Sharma is confirmed on 10-12-2026 at 04:00 PM.",
-            timestampMillis = dec10At0748Am,
-            category = SmsCategory.SERVICE
-        )
-        val dateOnlyTodayAppt = sampleMsg(
-            id = 203L,
-            threadKey = "AD_FORTIS_S",
-            rawAddress = "AD-FORTIS-S",
-            body = "Fortis Clinic: Your lab visit appointment is confirmed for 10-12-2026.",
-            timestampMillis = dec10At0748Am,
-            category = SmsCategory.SERVICE
-        )
-
-        val snap = TripsAndParcelsEngine.analyze(
-            messages = listOf(pastMorningAppt, futureAfternoonAppt, dateOnlyTodayAppt),
-            deliveryStates = emptyMap(),
-            nowMillis = dec10At1201Pm
-        )
-        val byId = snap.tripsAndTickets.associateBy { it.messageId }
-        assertEquals(3, byId.size)
-
-        assertEquals(TripOrTicketKind.APPOINTMENT, byId[201L]?.kind)
-        assertFalse(
-            "07:14 AM appointment must NOT be marked upcoming at 12:01 PM",
-            byId[201L]!!.isUpcoming
-        )
-        assertTrue(
-            "04:00 PM appointment on same day MUST still be upcoming at 12:01 PM",
-            byId[202L]!!.isUpcoming
-        )
-        assertTrue(
-            "Date-only appointment for today with no clock time remains upcoming until day end",
-            byId[203L]!!.isUpcoming
-        )
-        assertEquals(2, snap.stripSummary.upcomingTripCount)
-    }
-
-    @Test
-    fun test6_moneyAndBillsEngine_withLiteRtAttached_countsAxisDebitAsSpendAndExcludesFutureSip() {
-        val axisBody = "Debit INR 5000.00 Axis Bank A/c XX6174 10-12-26 07:14:58 ACH-DR-TP ACH INDIANCLEARI"
-        val sipBody = "SIP Installment amount of Rs. 75000.0 for 10 SIP(s) will be debited on 10-12-2026. Pls ensure sufficient fund in Ac X2001."
-
-        assertEquals(MoneyDirection.DEBIT, MoneyAndBillAnalyticsEngine.classifyDirection(axisBody))
-        assertFalse(MoneyAndBillAnalyticsEngine.isFuturePreDebitNotice(axisBody))
-        assertEquals(MoneyDirection.INFO, MoneyAndBillAnalyticsEngine.classifyDirection(sipBody))
-        assertTrue(MoneyAndBillAnalyticsEngine.isFuturePreDebitNotice(sipBody))
-    }
-
-    private fun sampleMsg(
-        id: Long,
-        threadKey: String,
-        rawAddress: String,
-        body: String,
-        timestampMillis: Long,
-        category: SmsCategory
-    ): SmsMessageEntity = SmsMessageEntity(
-        id = id,
-        threadKey = threadKey,
-        rawAddress = rawAddress,
-        contactName = null,
-        body = body,
-        bodySha256 = "sha_$id",
-        timestampMillis = timestampMillis,
-        isIncoming = true,
-        isRead = false,
-        isArchived = false,
-        category = category,
-        confidenceScore = 0.95f,
-        classificationSource = "TRAI_DLT"
-    )
 }

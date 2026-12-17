@@ -28,7 +28,6 @@ class UnknownContactTilesAndShortcutsRelease4SpecTest(unittest.TestCase):
             "app/src/main/res/drawable/ic_qs_quiet_mode.xml",
             "app/src/main/res/drawable/ic_qs_copy_otp.xml",
             "app/src/main/res/drawable/ic_shortcut_compose.xml",
-            "app/src/main/res/drawable/ic_shortcut_money.xml",
             "app/src/main/res/drawable/ic_shortcut_reminders.xml",
             "app/src/main/res/drawable/ic_shortcut_vault.xml",
         ]
@@ -74,7 +73,7 @@ class UnknownContactTilesAndShortcutsRelease4SpecTest(unittest.TestCase):
             ]
             self.assertIn("android.service.quicksettings.action.QS_TILE", actions)
 
-    def test_shortcuts_xml_defines_four_valid_shortcuts_targeting_main_activity(self) -> None:
+    def test_shortcuts_xml_defines_three_valid_shortcuts_targeting_main_activity(self) -> None:
         shortcuts_xml = read_text("app/src/main/res/xml/shortcuts.xml")
         strings_xml = read_text("app/src/main/res/values/strings.xml")
         strings_root = ET.fromstring(strings_xml)
@@ -82,11 +81,11 @@ class UnknownContactTilesAndShortcutsRelease4SpecTest(unittest.TestCase):
 
         root = ET.fromstring(shortcuts_xml)
         shortcuts = root.findall("shortcut")
-        self.assertEqual(len(shortcuts), 4, "Expected exactly 4 static launcher shortcuts")
+        # The Money & Bills shortcut went with the feature in v1.0.104.
+        self.assertEqual(len(shortcuts), 3, "Expected exactly 3 static launcher shortcuts")
 
         expected_actions = {
             "com.traisms.app.action.SHORTCUT_COMPOSE",
-            "com.traisms.app.action.SHORTCUT_MONEY_BILLS",
             "com.traisms.app.action.SHORTCUT_REMINDERS",
             "com.traisms.app.action.SHORTCUT_LOCKED_VAULT",
         }
@@ -116,7 +115,7 @@ class UnknownContactTilesAndShortcutsRelease4SpecTest(unittest.TestCase):
 
         main_activity = read_text("app/src/main/java/com/example/MainActivity.kt")
         self.assertIn("TraiSmsLauncherShortcuts.ACTION_SHORTCUT_COMPOSE", main_activity)
-        self.assertIn("TraiSmsLauncherShortcuts.ACTION_SHORTCUT_MONEY_BILLS", main_activity)
+        self.assertNotIn("ACTION_SHORTCUT_MONEY_BILLS", main_activity)
         self.assertIn("TraiSmsLauncherShortcuts.ACTION_SHORTCUT_REMINDERS", main_activity)
         self.assertIn("TraiSmsLauncherShortcuts.ACTION_SHORTCUT_LOCKED_VAULT", main_activity)
 

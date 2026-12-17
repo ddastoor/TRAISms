@@ -103,42 +103,6 @@ data class SmsReminderBackupRecord(
 )
 
 @Serializable
-data class BillPaymentBackupRecord(
-    val threadKey: String,
-    val messageTimestampMillis: Long,
-    val messageBodyHash: String,
-    val status: String,
-    val paidAtMillis: Long? = null,
-    val updatedAtMillis: Long
-)
-
-@Serializable
-data class ParcelDeliveryBackupRecord(
-    val threadKey: String,
-    val messageTimestampMillis: Long,
-    val messageBodyHash: String,
-    val status: String,
-    val deliveredAtMillis: Long? = null,
-    val updatedAtMillis: Long
-)
-
-@Serializable
-data class AutomationRuleBackupRecord(
-    val name: String,
-    val enabled: Boolean = true,
-    val senderContains: String = "",
-    val bodyContains: String = "",
-    val categoryFilter: String? = null,
-    val minAmountInr: Double? = null,
-    val actionType: String,
-    val targetCategory: String? = null,
-    val reminderDelayHours: Int = 4,
-    val matchCount: Int = 0,
-    val createdAtMillis: Long = 0L,
-    val updatedAtMillis: Long = 0L
-)
-
-@Serializable
 data class BackupSettingsSnapshot(
     val promoAutoDeleteDays: Int = 0,
     val otpAutoDeleteDays: Int = 0,
@@ -158,18 +122,12 @@ data class BackupSettingsSnapshot(
     val autoClearOtpClipboard: Boolean = false,
     val autoMarkMutedRead: Boolean = false,
     val notificationSwipeMarksRead: Boolean = false,
-    val deliveryDayCardEnabled: Boolean = true,
-    val travelDayCardEnabled: Boolean = true,
     val undoSendEnabled: Boolean = true,
     val conversationNotes: Map<String, String> = emptyMap(),
-    val monthlyBudgets: Map<String, Double> = emptyMap(),
     val birthdayWishesEnabled: Boolean = true,
     val alsoBlockCalls: Boolean = true,
     val quickReplyTemplates: List<String> = AppSettings.DEFAULT_QUICK_REPLY_TEMPLATES,
     val trashAutoDeleteDays: Int = AppSettings.DEFAULT_TRASH_AUTO_DELETE_DAYS,
-    val dailyDigestEnabled: Boolean = false,
-    val dailyDigestHour: Int = 20,
-    val dailyDigestMinute: Int = 0,
     val replyQuoteMode: ReplyQuoteMode = ReplyQuoteMode.PARTIAL,
     val quietHoursEnabled: Boolean = false,
     val quietHoursStartHour: Int = 22,
@@ -178,7 +136,6 @@ data class BackupSettingsSnapshot(
     val quietHoursEndMinute: Int = 0,
     val manualQuietModeEnabled: Boolean = false,
     val quietHoursAllowOtp: Boolean = true,
-    val moneyBillsLockEnabled: Boolean = true,
     val reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
     val mergeBrandThreadsEnabled: Boolean = false,
     val senderBuzzCooldownEnabled: Boolean = true,
@@ -186,16 +143,10 @@ data class BackupSettingsSnapshot(
     val snoozedThreads: Map<String, Long> = emptyMap(),
     val pinnedMessagesByThread: Map<String, List<Long>> = emptyMap(),
     val pinnedMessageFingerprintsByThread: Map<String, List<String>> = emptyMap(),
-    val refundStatusOverrides: Map<Long, String> = emptyMap(),
-    val refundStatusOverrideFingerprints: Map<String, String> = emptyMap(),
     val needsReplyDismissedMessageIds: List<Long> = emptyList(),
     val needsReplyDismissedFingerprints: List<String> = emptyList(),
     val threadLockModes: Map<String, ChatLockMode> = emptyMap(),
-    val lockedBrandRules: Map<String, ChatLockMode> = emptyMap(),
-    val excludedMoneyMessageIds: List<Long> = emptyList(),
-    val excludedMoneyMessageFingerprints: List<String> = emptyList(),
-    /** "Not a bill" choices: sender and wording, so they restore onto any phone without message ids. */
-    val notABillRules: List<NotABillRule> = emptyList()
+    val lockedBrandRules: Map<String, ChatLockMode> = emptyMap()
 )
 
 @Serializable
@@ -232,9 +183,6 @@ data class EncryptedBackupPayload(
     val senderNicknames: List<SenderNicknameBackupRecord> = emptyList(),
     val mutedThreads: List<MutedThreadBackupRecord> = emptyList(),
     val reminders: List<SmsReminderBackupRecord> = emptyList(),
-    val billPaymentStates: List<BillPaymentBackupRecord> = emptyList(),
-    val parcelDeliveryStates: List<ParcelDeliveryBackupRecord> = emptyList(),
-    val automationRules: List<AutomationRuleBackupRecord> = emptyList(),
     val lockedThreads: List<LockedThreadBackupRecord> = emptyList(),
     val blockedSenders: List<BlockedSenderBackupRecord> = emptyList(),
     val vipSenders: List<VipSenderBackupRecord> = emptyList(),

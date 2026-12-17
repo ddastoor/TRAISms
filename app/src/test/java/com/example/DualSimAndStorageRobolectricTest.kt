@@ -9,27 +9,21 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.example.data.crypto.AppSettings
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
-import com.example.data.sms.DayCardNotifier
 import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.formatStorageSize
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ThreadDetailScreen
-import com.example.worker.TravelDayCardWorker
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -37,12 +31,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
-import java.util.Calendar
 
-/** Batch B: dual-SIM defaults, delivery/travel day cards and storage cleanup. */
+/** Batch B: dual-SIM defaults and storage cleanup. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
-class DualSimDayCardsStorageRobolectricTest {
+class DualSimAndStorageRobolectricTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -106,53 +99,6 @@ class DualSimDayCardsStorageRobolectricTest {
         }
         composeRule.waitForIdle()
         assertEquals(2, selected)
-    }
-
-    @Test
-    fun outForDeliveryPostsACardAndDeliveredRemovesIt() {
-        val outForDelivery = sms(
-            id = 501L,
-            threadKey = "VM-BLUDRT-S",
-            body = "Your BlueDart shipment AWB 9988776655 is out for delivery today. Delivery OTP: 4455. Agent 9876543210."
-        )
-        DayCardNotifier.onIncomingMessage(context, outForDelivery, AppSettings())
-        val manager = Shadows.shadowOf(context.getSystemService(NotificationManager::class.java))
-        val cardId = DayCardNotifier.deliveryNotificationId("VM-BLUDRT-S")
-        val card = manager.getNotification(cardId)
-        assertNotNull(card)
-        val text = card!!.extras.getCharSequence("android.bigText").toString()
-        assertTrue(text, text.contains("Delivery OTP: 4455"))
-        assertTrue(text, text.contains("9988776655"))
-        assertEquals("Call agent", card.actions.first().title.toString())
-
-        val delivered = sms(id = 502L, threadKey = "VM-BLUDRT-S", body = "Your BlueDart shipment AWB 9988776655 has been delivered.")
-        DayCardNotifier.onIncomingMessage(context, delivered, AppSettings())
-        assertNull(manager.getNotification(cardId))
-
-        // Off in Settings -> nothing posted.
-        DayCardNotifier.onIncomingMessage(context, outForDelivery, AppSettings(deliveryDayCardEnabled = false))
-        assertNull(manager.getNotification(cardId))
-    }
-
-    @Test
-    fun travelCardIsScheduledForTheMorningOfTheTrip() {
-        val departure = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 25, 16, 40, 0); set(Calendar.MILLISECOND, 0) }
-        val booked = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 20, 10, 0, 0) }.timeInMillis
-        val showAt = Calendar.getInstance().apply { timeInMillis = DayCardNotifier.travelCardShowAtMillis(departure.timeInMillis, booked) }
-        assertEquals(25, showAt.get(Calendar.DAY_OF_MONTH))
-        assertEquals(6, showAt.get(Calendar.HOUR_OF_DAY))
-        // Early departure: 3 hours before wins over 6 AM.
-        val early = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 25, 7, 30, 0); set(Calendar.MILLISECOND, 0) }
-        assertEquals(early.timeInMillis - 3 * 3_600_000L, DayCardNotifier.travelCardShowAtMillis(early.timeInMillis, booked))
-
-        val ticket = sms(
-            id = 601L,
-            threadKey = "VM-IRCTCI",
-            body = "IRCTC Train 12951 PNR: 2456789012 from Mumbai to Delhi departing 25 Dec 2099 at 16:40"
-        )
-        DayCardNotifier.onIncomingMessage(context, ticket, AppSettings())
-        val infos = WorkManager.getInstance(context).getWorkInfosForUniqueWork(TravelDayCardWorker.uniqueWorkName(601L)).get()
-        assertTrue(infos.any { it.state == WorkInfo.State.ENQUEUED })
     }
 
     @Test

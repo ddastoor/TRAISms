@@ -24,18 +24,6 @@
     </shortcut>
 
     <shortcut
-        android:shortcutId="shortcut_money_bills"
-        android:enabled="true"
-        android:icon="@drawable/ic_shortcut_money"
-        android:shortcutShortLabel="@string/shortcut_money_short"
-        android:shortcutLongLabel="@string/shortcut_money_long">
-        <intent
-            android:action="com.traisms.app.action.SHORTCUT_MONEY_BILLS"
-            android:targetPackage="com.traisms.app"
-            android:targetClass="com.example.MainActivity" />
-    </shortcut>
-
-    <shortcut
         android:shortcutId="shortcut_reminders"
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_reminders"

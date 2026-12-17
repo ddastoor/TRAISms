@@ -19,11 +19,6 @@ import com.example.data.sms.ConversationShortcuts
 import com.example.data.sms.TraiMessageSimulator
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import androidx.core.content.pm.ShortcutManagerCompat
-import com.example.domain.finance.GasBookingStage
-import com.example.domain.finance.LifeAdminEngine
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
-import com.example.domain.finance.MoneyDirection
-import com.example.domain.finance.MoneyTransactionItem
 import com.example.domain.security.ScamShieldDetector
 import com.example.ui.common.QrContent
 import com.example.ui.theme.TraiSmsTheme
@@ -32,7 +27,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -168,52 +162,6 @@ class ReviewFixesRobolectricTest {
     }
 
     @Test
-    fun callBankButtonOnlyUsesARegisteredSendersNumber() {
-        val now = System.currentTimeMillis()
-        fun flagsFor(sender: String, body: String): Map<Long, Pair<String, String?>> {
-            val bankMsg = sms(sender, body, ageMillis = 2 * day, category = SmsCategory.TRANSACTIONAL)
-            fun debit(id: Long, merchant: String, amount: Double, ageDays: Long) = MoneyTransactionItem(
-                messageId = id, threadKey = sender, rawAddress = sender, senderDisplay = sender,
-                merchant = merchant, direction = MoneyDirection.DEBIT, currencyCode = "INR", currencySymbol = "₹",
-                amount = amount, accountLast4 = "4812", referenceId = "", timestampMillis = now - ageDays * day,
-                snippet = "debited", isArchived = false, sourceMessage = bankMsg
-            )
-            val history = (1..12).map { debit(it.toLong(), "SWIGGY", 300.0 + it, 30L + it) }
-            return MoneyAndBillAnalyticsEngine.flagUnusualDebits(history + debit(101, "GOLDSHOP", 25_000.0, 1), listOf(bankMsg), now)
-        }
-        val fake = flagsFor("+919876543210", "Rs 25,000 debited from your HDFC a/c. Not you? Call 9876501234 now")
-        assertTrue(fake.containsKey(101))
-        assertNull(fake[101]!!.second)
-
-        val real = flagsFor("VM-HDFCBK-T", "Rs 25,000 debited from a/c 4812. Not you? Call 1800-202-6161")
-        assertEquals("1800-202-6161", real[101]!!.second)
-    }
-
-    @Test
-    fun complaintFollowUpsAttachAndFutureGasDeliveryIsStillABooking() {
-        val now = System.currentTimeMillis()
-        val complaints = LifeAdminEngine.detectComplaints(
-            listOf(
-                sms("VM-BWSSB-S", "Your complaint ticket no 23456789 for low water pressure is registered.", ageMillis = 5 * day),
-                sms("VM-BWSSB-S", "Your ticket no 23456789 has been closed.", ageMillis = day),
-                sms("AX-SAMSNG-S", "Service request SR12345678 for screen replacement has been registered.", ageMillis = 2 * day)
-            ),
-            nowMillis = now
-        )
-        assertEquals(setOf("23456789", "SR12345678"), complaints.map { it.number }.toSet())
-        assertTrue(complaints.first { it.number == "23456789" }.isResolved)
-
-        val gas = LifeAdminEngine.analyzeGasCylinder(
-            listOf(
-                sms("VM-HPGAS-S", "Your HP Gas refill has been delivered. Cash memo 111222.", ageMillis = 50 * day),
-                sms("VM-HPGAS-S", "HP Gas refill booking confirmed. Booking no. 4455667788. Cylinder will be delivered on or before 15-Dec.")
-            ),
-            now
-        )
-        assertEquals(GasBookingStage.BOOKED, gas!!.stage)
-    }
-
-    @Test
     fun startupRemovesLockedChatsFromDirectShareAndSeedsBlockTracking(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ConversationShortcuts.pushConversation(context, "+919811001100", "Asha")
@@ -237,27 +185,25 @@ class ReviewFixesRobolectricTest {
     }
 
     @Test
-    fun restoreMergesNotesAndBudgetsAndNeverSwitchesOnAutoDelete(): Unit = runBlocking {
+    fun restoreMergesNotesAndNeverSwitchesOnAutoDelete(): Unit = runBlocking {
         val repo = app.container.smsRepository
         val store = app.container.settingsStore
         app.container.database.smsDao().insertMessage(sms("+919811001100", "Hello", category = SmsCategory.PERSONAL))
         store.updateSettings {
             it.copy(
                 conversationNotes = mapOf("NUM_A" to "from backup", "NUM_SHARED" to "old note"),
-                monthlyBudgets = mapOf("FUEL" to 2000.0),
                 promoAutoDeleteDays = 7
             ).withSectionAutoDeleteDays(SmsCategory.PERSONAL, 30)
         }
         val backupFile = java.io.File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "merge_test.trai")
         assertTrue(repo.exportEncryptedBackupToUri(android.net.Uri.fromFile(backupFile), "MergePass#1").isSuccess)
 
-        // Later on the phone: new notes and budgets, and auto-delete switched off.
+        // Later on the phone: new notes, and auto-delete switched off.
         store.updateSettings {
             AppSettings(
                 initialSyncCompleted = true,
                 onboardingDismissed = true,
-                conversationNotes = mapOf("NUM_B" to "newer", "NUM_SHARED" to "current note"),
-                monthlyBudgets = mapOf("SHOPPING" to 5000.0)
+                conversationNotes = mapOf("NUM_B" to "newer", "NUM_SHARED" to "current note")
             )
         }
         repo.restoreEncryptedBackupFromUri(android.net.Uri.fromFile(backupFile), "MergePass#1").getOrThrow()
@@ -267,7 +213,6 @@ class ReviewFixesRobolectricTest {
             mapOf("NUM_A" to "from backup", "NUM_B" to "newer", "NUM_SHARED" to "current note"),
             restored.conversationNotes
         )
-        assertEquals(mapOf("FUEL" to 2000.0, "SHOPPING" to 5000.0), restored.monthlyBudgets)
         assertEquals(0, restored.autoDeleteDaysFor(SmsCategory.PERSONAL))
         assertEquals(0, restored.autoDeleteDaysFor(SmsCategory.PROMOTIONAL))
         backupFile.delete()
@@ -292,25 +237,4 @@ class ReviewFixesRobolectricTest {
         assertEquals(before, dao.getTotalMessageCount())
     }
 
-    @Test
-    fun travelTicketsAreNotComplaintsAndGasBookingIsNotADelivery() {
-        val complaints = LifeAdminEngine.detectComplaints(
-            listOf(
-                sms("VM-REDBUS-T", "Ticket No: TS1234567 for your bus journey Pune to Goa, seat 12A."),
-                sms("AX-IRCTCI-T", "PNR 4521367890 ticket no 98765432 train 12123 coach B2"),
-                sms("VM-BESCOM-S", "Your complaint no. 4589123 is registered. We will resolve soon.")
-            ),
-            nowMillis = System.currentTimeMillis()
-        )
-        assertEquals(listOf("4589123"), complaints.map { it.number })
-
-        val gas = LifeAdminEngine.analyzeGasCylinder(
-            listOf(
-                sms("VM-INDANE-S", "Your Indane LPG refill has been delivered. Cash memo 556677.", ageMillis = 60 * day),
-                sms("VM-INDANE-S", "Indane refill booking confirmed. Booking no. 778899002. Cash memo generated, will be delivered in 2 days.")
-            ),
-            System.currentTimeMillis()
-        )
-        assertEquals(GasBookingStage.BOOKED, gas!!.stage)
-    }
 }

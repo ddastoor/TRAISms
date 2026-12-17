@@ -97,13 +97,14 @@ class LauncherShortcutsDeepLinkRobolectricTest {
     }
 
     @Test
-    fun `02 money and bills launcher shortcut opens money dashboard`() {
+    fun `02 a pinned shortcut to the removed Money and Bills screen just opens the inbox`() {
+        // Money & Bills was removed in v1.0.104; a home-screen shortcut pinned before the update must not crash.
         val intent = Intent(context, MainActivity::class.java).apply {
-            action = TraiSmsLauncherShortcuts.ACTION_SHORTCUT_MONEY_BILLS
+            action = "com.traisms.app.action.SHORTCUT_MONEY_BILLS"
         }
         ActivityScenario.launch<MainActivity>(intent).use {
-            waitForTag("money_and_bills_screen")
-            composeRule.onNodeWithTag("money_and_bills_screen").assertIsDisplayed()
+            waitForTag("inbox_overflow_menu_button")
+            composeRule.onNodeWithTag("inbox_overflow_menu_button").assertIsDisplayed()
         }
     }
 
@@ -143,12 +144,12 @@ class LauncherShortcutsDeepLinkRobolectricTest {
             }
         }
         val intent = Intent(context, MainActivity::class.java).apply {
-            action = TraiSmsLauncherShortcuts.ACTION_SHORTCUT_MONEY_BILLS
+            action = TraiSmsLauncherShortcuts.ACTION_SHORTCUT_REMINDERS
         }
         ActivityScenario.launch<MainActivity>(intent).use {
             waitForTag("app_lock_gate_screen")
             composeRule.onNodeWithTag("app_lock_gate_screen").assertIsDisplayed()
-            assert(composeRule.onAllNodesWithTag("money_and_bills_screen").fetchSemanticsNodes().isEmpty())
+            assert(composeRule.onAllNodesWithTag("reminders_screen").fetchSemanticsNodes().isEmpty())
         }
     }
 

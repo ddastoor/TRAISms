@@ -75,13 +75,6 @@ class SmsNotificationHelper(private val context: Context) {
             ).apply {
                 description = "High-priority alerts for scheduled SMS follow-up reminders"
                 enableVibration(true)
-            },
-            NotificationChannel(
-                CHANNEL_DIGEST,
-                "Daily Evening Digest",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Optional offline evening summary of spend, bills, parcels, and reminders"
             }
         )
         manager.createNotificationChannels(channels)
@@ -642,53 +635,6 @@ class SmsNotificationHelper(private val context: Context) {
         }
     }
 
-    fun postDailyDigestNotification(
-        title: String,
-        body: String
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                appContext,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
-        }
-        runCatching {
-            val openIntent = Intent(appContext, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val openPendingIntent = PendingIntent.getActivity(
-                appContext,
-                NOTIFICATION_ID_DAILY_DIGEST,
-                openIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val previewLine = body.lineSequence().firstOrNull().orEmpty()
-            val publicDigestNotification = NotificationCompat.Builder(appContext, CHANNEL_DIGEST)
-                .setSmallIcon(R.drawable.ic_stat_traisms)
-                .setContentTitle(appContext.getString(R.string.app_name))
-                .setContentText("Daily SMS Digest ready")
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .build()
-            val notification = NotificationCompat.Builder(appContext, CHANNEL_DIGEST)
-                .setSmallIcon(R.drawable.ic_stat_traisms)
-                .setContentTitle(title)
-                .setContentText(previewLine)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setPublicVersion(publicDigestNotification)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .setAutoCancel(true)
-                .setContentIntent(openPendingIntent)
-                .build()
-            NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID_DAILY_DIGEST, notification)
-        }
-    }
-
     /**
      * One-off notice after the update that removed scheduled sending (v1.0.79): lists the scheduled messages that were
      * cancelled instead of sent, so nothing the user was counting on disappears silently.
@@ -742,14 +688,20 @@ class SmsNotificationHelper(private val context: Context) {
     }
 
     companion object {
+        /** Channels of features removed in v1.0.104 (daily digest, monthly budgets, delivery & travel day cards). */
+        private val REMOVED_FEATURE_CHANNELS = listOf("traisms_daily_digest_v1", "traisms_budgets_v1", "traisms_day_cards_v1")
+
+        /** Deletes the removed features' channels on an updated phone, so they leave the app's notification settings. */
+        fun deleteRemovedFeatureChannels(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            REMOVED_FEATURE_CHANNELS.forEach { id -> runCatching { manager.deleteNotificationChannel(id) } }
+        }
+
         const val CHANNEL_PRIORITY = "traisms_channel_priority"
         const val CHANNEL_STANDARD = "traisms_channel_standard"
         const val CHANNEL_PROMO = "traisms_channel_promo"
         const val CHANNEL_REMINDERS = "traisms_sms_reminders_v1"
-        const val CHANNEL_DIGEST = "traisms_daily_digest_v1"
-        // Outside the message range (1..268_435_455) and the reminder range (500_000_000+): 780_001 collided
-        // with message #780_001's notification once a large history was imported.
-        const val NOTIFICATION_ID_DAILY_DIGEST = 450_000_001
         const val NOTIFICATION_ID_SCHEDULED_SENDING_REMOVED = 450_000_002
         const val EXTRA_OPEN_THREAD_KEY = "extra_open_thread_key"
         const val EXTRA_OPEN_LOCKED_VAULT = "extra_open_locked_vault"

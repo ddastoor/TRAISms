@@ -474,9 +474,6 @@ interface SmsDao {
     )
     suspend fun getTopSendersInCategory(category: SmsCategory, sinceMillis: Long, limit: Int): List<SenderMessageCount>
 
-    @Query("SELECT * FROM sms_messages WHERE isTrashed = 0 AND timestampMillis >= :sinceMillis ORDER BY timestampMillis DESC")
-    suspend fun getNonTrashedMessagesSince(sinceMillis: Long): List<SmsMessageEntity>
-
     @Query("SELECT * FROM sms_messages WHERE threadKey = :threadKey AND isTrashed = 0 ORDER BY timestampMillis DESC LIMIT 1")
     suspend fun getLatestMessageForThread(threadKey: String): SmsMessageEntity?
 

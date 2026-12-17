@@ -15,7 +15,7 @@ def read_text(rel_path: str) -> str:
 class PrivacyVaultBlocklistVipRelease1SpecTest(unittest.TestCase):
     def test_room_v10_migration_and_trai_backup_support_vault_blocklist_vip(self) -> None:
         db_code = read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt")
-        self.assertIn("version = 11", db_code)
+        self.assertIn("version = 12", db_code)
         for token in (
             "LockedThreadEntity::class",
             "BlockedSenderEntity::class",
@@ -39,7 +39,7 @@ class PrivacyVaultBlocklistVipRelease1SpecTest(unittest.TestCase):
         ):
             self.assertIn(token, backup_code)
 
-    def test_entry_points_and_isolation_wired_in_main_activity_widget_and_digest(self) -> None:
+    def test_entry_points_and_isolation_wired_in_main_activity_and_widget(self) -> None:
         main_activity = read_text("app/src/main/java/com/example/MainActivity.kt")
         for token in (
             "object LockedVaultRoute",
@@ -54,10 +54,6 @@ class PrivacyVaultBlocklistVipRelease1SpecTest(unittest.TestCase):
         widget_code = read_text("app/src/main/java/com/example/widget/TraiSmsHomeWidgetProvider.kt")
         self.assertIn("lockedThreadDao()", widget_code)
         self.assertIn("blockedSenderDao()", widget_code)
-
-        digest_worker = read_text("app/src/main/java/com/example/worker/DailyDigestWorker.kt")
-        self.assertIn("lockedThreadDao()", digest_worker)
-        self.assertIn("blockedSenderDao()", digest_worker)
 
     def test_release1_preserves_zero_network_single_activity_and_zero_flag_secure(self) -> None:
         manifest_path = REPO_ROOT / "app/src/main/AndroidManifest.xml"

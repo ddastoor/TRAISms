@@ -127,7 +127,7 @@ class GoogleAndDefaultAppsIntegrationsSpecTest(unittest.TestCase):
         self.assertEqual(len(columns), 32, f"SmsMessageEntity must stay 32 columns (v11 added subscriptionId), got {len(columns)}")
 
         db_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt"))
-        self.assertRegex(db_code, r"version\s*=\s*11")
+        self.assertRegex(db_code, r"version\s*=\s*12")
 
         dao_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/SmsDao.kt"))
         self.assertEqual(dao_code.count("ESCAPE '\\'"), 10)
