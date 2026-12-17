@@ -297,7 +297,7 @@ class ScreenshotSupportRobolectricTest {
 
                 composeTestRule.onNodeWithTag("menu_open_onboarding").performClick()
                 composeTestRule.waitForIdle()
-                composeTestRule.onNodeWithTag("onboarding_screen").assertIsDisplayed()
+                awaitDisplayed("onboarding_screen")
                 scenario.onActivity { assertScreenshotsAllowedAcrossAllWindows(it) }
 
                 composeTestRule.onNodeWithTag("skip_onboarding_button")
@@ -308,19 +308,19 @@ class ScreenshotSupportRobolectricTest {
                 // ArchiveRoute
                 composeTestRule.onNodeWithTag("bottom_nav_archive").performClick()
                 composeTestRule.waitForIdle()
-                composeTestRule.onNodeWithTag("archive_search_input").assertIsDisplayed()
+                awaitDisplayed("archive_search_input")
                 scenario.onActivity { assertScreenshotsAllowedAcrossAllWindows(it) }
 
                 // BackupRoute
                 composeTestRule.onNodeWithTag("bottom_nav_backup").performClick()
                 composeTestRule.waitForIdle()
-                composeTestRule.onNodeWithTag("backup_screen").assertIsDisplayed()
+                awaitDisplayed("backup_screen")
                 scenario.onActivity { assertScreenshotsAllowedAcrossAllWindows(it) }
 
                 // SettingsRoute
                 composeTestRule.onNodeWithTag("bottom_nav_settings").performClick()
                 composeTestRule.waitForIdle()
-                composeTestRule.onNodeWithTag("settings_screen").assertIsDisplayed()
+                awaitDisplayed("settings_screen")
                 composeTestRule.onAllNodesWithTag("flag_secure_switch").assertCountEquals(0)
                 scenario.onActivity { assertScreenshotsAllowedAcrossAllWindows(it) }
             } finally {
@@ -929,6 +929,14 @@ class ScreenshotSupportRobolectricTest {
                 }
             }
         }
+    }
+
+    /** A route change can take more than one idle pass on a slow machine: wait for [tag] before checking it is shown. */
+    private fun awaitDisplayed(tag: String) {
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+            composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
     }
 
     private fun flushMainLooperAndSnapshots() {

@@ -19,8 +19,10 @@ import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmsCategorizationPipeline
 import com.example.worker.WorkScheduler
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
@@ -81,7 +83,7 @@ class TraiSmsApp : Application(), Configuration.Provider {
         container = AppContainer(this)
         SmartEntityExtractor.attachIntentClassifier(container.intentClassifier)
 
-        appScope.launch {
+        startupJobs += appScope.launch {
             runCatching {
                 val settings = container.settingsStore.getSettingsSnapshot()
                 container.workScheduler.syncAutoDeleteWork(settings)
@@ -105,8 +107,19 @@ class TraiSmsApp : Application(), Configuration.Provider {
         }
     }
 
-    private companion object {
-        const val TAG = "TraiSmsApp"
+    companion object {
+        private const val TAG = "TraiSmsApp"
+
+        /**
+         * The start-up housekeeping of every TraiSmsApp this process created: one on a phone, but one per test under
+         * Robolectric, where an earlier test's housekeeping can still be running when the next test starts.
+         */
+        private val startupJobs = CopyOnWriteArrayList<Job>()
+
+        /** Waits for all start-up housekeeping, so tests that touch the same schedules don't race it. */
+        internal suspend fun awaitStartupHousekeeping() {
+            startupJobs.forEach { it.join() }
+        }
     }
 
     private fun enableDebugStrictModeIfApplicable() {
