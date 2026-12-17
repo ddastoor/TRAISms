@@ -1,8 +1,9 @@
-"""v1.0.104 removed Money & Bills, Automation & Digest and Trips & Parcels.
+"""v1.0.104 removed Money & Bills, Automation & Digest and Trips & Parcels; v1.0.105 removed the conversation Money
+tab and the bill-due chips that were left.
 
-These checks keep them gone (no screen, route, menu item, shortcut, worker, table or setting left half-wired) and keep
-the update from v1.0.103 safe: the tables are dropped by a migration, leftover jobs and notification channels are
-cleared at start-up, and the parts other features still use (the amount parser, the conversation split) remain.
+These checks keep them gone (no screen, route, menu item, tab, chip, shortcut, worker, table or setting left
+half-wired) and keep the update from v1.0.103 safe: the tables are dropped by a migration, leftover jobs and
+notification channels are cleared at start-up, and the amount parser that Expense pack & split still uses remains.
 """
 
 from __future__ import annotations
@@ -118,13 +119,28 @@ class RemovedMoneyTripsAutomationSpec(unittest.TestCase):
         self.assertIn("ignoreUnknownKeys = true", read(JAVA / "data" / "crypto" / "BackupCryptoEngine.kt"))
         self.assertIn("ignoreUnknownKeys = true", read(JAVA / "data" / "crypto" / "EncryptedSettingsStore.kt"))
 
-    def test_what_other_features_use_stays(self) -> None:
+    def test_conversation_money_tab_and_bill_due_chips_are_gone(self) -> None:
+        info = read(JAVA / "ui" / "thread" / "ThreadSearchAndInfoComponents.kt")
+        self.assertNotIn("info_tab_amounts", info)
+        self.assertNotIn("MoneyTextParser", info)
+        self.assertIn("coerceIn(0, 2)", info)
+        insights = read(JAVA / "domain" / "classifier" / "ThreadInsightsAndSearchEngine.kt")
+        self.assertNotIn("amounts", insights)
+        self.assertNotIn("ThreadAmountItem", insights)
+        extractor = read(JAVA / "domain" / "classifier" / "SmartEntityExtractor.kt")
+        self.assertNotIn("BILL_DUE", extractor)
+        self.assertNotIn("Remind Bill Due", extractor)
+        self.assertNotIn("billContextRegex", extractor)
+
+    def test_what_expense_pack_and_split_uses_stays(self) -> None:
         parser = read(JAVA / "domain" / "finance" / "MoneyTextParser.kt")
-        for fn in ("fun parsePrimaryAmount(", "fun classifyDirection(", "fun extractMerchant(", "fun isFuturePreDebitNotice("):
+        for fn in ("fun extractPrimaryAmount(", "fun extractMerchant(", "fun extractAccountLast4(", "fun extractReferenceId("):
             self.assertIn(fn, parser)
-        self.assertIn("MoneyTextParser.attachIntentClassifier(container.intentClassifier)", read(JAVA / "TraiSmsApp.kt"))
+        # Debit / credit reading and the classifier hook served only the removed Money tab.
+        for gone in ("classifyDirection", "isFuturePreDebitNotice", "attachIntentClassifier", "MoneyDirection", "formatMoney"):
+            self.assertNotIn(gone, parser)
+        self.assertNotIn("MoneyTextParser", read(JAVA / "TraiSmsApp.kt"))
         self.assertIn("ExpensePackAndSplitEngine.fromMessages(", read(JAVA / "ui" / "thread" / "ThreadDetailScreen.kt"))
-        self.assertIn("MoneyTextParser", read(JAVA / "ui" / "thread" / "ThreadSearchAndInfoComponents.kt"))
 
 
 if __name__ == "__main__":

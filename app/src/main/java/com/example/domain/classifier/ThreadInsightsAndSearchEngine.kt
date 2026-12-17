@@ -4,8 +4,6 @@ import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsMessageEntity
 import com.example.data.sms.RcsInteropCodec
 import com.example.data.sms.ReplyQuoteFormatter
-import com.example.domain.finance.MoneyTextParser
-import com.example.domain.finance.MoneyDirection
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -32,17 +30,6 @@ data class ThreadLinkItem(
     val snippet: String
 )
 
-data class ThreadAmountItem(
-    val messageId: Long,
-    val timestampMillis: Long,
-    val currencyCode: String,
-    val symbol: String,
-    val amount: Double,
-    val direction: MoneyDirection,
-    val merchant: String,
-    val snippet: String
-)
-
 data class ThreadOtpItem(
     val messageId: Long,
     val timestampMillis: Long,
@@ -58,7 +45,6 @@ data class ThreadInfoSnapshot(
     val lastMessageMillis: Long?,
     val mediaItems: List<ThreadMediaItem>,
     val links: List<ThreadLinkItem>,
-    val amounts: List<ThreadAmountItem>,
     val otps: List<ThreadOtpItem>
 )
 
@@ -166,7 +152,7 @@ object ThreadInsightsAndSearchEngine {
     }
 
     /**
-     * Extracts Media/Attachments, Links, Parsed Amounts, and OTP codes for the Thread Info Drawer.
+     * Extracts Media/Attachments, Links and OTP codes for the Thread Info Drawer.
      */
     fun extractThreadInsights(
         messages: List<SmsMessageEntity>,
@@ -175,7 +161,6 @@ object ThreadInsightsAndSearchEngine {
         val visible = messages.filterNot { it.isHiddenReaction }
         val media = ArrayList<ThreadMediaItem>()
         val links = ArrayList<ThreadLinkItem>()
-        val amounts = ArrayList<ThreadAmountItem>()
         val otps = ArrayList<ThreadOtpItem>()
 
         for (msg in visible.asReversed()) {
@@ -212,27 +197,7 @@ object ThreadInsightsAndSearchEngine {
                 }
             }
 
-            // 3. Amounts
-            val parsedAmount = MoneyTextParser.extractPrimaryAmount(cleanBody)
-            if (parsedAmount != null && parsedAmount.amount > 0.0) {
-                val direction = MoneyTextParser.classifyDirection(cleanBody)
-                val merchant = MoneyTextParser.extractMerchant(cleanBody)
-                    .ifBlank { msg.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress) }
-                amounts.add(
-                    ThreadAmountItem(
-                        messageId = msg.id,
-                        timestampMillis = msg.timestampMillis,
-                        currencyCode = parsedAmount.currencyCode,
-                        symbol = parsedAmount.symbol,
-                        amount = parsedAmount.amount,
-                        direction = direction,
-                        merchant = merchant,
-                        snippet = snippet
-                    )
-                )
-            }
-
-            // 4. OTPs
+            // 3. OTPs
             val otp = msg.extractedOtp?.takeIf { it.isNotBlank() }
                 ?: OtpDetector.analyze(cleanBody).extractedCode
             if (!otp.isNullOrBlank()) {
@@ -255,7 +220,6 @@ object ThreadInsightsAndSearchEngine {
             lastMessageMillis = visible.maxOfOrNull { it.timestampMillis },
             mediaItems = media,
             links = links,
-            amounts = amounts,
             otps = otps
         )
     }

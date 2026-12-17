@@ -42,13 +42,6 @@ INTENT_LABELS: list[str] = DATA.INTENT_LABELS
 NUM_CLASSES = len(INTENT_LABELS)
 HIDDEN_DIM = 32
 
-# Money still to go out. When its regexes can't tell, the amount parser (MoneyTextParser.kt) treats a message as a
-# future debit if the model puts at least PREDEBIT_MIN_BILL of its probability on these (the Kotlin side keeps the
-# same list and threshold; test_sms_intent_classifier_spec.py checks they match).
-BILL_LABELS = ["FUTURE_PRE_DEBIT_NOTICE", "BILL_DUE_REMINDER"]
-PREDEBIT_MIN_BILL = 0.85
-# Money that has already moved: none of these may look like a bill, or a real payment would vanish from the totals.
-RECEIPT_LABELS = ["BANK_TRANSACTION_ALERT", "MONEY_RECEIVED", "INVESTMENT_CONFIRMATION"]
 
 # Hand-picked tokens (the first model's vocabulary) ...
 CURATED_TOKENS = [
@@ -675,11 +668,9 @@ def export_weights_bin(w1_out_in, b1, w2, b2) -> bytes:
 # ---------------------------------------------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------------------------------------------
-def report_eval(model: Model, vocab_index: dict[str, int], name: str, rows) -> tuple[float, float, list[str]]:
-    """Accuracy on a held-out set and the largest 'bill' probability any receipt gets (must stay below the bar)."""
-    bill_idx = [INTENT_LABELS.index(label) for label in BILL_LABELS]
+def report_eval(model: Model, vocab_index: dict[str, int], name: str, rows) -> tuple[float, list[str]]:
+    """Accuracy on a held-out set, with every miss listed."""
     correct = 0
-    worst_receipt = 0.0
     lines: list[str] = []
     for sender, body, label_name in rows:
         label = INTENT_LABELS.index(label_name)
@@ -689,14 +680,9 @@ def report_eval(model: Model, vocab_index: dict[str, int], name: str, rows) -> t
             correct += 1
         else:
             lines.append(f"  MISS {label_name} -> {INTENT_LABELS[pred]} ({p[pred]:.2f}): {body[:90]}")
-        if label_name in RECEIPT_LABELS:
-            bill = sum(p[i] for i in bill_idx)
-            worst_receipt = max(worst_receipt, bill)
-            if bill >= PREDEBIT_MIN_BILL:
-                lines.append(f"  !! RECEIPT WOULD READ AS MONEY STILL TO GO (bill {bill:.3f}): {body[:90]}")
     acc = correct / len(rows)
-    lines.append(f"{name}: accuracy {correct}/{len(rows)} = {acc:.1%}; highest 'bill' score on a receipt: {worst_receipt:.3f}")
-    return acc, worst_receipt, lines
+    lines.append(f"{name}: accuracy {correct}/{len(rows)} = {acc:.1%}")
+    return acc, lines
 
 
 def main() -> None:
@@ -720,11 +706,9 @@ def main() -> None:
     model = train(dataset, len(vocab))
     model.round_to_float32()
     print(f"Training accuracy: {accuracy(model, dataset):.2%}")
-    dev_acc, dev_worst, dev_lines = report_eval(model, vocab_index, "EVAL_SET (guided the templates)", DATA.EVAL_SET)
-    test_acc, test_worst, test_lines = report_eval(model, vocab_index, "TEST_SET (never tuned on)", DATA.TEST_SET)
+    dev_acc, dev_lines = report_eval(model, vocab_index, "EVAL_SET (guided the templates)", DATA.EVAL_SET)
+    test_acc, test_lines = report_eval(model, vocab_index, "TEST_SET (never tuned on)", DATA.TEST_SET)
     print("\n".join(dev_lines + test_lines))
-    if max(dev_worst, test_worst) >= PREDEBIT_MIN_BILL:
-        sys.exit("Refusing to export: the model would read a held-out receipt as money still to go out.")
     if min(dev_acc, test_acc) < 0.85:
         sys.exit(f"Refusing to export: held-out accuracy {min(dev_acc, test_acc):.1%} is below 85%.")
 
@@ -756,8 +740,6 @@ def main() -> None:
     fixture = {
         "labels": INTENT_LABELS,
         "num_features": len(vocab),
-        "bill_labels": BILL_LABELS,
-        "predebit_min_bill": PREDEBIT_MIN_BILL,
         "cases": [
             {
                 "address": sender,

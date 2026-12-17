@@ -6,7 +6,6 @@ import java.util.Calendar
 import java.util.Locale
 
 enum class SmartEntityKind {
-    BILL_DUE,
     FLIGHT_TRAVEL,
     TRAIN_IRCTC,
     DELIVERY_AWB,
@@ -43,7 +42,7 @@ data class SmartActionChip(
 )
 
 /**
- * 100% offline parser extracting actionable bill reminders, flight bookings,
+ * 100% offline parser extracting actionable flight bookings,
  * IRCTC train PNRs, courier AWB tracking IDs, movie/clinic/hotel events,
  * Google Meet/Zoom/Teams calls, phone numbers, UPI VPAs, and Maps/PIN locations.
  */
@@ -54,9 +53,6 @@ object SmartEntityExtractor {
     )
     private val webLinkRegex = Regex(
         """(?i)\bhttps?://[^\s<>"']+|\bwww\.[^\s<>"']+"""
-    )
-    private val billContextRegex = Regex(
-        """(?i)\b(?:bill|due(?:\s*date|\s*on|\s*by)?|statement|electricity|postpaid|broadband|emi|installment|minimum\s*due|total\s*due|payable)\b"""
     )
 
     private val flightCodeRegex = Regex(
@@ -252,7 +248,7 @@ object SmartEntityExtractor {
         val chips = ArrayList<SmartActionChip>()
 
         if (!isSuspiciousScam) {
-            // 1. IRCTC / Train check (specific 10-digit PNR before generic flight/bill)
+            // 1. IRCTC / Train check (specific 10-digit PNR before generic flight)
             val trainPnrMatch = trainTenDigitPnrRegex.find(trimmedBody)
             val hasIrctcContext = irctcContextRegex.containsMatchIn(trimmedBody)
             if (hasIrctcContext && trainPnrMatch != null) {
@@ -352,25 +348,6 @@ object SmartEntityExtractor {
                 }
             }
 
-            // 4. Bill Due Reminder
-            val amountMatch = amountRegex.find(trimmedBody)
-            if (amountMatch != null && billContextRegex.containsMatchIn(trimmedBody) && hasExplicitDate(trimmedBody)) {
-                val amountStr = amountMatch.groupValues[1]
-                val dateRange = resolveEventWindow(trimmedBody, messageTimestampMillis, defaultHour = 9)
-                val formattedLabelDate = formatDayLabel(dateRange.first)
-                chips.add(
-                    SmartActionChip(
-                        kind = SmartEntityKind.BILL_DUE,
-                        label = "Remind Bill Due ($formattedLabelDate)",
-                        calendarTitle = "Bill Due: Rs. $amountStr ($senderDisplay)",
-                        calendarDescription = trimmedBody,
-                        eventStartMillis = dateRange.first,
-                        eventEndMillis = dateRange.second,
-                        reminderMinutes = 60
-                    )
-                )
-            }
-
             val isBankReceipt = bankTransactionAlertRegex.containsMatchIn(trimmedBody)
             // The classifier is the costliest step here, so it's only asked when a chip below depends on it.
             val liteRtSaysFinancial by lazy(LazyThreadSafetyMode.NONE) {
@@ -378,7 +355,7 @@ object SmartEntityExtractor {
                 prediction != null && prediction.probabilityOf(SmsSemanticIntent.FINANCIAL) >= LITERT_VETO_CONFIDENCE
             }
 
-            // 5. Movie / Concert / Event Ticket
+            // 4. Movie / Concert / Event Ticket
             if (movieEventContextRegex.containsMatchIn(trimmedBody) &&
                 !hasIrctcContext &&
                 !hasFlightContext &&
@@ -401,7 +378,7 @@ object SmartEntityExtractor {
                 )
             }
 
-            // 6. Doctor / Clinic / Salon Appointment (LiteRT + deterministic bank-receipt guard)
+            // 5. Doctor / Clinic / Salon Appointment (LiteRT + deterministic bank-receipt guard)
             val doctorMatch = doctorNameRegex.find(trimmedBody)
             val hasAppointmentSignal = appointmentContextRegex.containsMatchIn(trimmedBody) || doctorMatch != null
             val hasExplicitBooking = explicitAppointmentBookingRegex.containsMatchIn(trimmedBody)
@@ -429,7 +406,7 @@ object SmartEntityExtractor {
                 )
             }
 
-            // 7. Hotel / Stay Booking (LiteRT + deterministic bank-receipt guard)
+            // 6. Hotel / Stay Booking (LiteRT + deterministic bank-receipt guard)
             val hasExplicitHotelBooking = explicitHotelBookingRegex.containsMatchIn(trimmedBody)
             if (hotelContextRegex.containsMatchIn(trimmedBody) &&
                 !hasFlightContext &&
@@ -453,21 +430,21 @@ object SmartEntityExtractor {
             }
         }
 
-        // 8. Google Meet / Zoom / Teams Join Link (Scam-gated when isSuspiciousScam)
+        // 7. Google Meet / Zoom / Teams Join Link (Scam-gated when isSuspiciousScam)
         extractMeetingChip(trimmedBody, isSuspiciousScam)?.let { chips.add(it) }
 
-        // 9. UPI Payment Link / Indian UPI VPA (Scam-gated when isSuspiciousScam)
+        // 8. UPI Payment Link / Indian UPI VPA (Scam-gated when isSuspiciousScam)
         extractUpiChip(trimmedBody, isSuspiciousScam)?.let { chips.add(it) }
 
-        // 10. Google Maps URL / Coordinates / Contextual PIN (Scam-gated when isSuspiciousScam)
+        // 9. Google Maps URL / Coordinates / Contextual PIN (Scam-gated when isSuspiciousScam)
         extractMapsChip(trimmedBody, isSuspiciousScam)?.let { chips.add(it) }
 
-        // 11. In-Body Phone / Helpline Number (only on non-scam messages)
+        // 10. In-Body Phone / Helpline Number (only on non-scam messages)
         if (!isSuspiciousScam) {
             extractDialChips(trimmedBody).forEach { chips.add(it) }
         }
 
-        // 12. Alarm before a departure / show, timer for "arriving in N mins" (Clock app; only on non-scam messages)
+        // 11. Alarm before a departure / show, timer for "arriving in N mins" (Clock app; only on non-scam messages)
         if (!isSuspiciousScam) {
             chips.firstOrNull {
                 (it.kind == SmartEntityKind.FLIGHT_TRAVEL || it.kind == SmartEntityKind.TRAIN_IRCTC ||
@@ -499,7 +476,7 @@ object SmartEntityExtractor {
             }
         }
 
-        // 13. More copy buttons: UPI ID, UTR / reference / order / ticket / tracking numbers (only on non-scam messages)
+        // 12. More copy buttons: UPI ID, UTR / reference / order / ticket / tracking numbers (only on non-scam messages)
         if (!isSuspiciousScam && category != SmsCategory.OTP) {
             val alreadyCopyable = chips.mapNotNull { it.copyValue }.toMutableSet()
             extractCopyChips(trimmedBody).forEach { chip ->
@@ -817,25 +794,5 @@ object SmartEntityExtractor {
         val startMillis = cal.timeInMillis
         val endMillis = startMillis + durationMinutes.coerceAtLeast(15) * 60L * 1000L
         return startMillis to endMillis
-    }
-
-    private fun formatDayLabel(epochMillis: Long): String {
-        val cal = Calendar.getInstance().apply { timeInMillis = epochMillis }
-        val day = cal.get(Calendar.DAY_OF_MONTH)
-        val monthShort = when (cal.get(Calendar.MONTH)) {
-            Calendar.JANUARY -> "Jan"
-            Calendar.FEBRUARY -> "Feb"
-            Calendar.MARCH -> "Mar"
-            Calendar.APRIL -> "Apr"
-            Calendar.MAY -> "May"
-            Calendar.JUNE -> "Jun"
-            Calendar.JULY -> "Jul"
-            Calendar.AUGUST -> "Aug"
-            Calendar.SEPTEMBER -> "Sep"
-            Calendar.OCTOBER -> "Oct"
-            Calendar.NOVEMBER -> "Nov"
-            else -> "Dec"
-        }
-        return "$day $monthShort"
     }
 }

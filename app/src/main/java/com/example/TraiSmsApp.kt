@@ -18,7 +18,6 @@ import com.example.domain.classifier.OfflineSmsMlClassifier
 import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmsCategorizationPipeline
-import com.example.domain.finance.MoneyTextParser
 import com.example.worker.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +80,6 @@ class TraiSmsApp : Application(), Configuration.Provider {
         enableDebugStrictModeIfApplicable()
         container = AppContainer(this)
         SmartEntityExtractor.attachIntentClassifier(container.intentClassifier)
-        MoneyTextParser.attachIntentClassifier(container.intentClassifier)
 
         appScope.launch {
             runCatching {

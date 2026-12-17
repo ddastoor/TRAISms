@@ -4,11 +4,9 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.domain.classifier.LiteRtSmsIntentClassifier
 import com.example.domain.classifier.SmsSemanticIntent
-import com.example.domain.finance.MoneyTextParser
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -30,15 +28,6 @@ class LiteRtSmsIntentParityRobolectricTest {
     private lateinit var classifier: LiteRtSmsIntentClassifier
     private lateinit var vocab: Map<String, Int>
     private lateinit var fixture: JSONObject
-
-    private companion object {
-        /** Money that has already moved (the training script's RECEIPT_LABELS). */
-        val RECEIPTS = setOf(
-            SmsSemanticIntent.BANK_TRANSACTION_ALERT,
-            SmsSemanticIntent.MONEY_RECEIVED,
-            SmsSemanticIntent.INVESTMENT_CONFIRMATION
-        )
-    }
 
     @Before
     fun setUp() {
@@ -84,11 +73,6 @@ class LiteRtSmsIntentParityRobolectricTest {
         val labels = fixture.getJSONArray("labels")
         assertEquals(SmsSemanticIntent.entries.map { it.name }, (0 until labels.length()).map { labels.getString(it) })
         assertEquals(fixture.getInt("num_features"), vocab.size)
-        val bill = fixture.getJSONArray("bill_labels")
-        assertEquals(
-            SmsSemanticIntent.BILL.map { it.name }.toSet(),
-            (0 until bill.length()).map { bill.getString(it) }.toSet()
-        )
     }
 
     @Test
@@ -117,24 +101,12 @@ class LiteRtSmsIntentParityRobolectricTest {
     }
 
     @Test
-    fun heldOutMessagesAreMostlyRightAndNoReceiptReadsAsMoneyStillToGo() {
-        // With the model attached, the amount parser treats a message it is sure is a bill as a future debit.
-        MoneyTextParser.attachIntentClassifier(classifier)
-        try {
-            for (split in listOf("eval", "test")) {
-                val held = cases().filter { it.split == split }
-                assertTrue(held.size >= 60)
-                val correct = held.count { classifier.classify(it.address, it.body).intent == it.expected }
-                assertTrue("$split accuracy $correct/${held.size}", correct >= held.size * 0.9)
-                held.filter { it.expected in RECEIPTS }.forEach { receipt ->
-                    assertFalse(
-                        "a receipt must not read as money still to go out: ${receipt.body}",
-                        MoneyTextParser.isFuturePreDebitNotice(receipt.body)
-                    )
-                }
-            }
-        } finally {
-            MoneyTextParser.attachIntentClassifier(null)
+    fun heldOutMessagesAreMostlyRight() {
+        for (split in listOf("eval", "test")) {
+            val held = cases().filter { it.split == split }
+            assertTrue(held.size >= 60)
+            val correct = held.count { classifier.classify(it.address, it.body).intent == it.expected }
+            assertTrue("$split accuracy $correct/${held.size}", correct >= held.size * 0.9)
         }
     }
 
@@ -146,7 +118,9 @@ class LiteRtSmsIntentParityRobolectricTest {
                 "Plan for Rs. 4999.75 is processed @NAV of Rs. 159.7725 and 31.293 units are allotted. Rgds,quant Mutual Fund."
         )
         assertEquals(SmsSemanticIntent.INVESTMENT_CONFIRMATION, prediction.intent)
-        assertTrue(prediction.probabilityOf(SmsSemanticIntent.BILL) < 0.1f)
+        assertTrue(
+            prediction.probabilityOf(setOf(SmsSemanticIntent.FUTURE_PRE_DEBIT_NOTICE, SmsSemanticIntent.BILL_DUE_REMINDER)) < 0.1f
+        )
     }
 
     @Test

@@ -8,7 +8,7 @@ Two separate sets:
   for choosing the vocabulary, so the model's accuracy on them shows how it handles wording it has not seen.
   test_sms_intent_classifier_spec.py checks that no EVAL_SET message appears in the generated training data.
 
-What each label means (the amount parser and the smart chips rely on these meanings):
+What each label means (the smart chips rely on these meanings):
 
 * BANK_TRANSACTION_ALERT: payment done. Money left the account or a payment completed: bank, card and UPI debits,
   ATM withdrawals, EMIs and SIPs debited, biller or app receipts ("thank you for your payment"), recharge done,

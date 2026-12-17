@@ -1,9 +1,9 @@
 """MySms's on-device SMS intent classifier: the training script and the app must agree.
 
 The model is trained by scripts/train_sms_intent_litert.py (pure Python) and run by LiteRtSmsIntentClassifier.kt
-(LiteRT on a phone, Kotlin in JVM tests). These checks keep the two in step: labels and their order, the "bill"
-labels and cut-off the amount parser uses, the feature regexes, the shipped files, and that the held-out test
-messages were never trained on.
+(LiteRT on a phone, Kotlin in JVM tests). These checks keep the two in step: labels and their order, the money labels
+the smart chips use, the feature regexes, the shipped files, and that the held-out test messages were never trained
+on.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ TRAIN = SCRIPTS / "train_sms_intent_litert.py"
 DATA = SCRIPTS / "sms_intent_training_data.py"
 MODELS = REPO / "app" / "src" / "main" / "assets" / "models"
 CLASSIFIER_KT = REPO / "app" / "src" / "main" / "java" / "com" / "example" / "domain" / "classifier" / "LiteRtSmsIntentClassifier.kt"
-PARSER_KT = REPO / "app" / "src" / "main" / "java" / "com" / "example" / "domain" / "finance" / "MoneyTextParser.kt"
+EXTRACTOR_KT = REPO / "app" / "src" / "main" / "java" / "com" / "example" / "domain" / "classifier" / "SmartEntityExtractor.kt"
 FIXTURE = REPO / "app" / "src" / "test" / "resources" / "sms_intent_parity_fixture.json"
 
 
@@ -40,7 +40,7 @@ class SmsIntentClassifierSpec(unittest.TestCase):
         cls.train = _load(TRAIN, "train_sms_intent_litert_spec")
         cls.data = cls.train.DATA
         cls.kotlin = CLASSIFIER_KT.read_text(encoding="utf-8")
-        cls.parser = PARSER_KT.read_text(encoding="utf-8")
+        cls.extractor = EXTRACTOR_KT.read_text(encoding="utf-8")
 
     def _kotlin_enum(self) -> list[str]:
         body = re.search(r"enum class SmsSemanticIntent \{(.*?);\s*companion object", self.kotlin, re.S).group(1)
@@ -54,19 +54,21 @@ class SmsIntentClassifierSpec(unittest.TestCase):
     def test_labels_match_the_kotlin_enum_in_order(self) -> None:
         self.assertEqual(self.data.INTENT_LABELS, self._kotlin_enum())
 
-    def test_bill_group_and_cutoff_match_the_amount_parser(self) -> None:
-        self.assertEqual(set(self.train.BILL_LABELS), self._kotlin_set("BILL"))
-        self.assertFalse(set(self.train.RECEIPT_LABELS) & set(self.train.BILL_LABELS))
-        cutoff = float(re.search(r"LITERT_FUTURE_PREDEBIT_CONFIDENCE = ([0-9.]+)f", self.parser).group(1))
-        self.assertAlmostEqual(self.train.PREDEBIT_MIN_BILL, cutoff)
-        # The model is asked only when the regexes can't tell; a completed debit is never a future one.
-        self.assertIn("if (explicitCompletedDebitRegex.containsMatchIn(body)) return false", self.parser)
-        self.assertIn("pred.probabilityOf(SmsSemanticIntent.BILL) >= LITERT_FUTURE_PREDEBIT_CONFIDENCE", self.parser)
-        fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-        self.assertEqual(fixture["bill_labels"], self.train.BILL_LABELS)
-        self.assertAlmostEqual(fixture["predebit_min_bill"], self.train.PREDEBIT_MIN_BILL)
-        # The "settled" group only served the removed Money & Bills overrule.
+    def test_financial_group_names_the_money_labels_the_chips_use(self) -> None:
+        # Bank, bill, credit, investment and mandate messages never get appointment, hotel or event chips.
+        financial = self._kotlin_set("FINANCIAL")
+        self.assertEqual(
+            financial,
+            {"BANK_TRANSACTION_ALERT", "FUTURE_PRE_DEBIT_NOTICE", "BILL_DUE_REMINDER", "MONEY_RECEIVED",
+             "INVESTMENT_CONFIRMATION", "MANDATE_SETUP"},
+        )
+        self.assertTrue(financial <= set(self.data.INTENT_LABELS))
+        self.assertIn("prediction.probabilityOf(SmsSemanticIntent.FINANCIAL) >= LITERT_VETO_CONFIDENCE", self.extractor)
+        # The "settled" and "bill" groups only served Money & Bills and the amount parser, both removed.
         self.assertNotIn("SETTLED", self.kotlin)
+        self.assertNotIn("val BILL:", self.kotlin)
+        fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(set(fixture), {"labels", "num_features", "cases"})
 
     def test_every_feature_regex_is_mirrored_exactly_in_kotlin(self) -> None:
         for name, pattern in self.train.SIGNAL_PATTERNS:
