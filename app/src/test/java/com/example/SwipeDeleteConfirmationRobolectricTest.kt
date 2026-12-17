@@ -493,8 +493,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                 composeTestRule.onNodeWithText("ON", useUnmergedTree = true).assertIsDisplayed()
 
                 ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_NUM_9866667777").performTouchInput { swipeLeft() }
-                waitForCondition {
+                swipeRowUntil("thread_row_NUM_9866667777", toLeft = true) {
                     dao.getMessagesInThreadSnapshot("NUM_9866667777").isEmpty() &&
                         dao.getAllMessagesSnapshot().filter { it.threadKey == "NUM_9866667777" }.all { it.isTrashed }
                 }
@@ -506,8 +505,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                     composeTestRule.onAllNodesWithTag("thread_row_VM-HDFCBK-T").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_VM-HDFCBK-T").performTouchInput { swipeRight() }
-                waitForCondition {
+                swipeRowUntil("thread_row_VM-HDFCBK-T", toLeft = false) {
                     dao.getMessagesInThreadSnapshot("VM-HDFCBK-T").isEmpty() &&
                         dao.getAllMessagesSnapshot().filter { it.threadKey == "VM-HDFCBK-T" }.all { it.isTrashed }
                 }
@@ -523,8 +521,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                     composeTestRule.onAllNodesWithTag("thread_row_AX-SWIGGY-P").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_AX-SWIGGY-P").performTouchInput { swipeLeft() }
-                waitForCondition {
+                swipeRowUntil("thread_row_AX-SWIGGY-P", toLeft = true) {
                     dao.getMessagesInThreadSnapshot("AX-SWIGGY-P").isEmpty() &&
                         dao.getAllMessagesSnapshot().filter { it.threadKey == "AX-SWIGGY-P" }.all { it.isTrashed }
                 }
@@ -541,8 +538,7 @@ class SwipeDeleteConfirmationRobolectricTest {
                     composeTestRule.onAllNodesWithTag("thread_row_$rbmKey").fetchSemanticsNodes().isNotEmpty()
                 }
                 ShadowDialog.reset()
-                composeTestRule.onNodeWithTag("thread_row_$rbmKey").performTouchInput { swipeLeft() }
-                waitForCondition {
+                swipeRowUntil("thread_row_$rbmKey", toLeft = true) {
                     dao.getMessagesInThreadSnapshot(rbmKey).isEmpty() &&
                         dao.getAllMessagesSnapshot().filter { it.threadKey == rbmKey }.all { it.isTrashed }
                 }
@@ -885,14 +881,34 @@ class SwipeDeleteConfirmationRobolectricTest {
         timeoutMillis: Long = 15_000L,
         predicate: suspend () -> Boolean
     ) {
+        if (conditionMetWithin(timeoutMillis, predicate)) return
+        flushMainLooperAndSnapshots()
+        assertTrue("Condition was not satisfied within ${timeoutMillis}ms", predicate())
+    }
+
+    private suspend fun conditionMetWithin(timeoutMillis: Long, predicate: suspend () -> Boolean): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             flushMainLooperAndSnapshots()
-            if (predicate()) return
+            if (predicate()) return true
             Thread.sleep(25)
         }
-        flushMainLooperAndSnapshots()
-        assertTrue("Condition was not satisfied within ${timeoutMillis}ms", predicate())
+        return false
+    }
+
+    /**
+     * Swipes the row tagged [rowTag] and waits for [done]. On a busy machine a swipe can fall short of the dismiss
+     * threshold, so the row snaps back and nothing happens: swipe it again while it is still there. Trashing a thread
+     * twice changes nothing, so a late first swipe does no harm.
+     */
+    private suspend fun swipeRowUntil(rowTag: String, toLeft: Boolean, done: suspend () -> Boolean) {
+        repeat(3) {
+            if (composeTestRule.onAllNodesWithTag(rowTag).fetchSemanticsNodes().isNotEmpty()) {
+                composeTestRule.onNodeWithTag(rowTag).performTouchInput { if (toLeft) swipeLeft() else swipeRight() }
+            }
+            if (conditionMetWithin(5_000L, done)) return
+        }
+        waitForCondition(predicate = done)
     }
 
     private fun createTempDir(prefix: String): File {

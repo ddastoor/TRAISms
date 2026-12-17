@@ -27,6 +27,7 @@ import com.example.data.sms.SmsNotificationHelper
 import com.example.worker.OtpCleanupWorker
 import com.example.worker.WorkScheduler
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,6 +36,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -64,6 +66,17 @@ class RemovedFeaturesUpgradeRobolectricTest {
 
     private val billBody = "Your HDFC Credit Card bill of Rs 12,450 is due on 20-Dec. Pay at hdfc.bank/pay"
     private val billTimestamp = 1_765_000_000_000L
+    private val payloadJson = Json { encodeDefaults = true }
+
+    /**
+     * Every app instance runs the same clean-up on a background thread at start-up, and under Robolectric an earlier
+     * test's instance can still be running it. On a slow machine it cancelled this test's stand-in jobs before the
+     * test could, so wait until all of it has finished.
+     */
+    @Before
+    fun waitForAppStartup() {
+        runBlocking { withTimeout(60_000) { TraiSmsApp.awaitStartupHousekeeping() } }
+    }
 
     @Test
     fun v11DatabaseWithBillsParcelsAndRulesUpgradesToV12KeepingMessagesAndReminders() {
@@ -162,7 +175,7 @@ class RemovedFeaturesUpgradeRobolectricTest {
         val payload = BackupCryptoEngine.decryptPayload(current.readBytes(), passphrase)
         current.delete()
         val legacyJson = withRemovedFeatureSections(
-            JSONObject(Json { encodeDefaults = true }.encodeToString(EncryptedBackupPayload.serializer(), payload))
+            JSONObject(payloadJson.encodeToString(EncryptedBackupPayload.serializer(), payload))
         )
         val legacy = File(context.cacheDir, "v103_${System.nanoTime()}.trai")
         legacy.writeBytes(encryptLikeV103(legacyJson.toString(), passphrase))
