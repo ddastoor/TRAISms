@@ -4,7 +4,7 @@ import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsMessageEntity
 import com.example.data.sms.RcsInteropCodec
 import com.example.data.sms.ReplyQuoteFormatter
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.domain.finance.MoneyTextParser
 import com.example.domain.finance.MoneyDirection
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -213,10 +213,10 @@ object ThreadInsightsAndSearchEngine {
             }
 
             // 3. Amounts
-            val parsedAmount = MoneyAndBillAnalyticsEngine.extractPrimaryAmount(cleanBody)
+            val parsedAmount = MoneyTextParser.extractPrimaryAmount(cleanBody)
             if (parsedAmount != null && parsedAmount.amount > 0.0) {
-                val direction = MoneyAndBillAnalyticsEngine.classifyDirection(cleanBody)
-                val merchant = MoneyAndBillAnalyticsEngine.extractMerchant(cleanBody)
+                val direction = MoneyTextParser.classifyDirection(cleanBody)
+                val merchant = MoneyTextParser.extractMerchant(cleanBody)
                     .ifBlank { msg.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress) }
                 amounts.add(
                     ThreadAmountItem(

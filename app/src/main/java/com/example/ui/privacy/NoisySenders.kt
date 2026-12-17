@@ -31,14 +31,12 @@ data class NoisySender(
     val rawAddress: String,
     val title: String,
     val messageCount: Int,
-    val isMuted: Boolean,
-    /** What an auto-trash rule matches on (the sender's brand part, e.g. "offers" for VM-OFFERS-P). */
-    val ruleSenderTerm: String
+    val isMuted: Boolean
 )
 
-enum class NoisySenderAction { BLOCK, MUTE, AUTO_TRASH }
+enum class NoisySenderAction { BLOCK, MUTE }
 
-/** Noisiest senders this month with one-tap Block, Mute and Auto-trash. */
+/** Noisiest senders this month with one-tap Block and Mute. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NoisySendersList(
@@ -108,10 +106,6 @@ fun NoisySendersList(
                                 modifier = Modifier.testTag("noisy_sender_mute_$index")
                             ) { Text("Mute", maxLines = 1) }
                         }
-                        OutlinedButton(
-                            onClick = { onAction(sender, NoisySenderAction.AUTO_TRASH) },
-                            modifier = Modifier.testTag("noisy_sender_autotrash_$index")
-                        ) { Text("Auto-trash", maxLines = 1) }
                     }
                 }
             }

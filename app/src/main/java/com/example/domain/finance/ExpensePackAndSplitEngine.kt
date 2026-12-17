@@ -1,7 +1,6 @@
 package com.example.domain.finance
 
 import com.example.data.db.SmsMessageEntity
-import com.example.data.sms.ExportableMessage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -30,34 +29,9 @@ data class ExpensePackSummary(
 )
 
 /**
- * 100% offline Expense / Trip Pack & Bill Split builder.
- * Works on transactions selected from Money & Bills OR arbitrary messages selected from a Thread.
+ * 100% offline Expense Pack & Bill Split builder for messages selected in a conversation.
  */
 object ExpensePackAndSplitEngine {
-
-    fun fromTransactions(
-        transactions: List<MoneyTransactionItem>,
-        title: String = "Expense Pack",
-        splitWays: Int = 2
-    ): ExpensePackSummary {
-        val items = transactions
-            .sortedBy { it.timestampMillis }
-            .map { tx ->
-                ExpensePackItem(
-                    messageId = tx.messageId,
-                    timestampMillis = tx.timestampMillis,
-                    merchant = tx.merchant,
-                    currencyCode = tx.currencyCode,
-                    symbol = tx.currencySymbol,
-                    amount = tx.amount,
-                    accountLast4 = tx.accountLast4,
-                    referenceId = tx.referenceId,
-                    snippet = tx.snippet,
-                    sourceMessage = tx.sourceMessage
-                )
-            }
-        return buildSummary(items, title, splitWays)
-    }
 
     fun fromMessages(
         messages: List<SmsMessageEntity>,
@@ -67,18 +41,18 @@ object ExpensePackAndSplitEngine {
         val items = messages
             .sortedBy { it.timestampMillis }
             .mapNotNull { msg ->
-                val parsed = MoneyAndBillAnalyticsEngine.extractPrimaryAmount(msg.body) ?: return@mapNotNull null
+                val parsed = MoneyTextParser.extractPrimaryAmount(msg.body) ?: return@mapNotNull null
                 if (parsed.amount <= 0.0) return@mapNotNull null
                 ExpensePackItem(
                     messageId = msg.id,
                     timestampMillis = msg.timestampMillis,
-                    merchant = MoneyAndBillAnalyticsEngine.extractMerchant(msg.body)
+                    merchant = MoneyTextParser.extractMerchant(msg.body)
                         .ifBlank { msg.contactName?.takeIf { it.isNotBlank() } ?: msg.rawAddress },
                     currencyCode = parsed.currencyCode,
                     symbol = parsed.symbol,
                     amount = parsed.amount,
-                    accountLast4 = MoneyAndBillAnalyticsEngine.extractAccountLast4(msg.body),
-                    referenceId = MoneyAndBillAnalyticsEngine.extractReferenceId(msg.body),
+                    accountLast4 = MoneyTextParser.extractAccountLast4(msg.body),
+                    referenceId = MoneyTextParser.extractReferenceId(msg.body),
                     snippet = msg.body.replace('\n', ' ').trim().take(120),
                     sourceMessage = msg
                 )
@@ -153,23 +127,6 @@ object ExpensePackAndSplitEngine {
             }
         }
         return sb.toString()
-    }
-
-    fun toExportableMessages(summary: ExpensePackSummary): List<ExportableMessage> {
-        return summary.items.map { item ->
-            ExportableMessage(
-                id = item.messageId,
-                timestampMillis = item.timestampMillis,
-                rawAddress = item.sourceMessage.rawAddress,
-                contactName = item.merchant,
-                nickname = null,
-                category = item.sourceMessage.category,
-                isIncoming = item.sourceMessage.isIncoming,
-                extractedOtp = null,
-                body = item.sourceMessage.body,
-                mmsSubject = item.sourceMessage.mmsSubject
-            )
-        }
     }
 
     private fun formatPlainAmount(amount: Double): String {

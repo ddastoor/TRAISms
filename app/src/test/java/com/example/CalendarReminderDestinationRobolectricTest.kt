@@ -17,26 +17,18 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.crypto.AppSettings
 import com.example.data.crypto.BackupCryptoEngine
 import com.example.data.crypto.BackupSettingsSnapshot
 import com.example.data.crypto.EncryptedBackupPayload
 import com.example.data.crypto.ReminderDestination
-import com.example.data.db.SmsCategory
-import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsReminderEntity
 import com.example.data.sms.SystemSmsHelper
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
-import com.example.domain.finance.SubscriptionAndAutoPayEngine
-import com.example.domain.travel.TripsAndParcelsEngine
 import com.example.ui.common.SmsReminderDialog
-import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.reminders.RemindersScreen
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.theme.TraiSmsTheme
-import com.example.ui.travel.TripsAndParcelsScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -367,130 +359,6 @@ class CalendarReminderDestinationRobolectricTest {
         assertTrue("Calendar title should preserve reminder note: $title", title.contains("Pay BESCOM bill"))
     }
 
-    @Test
-    fun `07 MoneyAndBillsScreen and TripsAndParcelsScreen forward Calendar preference and contextual notes`() {
-        val now = System.currentTimeMillis()
-        val billMsg = SmsMessageEntity(
-            id = 301L,
-            threadKey = "AD-HDFCBK",
-            rawAddress = "AD-HDFCBK",
-            contactName = null,
-            body = "Your HDFC Credit Card bill of Rs 4,200.00 is due on 20 Dec 2026. Pay now to avoid late fee.",
-            bodySha256 = "bill301",
-            timestampMillis = now - 3_600_000L,
-            isIncoming = true,
-            isRead = true,
-            isArchived = false,
-            category = SmsCategory.TRANSACTIONAL
-        )
-        val moneySnapshot = MoneyAndBillAnalyticsEngine.analyze(
-            messages = listOf(billMsg),
-            paymentStates = emptyMap(),
-            nowMillis = now
-        )
-        val inAppSaved = AtomicBoolean(false)
-        val destUpdated = AtomicReference<ReminderDestination?>(null)
-
-        composeRule.setContent {
-            TraiSmsTheme {
-                MoneyAndBillsScreen(
-                    snapshot = moneySnapshot,
-                    subscriptionSnapshot = SubscriptionAndAutoPayEngine.analyze(emptyList()),
-                    initialTabIndex = 1, // Bills tab
-                    onBack = {},
-                    onSelectPeriod = {},
-                    onSelectAccount = {},
-                    onOpenThreadMessage = { _, _ -> },
-                    onMarkBillPaid = { _, _ -> },
-                    onMarkBillUnpaid = { _, _ -> },
-                    onClearBillOverride = {},
-                    onSetSmsReminder = { _, _, _, _, cb ->
-                        inAppSaved.set(true)
-                        cb(Result.failure(IllegalStateException("Should not save in-app")))
-                    },
-                    reminderDestination = ReminderDestination.CALENDAR,
-                    onUpdateReminderDestination = { destUpdated.set(it) }
-                )
-            }
-        }
-
-        // Open Remind dialog from Bill card
-        composeRule.onNodeWithTag("bill_remind_301").performScrollTo().performClick()
-        composeRule.waitForIdle()
-
-        // Should pre-select Calendar from remembered setting AND pre-fill bill note
-        composeRule.onNodeWithTag("remind_destination_calendar").assertIsSelected()
-        composeRule.onNodeWithTag("remind_confirm_button").assertTextEquals("Add to Calendar")
-        composeRule.onNodeWithTag("remind_confirm_button").performClick()
-        composeRule.waitForIdle()
-
-        assertFalse("Must not save in-app reminder when adding bill reminder to Calendar", inAppSaved.get())
-        assertEquals(ReminderDestination.CALENDAR, destUpdated.get())
-
-        val startedIntent = Shadows.shadowOf(context as Application).nextStartedActivity
-        assertNotNull("Bill Calendar intent must be launched", startedIntent)
-        assertEquals(Intent.ACTION_INSERT, startedIntent.action)
-        val billTitle = startedIntent.getStringExtra(CalendarContract.Events.TITLE).orEmpty()
-        assertTrue("Bill Calendar title should include prefilled bill note: $billTitle", billTitle.contains("bill", ignoreCase = true))
-    }
-
-    @Test
-    fun `08 TripsAndParcelsScreen parcel reminder opens with remembered Calendar mode and prefilled note`() {
-        val now = System.currentTimeMillis()
-        val parcelMsg = SmsMessageEntity(
-            id = 401L,
-            threadKey = "AD-BLUDRT",
-            rawAddress = "AD-BLUDRT",
-            contactName = null,
-            body = "Your BlueDart shipment AWB 9988776655 is out for delivery today. Share OTP 4455 with agent.",
-            bodySha256 = "parcel401",
-            timestampMillis = now - 1_800_000L,
-            isIncoming = true,
-            isRead = true,
-            isArchived = false,
-            category = SmsCategory.SERVICE
-        )
-        val tripsSnapshot = TripsAndParcelsEngine.analyze(
-            messages = listOf(parcelMsg),
-            deliveryStates = emptyMap(),
-            nowMillis = now
-        )
-        val inAppSaved = AtomicBoolean(false)
-
-        composeRule.setContent {
-            TraiSmsTheme {
-                TripsAndParcelsScreen(
-                    snapshot = tripsSnapshot,
-                    initialTabIndex = 0, // Parcels tab
-                    onBack = {},
-                    onOpenThreadMessage = { _, _ -> },
-                    onMarkParcelDelivered = { _, _ -> },
-                    onMarkParcelActive = { _, _ -> },
-                    onClearParcelOverride = {},
-                    onSetSmsReminder = { _, _, _, _, cb ->
-                        inAppSaved.set(true)
-                        cb(Result.failure(IllegalStateException("Should not save in-app")))
-                    },
-                    reminderDestination = ReminderDestination.CALENDAR
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("parcel_remind_401").performScrollTo().performClick()
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithTag("remind_destination_calendar").assertIsSelected()
-        composeRule.onNodeWithTag("remind_note_input").performScrollTo().performTextInput(" (keep gate open)")
-        composeRule.onNodeWithTag("remind_confirm_button").performClick()
-        composeRule.waitForIdle()
-
-        assertFalse(inAppSaved.get())
-        val startedIntent = Shadows.shadowOf(context as Application).nextStartedActivity
-        assertNotNull("Parcel Calendar intent must be launched", startedIntent)
-        assertEquals(Intent.ACTION_INSERT, startedIntent.action)
-        val desc = startedIntent.getStringExtra(CalendarContract.Events.DESCRIPTION).orEmpty()
-        assertTrue("Calendar description should include edited note: $desc", desc.contains("keep gate open"))
-    }
 }
 
 private fun createSnapshotSyncRule(): TestRule = TestRule { base, _ ->

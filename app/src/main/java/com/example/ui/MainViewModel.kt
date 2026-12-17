@@ -10,17 +10,12 @@ import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupSchedule
 import com.example.data.crypto.ChatLockMode
 import com.example.data.crypto.LeftSwipeAction
-import com.example.data.crypto.NotABillRule
 import com.example.data.crypto.ReminderDestination
 import com.example.data.crypto.ReplyQuoteMode
 import com.example.data.crypto.SmsFontSize
-import com.example.data.db.AutomationRuleAction
-import com.example.data.db.AutomationRuleEntity
-import com.example.data.db.BillPaymentStatus
 import com.example.data.db.BlockedSenderEntity
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.MmsAttachmentEntity
-import com.example.data.db.ParcelDeliveryStatus
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.SmsMessageWithAttachments
@@ -38,27 +33,12 @@ import com.example.data.sms.SimSlotInfo
 import com.example.data.sms.SimSubscriptionHelper
 import com.example.data.sms.StorageCleanupSummary
 import com.example.data.sms.SyncProgressState
-import com.example.domain.automation.DailyDigestEngine
-import com.example.domain.automation.DailyDigestSummary
 import com.example.domain.classifier.BrandThreadMerger
 import com.example.domain.classifier.NeedsReplyCandidate
 import com.example.domain.classifier.NeedsReplyRadarEngine
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
-import com.example.domain.finance.BillRadarItem
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
-import com.example.domain.finance.MoneyPeriod
-import com.example.domain.finance.MoneyRadarSnapshot
-import com.example.domain.finance.MoneyStripSummary
-import com.example.domain.finance.NotABillMemory
-import com.example.domain.finance.PendingRefundSnapshot
-import com.example.domain.finance.PendingRefundTrackerEngine
-import com.example.domain.finance.SubscriptionAndAutoPayEngine
-import com.example.domain.finance.SubscriptionRadarSnapshot
 import com.example.domain.security.PrivacyAndFocusPolicy
-import com.example.domain.travel.TripsAndParcelsEngine
-import com.example.domain.travel.TripsAndParcelsSnapshot
-import com.example.domain.travel.TripsParcelsStripSummary
 import com.example.ui.common.MessageInsights
 import com.example.ui.common.SnoozedThreadEntry
 import com.example.ui.common.ThreadRowInsights
@@ -81,7 +61,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -425,95 +404,8 @@ class MainViewModel(
             initialValue = emptyList()
         )
 
-    // One shared subscription to the full non-trashed message table. Each radar/digest flow used to open its own
-    // Room query, so every DB write (incoming SMS, mark-read, each sync batch) re-read and decrypted the whole
-    // table six times over.
-    private val nonTrashedMessages: Flow<List<SmsMessageEntity>> =
-        repository.observeNonTrashedMessagesForMoneyRadar()
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
-
-    private val _moneyPeriod = MutableStateFlow(MoneyPeriod.THIS_MONTH)
-    val moneyPeriod: StateFlow<MoneyPeriod> = _moneyPeriod.asStateFlow()
-
-    private val _selectedMoneyAccount = MutableStateFlow<String?>(null)
-    val selectedMoneyAccount: StateFlow<String?> = _selectedMoneyAccount.asStateFlow()
-
-    // The Money and Trips screens collect their (heavy) analyses only while open, so the first open of a session
-    // shows a spinner until the first real result instead of a misleading "No transactions". (A flag, not an identity
-    // check: an empty result equals the placeholder, and StateFlow skips equal values.)
-    private val moneyRadarPlaceholder = MoneyAndBillAnalyticsEngine.analyze(messages = emptyList(), paymentStates = emptyMap())
-    private val tripsPlaceholder = TripsAndParcelsEngine.analyze(messages = emptyList(), deliveryStates = emptyMap())
-    private val _moneyRadarReady = MutableStateFlow(false)
-    val moneyRadarReady: StateFlow<Boolean> = _moneyRadarReady.asStateFlow()
-    private val _tripsReady = MutableStateFlow(false)
-    val tripsReady: StateFlow<Boolean> = _tripsReady.asStateFlow()
-
-    val moneyRadarSnapshot: StateFlow<MoneyRadarSnapshot> = combine(
-        nonTrashedMessages,
-        repository.observeBillPaymentStates(),
-        senderNicknames,
-        _moneyPeriod,
-        combine(
-            _selectedMoneyAccount,
-            settings.map { it.excludedMoneyMessageIds }.distinctUntilChanged(),
-            settings.map { it.notABillRules }.distinctUntilChanged()
-        ) { acc, excl, notABill ->
-            Triple(acc, excl, notABill)
-        }
-    ) { messages, paymentStates, nicknames, period, (accountLast4, excludedIds, notABillRules) ->
-        withContext(Dispatchers.Default) {
-            MoneyAndBillAnalyticsEngine.analyze(
-                messages = messages,
-                paymentStates = paymentStates,
-                nicknamesBySender = nicknames,
-                period = period,
-                selectedAccountLast4 = accountLast4,
-                excludedMessageIds = excludedIds.toHashSet(),
-                notABillRules = notABillRules
-            )
-        }
-    }.onEach { _moneyRadarReady.value = true }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = moneyRadarPlaceholder
-    )
-
-    val subscriptionRadarSnapshot: StateFlow<SubscriptionRadarSnapshot> = combine(
-        nonTrashedMessages,
-        senderNicknames
-    ) { messages, nicknames ->
-        withContext(Dispatchers.Default) {
-            SubscriptionAndAutoPayEngine.analyze(
-                messages = messages,
-                nicknamesBySender = nicknames
-            )
-        }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SubscriptionAndAutoPayEngine.analyze(emptyList())
-    )
-
-    val pendingRefundSnapshot: StateFlow<PendingRefundSnapshot> = combine(
-        nonTrashedMessages,
-        settings.map { it.refundStatusOverrides }.distinctUntilChanged(),
-        senderNicknames
-    ) { messages, overrides, nicknames ->
-        withContext(Dispatchers.Default) {
-            PendingRefundTrackerEngine.analyze(
-                messages = messages,
-                overridesByMessageId = overrides,
-                nicknamesBySender = nicknames
-            )
-        }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = PendingRefundTrackerEngine.analyze(emptyList())
-    )
-
     val needsReplyCandidates: StateFlow<List<NeedsReplyCandidate>> = combine(
-        nonTrashedMessages,
+        repository.observeAllNonTrashedMessages(),
         settings.map { it.needsReplyDismissedMessageIds }.distinctUntilChanged(),
         senderNicknames
     ) { messages, dismissedIds, nicknames ->
@@ -528,89 +420,6 @@ class MainViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList()
-    )
-
-    val txnMoneyStrip: StateFlow<MoneyStripSummary?> = moneyRadarSnapshot
-        .map { snap ->
-            val strip = snap.thisMonthStrip
-            if (strip.thisMonthDebitCount > 0 || strip.unpaidBillCount > 0 || strip.foreignCurrencyCount > 0 || snap.bills.isNotEmpty()) {
-                strip
-            } else {
-                null
-            }
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null
-        )
-
-    val tripsAndParcelsSnapshot: StateFlow<TripsAndParcelsSnapshot> = combine(
-        nonTrashedMessages,
-        repository.observeParcelDeliveryStates(),
-        senderNicknames
-    ) { messages, deliveryStates, nicknames ->
-        withContext(Dispatchers.Default) {
-            TripsAndParcelsEngine.analyze(
-                messages = messages,
-                deliveryStates = deliveryStates,
-                nicknamesBySender = nicknames
-            )
-        }
-    }.onEach { _tripsReady.value = true }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = tripsPlaceholder
-    )
-
-    val svcHubStrip: StateFlow<TripsParcelsStripSummary?> = tripsAndParcelsSnapshot
-        .map { snap ->
-            val s = snap.stripSummary
-            if (s.activeParcelCount > 0 || s.upcomingTripCount > 0) s else null
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null
-        )
-
-    val automationRules: StateFlow<List<AutomationRuleEntity>> = repository.observeAutomationRules()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList()
-        )
-
-    val dailyDigestSummary: StateFlow<DailyDigestSummary> = combine(
-        nonTrashedMessages,
-        repository.observeBillPaymentStates(),
-        repository.observeParcelDeliveryStates(),
-        activeReminders,
-        settings.map { it.notABillRules }.distinctUntilChanged()
-    ) { messages, billStates, parcelStates, reminders, notABillRules ->
-        withContext(Dispatchers.Default) {
-            DailyDigestEngine.buildDigest(
-                messages = messages,
-                billStates = billStates,
-                parcelStates = parcelStates,
-                pendingReminders = reminders,
-                notABillRules = notABillRules
-            )
-        }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = DailyDigestSummary(
-            todayDebitInr = 0.0,
-            todayDebitCount = 0,
-            billsAttentionCount = 0,
-            overdueBillCount = 0,
-            activeParcelCount = 0,
-            outForDeliveryCount = 0,
-            upcomingTripCount = 0,
-            pendingReminderCount = 0,
-            unreadPersonalCount = 0
-        )
     )
 
     val pinnedThreadKeys: StateFlow<Set<String>> = repository.observePinnedThreadKeys()
@@ -790,7 +599,7 @@ class MainViewModel(
 
     fun observeThreadMessages(threadKey: String): Flow<List<SmsMessageEntity>> =
         if (BrandThreadMerger.isMergedBrandThreadKey(threadKey)) {
-            repository.observeNonTrashedMessagesForMoneyRadar().map { all ->
+            repository.observeAllNonTrashedMessages().map { all ->
                 BrandThreadMerger.filterMessagesForMergedBrand(all, threadKey)
             }
         } else {
@@ -1328,18 +1137,6 @@ class MainViewModel(
         }
     }
 
-    fun markRefundCredited(messageId: Long) {
-        viewModelScope.launch {
-            repository.setRefundStatusOverride(messageId, PendingRefundTrackerEngine.OVERRIDE_CREDITED)
-        }
-    }
-
-    fun dismissRefund(messageId: Long) {
-        viewModelScope.launch {
-            repository.setRefundStatusOverride(messageId, PendingRefundTrackerEngine.OVERRIDE_DISMISSED)
-        }
-    }
-
     fun updateRegionOverride(regionCode: String) {
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(regionOverride = regionCode) }
@@ -1456,59 +1253,9 @@ class MainViewModel(
         }
     }
 
-    fun updateMoneyBillsLockEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsStore.updateSettings { it.copy(moneyBillsLockEnabled = enabled) }
-        }
-    }
-
     fun updateReminderDestination(destination: ReminderDestination) {
         viewModelScope.launch {
             settingsStore.updateSettings { it.copy(reminderDestination = destination) }
-        }
-    }
-
-    fun upsertAutomationRule(rule: AutomationRuleEntity) {
-        viewModelScope.launch {
-            repository.upsertAutomationRule(rule)
-        }
-    }
-
-    fun setAutomationRuleEnabled(ruleId: Long, enabled: Boolean) {
-        viewModelScope.launch {
-            repository.setAutomationRuleEnabled(ruleId, enabled)
-        }
-    }
-
-    fun deleteAutomationRule(ruleId: Long) {
-        viewModelScope.launch {
-            repository.deleteAutomationRule(ruleId)
-        }
-    }
-
-    fun updateDailyDigest(enabled: Boolean, hourOfDay: Int, minute: Int = 0) {
-        viewModelScope.launch {
-            val safeHour = hourOfDay.coerceIn(0, 23)
-            val safeMinute = minute.coerceIn(0, 59)
-            settingsStore.updateSettings {
-                it.copy(
-                    dailyDigestEnabled = enabled,
-                    dailyDigestHour = safeHour,
-                    dailyDigestMinute = safeMinute
-                )
-            }
-            workScheduler.syncDailyDigestSchedule(enabled, safeHour, safeMinute, realign = true)
-        }
-    }
-
-    fun sendDailyDigestPreviewNow() {
-        viewModelScope.launch {
-            val currentSettings = settings.value
-            val (title, body) = DailyDigestEngine.formatNotificationContent(
-                digest = dailyDigestSummary.value,
-                redactForAppLock = currentSettings.appLockEnabled
-            )
-            container.notificationHelper.postDailyDigestNotification(title, body)
         }
     }
 
@@ -1552,15 +1299,13 @@ class MainViewModel(
                     rawAddress = row.rawAddress,
                     title = PhoneAndSenderNormalizer.formatSenderTitle(row.rawAddress),
                     messageCount = row.messageCount,
-                    isMuted = row.threadKey in muted,
-                    ruleSenderTerm = (BrandThreadMerger.extractBrandToken(row.rawAddress, threadKey = "") ?: row.rawAddress)
-                        .lowercase(Locale.ROOT)
+                    isMuted = row.threadKey in muted
                 )
             }
         }
     }
 
-    /** Noisy-sender cleanup actions. Auto-trash only ever matches this sender's PROMOTIONAL messages. */
+    /** Noisy-sender cleanup actions: block the sender or mute the conversation. */
     fun applyNoisySenderAction(sender: NoisySender, action: NoisySenderAction) {
         viewModelScope.launch {
             runCatching {
@@ -1568,14 +1313,6 @@ class MainViewModel(
                     NoisySenderAction.BLOCK ->
                         repository.blockSender(sender.threadKey, sender.rawAddress, sender.title, "Noisy sender")
                     NoisySenderAction.MUTE -> repository.setThreadMuted(sender.threadKey, muted = true)
-                    NoisySenderAction.AUTO_TRASH -> repository.upsertAutomationRule(
-                        AutomationRuleEntity(
-                            name = "Auto-trash ${sender.title} promotions",
-                            senderContains = sender.ruleSenderTerm,
-                            categoryFilter = SmsCategory.PROMOTIONAL.name,
-                            actionType = AutomationRuleAction.MOVE_TO_TRASH
-                        )
-                    )
                 }
             }
             refreshNoisySenders()
@@ -1593,16 +1330,6 @@ class MainViewModel(
         }
     }
 
-    fun saveMonthlyBudgets(budgets: Map<String, Double>) {
-        viewModelScope.launch { settingsStore.updateSettings { it.copy(monthlyBudgets = budgets) } }
-    }
-
-    fun confirmUnusualDebit(messageId: Long) {
-        viewModelScope.launch {
-            settingsStore.updateSettings { it.copy(confirmedUnusualDebitIds = it.confirmedUnusualDebitIds + messageId) }
-        }
-    }
-
     /** Saves (or, when blank, deletes) the private note pinned to [threadKey]. */
     fun savePrivateNote(threadKey: String, text: String) {
         viewModelScope.launch {
@@ -1615,14 +1342,6 @@ class MainViewModel(
 
     fun updateUndoSendEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsStore.updateSettings { it.copy(undoSendEnabled = enabled) } }
-    }
-
-    fun updateDeliveryDayCardEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsStore.updateSettings { it.copy(deliveryDayCardEnabled = enabled) } }
-    }
-
-    fun updateTravelDayCardEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsStore.updateSettings { it.copy(travelDayCardEnabled = enabled) } }
     }
 
     fun updateNotificationSwipeMarksRead(enabled: Boolean) {
@@ -1782,75 +1501,6 @@ class MainViewModel(
     fun syncPendingReminders() {
         viewModelScope.launch {
             runCatching { repository.syncPendingReminders() }
-        }
-    }
-
-    fun setMoneyTransactionExcluded(messageId: Long, excluded: Boolean) {
-        viewModelScope.launch {
-            runCatching { repository.setMoneyMessageExcluded(messageId, excluded) }
-        }
-    }
-
-    fun selectMoneyPeriod(period: MoneyPeriod) {
-        _moneyPeriod.value = period
-    }
-
-    fun selectMoneyAccount(accountLast4: String?) {
-        _selectedMoneyAccount.value = if (_selectedMoneyAccount.value == accountLast4) null else accountLast4
-    }
-
-    fun markBillPaid(messageId: Long, threadKey: String) {
-        viewModelScope.launch {
-            runCatching { repository.setBillPaymentStatus(messageId, threadKey, BillPaymentStatus.PAID) }
-        }
-    }
-
-    fun markBillUnpaid(messageId: Long, threadKey: String) {
-        viewModelScope.launch {
-            runCatching { repository.setBillPaymentStatus(messageId, threadKey, BillPaymentStatus.UNPAID) }
-        }
-    }
-
-    /**
-     * "Not a bill": remembers [bill]'s sender and wording so it and messages like it leave the Bills tab.
-     * Returns the rule so the screen can offer Undo.
-     */
-    fun markNotABill(bill: BillRadarItem): NotABillRule {
-        val rule = NotABillMemory.ruleFor(bill.sourceMessage, bill.billerTitle, System.currentTimeMillis())
-        viewModelScope.launch {
-            runCatching { repository.addNotABillRule(rule) }
-        }
-        return rule
-    }
-
-    /** Undo, or "Show as bills again" for a remembered choice. */
-    fun forgetNotABill(rule: NotABillRule) {
-        viewModelScope.launch {
-            runCatching { repository.removeNotABillRule(rule) }
-        }
-    }
-
-    fun clearBillPaymentOverride(messageId: Long) {
-        viewModelScope.launch {
-            runCatching { repository.clearBillPaymentState(messageId) }
-        }
-    }
-
-    fun markParcelDelivered(messageId: Long, threadKey: String) {
-        viewModelScope.launch {
-            runCatching { repository.setParcelDeliveryStatus(messageId, threadKey, ParcelDeliveryStatus.DELIVERED) }
-        }
-    }
-
-    fun markParcelActive(messageId: Long, threadKey: String) {
-        viewModelScope.launch {
-            runCatching { repository.setParcelDeliveryStatus(messageId, threadKey, ParcelDeliveryStatus.ACTIVE) }
-        }
-    }
-
-    fun clearParcelDeliveryOverride(messageId: Long) {
-        viewModelScope.launch {
-            runCatching { repository.clearParcelDeliveryState(messageId) }
         }
     }
 

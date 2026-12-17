@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.classifier.ExtractedContactSuggestion
 import com.example.domain.classifier.ThreadDateBucket
 import com.example.domain.classifier.ThreadInfoSnapshot
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.domain.finance.MoneyTextParser
 import com.example.domain.finance.MoneyDirection
 import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.copyPlainTextToClipboard
@@ -487,7 +487,7 @@ fun ThreadInfoAndMediaDialog(
                                 EmptyInfoTabHint("No currency amounts detected in this conversation.")
                             } else {
                                 snapshot.amounts.forEach { item ->
-                                    val amtFmt = MoneyAndBillAnalyticsEngine.formatMoney(item.amount, item.currencyCode, item.symbol)
+                                    val amtFmt = MoneyTextParser.formatMoney(item.amount, item.currencyCode, item.symbol)
                                     val prefix = when (item.direction) {
                                         MoneyDirection.DEBIT -> "-"
                                         MoneyDirection.CREDIT -> "+"

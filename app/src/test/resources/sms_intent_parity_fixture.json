@@ -13,14 +13,11 @@
   "PROMOTIONAL_OFFER"
  ],
  "num_features": 897,
- "settled_labels": [
-  "BANK_TRANSACTION_ALERT",
-  "MONEY_RECEIVED",
-  "INVESTMENT_CONFIRMATION",
-  "MANDATE_SETUP",
-  "PROMOTIONAL_OFFER"
+ "bill_labels": [
+  "FUTURE_PRE_DEBIT_NOTICE",
+  "BILL_DUE_REMINDER"
  ],
- "bill_overrule_min_settled": 0.85,
+ "predebit_min_bill": 0.85,
  "cases": [
   {
    "address": "VM-HDFCBK-S",

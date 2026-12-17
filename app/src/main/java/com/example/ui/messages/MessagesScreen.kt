@@ -41,9 +41,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Block
@@ -57,7 +55,6 @@ import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MarkEmailRead
@@ -161,9 +158,6 @@ import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.SearchDateRange
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
-import com.example.domain.finance.MoneyStripSummary
-import com.example.domain.travel.TripsParcelsStripSummary
 import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.ExportOptionsDialog
 import com.example.ui.common.FeedbackAndGitHubDialog
@@ -247,12 +241,6 @@ fun MessagesScreen(
     onOpenStarredVault: () -> Unit = {},
     onOpenReminders: () -> Unit = {},
     activeReminderCount: Int = 0,
-    onOpenMoneyAndBills: () -> Unit = {},
-    txnMoneyStrip: MoneyStripSummary? = null,
-    isMoneyBillsLocked: Boolean = false,
-    onOpenTripsAndParcels: () -> Unit = {},
-    svcHubStrip: TripsParcelsStripSummary? = null,
-    onOpenAutomationAndDigest: () -> Unit = {},
     onOpenLockedVault: () -> Unit = {},
     onLockConversation: (threadKey: String, mode: ChatLockMode) -> Unit = { _, _ -> },
     onRemoveConversationLock: (threadKey: String, senderTitle: String) -> Unit = { _, _ -> },
@@ -821,39 +809,6 @@ fun MessagesScreen(
                                         showSnoozedThreadsDialog = true
                                     },
                                     modifier = Modifier.testTag("menu_snoozed_threads")
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.money_and_bills_title)) },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        onOpenMoneyAndBills()
-                                    },
-                                    modifier = Modifier.testTag("menu_money_and_bills")
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.trips_and_parcels_title)) },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.LocalShipping, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        onOpenTripsAndParcels()
-                                    },
-                                    modifier = Modifier.testTag("menu_trips_and_parcels")
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.automation_and_digest_title)) },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        onOpenAutomationAndDigest()
-                                    },
-                                    modifier = Modifier.testTag("menu_automation_rules")
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Locked Vault") },
@@ -1577,154 +1532,6 @@ fun MessagesScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            if (searchQuery.isBlank() && !isPowerFilterActive && selectedCategory == SmsCategory.TRANSACTIONAL && txnMoneyStrip != null) {
-                Surface(
-                    onClick = onOpenMoneyAndBills,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testTag("txn_money_summary_strip")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isMoneyBillsLocked) {
-                                Icons.Outlined.Lock
-                            } else {
-                                Icons.Outlined.AccountBalanceWallet
-                            },
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            if (isMoneyBillsLocked) {
-                                Text(
-                                    text = "Money & Bills • Protected",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Tap to unlock with biometrics",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            } else {
-                                val spendFormatted = MoneyAndBillAnalyticsEngine.formatMoney(
-                                    txnMoneyStrip.thisMonthDebit,
-                                    txnMoneyStrip.primaryCurrencyCode,
-                                    txnMoneyStrip.primaryCurrencySymbol
-                                )
-                                Text(
-                                    text = "Money & Bills • This month: $spendFormatted",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val subParts = buildList {
-                                    if (txnMoneyStrip.overdueBillCount > 0) {
-                                        add("${txnMoneyStrip.overdueBillCount} overdue")
-                                    }
-                                    if (txnMoneyStrip.unpaidBillCount > 0) {
-                                        add("${txnMoneyStrip.unpaidBillCount} unpaid bill${if (txnMoneyStrip.unpaidBillCount == 1) "" else "s"}")
-                                    }
-                                    if (txnMoneyStrip.thisMonthDebitCount > 0) {
-                                        add("${txnMoneyStrip.thisMonthDebitCount} debit${if (txnMoneyStrip.thisMonthDebitCount == 1) "" else "s"}")
-                                    }
-                                    if (txnMoneyStrip.foreignCurrencyCount > 0) {
-                                        add("+${txnMoneyStrip.foreignCurrencyCount} foreign currency")
-                                    }
-                                }
-                                if (subParts.isNotEmpty()) {
-                                    Text(
-                                        text = subParts.joinToString(" • "),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                        Icon(
-                            imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = "Open Money & Bills",
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            if (searchQuery.isBlank() && !isPowerFilterActive && selectedCategory == SmsCategory.SERVICE && svcHubStrip != null) {
-                Surface(
-                    onClick = onOpenTripsAndParcels,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testTag("svc_trips_parcels_strip")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LocalShipping,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Trips & Parcels • ${svcHubStrip.activeParcelCount} active parcel${if (svcHubStrip.activeParcelCount == 1) "" else "s"}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val svcSubParts = buildList {
-                                if (svcHubStrip.outForDeliveryCount > 0) {
-                                    add("${svcHubStrip.outForDeliveryCount} out for delivery")
-                                }
-                                if (svcHubStrip.upcomingTripCount > 0) {
-                                    add("${svcHubStrip.upcomingTripCount} upcoming trip${if (svcHubStrip.upcomingTripCount == 1) "" else "s"}")
-                                }
-                            }
-                            if (svcSubParts.isNotEmpty()) {
-                                Text(
-                                    text = svcSubParts.joinToString(" • "),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        Icon(
-                            imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = "Open Trips & Parcels",
-                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

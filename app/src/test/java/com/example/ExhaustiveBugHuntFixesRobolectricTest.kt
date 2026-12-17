@@ -8,9 +8,6 @@ import android.os.Build
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.crypto.BackupCryptoEngine
-import com.example.data.db.AutomationRuleAction
-import com.example.data.db.AutomationRuleEntity
-import com.example.data.db.BillPaymentStatus
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
@@ -20,7 +17,6 @@ import com.example.data.sms.SmsNotificationHelper
 import com.example.domain.classifier.NeedsReplyRadarEngine
 import com.example.domain.classifier.UnknownContactNameExtractor
 import com.example.domain.finance.ExpensePackAndSplitEngine
-import com.example.domain.finance.SubscriptionAndAutoPayEngine
 import com.example.widget.TraiSmsHomeWidgetProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -45,12 +41,10 @@ import javax.crypto.spec.PBEKeySpec
  * - API 24-25 PBKDF2-HMAC-SHA256 pure-Kotlin fallback identity
  * - Chunked SQLite IN-clause mark-as-unread (>1,000 messages)
  * - Locked Vault & Blocked Sender isolation across Trash, Starred, Reminders, Archive count,
- *   Export, Bulk Category actions, Automation Rules, Widget OTP, and getLatestActiveOtpMessage
+ *   Export, Bulk Category actions, Widget OTP, and getLatestActiveOtpMessage
  * - MMS incomplete-row healing preservation for trashed & attachment-hydrated MMS
- * - Reminder deletion preserving bill_payment_states
  * - Needs-Reply dismissed fingerprint backup/restore remapping
- * - Domain engine precision (UnknownContactNameExtractor, NeedsReplyRadarEngine,
- *   SubscriptionAndAutoPayEngine, ExpensePackAndSplitEngine)
+ * - Domain engine precision (UnknownContactNameExtractor, NeedsReplyRadarEngine, ExpensePackAndSplitEngine)
  * - OfflineSmsTtsSpeaker post-shutdown safety
  * - Notification Action Receiver & Widget Copy OTP App Lock / spoof hardening
  */
@@ -69,7 +63,6 @@ class ExhaustiveBugHuntFixesRobolectricTest {
             app.container.smsRepository.deleteAllMessagesInApp()
             app.container.database.lockedThreadDao().deleteAllLockedThreads()
             app.container.database.blockedSenderDao().deleteAllBlockedSenders()
-            app.container.database.automationRuleDao().deleteAllRules()
             app.container.settingsStore.updateSettings {
                 it.copy(
                     appLockEnabled = false,
@@ -259,25 +252,6 @@ class ExhaustiveBugHuntFixesRobolectricTest {
         assertEquals(0, repo.observeTrashItemCount().first())
         assertEquals(0, repo.observeTrashedMessageCount().first())
 
-        // 6. Locked incoming SMS must NOT trigger automation rules
-        repo.upsertAutomationRule(
-            AutomationRuleEntity(
-                name = "Auto trash secret",
-                enabled = true,
-                bodyContains = "classified",
-                actionType = AutomationRuleAction.MOVE_TO_TRASH
-            )
-        )
-        repo.handleIncomingSms(
-            rawAddress = "VAULT_SECRET",
-            body = "classified vault payload",
-            timestampMillis = now + 1_000L
-        )
-        val vaultMsgs = dao.getMessagesInThreadSnapshot("VAULT_SECRET")
-        assertTrue(
-            "Automation rule must not move Locked Vault SMS to Trash",
-            vaultMsgs.any { it.body == "classified vault payload" && !it.isTrashed }
-        )
     }
 
     @Test
@@ -337,38 +311,6 @@ class ExhaustiveBugHuntFixesRobolectricTest {
     }
 
     @Test
-    fun `05 deleting an SMS reminder preserves bill_payment_states for that message`() = runBlocking {
-        val db = app.container.database
-        val dao = db.smsDao()
-        val repo = app.container.smsRepository
-        val now = System.currentTimeMillis()
-
-        val billMsgId = dao.insertMessage(
-            sampleMessage(
-                threadKey = "HDFC_BILL",
-                body = "Credit Card Bill of Rs. 12,450 due on 20 Dec",
-                category = SmsCategory.TRANSACTIONAL,
-                timestampMillis = now
-            )
-        )
-        repo.setBillPaymentStatus(billMsgId, "HDFC_BILL", BillPaymentStatus.PAID, now)
-        repo.upsertSmsReminder(
-            message = dao.getMessageById(billMsgId)!!,
-            senderDisplay = "HDFC",
-            noteText = "Double check payment",
-            remindAtMillis = now + 3_600_000L,
-            nowMillis = now
-        )
-
-        repo.deleteSmsReminderForMessage(billMsgId)
-
-        assertNull(db.smsReminderDao().getByMessageId(billMsgId))
-        val billState = db.billPaymentStateDao().getAllStates().firstOrNull { it.messageId == billMsgId }
-        assertNotNull("Bill payment status must NOT be deleted when reminder is deleted", billState)
-        assertEquals(BillPaymentStatus.PAID, billState!!.status)
-    }
-
-    @Test
     fun `06 encrypted backup and restore remaps needsReplyDismissedMessageIds by message fingerprint`() = runBlocking {
         val dao = app.container.database.smsDao()
         val repo = app.container.smsRepository
@@ -420,7 +362,7 @@ class ExhaustiveBugHuntFixesRobolectricTest {
     }
 
     @Test
-    fun `07 domain engines fix false positives across UnknownContactNameExtractor, NeedsReplyRadar, SubscriptionRadar, and ExpensePack`() {
+    fun `07 domain engines fix false positives across UnknownContactNameExtractor, NeedsReplyRadar, and ExpensePack`() {
         val now = 1_760_000_000_000L
         val dayMs = 24L * 60L * 60L * 1000L
 
@@ -481,46 +423,7 @@ class ExhaustiveBugHuntFixesRobolectricTest {
         )
         assertTrue("Replied thread must not be flagged even if outgoing reply was categorized TRANSACTIONAL", radar.isEmpty())
 
-        // 3. SubscriptionAndAutoPayEngine: no EMI substring false positives & clears mandate after debit
-        val emirates = sampleMessage(
-            threadKey = "HDFCBK",
-            body = "INR 45,000.00 debited on card XX1234 at Emirates Airlines",
-            category = SmsCategory.TRANSACTIONAL,
-            timestampMillis = now - 2 * dayMs
-        ).copy(id = 40L)
-        val chemist = sampleMessage(
-            threadKey = "HDFCBK",
-            body = "Rs. 320.00 debited via UPI at Apollo Chemist",
-            category = SmsCategory.TRANSACTIONAL,
-            timestampMillis = now - dayMs
-        ).copy(id = 41L)
-        val preDebit = sampleMessage(
-            threadKey = "AXISBK",
-            body = "Pre-debit alert: Your Netflix UPI AutoPay mandate of Rs. 649 will be debited in 24 hours.",
-            category = SmsCategory.TRANSACTIONAL,
-            timestampMillis = now - 2 * dayMs
-        ).copy(id = 42L)
-        val actualDebit = sampleMessage(
-            threadKey = "AXISBK",
-            body = "Rs. 649.00 debited from A/c XX4321 for Netflix subscription.",
-            category = SmsCategory.TRANSACTIONAL,
-            timestampMillis = now - 60_000L
-        ).copy(id = 43L)
-        val subSnap = SubscriptionAndAutoPayEngine.analyze(
-            messages = listOf(emirates, chemist, preDebit, actualDebit),
-            nowMillis = now
-        )
-        assertTrue(
-            "Emirates and Chemist must NOT match EMI/SIP",
-            subSnap.subscriptions.none { it.billerTitle.contains("Emirates", true) || it.billerTitle.contains("Chemist", true) }
-        )
-        val netflix = subSnap.subscriptions.single { it.billerTitle.equals("Netflix", true) }
-        assertFalse(
-            "isUpcoming24hMandate must clear once actual debit arrives after pre-debit alert",
-            netflix.isUpcoming24hMandate
-        )
-
-        // 4. ExpensePackAndSplitEngine: foreign-currency exclusion disclosure in SMS split summary
+        // 3. ExpensePackAndSplitEngine: foreign-currency exclusion disclosure in SMS split summary
         val inrMsg = sampleMessage(
             threadKey = "HDFCBK",
             body = "Rs. 1,000 debited at Taj Hotel",

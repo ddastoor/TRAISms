@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MySms v1.0.103 — Latest Release &amp; Offline Android APK Download</title>
-  <meta name="description" content="Download MySms v1.0.103 (versionCode 104) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
+  <title>MySms v1.0.104 — Latest Release &amp; Offline Android APK Download</title>
+  <meta name="description" content="Download MySms v1.0.104 (versionCode 105) — 100% offline, zero-network-permission, SQLCipher-encrypted Android SMS organizer APK with verified SHA-256 checksums.">
   <meta property="og:title" content="MySms — Latest Release &amp; Offline Android APK">
   <meta property="og:description" content="100% offline, zero-network-permission Android SMS organizer with SQLCipher encryption, Google Tink, and 8-tab TRAI DLT categorization.">
   <meta property="og:type" content="website">
@@ -957,12 +957,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.103",
-  "versionCode": 104,
-  "tag": "v1.0.103",
-  "headline": "MySms v1.0.103 — Smarter Bills: Retrained On-Device Model & \"Not a Bill\" (Zero Internet Permission)",
-  "publishedAt": "2026-12-12T18:10:14Z",
-  "commit": "168c1e56b003957fedd446ffacb80951099f1161",
+  "version": "1.0.104",
+  "versionCode": 105,
+  "tag": "v1.0.104",
+  "headline": "MySms v1.0.104 — Money & Bills, Trips & Parcels and Automation & Digest Removed (Zero Internet Permission)",
+  "publishedAt": "2026-12-17T18:13:36Z",
+  "commit": "163e1bfb1ec3b47a3b515d6c0662d91e986471c3",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -972,58 +972,80 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.103",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.104",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.103-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.103/MySms-v1.0.103-release.apk",
+      "name": "MySms-v1.0.104-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.104/MySms-v1.0.104-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.103-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.103/MySms-v1.0.103-debug.apk",
+      "name": "MySms-v1.0.104-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.104/MySms-v1.0.104-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.103/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.104/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "A retrained on-device model for money messages",
+      "heading": "Removed: Money & Bills.",
       "bullets": [
-        "MySms's built-in classifier (a small neural network run by Google's LiteRT, formerly TensorFlow Lite) was trained on 76 hand-written examples and knew 6 kinds of message. It now knows 11, including bill due, payment done, money received, investment done (SIP processed, units allotted), mandate set up and promotion. It was retrained on about 6,700 examples covering the big banks, card issuers, fund houses, and phone, power, gas and insurance billers. The new model file is 117 KB.",
-        "On messages written separately and never used for training, it is right **92%** of the time.",
-        "No real bill among them comes close to being mistaken for a receipt."
+        "The Money & Bills screen (Overview, Bills, Subs and Refunds tabs) is gone, along with:",
+        "the spend strip on the Transactions tab, and the \"today\" line on the home-screen widget;",
+        "budgets and budget alerts, \"Was this you?\" debit checks, and the \"Not a bill\" button;",
+        "money statement exports, the Money & Bills fingerprint lock, and its home-screen shortcut."
       ]
     },
     {
-      "heading": "Receipts the rules mistook for bills now stay off the Bills tab",
+      "heading": "Removed: Trips & Parcels.",
       "bullets": [
-        "Money & Bills still finds bills, amounts and due dates with its exact rules. When the model is very sure a \"bill\" is really a receipt, a credit, an investment, a mandate set-up or an ad (for example a cashback on your electricity bill payment, or a shop's e-bill), it leaves the Bills tab. The model never overrules \"will be debited\" reminders, or a bill you marked paid or unpaid yourself."
+        "The Trips & Parcels screen, the trips strip on the Service tab, and the delivery-day and travel-day cards are gone."
       ]
     },
     {
-      "heading": "Reminders the rules missed now show as bills",
+      "heading": "Removed: Automation & Digest.",
       "bullets": [
-        "the model also catches bill reminders worded in ways the rules don't recognise, such as \"NACH presentation … is scheduled\" or \"maintenance … is pending, pay by the 10th\"."
+        "Inbox rules and the daily digest notification are gone. So is the **Auto-trash** button for noisy senders; **Block** and **Mute** stay."
       ]
     },
     {
-      "heading": "New \"Not a bill\" button on every bill card",
+      "heading": "Updating keeps your messages and everything else.",
       "bullets": [
-        "one tap removes the card, with Undo. MySms remembers the sender and the wording, with amounts and dates ignored, so next month's look-alike message never shows up either. Other bills from the same sender still show. \"Not bills (n)\" at the bottom of the Bills tab lists your choices and lets you bring any back.",
-        "Your choices are kept in the encrypted settings and included in your `.trai` backups.",
-        "The daily digest and home-screen widget bill counts follow them."
+        "Messages, reminders, notes, stars, pins, locks, blocked senders, nicknames and other settings are kept.",
+        "On first launch, MySms deletes the data only these features used: bills marked paid, parcels marked delivered, inbox rules, budgets and the digest time.",
+        "It also cancels their leftover background jobs and removes their notification channels.",
+        "Older `.trai` backups still restore. The parts for the removed features are skipped."
+      ]
+    },
+    {
+      "heading": "These stay",
+      "bullets": [
+        "a conversation's **Money** tab (amounts in that chat);",
+        "**Expense pack & split** on selected messages;",
+        "the **Pay** and bill-due reminder chips on messages;",
+        "**Birthday Wishes** (Settings now shows it in its own group)."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.103",
+      "tag": "v1.0.103",
+      "title": "A retrained on-device model for money messages",
+      "highlights": [
+        "A retrained on-device model for money messages",
+        "Receipts the rules mistook for bills now stay off the Bills tab",
+        "Reminders the rules missed now show as bills"
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.103"
+    },
     {
       "version": "1.0.102",
       "tag": "v1.0.102",
@@ -1064,16 +1086,6 @@
         "Installs again"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.99"
-    },
-    {
-      "version": "1.0.98",
-      "tag": "v1.0.98",
-      "title": "Optimized build",
-      "highlights": [
-        "Optimized build",
-        "Settings are never reset by a version mismatch"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.98"
     }
   ]
 }

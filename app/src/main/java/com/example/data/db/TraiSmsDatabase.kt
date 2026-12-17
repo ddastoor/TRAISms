@@ -24,14 +24,11 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         SenderNicknameEntity::class,
         MutedThreadEntity::class,
         SmsReminderEntity::class,
-        BillPaymentStateEntity::class,
-        ParcelDeliveryStateEntity::class,
-        AutomationRuleEntity::class,
         LockedThreadEntity::class,
         BlockedSenderEntity::class,
         VipSenderEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 @TypeConverters(SmsTypeConverters::class)
@@ -45,9 +42,6 @@ abstract class TraiSmsDatabase : RoomDatabase() {
     abstract fun senderNicknameDao(): SenderNicknameDao
     abstract fun mutedThreadDao(): MutedThreadDao
     abstract fun smsReminderDao(): SmsReminderDao
-    abstract fun billPaymentStateDao(): BillPaymentStateDao
-    abstract fun parcelDeliveryStateDao(): ParcelDeliveryStateDao
-    abstract fun automationRuleDao(): AutomationRuleDao
     abstract fun lockedThreadDao(): LockedThreadDao
     abstract fun blockedSenderDao(): BlockedSenderDao
     abstract fun vipSenderDao(): VipSenderDao
@@ -383,6 +377,24 @@ abstract class TraiSmsDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v12: Money & Bills, Trips & Parcels and Automation & Digest were removed, so their tables (bill paid /
+         * unpaid marks, parcel delivered marks and inbox rules) go too. Messages and everything else are untouched.
+         */
+        val MIGRATION_11_12: Migration = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `bill_payment_states`")
+                db.execSQL("DROP TABLE IF EXISTS `parcel_delivery_states`")
+                db.execSQL("DROP TABLE IF EXISTS `automation_rules`")
+            }
+        }
+
+        /** Every migration, oldest first. The app and the upgrade tests build the database with this same chain. */
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+            MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12
+        )
+
         @Volatile
         private var instance: TraiSmsDatabase? = null
 
@@ -397,7 +409,7 @@ abstract class TraiSmsDatabase : RoomDatabase() {
                     DB_NAME
                 )
                     .openHelperFactory(LazySqlCipherOpenHelperFactory(tinkKeyManager))
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                    .addMigrations(*ALL_MIGRATIONS)
                     .build()
                     .also { instance = it }
             }

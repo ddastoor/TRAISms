@@ -1,0 +1,66 @@
+appId: com.traisms.app
+---
+- launchApp
+- assertVisible:
+    id: "inbox_app_title"
+
+# 1. The overflow menu no longer offers Money & Bills, Trips & Parcels or Automation & Digest (removed in v1.0.104)
+- tapOn:
+    id: "inbox_overflow_menu_button"
+- assertVisible:
+    id: "menu_reminders"
+- assertNotVisible:
+    id: "menu_money_and_bills"
+- assertNotVisible:
+    id: "menu_trips_and_parcels"
+- assertNotVisible:
+    id: "menu_automation_rules"
+- pressKey: Back
+- assertVisible:
+    id: "inbox_app_title"
+
+# 2. Release 3: Send To Gmail, Google Translate & Offline Read Aloud in Thread Detail
+- tapOn:
+    id: "tab_transactional"
+- runFlow:
+    when:
+      visible:
+        id: "empty_unread_show_all_button"
+    commands:
+      - tapOn:
+          id: "empty_unread_show_all_button"
+- runFlow:
+    when:
+      visible:
+        id: "show_read_threads_footer_button"
+    commands:
+      - tapOn:
+          id: "show_read_threads_footer_button"
+- tapOn:
+    id: "thread_row_VM_HDFCBK_T"
+- assertVisible:
+    id: "thread_messages_list"
+- scrollUntilVisible:
+    element:
+      id: "send_to_action_.*"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "send_to_action_.*"
+    index: 0
+- assertVisible:
+    id: "send_to_dialog"
+- assertVisible:
+    id: "send_to_option_gmail"
+- assertVisible:
+    id: "send_to_option_translate"
+- assertVisible:
+    id: "send_to_read_aloud_button"
+- tapOn:
+    id: "send_to_cancel_button"
+- assertNotVisible:
+    id: "send_to_dialog"
+- tapOn:
+    id: "thread_back_button"
+- assertVisible:
+    id: "inbox_app_title"

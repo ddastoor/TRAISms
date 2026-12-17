@@ -11,7 +11,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
@@ -30,18 +29,13 @@ import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.ThreadSnoozePreset
 import com.example.data.sms.ThreadSnoozeScheduler
 import com.example.domain.classifier.BrandThreadMerger
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
-import com.example.domain.finance.PendingRefundStatus
-import com.example.domain.finance.PendingRefundTrackerEngine
 import com.example.ui.common.SnoozedThreadEntry
-import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ThreadDetailScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -565,111 +559,5 @@ class QoLTenFeaturesPackRobolectricTest {
         }
         composeRule.waitForIdle()
         assertEquals(listOf(501L), starredToggles)
-    }
-
-    // --- Feature #10: Pending Refund Tracker Inside Money & Bills ---
-
-    @Test
-    fun feature10_pendingRefundTracker_detectsAutoMatchesFlagsOverdue_andRendersRefundsTab() {
-        val now = 1_736_000_000_000L
-        val dayMs = 24L * 60L * 60L * 1000L
-
-        // 1. Pending refund initiated 2 days ago (not yet credited)
-        val pendingRefundSms = sampleMessage(
-            id = 601L,
-            threadKey = "HDR_AMAZON",
-            rawAddress = "AD-AMAZON",
-            body = "Refund of Rs 1,499.00 for Order ID ORD987654 has been initiated and will reflect in 5-7 business days.",
-            timestampMillis = now - 2L * dayMs,
-            category = SmsCategory.TRANSACTIONAL
-        )
-        // 2. Overdue refund initiated 10 days ago (still no credit)
-        val overdueRefundSms = sampleMessage(
-            id = 602L,
-            threadKey = "HDR_FLIPKT",
-            rawAddress = "VM-FLIPKT",
-            body = "Your refund of Rs 2,500 initiated for return. It will be credited within 5 working days.",
-            timestampMillis = now - 10L * dayMs,
-            category = SmsCategory.TRANSACTIONAL
-        )
-        // 3. Refund initiated 5 days ago + matching bank credit 2 days later -> AUTO-CREDITED!
-        val matchedRefundSms = sampleMessage(
-            id = 603L,
-            threadKey = "HDR_MYNTRA",
-            rawAddress = "JX-MYNTRA",
-            body = "Refund of Rs 899 initiated for your cancelled order. Will reflect in 5-7 days.",
-            timestampMillis = now - 5L * dayMs,
-            category = SmsCategory.TRANSACTIONAL
-        )
-        val creditSms = sampleMessage(
-            id = 604L,
-            threadKey = "HDR_HDFCBK",
-            rawAddress = "AD-HDFCBK",
-            body = "Your A/c XX4321 has been credited with Rs 899.00 towards Myntra refund.",
-            timestampMillis = now - 3L * dayMs,
-            category = SmsCategory.TRANSACTIONAL
-        )
-
-        val refundSnapshot = PendingRefundTrackerEngine.analyze(
-            messages = listOf(pendingRefundSms, overdueRefundSms, matchedRefundSms, creditSms),
-            nowMillis = now
-        )
-        assertEquals(3, refundSnapshot.items.size)
-        assertEquals(1, refundSnapshot.pendingCount)
-        assertEquals(1, refundSnapshot.overdueCount)
-        assertEquals(1, refundSnapshot.creditedCount)
-        assertEquals(PendingRefundStatus.OVERDUE, refundSnapshot.items.first { it.sourceMessage.id == 602L }.status)
-        assertEquals(PendingRefundStatus.PENDING, refundSnapshot.items.first { it.sourceMessage.id == 601L }.status)
-        val creditedItem = refundSnapshot.items.first { it.sourceMessage.id == 603L }
-        assertEquals(PendingRefundStatus.CREDITED, creditedItem.status)
-        assertEquals(604L, creditedItem.matchedCreditMessage?.id)
-
-        // Manual overrides work cleanly
-        val afterDismiss = PendingRefundTrackerEngine.analyze(
-            messages = listOf(pendingRefundSms, overdueRefundSms),
-            overridesByMessageId = mapOf(
-                601L to PendingRefundTrackerEngine.OVERRIDE_CREDITED,
-                602L to PendingRefundTrackerEngine.OVERRIDE_DISMISSED
-            ),
-            nowMillis = now
-        )
-        assertEquals(1, afterDismiss.items.size)
-        assertEquals(PendingRefundStatus.CREDITED, afterDismiss.items.first().status)
-
-        // UI: MoneyAndBillsScreen shows Overview summary pill and 4th Refunds tab with cards + actions
-        val markedCreditedIds = mutableListOf<Long>()
-        val dismissedIds = mutableListOf<Long>()
-        val moneySnapshot = MoneyAndBillAnalyticsEngine.analyze(
-            messages = listOf(pendingRefundSms, overdueRefundSms, matchedRefundSms, creditSms),
-            paymentStates = emptyMap(),
-            nowMillis = now
-        )
-
-        composeRule.setContent {
-            TraiSmsTheme {
-                MoneyAndBillsScreen(
-                    snapshot = moneySnapshot,
-                    refundSnapshot = refundSnapshot,
-                    onBack = {},
-                    onSelectPeriod = {},
-                    onSelectAccount = {},
-                    onOpenThreadMessage = { _, _ -> },
-                    onMarkBillPaid = { _, _ -> },
-                    onMarkBillUnpaid = { _, _ -> },
-                    onClearBillOverride = {},
-                    onMarkRefundCredited = { markedCreditedIds += it },
-                    onDismissRefund = { dismissedIds += it }
-                )
-            }
-        }
-
-        // Overview shows clickable pending/overdue refunds summary pill -> switches straight to Refunds tab
-        composeRule.onNodeWithTag("overview_refunds_summary_pill").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("money_refunds_list").assertIsDisplayed()
-        composeRule.onNodeWithTag("refund_card_602").assertIsDisplayed()
-        composeRule.onNodeWithTag("refund_mark_credited_602").performClick()
-        assertEquals(listOf(602L), markedCreditedIds)
-        composeRule.onNodeWithTag("refund_dismiss_602").performClick()
-        assertEquals(listOf(602L), dismissedIds)
     }
 }

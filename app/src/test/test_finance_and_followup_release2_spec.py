@@ -13,7 +13,6 @@ MANIFEST_PATH = APP_MAIN / "AndroidManifest.xml"
 class FinanceAndFollowUpRelease2SpecTest(unittest.TestCase):
     def test_release2_engines_exist_and_stay_strictly_offline(self):
         engine_files = [
-            JAVA_ROOT / "domain" / "finance" / "SubscriptionAndAutoPayEngine.kt",
             JAVA_ROOT / "domain" / "classifier" / "NeedsReplyRadarEngine.kt",
             JAVA_ROOT / "domain" / "finance" / "ExpensePackAndSplitEngine.kt",
         ]
@@ -60,7 +59,7 @@ class FinanceAndFollowUpRelease2SpecTest(unittest.TestCase):
         backup_kt = (JAVA_ROOT / "data" / "crypto" / "BackupCryptoEngine.kt").read_text(encoding="utf-8")
         repo_kt = (JAVA_ROOT / "data" / "sms" / "SmsRepository.kt").read_text(encoding="utf-8")
         vm_kt = (JAVA_ROOT / "ui" / "MainViewModel.kt").read_text(encoding="utf-8")
-        money_ui_kt = (JAVA_ROOT / "ui" / "finance" / "MoneyAndBillsScreen.kt").read_text(encoding="utf-8")
+        thread_ui_kt = (JAVA_ROOT / "ui" / "thread" / "ThreadDetailScreen.kt").read_text(encoding="utf-8")
         messages_ui_kt = (JAVA_ROOT / "ui" / "messages" / "MessagesScreen.kt").read_text(encoding="utf-8")
         main_act_kt = (JAVA_ROOT / "MainActivity.kt").read_text(encoding="utf-8")
 
@@ -68,22 +67,19 @@ class FinanceAndFollowUpRelease2SpecTest(unittest.TestCase):
         self.assertIn("needsReplyDismissedMessageIds", backup_kt)
         self.assertGreaterEqual(repo_kt.count("needsReplyDismissedMessageIds"), 2)
 
-        self.assertIn("subscriptionRadarSnapshot", vm_kt)
         self.assertIn("needsReplyCandidates", vm_kt)
         self.assertIn("fun dismissNeedsReplyMessage(", vm_kt)
 
-        self.assertIn("money_tab_subscriptions", money_ui_kt)
-        self.assertIn("money_pack_split_action", money_ui_kt)
-        self.assertIn("expense_pack_split_dialog", money_ui_kt)
-        self.assertIn("pack_share_sms_button", money_ui_kt)
+        # The expense split lives on in a conversation's multi-select bar (Money & Bills was removed in v1.0.104).
+        self.assertIn("ExpensePackAndSplitEngine.fromMessages(", thread_ui_kt)
+        self.assertIn("thread_batch_pack_split", thread_ui_kt)
 
         self.assertIn("personal_needs_reply_filter_chip", messages_ui_kt)
         self.assertIn("needs_reply_dismiss_", messages_ui_kt)
 
-        self.assertIn("subscriptionRadarSnapshot", main_act_kt)
         self.assertIn("needsReplyCandidates", main_act_kt)
-        self.assertIn("onShareSplitSms", main_act_kt)
-        self.assertIn("ComposeSmsRoute(initialBody = splitBody)", main_act_kt)
+        # The split text from a conversation goes out through the thread's forward-to-compose path.
+        self.assertIn("onForwardMessage = { forwardedBody ->", main_act_kt)
 
 
 if __name__ == "__main__":

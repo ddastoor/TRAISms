@@ -18,7 +18,7 @@ import com.example.domain.classifier.OfflineSmsMlClassifier
 import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmsCategorizationPipeline
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
+import com.example.domain.finance.MoneyTextParser
 import com.example.worker.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +61,7 @@ class TraiSmsApp : Application(), Configuration.Provider {
     /**
      * WorkManager starts on demand with this configuration (its automatic start-up is removed in the manifest). If
      * its own data store can't be opened (storage full or damaged), WorkManager would otherwise crash MySms at every
-     * launch; with the handler MySms opens normally and only background jobs (cleanups, digest, scheduled backups)
+     * launch; with the handler MySms opens normally and only background jobs (cleanups, birthday wishes, scheduled backups)
      * pause until the storage works again.
      */
     override val workManagerConfiguration: Configuration
@@ -81,7 +81,7 @@ class TraiSmsApp : Application(), Configuration.Provider {
         enableDebugStrictModeIfApplicable()
         container = AppContainer(this)
         SmartEntityExtractor.attachIntentClassifier(container.intentClassifier)
-        MoneyAndBillAnalyticsEngine.attachIntentClassifier(container.intentClassifier)
+        MoneyTextParser.attachIntentClassifier(container.intentClassifier)
 
         appScope.launch {
             runCatching {
@@ -91,11 +91,9 @@ class TraiSmsApp : Application(), Configuration.Provider {
                 container.workScheduler.syncPromotionalCleanupSchedule(settings.promoAutoDeleteDays)
                 container.workScheduler.syncOtpCleanupSchedule(settings.otpAutoDeleteDays)
                 container.workScheduler.syncBackupSchedule(settings.backupSchedule, settings.customBackupDays)
-                container.workScheduler.syncDailyDigestSchedule(
-                    enabled = settings.dailyDigestEnabled,
-                    hourOfDay = settings.dailyDigestHour,
-                    minute = settings.dailyDigestMinute
-                )
+                // Money & Bills, Automation & Digest and Trips & Parcels were removed: clear what they left behind.
+                WorkScheduler.cancelRemovedFeatureWork(this@TraiSmsApp)
+                SmsNotificationHelper.deleteRemovedFeatureChannels(this@TraiSmsApp)
                 container.smsRepository.purgeExpiredTrashedMessages(settings.effectiveTrashAutoDeleteDays())
                 container.smsRepository.retireScheduledSending()
                 container.smsRepository.syncPendingReminders()

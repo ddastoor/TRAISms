@@ -8,12 +8,10 @@ import android.provider.Telephony
 import android.telephony.SmsManager
 import androidx.room.withTransaction
 import com.example.data.crypto.AppSettings
-import com.example.data.crypto.AutomationRuleBackupRecord
 import com.example.data.crypto.BackupCryptoEngine
 import com.example.data.crypto.BackupMessageRecord
 import com.example.data.crypto.BackupSenderRuleRecord
 import com.example.data.crypto.BackupSettingsSnapshot
-import com.example.data.crypto.BillPaymentBackupRecord
 import com.example.data.crypto.BlockedSenderBackupRecord
 import com.example.data.crypto.ChatLockMode
 import com.example.data.crypto.ChatLockPinEngine
@@ -21,24 +19,16 @@ import com.example.data.crypto.EncryptedBackupPayload
 import com.example.data.crypto.EncryptedSettingsStore
 import com.example.data.crypto.LockedThreadBackupRecord
 import com.example.data.crypto.MutedThreadBackupRecord
-import com.example.data.crypto.NotABillRule
-import com.example.data.crypto.ParcelDeliveryBackupRecord
 import com.example.data.crypto.ScheduledBackupRecord
 import com.example.data.crypto.SenderNicknameBackupRecord
 import com.example.data.crypto.SmsReminderBackupRecord
 import com.example.data.crypto.StarredBackupFingerprint
 import com.example.data.crypto.VipSenderBackupRecord
-import com.example.data.db.AutomationRuleAction
-import com.example.data.db.AutomationRuleEntity
-import com.example.data.db.BillPaymentStateEntity
-import com.example.data.db.BillPaymentStatus
 import com.example.data.db.BlockedSenderEntity
 import com.example.data.db.CategoryUnreadCount
 import com.example.data.db.LockedThreadEntity
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.MutedThreadEntity
-import com.example.data.db.ParcelDeliveryStateEntity
-import com.example.data.db.ParcelDeliveryStatus
 import com.example.data.db.PinnedThreadEntity
 import com.example.data.db.ScheduledSmsStatus
 import com.example.data.db.SenderCategoryRuleEntity
@@ -56,17 +46,12 @@ import com.example.data.db.ThreadSummary
 import com.example.data.db.TraiSmsDatabase
 import com.example.data.db.TrashItem
 import com.example.data.db.VipSenderEntity
-import com.example.domain.automation.InboxAutomationEngine
 import com.example.domain.classifier.BrandThreadMerger
 import com.example.domain.classifier.PhoneAndSenderNormalizer
 import com.example.domain.classifier.PowerSearchFilter
 import com.example.domain.classifier.PowerSearchMatcher
 import com.example.domain.classifier.RegionProfileDetector
 import com.example.domain.classifier.SmsCategorizationPipeline
-import com.example.domain.finance.BudgetCategory
-import com.example.domain.finance.BudgetEngine
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
-import com.example.domain.finance.NotABillMemory
 import com.example.domain.security.IncomingNotificationDecision
 import com.example.domain.security.PrivacyAndFocusPolicy
 import com.example.tile.QuickSettingsTileUpdater
@@ -1168,99 +1153,11 @@ class SmsRepository(
     fun observeActiveRemindersForThread(threadKey: String): Flow<List<SmsReminderEntity>> =
         database?.smsReminderDao()?.observeActivePendingRemindersForThread(threadKey) ?: flowOf(emptyList())
 
-    // --- Money & Bill Radar Operations (100% Offline) ---
-
-    fun observeNonTrashedMessagesForMoneyRadar(): Flow<List<SmsMessageEntity>> =
+    /** Every non-trashed message outside locked / blocked conversations (merged brand threads are built from it). */
+    fun observeAllNonTrashedMessages(): Flow<List<SmsMessageEntity>> =
         combine(smsDao.observeAllNonTrashedMessages(), observeHiddenThreadKeys()) { msgs, hiddenKeys ->
             if (hiddenKeys.isEmpty()) msgs else msgs.filterNot { it.threadKey in hiddenKeys }
         }
-
-    fun observeBillPaymentStates(): Flow<Map<Long, BillPaymentStateEntity>> =
-        database?.billPaymentStateDao()?.observeAllStates()
-            ?.map { list -> list.associateBy { it.messageId } }
-            ?: flowOf(emptyMap())
-
-    suspend fun setBillPaymentStatus(
-        messageId: Long,
-        threadKey: String,
-        status: String,
-        nowMillis: Long = System.currentTimeMillis()
-    ) = withContext(Dispatchers.IO) {
-        if (messageId <= 0L) return@withContext
-        database?.billPaymentStateDao()?.upsert(
-            BillPaymentStateEntity(
-                messageId = messageId,
-                threadKey = threadKey,
-                status = status,
-                paidAtMillis = if (status == BillPaymentStatus.PAID) nowMillis else null,
-                updatedAtMillis = nowMillis
-            )
-        )
-    }
-
-    suspend fun clearBillPaymentState(messageId: Long) = withContext(Dispatchers.IO) {
-        if (messageId <= 0L) return@withContext
-        database?.billPaymentStateDao()?.deleteByMessageId(messageId)
-    }
-
-    // --- Trips, Parcels & Tickets Hub Operations (100% Offline) ---
-
-    fun observeParcelDeliveryStates(): Flow<Map<Long, ParcelDeliveryStateEntity>> =
-        database?.parcelDeliveryStateDao()?.observeAllStates()
-            ?.map { list -> list.associateBy { it.messageId } }
-            ?: flowOf(emptyMap())
-
-    suspend fun setParcelDeliveryStatus(
-        messageId: Long,
-        threadKey: String,
-        status: String,
-        nowMillis: Long = System.currentTimeMillis()
-    ) = withContext(Dispatchers.IO) {
-        if (messageId <= 0L) return@withContext
-        database?.parcelDeliveryStateDao()?.upsert(
-            ParcelDeliveryStateEntity(
-                messageId = messageId,
-                threadKey = threadKey,
-                status = status,
-                deliveredAtMillis = if (status == ParcelDeliveryStatus.DELIVERED) nowMillis else null,
-                updatedAtMillis = nowMillis
-            )
-        )
-    }
-
-    suspend fun clearParcelDeliveryState(messageId: Long) = withContext(Dispatchers.IO) {
-        if (messageId <= 0L) return@withContext
-        database?.parcelDeliveryStateDao()?.deleteByMessageId(messageId)
-    }
-
-    // --- Offline Inbox Automation Rules Operations ---
-
-    fun observeAutomationRules(): Flow<List<AutomationRuleEntity>> =
-        database?.automationRuleDao()?.observeAllRules() ?: flowOf(emptyList())
-
-    suspend fun upsertAutomationRule(rule: AutomationRuleEntity): Long = withContext(Dispatchers.IO) {
-        val dao = database?.automationRuleDao() ?: return@withContext -1L
-        val now = System.currentTimeMillis()
-        val sanitized = rule.copy(
-            name = rule.name.trim().ifEmpty { "Automation Rule" }.take(80),
-            senderContains = rule.senderContains.trim().take(120),
-            bodyContains = rule.bodyContains.trim().take(240),
-            reminderDelayHours = rule.reminderDelayHours.coerceIn(1, 168),
-            createdAtMillis = if (rule.id == 0L) now else rule.createdAtMillis,
-            updatedAtMillis = now
-        )
-        dao.upsert(sanitized)
-    }
-
-    suspend fun setAutomationRuleEnabled(ruleId: Long, enabled: Boolean) = withContext(Dispatchers.IO) {
-        if (ruleId <= 0L) return@withContext
-        database?.automationRuleDao()?.setEnabled(ruleId, enabled, System.currentTimeMillis())
-    }
-
-    suspend fun deleteAutomationRule(ruleId: Long) = withContext(Dispatchers.IO) {
-        if (ruleId <= 0L) return@withContext
-        database?.automationRuleDao()?.deleteById(ruleId)
-    }
 
     suspend fun getReminderForMessage(messageId: Long): SmsReminderEntity? = withContext(Dispatchers.IO) {
         if (messageId <= 0L) return@withContext null
@@ -2231,73 +2128,7 @@ class SmsRepository(
                 markNotificationDispatchedIfNew("msg:$insertedMessageId")
         }
 
-        // Execute 100% offline Inbox Automation Rules on newly inserted incoming SMS (skip for blocked quarantine and locked vault)
-        var effectiveCategory = outcome.category
-        if (insertedMessageId > 0L && !folded && !isSenderBlocked && !isThreadLocked) {
-            val ruleDao = database?.automationRuleDao()
-            val enabledRules = runCatching { ruleDao?.getEnabledRules().orEmpty() }.getOrDefault(emptyList())
-            if (enabledRules.isNotEmpty()) {
-                val insertedMsg = smsDao.getMessageById(insertedMessageId)
-                if (insertedMsg != null) {
-                    val matchedRules = InboxAutomationEngine.evaluate(insertedMsg, enabledRules)
-                    var movedToTrashByRule = false
-                    var archivedByRule = false
-                    var markedReadByRule = false
-                    val nowRule = System.currentTimeMillis()
-                    for (rule in matchedRules) {
-                        when (rule.actionType) {
-                            AutomationRuleAction.MOVE_CATEGORY -> {
-                                val targetCat = rule.targetCategory
-                                    ?.let { runCatching { SmsCategory.valueOf(it) }.getOrNull() }
-                                if (targetCat != null) {
-                                    smsDao.updateCategoryForMessage(insertedMessageId, targetCat, "AUTOMATION_RULE")
-                                    effectiveCategory = targetCat
-                                }
-                            }
-                            AutomationRuleAction.STAR -> {
-                                database?.starredMessageDao()?.starMessage(
-                                    StarredMessageEntity(
-                                        messageId = insertedMessageId,
-                                        threadKey = threadKey,
-                                        starredAtMillis = nowRule
-                                    )
-                                )
-                            }
-                            AutomationRuleAction.MARK_READ -> {
-                                markMessageAsRead(insertedMessageId)
-                                markedReadByRule = true
-                            }
-                            AutomationRuleAction.ARCHIVE -> {
-                                smsDao.setThreadArchived(threadKey, true)
-                                archivedByRule = true
-                            }
-                            AutomationRuleAction.MOVE_TO_TRASH -> {
-                                moveSingleMessageToTrash(insertedMessageId)
-                                movedToTrashByRule = true
-                            }
-                            AutomationRuleAction.CREATE_REMINDER -> {
-                                if (!movedToTrashByRule) {
-                                    val delayMs = rule.reminderDelayHours.coerceIn(1, 168).toLong() * 3_600_000L
-                                    val senderTitle = contactName?.takeIf { it.isNotBlank() }
-                                        ?: PhoneAndSenderNormalizer.formatSenderTitle(cleanAddress)
-                                    upsertSmsReminder(
-                                        message = insertedMsg,
-                                        senderDisplay = senderTitle,
-                                        noteText = "Auto-rule: ${rule.name}",
-                                        remindAtMillis = nowRule + delayMs,
-                                        nowMillis = nowRule
-                                    )
-                                }
-                            }
-                        }
-                        ruleDao?.incrementMatchCount(rule.id, nowRule)
-                    }
-                    if (movedToTrashByRule || archivedByRule || markedReadByRule) {
-                        shouldNotify = false
-                    }
-                }
-            }
-        }
+        val effectiveCategory = outcome.category
 
         // Auto-unsnooze thread if a brand-new incoming SMS arrives before wake-up time
         if (threadKey in settings.snoozedThreads) {
@@ -2340,30 +2171,6 @@ class SmsRepository(
             }
         }
 
-        // After the message's own notification, so these extras can never delay or lose it.
-        // Delivery-day / travel-day cards (quiet notification; never sends anything).
-        if (insertedMessageId > 0L && !folded && !isSenderBlocked && !isThreadLocked) {
-            try {
-                smsDao.getMessageById(insertedMessageId)?.let { inserted ->
-                    DayCardNotifier.onIncomingMessage(appContext, inserted, settings)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-            }
-        }
-
-        // Monthly budgets: a bank debit may push a category past 80% / 100% (one notification per threshold a month).
-        if (insertedMessageId > 0L && !folded && outcome.category == SmsCategory.TRANSACTIONAL &&
-            settings.monthlyBudgets.isNotEmpty()
-        ) {
-            try {
-                checkBudgetAlerts()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-            }
-        }
         TraiSmsWidgetUpdater.requestUpdate(appContext)
         if (!outcome.extractedOtp.isNullOrBlank()) {
             QuickSettingsTileUpdater.requestCopyOtpTileUpdate(appContext)
@@ -4151,8 +3958,6 @@ class SmsRepository(
             SmsReminderScheduler.cancelReminder(appContext, rem.id)
         }
         database?.smsReminderDao()?.deleteByMessageId(messageId)
-        database?.billPaymentStateDao()?.deleteByMessageId(messageId)
-        database?.parcelDeliveryStateDao()?.deleteByMessageId(messageId)
         if (threadKey != null && smsDao.countVisibleMessagesInThread(threadKey) == 0) {
             smsDao.deleteHiddenReactionsForThread(threadKey)
             database?.pinnedThreadDao()?.unpinThread(threadKey)
@@ -4348,40 +4153,6 @@ class SmsRepository(
             ?.let { msg -> msg.contactName ?: PhoneAndSenderNormalizer.formatSenderTitle(msg.rawAddress) }
     }
 
-    /** Posts a budget notification when this month's spend in a budgeted category first reaches 80% or 100%. */
-    suspend fun checkBudgetAlerts(nowMillis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        val settings = settingsStore.getSettingsSnapshot()
-        if (settings.monthlyBudgets.isEmpty()) return@withContext
-        val monthStart = java.util.Calendar.getInstance().apply {
-            timeInMillis = nowMillis
-            set(java.util.Calendar.DAY_OF_MONTH, 1)
-            set(java.util.Calendar.HOUR_OF_DAY, 0)
-            set(java.util.Calendar.MINUTE, 0)
-            set(java.util.Calendar.SECOND, 0)
-            set(java.util.Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val spend = MoneyAndBillAnalyticsEngine.analyze(
-            messages = smsDao.getNonTrashedMessagesSince(monthStart),
-            paymentStates = emptyMap(),
-            nowMillis = nowMillis,
-            // Same exclusions as the Money screen, so the alert never disagrees with the budget card.
-            excludedMessageIds = settings.excludedMoneyMessageIds.toSet()
-        ).thisMonthBudgetSpend
-        val monthKey = BudgetEngine.monthKey(nowMillis)
-        for ((name, limit) in settings.monthlyBudgets) {
-            val category = BudgetCategory.entries.firstOrNull { it.name == name } ?: continue
-            val spent = spend[category] ?: 0.0
-            val reached = BudgetEngine.thresholdReached(spent, limit)
-            val key = "$monthKey|$name"
-            if (reached > (settings.budgetAlertsSent[key] ?: 0)) {
-                BudgetAlertNotifier.post(appContext, category, spent, limit, reached)
-                settingsStore.updateSettings { s ->
-                    s.copy(budgetAlertsSent = s.budgetAlertsSent.filterKeys { it.startsWith(monthKey) } + (key to reached))
-                }
-            }
-        }
-    }
-
     /** Noisy-sender cleanup: the promotional senders who messaged most in the last 30 days (not already blocked). */
     suspend fun findNoisySenders(nowMillis: Long = System.currentTimeMillis(), limit: Int = 10): List<SenderMessageCount> =
         withContext(Dispatchers.IO) {
@@ -4536,8 +4307,6 @@ class SmsRepository(
             for (chunk in distinctIds.chunked(500)) {
                 database?.starredMessageDao()?.unstarMessagesByIds(chunk)
                 database?.smsReminderDao()?.deleteByMessageIds(chunk)
-                database?.billPaymentStateDao()?.deleteByMessageIds(chunk)
-                database?.parcelDeliveryStateDao()?.deleteByMessageIds(chunk)
                 smsDao.deleteAttachmentsForMessageIds(chunk)
                 totalDeleted += smsDao.deleteMessagesByIds(chunk)
             }
@@ -4549,8 +4318,6 @@ class SmsRepository(
                     // Purging old trash must not silently cancel a message the user scheduled later to this contact.
                     database?.scheduledSmsDao()?.deleteNonPendingForThread(threadKey)
                     database?.smsReminderDao()?.deleteForThread(threadKey)
-                    database?.billPaymentStateDao()?.deleteForThread(threadKey)
-                    database?.parcelDeliveryStateDao()?.deleteForThread(threadKey)
                 }
             }
             totalDeleted
@@ -4611,8 +4378,6 @@ class SmsRepository(
         database?.scheduledSmsDao()?.deleteForThread(threadKey)
         pauseRemindersForMessageIds(messageIds)
         database?.smsReminderDao()?.deleteForThread(threadKey)
-        database?.billPaymentStateDao()?.deleteForThread(threadKey)
-        database?.parcelDeliveryStateDao()?.deleteForThread(threadKey)
         smsDao.deleteThread(threadKey)
     }
 
@@ -4643,8 +4408,6 @@ class SmsRepository(
         for (chunk in threadKeys.chunked(500)) {
             database?.scheduledSmsDao()?.deleteForThreads(chunk)
             database?.smsReminderDao()?.deleteForThreads(chunk)
-            database?.billPaymentStateDao()?.deleteForThreads(chunk)
-            database?.parcelDeliveryStateDao()?.deleteForThreads(chunk)
             val sysIds = smsDao.getSystemIdsForThreads(chunk)
             systemSmsHelper.deleteFromSystemProvider(sysIds)
             val mmsIds = smsDao.getSystemMmsIdsForThreads(chunk)
@@ -4678,8 +4441,6 @@ class SmsRepository(
             deleteAttachmentFiles(smsDao.getAttachmentPathsForMessageIds(chunk))
             smsDao.deleteAttachmentsForMessageIds(chunk)
             cancelAndDeleteRemindersForMessageIds(chunk)
-            database?.billPaymentStateDao()?.deleteByMessageIds(chunk)
-            database?.parcelDeliveryStateDao()?.deleteByMessageIds(chunk)
             totalDeleted += smsDao.deleteMessagesByIds(chunk)
         }
         return totalDeleted
@@ -4889,8 +4650,6 @@ class SmsRepository(
             SmsReminderScheduler.cancelReminder(appContext, rem.id)
         }
         database?.smsReminderDao()?.deleteAllReminders()
-        database?.billPaymentStateDao()?.deleteAllStates()
-        database?.parcelDeliveryStateDao()?.deleteAllStates()
         val existingSnoozed = runCatching {
             settingsStore.getSettingsSnapshot().snoozedThreads.keys
         }.getOrDefault(emptySet())
@@ -4902,9 +4661,7 @@ class SmsRepository(
                 current.copy(
                     snoozedThreads = emptyMap(),
                     pinnedMessagesByThread = emptyMap(),
-                    refundStatusOverrides = emptyMap(),
-                    needsReplyDismissedMessageIds = emptyList(),
-                    excludedMoneyMessageIds = emptyList()
+                    needsReplyDismissedMessageIds = emptyList()
                 )
             }
         }
@@ -5181,47 +4938,6 @@ class SmsRepository(
                         updatedAtMillis = rem.updatedAtMillis
                     )
                 }
-            val billPaymentRecords = database?.billPaymentStateDao()?.getAllStates().orEmpty()
-                .mapNotNull { state ->
-                    val msg = entityById[state.messageId] ?: return@mapNotNull null
-                    BillPaymentBackupRecord(
-                        threadKey = msg.threadKey,
-                        messageTimestampMillis = msg.timestampMillis,
-                        messageBodyHash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) },
-                        status = state.status,
-                        paidAtMillis = state.paidAtMillis,
-                        updatedAtMillis = state.updatedAtMillis
-                    )
-                }
-            val parcelDeliveryRecords = database?.parcelDeliveryStateDao()?.getAllStates().orEmpty()
-                .mapNotNull { state ->
-                    val msg = entityById[state.messageId] ?: return@mapNotNull null
-                    ParcelDeliveryBackupRecord(
-                        threadKey = msg.threadKey,
-                        messageTimestampMillis = msg.timestampMillis,
-                        messageBodyHash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) },
-                        status = state.status,
-                        deliveredAtMillis = state.deliveredAtMillis,
-                        updatedAtMillis = state.updatedAtMillis
-                    )
-                }
-            val automationRuleRecords = database?.automationRuleDao()?.getAllRules().orEmpty()
-                .map { r ->
-                    AutomationRuleBackupRecord(
-                        name = r.name,
-                        enabled = r.enabled,
-                        senderContains = r.senderContains,
-                        bodyContains = r.bodyContains,
-                        categoryFilter = r.categoryFilter,
-                        minAmountInr = r.minAmountInr,
-                        actionType = r.actionType,
-                        targetCategory = r.targetCategory,
-                        reminderDelayHours = r.reminderDelayHours,
-                        matchCount = r.matchCount,
-                        createdAtMillis = r.createdAtMillis,
-                        updatedAtMillis = r.updatedAtMillis
-                    )
-                }
             val lockedThreadRecords = database?.lockedThreadDao()?.getAllLockedThreads()
                 .orEmpty()
                 .map { LockedThreadBackupRecord(threadKey = it.threadKey, lockedAtMillis = it.lockedAtMillis) }
@@ -5259,16 +4975,6 @@ class SmsRepository(
                         "${msg.threadKey}|${msg.timestampMillis}|$hash"
                     }.distinct().take(2)
                 }.filterValues { it.isNotEmpty() }
-                val refundOverrideFingerprints = s.refundStatusOverrides.mapNotNull { (msgId, status) ->
-                    val msg = entityById[msgId] ?: return@mapNotNull null
-                    val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
-                    "${msg.threadKey}|${msg.timestampMillis}|$hash" to status
-                }.toMap()
-                val excludedMoneyFingerprints = s.excludedMoneyMessageIds.mapNotNull { msgId ->
-                    val msg = entityById[msgId] ?: return@mapNotNull null
-                    val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
-                    "${msg.threadKey}|${msg.timestampMillis}|$hash"
-                }.distinct().takeLast(500)
                 BackupSettingsSnapshot(
                     promoAutoDeleteDays = s.promoAutoDeleteDays,
                     otpAutoDeleteDays = s.otpAutoDeleteDays,
@@ -5288,18 +4994,12 @@ class SmsRepository(
                     autoClearOtpClipboard = s.autoClearOtpClipboard,
                     autoMarkMutedRead = s.autoMarkMutedRead,
                     notificationSwipeMarksRead = s.notificationSwipeMarksRead,
-                    deliveryDayCardEnabled = s.deliveryDayCardEnabled,
-                    travelDayCardEnabled = s.travelDayCardEnabled,
                     undoSendEnabled = s.undoSendEnabled,
                     conversationNotes = s.conversationNotes,
-                    monthlyBudgets = s.monthlyBudgets,
                     birthdayWishesEnabled = s.birthdayWishesEnabled,
                     alsoBlockCalls = s.alsoBlockCalls,
                     quickReplyTemplates = s.quickReplyTemplates,
                     trashAutoDeleteDays = s.effectiveTrashAutoDeleteDays(),
-                    dailyDigestEnabled = s.dailyDigestEnabled,
-                    dailyDigestHour = s.dailyDigestHour,
-                    dailyDigestMinute = s.dailyDigestMinute,
                     replyQuoteMode = s.replyQuoteMode,
                     quietHoursEnabled = s.quietHoursEnabled,
                     quietHoursStartHour = s.quietHoursStartHour,
@@ -5308,7 +5008,6 @@ class SmsRepository(
                     quietHoursEndMinute = s.quietHoursEndMinute,
                     manualQuietModeEnabled = s.manualQuietModeEnabled,
                     quietHoursAllowOtp = s.quietHoursAllowOtp,
-                    moneyBillsLockEnabled = s.moneyBillsLockEnabled,
                     reminderDestination = s.reminderDestination,
                     mergeBrandThreadsEnabled = s.mergeBrandThreadsEnabled,
                     senderBuzzCooldownEnabled = s.senderBuzzCooldownEnabled,
@@ -5316,15 +5015,10 @@ class SmsRepository(
                     snoozedThreads = s.snoozedThreads,
                     pinnedMessagesByThread = s.pinnedMessagesByThread,
                     pinnedMessageFingerprintsByThread = pinnedFingerprintsByThread,
-                    refundStatusOverrides = s.refundStatusOverrides,
-                    refundStatusOverrideFingerprints = refundOverrideFingerprints,
                     needsReplyDismissedMessageIds = s.needsReplyDismissedMessageIds,
                     needsReplyDismissedFingerprints = dismissedFingerprints,
                     threadLockModes = s.threadLockModes,
-                    lockedBrandRules = s.lockedBrandRules,
-                    excludedMoneyMessageIds = s.excludedMoneyMessageIds,
-                    excludedMoneyMessageFingerprints = excludedMoneyFingerprints,
-                    notABillRules = s.notABillRules
+                    lockedBrandRules = s.lockedBrandRules
                 )
             }
 
@@ -5339,9 +5033,6 @@ class SmsRepository(
                 senderNicknames = nicknameRecords,
                 mutedThreads = mutedRecords,
                 reminders = reminderRecords,
-                billPaymentStates = billPaymentRecords,
-                parcelDeliveryStates = parcelDeliveryRecords,
-                automationRules = automationRuleRecords,
                 lockedThreads = lockedThreadRecords,
                 blockedSenders = blockedSenderRecords,
                 vipSenders = vipSenderRecords,
@@ -5528,7 +5219,7 @@ class SmsRepository(
 
                 var remappedDismissedIds: List<Long>? = null
                 val dismissedFingerprints = payload.settingsSnapshot?.needsReplyDismissedFingerprints.orEmpty()
-                if (pendingReplyRemaps.isNotEmpty() || payload.starredMessageFingerprints.isNotEmpty() || payload.reminders.isNotEmpty() || payload.billPaymentStates.isNotEmpty() || payload.parcelDeliveryStates.isNotEmpty() || dismissedFingerprints.isNotEmpty()) {
+                if (pendingReplyRemaps.isNotEmpty() || payload.starredMessageFingerprints.isNotEmpty() || payload.reminders.isNotEmpty() || dismissedFingerprints.isNotEmpty()) {
                     val allSnapshots = smsDao.getAllMessagesSnapshot()
                     val byFingerprint = HashMap<String, SmsMessageEntity>(allSnapshots.size)
                     for (msg in allSnapshots) {
@@ -5604,44 +5295,6 @@ class SmsRepository(
                             }
                         }
                     }
-                    if (payload.billPaymentStates.isNotEmpty()) {
-                        database?.billPaymentStateDao()?.let { billDao ->
-                            for (billRec in payload.billPaymentStates) {
-                                val key = "${billRec.threadKey}|${billRec.messageTimestampMillis}|${billRec.messageBodyHash}"
-                                val matched = byFingerprint[key] ?: continue
-                                val localBill = billDao.getByMessageId(matched.id)
-                                if (localBill != null && localBill.updatedAtMillis >= billRec.updatedAtMillis) continue
-                                billDao.upsert(
-                                    BillPaymentStateEntity(
-                                        messageId = matched.id,
-                                        threadKey = matched.threadKey,
-                                        status = billRec.status,
-                                        paidAtMillis = billRec.paidAtMillis,
-                                        updatedAtMillis = billRec.updatedAtMillis
-                                    )
-                                )
-                            }
-                        }
-                    }
-                    if (payload.parcelDeliveryStates.isNotEmpty()) {
-                        database?.parcelDeliveryStateDao()?.let { parcelDao ->
-                            for (parcelRec in payload.parcelDeliveryStates) {
-                                val key = "${parcelRec.threadKey}|${parcelRec.messageTimestampMillis}|${parcelRec.messageBodyHash}"
-                                val matched = byFingerprint[key] ?: continue
-                                val localParcel = parcelDao.getByMessageId(matched.id)
-                                if (localParcel != null && localParcel.updatedAtMillis >= parcelRec.updatedAtMillis) continue
-                                parcelDao.upsert(
-                                    ParcelDeliveryStateEntity(
-                                        messageId = matched.id,
-                                        threadKey = matched.threadKey,
-                                        status = parcelRec.status,
-                                        deliveredAtMillis = parcelRec.deliveredAtMillis,
-                                        updatedAtMillis = parcelRec.updatedAtMillis
-                                    )
-                                )
-                            }
-                        }
-                    }
                 }
 
                 // Scheduled messages in older backups are not restored: MySms no longer sends at a set time (v1.0.79).
@@ -5680,33 +5333,6 @@ class SmsRepository(
                     }
                 }
 
-                if (payload.automationRules.isNotEmpty()) {
-                    database?.automationRuleDao()?.let { ruleDao ->
-                        val existingKeys = ruleDao.getAllRules()
-                            .mapTo(HashSet()) { "${it.name}|${it.actionType}|${it.senderContains}|${it.bodyContains}" }
-                        val toRestore = payload.automationRules.mapNotNull { rec ->
-                            val key = "${rec.name}|${rec.actionType}|${rec.senderContains}|${rec.bodyContains}"
-                            if (!existingKeys.add(key)) return@mapNotNull null
-                            AutomationRuleEntity(
-                                name = rec.name,
-                                enabled = rec.enabled,
-                                senderContains = rec.senderContains,
-                                bodyContains = rec.bodyContains,
-                                categoryFilter = rec.categoryFilter,
-                                minAmountInr = rec.minAmountInr,
-                                actionType = rec.actionType,
-                                targetCategory = rec.targetCategory,
-                                reminderDelayHours = rec.reminderDelayHours.coerceIn(1, 168),
-                                matchCount = rec.matchCount,
-                                createdAtMillis = rec.createdAtMillis,
-                                updatedAtMillis = rec.updatedAtMillis
-                            )
-                        }
-                        if (toRestore.isNotEmpty()) {
-                            ruleDao.upsertAll(toRestore)
-                        }
-                    }
-                }
 
                 if (payload.lockedThreads.isNotEmpty()) {
                     database?.lockedThreadDao()?.let { lockedDao ->
@@ -5768,11 +5394,7 @@ class SmsRepository(
             var updatedSettingsSnapshot: AppSettings? = null
             payload.settingsSnapshot?.let { snap ->
                 runCatching {
-                    val fingerprintToNewId: Map<String, Long> = if (
-                        snap.pinnedMessageFingerprintsByThread.isNotEmpty() ||
-                        snap.refundStatusOverrideFingerprints.isNotEmpty() ||
-                        snap.excludedMoneyMessageFingerprints.isNotEmpty()
-                    ) {
+                    val fingerprintToNewId: Map<String, Long> = if (snap.pinnedMessageFingerprintsByThread.isNotEmpty()) {
                         smsDao.getAllMessagesSnapshot().associate { msg ->
                             val hash = msg.bodySha256.ifEmpty { BackupCryptoEngine.sha256Hex(msg.body) }
                             "${msg.threadKey}|${msg.timestampMillis}|$hash" to msg.id
@@ -5787,33 +5409,16 @@ class SmsRepository(
                     } else {
                         emptyMap()
                     }
-                    val resolvedRefundOverrides = if (snap.refundStatusOverrideFingerprints.isNotEmpty()) {
-                        snap.refundStatusOverrideFingerprints.mapNotNull { (fp, status) ->
-                            val newId = fingerprintToNewId[fp] ?: return@mapNotNull null
-                            newId to status
-                        }.toMap()
-                    } else {
-                        emptyMap()
-                    }
-                    val resolvedExcludedMoneyIds = if (snap.excludedMoneyMessageFingerprints.isNotEmpty()) {
-                        snap.excludedMoneyMessageFingerprints.mapNotNull { fp -> fingerprintToNewId[fp] }.distinct()
-                    } else {
-                        emptyList()
-                    }
                     settingsStore.updateSettings { current ->
                         val resolvedDismissed = (current.needsReplyDismissedMessageIds + remappedDismissedIds.orEmpty())
                             .distinct()
                             .takeLast(200)
-                        val mergedExcludedMoney = (current.excludedMoneyMessageIds + resolvedExcludedMoneyIds)
-                            .distinct()
-                            .takeLast(500)
                         val mergedSnoozed = current.snoozedThreads + snap.snoozedThreads
                         val mergedPinned = current.pinnedMessagesByThread.toMutableMap().apply {
                             resolvedPinnedByThread.forEach { (threadKey, ids) ->
                                 put(threadKey, (ids + get(threadKey).orEmpty()).distinct().take(2))
                             }
                         }
-                        val mergedRefundOverrides = current.refundStatusOverrides + resolvedRefundOverrides
                         val mergedThreadLockModes = current.threadLockModes + snap.threadLockModes
                         val mergedLockedBrandRules = current.lockedBrandRules + snap.lockedBrandRules
                         // Retention (auto-delete) is deliberately NOT restored: a backup taken with "delete promotions
@@ -5834,18 +5439,12 @@ class SmsRepository(
                             autoClearOtpClipboard = snap.autoClearOtpClipboard,
                             autoMarkMutedRead = snap.autoMarkMutedRead,
                             notificationSwipeMarksRead = snap.notificationSwipeMarksRead,
-                            deliveryDayCardEnabled = snap.deliveryDayCardEnabled,
-                            travelDayCardEnabled = snap.travelDayCardEnabled,
                             undoSendEnabled = snap.undoSendEnabled,
-                            // Merged, the phone's own entries win: an older backup never erases newer notes or budgets.
+                            // Merged, the phone's own entries win: an older backup never erases newer notes.
                             conversationNotes = snap.conversationNotes + current.conversationNotes,
-                            monthlyBudgets = snap.monthlyBudgets + current.monthlyBudgets,
                             birthdayWishesEnabled = snap.birthdayWishesEnabled,
                             alsoBlockCalls = snap.alsoBlockCalls,
                             quickReplyTemplates = snap.quickReplyTemplates,
-                            dailyDigestEnabled = snap.dailyDigestEnabled,
-                            dailyDigestHour = snap.dailyDigestHour.coerceIn(0, 23),
-                            dailyDigestMinute = snap.dailyDigestMinute.coerceIn(0, 59),
                             replyQuoteMode = snap.replyQuoteMode,
                             quietHoursEnabled = snap.quietHoursEnabled,
                             quietHoursStartHour = snap.quietHoursStartHour.coerceIn(0, 23),
@@ -5854,19 +5453,15 @@ class SmsRepository(
                             quietHoursEndMinute = snap.quietHoursEndMinute.coerceIn(0, 59),
                             manualQuietModeEnabled = snap.manualQuietModeEnabled,
                             quietHoursAllowOtp = snap.quietHoursAllowOtp,
-                            moneyBillsLockEnabled = snap.moneyBillsLockEnabled,
                             reminderDestination = snap.reminderDestination,
                             mergeBrandThreadsEnabled = snap.mergeBrandThreadsEnabled,
                             senderBuzzCooldownEnabled = snap.senderBuzzCooldownEnabled,
                             duplicateSmsCollapseEnabled = snap.duplicateSmsCollapseEnabled,
                             snoozedThreads = mergedSnoozed,
                             pinnedMessagesByThread = mergedPinned,
-                            refundStatusOverrides = mergedRefundOverrides,
                             needsReplyDismissedMessageIds = resolvedDismissed,
                             threadLockModes = mergedThreadLockModes,
-                            lockedBrandRules = mergedLockedBrandRules,
-                            excludedMoneyMessageIds = mergedExcludedMoney,
-                            notABillRules = NotABillMemory.merge(current.notABillRules, snap.notABillRules)
+                            lockedBrandRules = mergedLockedBrandRules
                         ).also { updatedSettingsSnapshot = it }
                     }
                 }
@@ -5875,15 +5470,6 @@ class SmsRepository(
             runCatching { syncPendingReminders() }
             runCatching { syncPendingSnoozedThreads() }
             updatedSettingsSnapshot?.let { restoredSettings ->
-                runCatching {
-                    WorkScheduler.syncDailyDigestSchedule(
-                        appContext,
-                        restoredSettings.dailyDigestEnabled,
-                        restoredSettings.dailyDigestHour,
-                        restoredSettings.dailyDigestMinute,
-                        realign = true
-                    )
-                }
                 runCatching { WorkScheduler.syncAutoDeleteWork(appContext, restoredSettings) }
                 runCatching {
                     WorkScheduler.syncTrashCleanupSchedule(
@@ -6128,33 +5714,6 @@ class SmsRepository(
         }
     }
 
-    suspend fun setMoneyMessageExcluded(messageId: Long, excluded: Boolean) = withContext(Dispatchers.IO) {
-        if (messageId <= 0L) return@withContext
-        settingsStore.updateSettings { current ->
-            val updated = if (excluded) {
-                (current.excludedMoneyMessageIds + messageId).distinct().takeLast(500)
-            } else {
-                current.excludedMoneyMessageIds.filterNot { it == messageId }
-            }
-            current.copy(excludedMoneyMessageIds = updated)
-        }
-    }
-
-    /** "Not a bill": remember [rule] so messages like it never show as bills again. */
-    suspend fun addNotABillRule(rule: NotABillRule) = withContext(Dispatchers.IO) {
-        if (rule.senderKey.isBlank() || rule.wording.isBlank()) return@withContext
-        settingsStore.updateSettings { current ->
-            current.copy(notABillRules = NotABillMemory.add(current.notABillRules, rule))
-        }
-    }
-
-    /** Undo or "Show as a bill again": forget [rule]. */
-    suspend fun removeNotABillRule(rule: NotABillRule) = withContext(Dispatchers.IO) {
-        settingsStore.updateSettings { current ->
-            current.copy(notABillRules = NotABillMemory.remove(current.notABillRules, rule))
-        }
-    }
-
     suspend fun togglePinMessageInThread(threadKey: String, messageId: Long): Boolean = withContext(Dispatchers.IO) {
         var nowPinned = false
         settingsStore.updateSettings { current ->
@@ -6176,18 +5735,6 @@ class SmsRepository(
             current.copy(pinnedMessagesByThread = updatedMap)
         }
         nowPinned
-    }
-
-    suspend fun setRefundStatusOverride(messageId: Long, status: String?) = withContext(Dispatchers.IO) {
-        settingsStore.updateSettings { current ->
-            val updated = current.refundStatusOverrides.toMutableMap()
-            if (status.isNullOrBlank()) {
-                updated.remove(messageId)
-            } else {
-                updated[messageId] = status
-            }
-            current.copy(refundStatusOverrides = updated)
-        }
     }
 
     companion object {

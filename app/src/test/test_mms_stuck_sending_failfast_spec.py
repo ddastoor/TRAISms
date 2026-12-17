@@ -234,8 +234,13 @@ class MmsStuckSendingFailFastSpecTest(unittest.TestCase):
         self.assertEqual(len(columns), 32, f"SmsMessageEntity must remain strictly 32 columns (v11 added subscriptionId), got {len(columns)}")
 
         db_code = strip_kotlin_comments(read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt"))
-        self.assertRegex(db_code, r"version\s*=\s*11")
-        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)", db_code)
+        self.assertRegex(db_code, r"version\s*=\s*12")
+        self.assertIn(".addMigrations(*ALL_MIGRATIONS)", db_code)
+        self.assertRegex(
+            db_code,
+            r"val ALL_MIGRATIONS: Array<Migration> = arrayOf\(\s*MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, "
+            r"MIGRATION_5_6, MIGRATION_6_7,\s*MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12\s*\)",
+        )
         self.assertNotIn("fallbackToDestructiveMigration", db_code)
 
         # SmsDao preserves exact 10 ESCAPE '\' clauses

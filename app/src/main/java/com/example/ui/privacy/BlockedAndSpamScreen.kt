@@ -340,7 +340,6 @@ fun BlockedAndSpamScreen(
                                 when (action) {
                                     NoisySenderAction.BLOCK -> "Blocked ${sender.title}"
                                     NoisySenderAction.MUTE -> "Muted ${sender.title}"
-                                    NoisySenderAction.AUTO_TRASH -> "New messages from ${sender.title} will go to Trash"
                                 }
                             )
                         }

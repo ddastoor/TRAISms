@@ -740,8 +740,6 @@ object SmartEntityExtractor {
         return url.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
     }
 
-    fun hasExplicitTime(text: String): Boolean = timeRegex.containsMatchIn(text)
-
     private fun hasExplicitDate(text: String): Boolean {
         return dateMonthNameRegex.containsMatchIn(text) || dateNumericRegex.containsMatchIn(text)
     }

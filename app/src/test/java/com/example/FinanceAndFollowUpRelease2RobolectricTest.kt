@@ -7,13 +7,9 @@ import androidx.compose.runtime.snapshots.ObserverHandle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.crypto.AppThemeMode
 import com.example.data.crypto.BackupCryptoEngine
@@ -28,16 +24,10 @@ import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.NeedsReplyCandidate
 import com.example.domain.classifier.NeedsReplyRadarEngine
 import com.example.domain.finance.ExpensePackAndSplitEngine
-import com.example.domain.finance.MoneyAndBillAnalyticsEngine
-import com.example.domain.finance.MoneyPeriod
-import com.example.domain.finance.SubscriptionAndAutoPayEngine
-import com.example.domain.finance.SubscriptionKind
-import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.theme.TraiSmsTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -91,93 +81,6 @@ class FinanceAndFollowUpRelease2RobolectricTest {
         classificationSource = "TEST",
         isTrashed = isTrashed
     )
-
-    @Test
-    fun subscriptionEngine_detectsAutopayMandate_emiSip_andSilentPriceHike() {
-        val messages = listOf(
-            // Spotify silent price hike: Rs 119 -> Rs 139 (~30 days apart)
-            sampleMsg(
-                id = 1L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 119.00 debited from A/c XX4321 for Spotify recurring payment.",
-                timestampMillis = fixedNow - 31L * dayMs
-            ),
-            sampleMsg(
-                id = 2L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 139.00 debited from A/c XX4321 for Spotify recurring payment.",
-                timestampMillis = fixedNow - 1L * dayMs
-            ),
-            // Upcoming RBI 24h UPI AutoPay pre-debit mandate
-            sampleMsg(
-                id = 3L,
-                threadKey = "VM_ICICIB_T",
-                rawAddress = "VM-ICICIB-T",
-                body = "UPI AutoPay Pre-Debit alert: Rs. 649.00 for Netflix will be debited automatically in 24 hours.",
-                timestampMillis = fixedNow - 4L * 3_600_000L
-            ),
-            // EMI / SIP
-            sampleMsg(
-                id = 4L,
-                threadKey = "VM_SBIINB_T",
-                rawAddress = "VM-SBIINB-T",
-                body = "Your monthly EMI of Rs. 12,500.00 towards HDFC Home Loan has been debited from A/c XX9901.",
-                timestampMillis = fixedNow - 5L * dayMs
-            ),
-            // One-off grocery debit should be ignored
-            sampleMsg(
-                id = 5L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 450.00 debited from A/c XX4321 at Local Fresh Mart via UPI.",
-                timestampMillis = fixedNow - 2L * dayMs
-            ),
-            // Credit should be ignored
-            sampleMsg(
-                id = 6L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 500.00 credited to A/c XX4321 as Spotify cashback refund.",
-                timestampMillis = fixedNow - 2L * dayMs
-            ),
-            // Trashed subscription should be ignored
-            sampleMsg(
-                id = 7L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 999.00 debited for Adobe Creative Cloud.",
-                timestampMillis = fixedNow - 3L * dayMs,
-                isTrashed = true
-            )
-        )
-
-        val snapshot = SubscriptionAndAutoPayEngine.analyze(messages, nowMillis = fixedNow)
-
-        assertEquals(3, snapshot.totalTrackedCount)
-        assertEquals(1, snapshot.upcomingMandates.size)
-        assertEquals("Netflix", snapshot.upcomingMandates.first().billerTitle)
-        assertEquals(SubscriptionKind.UPI_AUTOPAY_MANDATE, snapshot.upcomingMandates.first().kind)
-        assertTrue(snapshot.upcomingMandates.first().isUpcoming24hMandate)
-
-        val spotify = snapshot.subscriptions.firstOrNull { it.billerTitle == "Spotify" }
-        assertNotNull(spotify)
-        assertTrue(spotify!!.hasPriceHike)
-        assertEquals(119.0, spotify.previousAmount!!, 0.01)
-        assertEquals(139.0, spotify.latestAmount, 0.01)
-        assertEquals(20.0, spotify.priceHikeDelta!!, 0.01)
-        assertEquals(17, spotify.priceHikePercent)
-        assertEquals(1, snapshot.priceHikeCount)
-
-        val emi = snapshot.subscriptions.firstOrNull { it.kind == SubscriptionKind.EMI_OR_SIP }
-        assertNotNull(emi)
-        assertEquals(12_500.0, emi!!.latestAmount, 0.01)
-
-        // Monthly burn = 139 + 649 + 12500 = 13288; annual = 13288 * 12
-        assertEquals(13_288.0, snapshot.estimatedMonthlyBurn, 0.01)
-        assertEquals(13_288.0 * 12.0, snapshot.estimatedAnnualBurn, 0.01)
-    }
 
     @Test
     fun needsReplyEngine_flagsRealPersonalFollowUps_andExcludesRepliesUrlsOtpsAndDismissed() {
@@ -348,99 +251,6 @@ class FinanceAndFollowUpRelease2RobolectricTest {
             listOf(101L, 202L, 303L),
             decrypted.settingsSnapshot?.needsReplyDismissedMessageIds
         )
-    }
-
-    @Test
-    fun moneyAndBillsScreen_subsTabAndExpensePackSplitDialog_workInteractively() {
-        val messages = listOf(
-            sampleMsg(
-                id = 31L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 119.00 debited from A/c XX4321 for Spotify recurring payment.",
-                timestampMillis = fixedNow - 31L * dayMs
-            ),
-            sampleMsg(
-                id = 32L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 139.00 debited from A/c XX4321 for Spotify recurring payment.",
-                timestampMillis = fixedNow - 1L * dayMs
-            ),
-            sampleMsg(
-                id = 33L,
-                threadKey = "VM_ICICIB_T",
-                rawAddress = "VM-ICICIB-T",
-                body = "UPI AutoPay Pre-Debit alert: Rs. 649.00 for Netflix will be debited automatically in 24 hours.",
-                timestampMillis = fixedNow - 3L * 3_600_000L
-            ),
-            sampleMsg(
-                id = 34L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 3,000.00 debited from A/c XX4321 at Goa Resort.",
-                timestampMillis = fixedNow - 2L * dayMs
-            ),
-            sampleMsg(
-                id = 35L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 1,800.00 debited from A/c XX4321 at Dinner Bistro.",
-                timestampMillis = fixedNow - 1L * dayMs
-            )
-        )
-        val moneySnap = MoneyAndBillAnalyticsEngine.analyze(
-            messages = messages,
-            paymentStates = emptyMap(),
-            period = MoneyPeriod.ALL,
-            nowMillis = fixedNow
-        )
-        val subSnap = SubscriptionAndAutoPayEngine.analyze(messages, nowMillis = fixedNow)
-        var sharedSmsText: String? = null
-        var openedSms: Pair<String, Long>? = null
-
-        composeRule.setContent {
-            TraiSmsTheme(themeMode = AppThemeMode.LIGHT) {
-                MoneyAndBillsScreen(
-                    snapshot = moneySnap,
-                    subscriptionSnapshot = subSnap,
-                    initialTabIndex = 2,
-                    onBack = {},
-                    onSelectPeriod = {},
-                    onSelectAccount = {},
-                    onOpenThreadMessage = { key, id -> openedSms = key to id },
-                    onMarkBillPaid = { _, _ -> },
-                    onMarkBillUnpaid = { _, _ -> },
-                    onClearBillOverride = {},
-                    onShareSplitSms = { sharedSmsText = it }
-                )
-            }
-        }
-
-        // Verify Subs tab renders burn card, upcoming 24h AutoPay header & Spotify price hike badge
-        composeRule.onNodeWithTag("money_subs_summary_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("money_upcoming_mandates_header").assertIsDisplayed()
-        composeRule.onNodeWithTag("sub_card_netflix").assertIsDisplayed()
-        composeRule.onNodeWithTag("money_subscriptions_list").performScrollToNode(hasTestTag("sub_card_spotify"))
-        composeRule.onNodeWithTag("sub_price_hike_spotify").assertIsDisplayed()
-
-        // Scroll back to Netflix card and tap SMS
-        composeRule.onNodeWithTag("money_subscriptions_list").performScrollToNode(hasTestTag("sub_card_netflix"))
-        composeRule.onNodeWithTag("sub_open_sms_netflix").performClick()
-        assertEquals("VM_ICICIB_T" to 33L, openedSms)
-
-        // Open Expense Pack & Bill Split dialog from top bar
-        composeRule.onNodeWithTag("money_pack_split_action").performClick()
-        composeRule.onNodeWithTag("expense_pack_split_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("pack_split_count").assertTextContains("2")
-
-        // Increment split to 3 ways and tap Share via SMS
-        composeRule.onNodeWithTag("pack_split_plus").performClick()
-        composeRule.onNodeWithTag("pack_split_count").assertTextContains("3")
-        composeRule.onNodeWithTag("pack_share_sms_button").performScrollTo().performClick()
-
-        assertNotNull(sharedSmsText)
-        assertTrue(sharedSmsText!!.contains("Split 3 ways:"))
     }
 
     @Test

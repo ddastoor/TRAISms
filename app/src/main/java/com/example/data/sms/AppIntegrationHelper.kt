@@ -532,12 +532,6 @@ object AppIntegrationHelper {
         }.getOrDefault(false)
     }
 
-    /** Pays a bill from its SMS payment link; a bill without one has nothing a UPI app could accept. */
-    fun launchBillUpiOrGpay(context: Context, upiPayUri: String?): Boolean {
-        if (upiPayUri.isNullOrBlank()) return false
-        return launchUpiPay(context, upiPayUri)
-    }
-
     fun buildEmailStatementIntent(
         context: Context,
         subject: String,

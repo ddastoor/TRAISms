@@ -81,21 +81,6 @@ enum class ChatLockMode(val label: String) {
     HIDDEN_VAULT("Hide in Vault")
 }
 
-/**
- * One "Not a bill" choice: messages from [senderKey] worded like [wording] never show as bills.
- *
- * [wording] is the message's words with every number masked as `#`, so next month's message (new amount, date and
- * reference number) still matches. [senderLabel] and [sample] are only for showing the choice back to the person.
- */
-@Serializable
-data class NotABillRule(
-    val senderKey: String,
-    val wording: String,
-    val senderLabel: String = "",
-    val sample: String = "",
-    val createdAtMillis: Long = 0L
-)
-
 @Serializable
 data class AppSettings(
     val promoAutoDeleteDays: Int = 0, // Default: 0 = Off (0, 1, 3, 7, 15, 30, 90)
@@ -112,7 +97,6 @@ data class AppSettings(
     val lastBackupStatus: String = "No backup created yet",
     val lastBackupCount: Int = 0,
     val appLockEnabled: Boolean = false, // OFF by default
-    val moneyBillsLockEnabled: Boolean = true, // ON by default when device has PIN/biometric lock
     val reminderDestination: ReminderDestination = ReminderDestination.IN_APP,
     val initialSyncCompleted: Boolean = false,
     val onboardingDismissed: Boolean = false,
@@ -131,20 +115,10 @@ data class AppSettings(
     val autoMarkMutedRead: Boolean = false,
     /** Swiping a message notification away marks that message read (off by default). */
     val notificationSwipeMarksRead: Boolean = false,
-    /** Quiet "Delivery today" card (OTP, agent number, tracking ID) when an out-for-delivery SMS arrives. */
-    val deliveryDayCardEnabled: Boolean = true,
-    /** Quiet "Train / Flight today" card (PNR, seat, departure) on the morning of the trip. */
-    val travelDayCardEnabled: Boolean = true,
     /** Undo Send: a tapped message waits 5 seconds with an "Undo" bar before it goes. */
     val undoSendEnabled: Boolean = true,
     /** Private notes pinned to conversations: thread key -> note text (encrypted with the rest of the settings). */
     val conversationNotes: Map<String, String> = emptyMap(),
-    /** "Was this you?" flags the user cleared with "It was me" (debit message ids). */
-    val confirmedUnusualDebitIds: Set<Long> = emptySet(),
-    /** Monthly budgets: BudgetCategory name -> limit in rupees. */
-    val monthlyBudgets: Map<String, Double> = emptyMap(),
-    /** Budget alerts already shown: "2026-12|FUEL" -> 80 or 100, so each threshold notifies once a month. */
-    val budgetAlertsSent: Map<String, Int> = emptyMap(),
     /** Morning birthday notification with a ready wish (never sent automatically). */
     val birthdayWishesEnabled: Boolean = true,
     /** Blocking a phone number in MySms also adds it to Android's block list, which blocks calls too. */
@@ -157,9 +131,6 @@ data class AppSettings(
     val timedMuteUntil: Map<String, Long> = emptyMap(),
     val quickReplyTemplates: List<String> = DEFAULT_QUICK_REPLY_TEMPLATES,
     val trashAutoDeleteDays: Int = DEFAULT_TRASH_AUTO_DELETE_DAYS,
-    val dailyDigestEnabled: Boolean = false,
-    val dailyDigestHour: Int = 20,
-    val dailyDigestMinute: Int = 0,
     val replyQuoteMode: ReplyQuoteMode = ReplyQuoteMode.PARTIAL,
     val quietHoursEnabled: Boolean = false,
     val quietHoursStartHour: Int = 22,
@@ -173,7 +144,6 @@ data class AppSettings(
     val duplicateSmsCollapseEnabled: Boolean = true,
     val snoozedThreads: Map<String, Long> = emptyMap(),
     val pinnedMessagesByThread: Map<String, List<Long>> = emptyMap(),
-    val refundStatusOverrides: Map<Long, String> = emptyMap(),
     val needsReplyDismissedMessageIds: List<Long> = emptyList(),
     val threadLockModes: Map<String, ChatLockMode> = emptyMap(),
     val lockedBrandRules: Map<String, ChatLockMode> = emptyMap(),
@@ -188,10 +158,7 @@ data class AppSettings(
     // App Lock grace period: re-lock only after the app was in the background at least this long (0 = always).
     val appLockGraceMinutes: Int = 0,
     // One-time copy of brand-lock rules from the v1.0.75 brand tokens to the corrected tokens.
-    val brandLockRulesMigratedV2: Boolean = false,
-    val excludedMoneyMessageIds: List<Long> = emptyList(),
-    /** "Not a bill" choices (NotABillMemory): sender + wording of messages never to show as bills. */
-    val notABillRules: List<NotABillRule> = emptyList()
+    val brandLockRulesMigratedV2: Boolean = false
 ) {
     fun hasCustomChatLockPin(): Boolean =
         chatLockPinSaltHex.isNotBlank() && chatLockPinHashHex.isNotBlank()

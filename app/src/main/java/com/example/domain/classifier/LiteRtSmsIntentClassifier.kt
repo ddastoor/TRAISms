@@ -49,15 +49,6 @@ enum class SmsSemanticIntent {
 
         /** Something still to pay: a bill due, or money that will be debited. */
         val BILL: Set<SmsSemanticIntent> = setOf(FUTURE_PRE_DEBIT_NOTICE, BILL_DUE_REMINDER)
-
-        /** Nothing left to pay: a receipt, money received, an investment, a mandate set-up or an ad. */
-        val SETTLED: Set<SmsSemanticIntent> = setOf(
-            BANK_TRANSACTION_ALERT,
-            MONEY_RECEIVED,
-            INVESTMENT_CONFIRMATION,
-            MANDATE_SETUP,
-            PROMOTIONAL_OFFER
-        )
     }
 }
 

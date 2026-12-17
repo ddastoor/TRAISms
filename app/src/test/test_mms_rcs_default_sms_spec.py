@@ -717,10 +717,15 @@ class RoomMigrationAndDefaultSmsChooserSpecTest(unittest.TestCase):
     def test_room_migration_1_to_2_executes_cleanly_on_populated_sqlite_v1_schema(self) -> None:
         db_raw = read_text("app/src/main/java/com/example/data/db/TraiSmsDatabase.kt")
         db_code = strip_kotlin_comments(db_raw)
-        self.assertRegex(db_code, r"version\s*=\s*11")
+        self.assertRegex(db_code, r"version\s*=\s*12")
         self.assertRegex(db_code, r"exportSchema\s*=\s*true")
         self.assertIn("LazySqlCipherOpenHelperFactory", db_code)
-        self.assertIn(".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)", db_code)
+        self.assertIn(".addMigrations(*ALL_MIGRATIONS)", db_code)
+        self.assertRegex(
+            db_code,
+            r"val ALL_MIGRATIONS: Array<Migration> = arrayOf\(\s*MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, "
+            r"MIGRATION_5_6, MIGRATION_6_7,\s*MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12\s*\)",
+        )
         self.assertNotIn("fallbackToDestructiveMigration", db_code)
 
         # Extract every db.execSQL(...) SQL string inside MIGRATION_1_2 and run against real sqlite3

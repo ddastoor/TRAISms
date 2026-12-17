@@ -45,7 +45,6 @@ import com.example.ui.common.SnoozedThreadEntry
 import com.example.ui.common.SnoozedThreadsDialog
 import com.example.ui.common.ThreadSnoozeDialog
 import com.example.ui.common.WhatsAppFormatChoiceDialog
-import com.example.ui.finance.SetBudgetsDialog
 import com.example.ui.privacy.ChatLockPinVerifyDialog
 import com.example.ui.privacy.LockConversationModeDialog
 import com.example.ui.privacy.ManageChatLockPinDialog
@@ -173,7 +172,6 @@ open class AllDialogsLayoutAuditTest {
         Case("sms_reminder") {
             SmsReminderDialog(senderDisplay = longSender, messagePreview = longMessage, onDismiss = {}, onConfirm = { _, _, _ -> })
         },
-        Case("set_budgets") { SetBudgetsDialog(budgets = mapOf("FOOD" to 12_000.0), onDismiss = {}, onSave = {}) },
         Case("chat_lock_pin_verify") {
             ChatLockPinVerifyDialog(
                 title = "Unlock $longSender",

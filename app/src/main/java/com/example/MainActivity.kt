@@ -149,13 +149,11 @@ import com.example.domain.classifier.TraiDndReporter
 import com.example.ui.AssignCategoryRequest
 import com.example.ui.MainViewModel
 import com.example.ui.archive.ArchiveScreen
-import com.example.ui.automation.AutomationAndDigestScreen
 import com.example.ui.backup.BackupScreen
 import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.InAppDueReminderBanner
 import com.example.ui.common.MoveSenderCategoryBottomSheet
 import com.example.ui.common.twoLineTopAppBarHeight
-import com.example.ui.finance.MoneyAndBillsScreen
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.privacy.BlockedAndSpamScreen
@@ -169,7 +167,6 @@ import com.example.ui.theme.TraiSmsTheme
 import com.example.ui.thread.ComposeSmsScreen
 import com.example.ui.thread.ThreadDetailScreen
 import com.example.ui.trash.TrashScreen
-import com.example.ui.travel.TripsAndParcelsScreen
 import com.example.widget.TraiSmsHomeWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -207,15 +204,6 @@ object StarredVaultRoute
 object RemindersRoute
 
 @Serializable
-object MoneyAndBillsRoute
-
-@Serializable
-object TripsAndParcelsRoute
-
-@Serializable
-object AutomationAndDigestRoute
-
-@Serializable
 object LockedVaultRoute
 
 @Serializable
@@ -234,7 +222,6 @@ data class ComposeSmsRoute(
 
 object TraiSmsLauncherShortcuts {
     const val ACTION_SHORTCUT_COMPOSE = "com.traisms.app.action.SHORTCUT_COMPOSE"
-    const val ACTION_SHORTCUT_MONEY_BILLS = "com.traisms.app.action.SHORTCUT_MONEY_BILLS"
     const val ACTION_SHORTCUT_REMINDERS = "com.traisms.app.action.SHORTCUT_REMINDERS"
     const val ACTION_SHORTCUT_LOCKED_VAULT = "com.traisms.app.action.SHORTCUT_LOCKED_VAULT"
 }
@@ -725,7 +712,6 @@ class MainActivity : ComponentActivity() {
 
         when (intent.action) {
             TraiSmsLauncherShortcuts.ACTION_SHORTCUT_COMPOSE,
-            TraiSmsLauncherShortcuts.ACTION_SHORTCUT_MONEY_BILLS,
             TraiSmsLauncherShortcuts.ACTION_SHORTCUT_REMINDERS,
             TraiSmsLauncherShortcuts.ACTION_SHORTCUT_LOCKED_VAULT -> {
                 val shortcutAction = intent.action
@@ -883,9 +869,6 @@ fun TraiSmsPrimaryApp(
     val activeReminders by viewModel.activeReminders.collectAsStateWithLifecycle()
     val snoozedThreadEntries by viewModel.snoozedThreadEntries.collectAsStateWithLifecycle()
     val needsReplyCandidates by viewModel.needsReplyCandidates.collectAsStateWithLifecycle()
-    val txnMoneyStrip by viewModel.txnMoneyStrip.collectAsStateWithLifecycle()
-    val svcHubStrip by viewModel.svcHubStrip.collectAsStateWithLifecycle()
-    val automationRules by viewModel.automationRules.collectAsStateWithLifecycle()
     val transientNotice by viewModel.transientNotice.collectAsStateWithLifecycle()
     var foregroundDueReminder by remember { mutableStateOf<DueSmsReminderEvent?>(null) }
     var pendingFocusMessage by remember { mutableStateOf<Pair<String, Long>?>(null) }
@@ -915,7 +898,6 @@ fun TraiSmsPrimaryApp(
 
     var isSessionUnlocked by remember { mutableStateOf(false) }
     var isVaultUnlocked by remember { mutableStateOf(false) }
-    var isMoneyBillsUnlocked by remember { mutableStateOf(false) }
     var unlockedSingleThreadKey by remember { mutableStateOf<String?>(null) }
     var pendingChatLockAuth by remember { mutableStateOf<PendingChatLockAuth?>(null) }
     val isDeviceSecure = remember(foregroundEpoch) {
@@ -928,9 +910,8 @@ fun TraiSmsPrimaryApp(
         viewModel.wakeUpDueSnoozedThreads()
         if (foregroundEpoch > 0) {
             isVaultUnlocked = false
-            isMoneyBillsUnlocked = false
             // App Lock grace period: a quick trip out (e.g. to paste an OTP) doesn't demand biometrics again.
-            // The Locked Vault and Money & Bills locks above still re-lock every time.
+            // The Locked Vault lock above still re-locks every time.
             val graceMillis = settings.appLockGraceMinutes.coerceAtLeast(0) * 60_000L
             if (graceMillis == 0L || lastBackgroundDurationMillis >= graceMillis) {
                 isSessionUnlocked = false
@@ -1074,9 +1055,6 @@ fun TraiSmsPrimaryApp(
             when (action.shortcutDestination) {
                 TraiSmsLauncherShortcuts.ACTION_SHORTCUT_COMPOSE -> {
                     navController.navigate(ComposeSmsRoute()) { launchSingleTop = true }
-                }
-                TraiSmsLauncherShortcuts.ACTION_SHORTCUT_MONEY_BILLS -> {
-                    navController.navigate(MoneyAndBillsRoute) { launchSingleTop = true }
                 }
                 TraiSmsLauncherShortcuts.ACTION_SHORTCUT_REMINDERS -> {
                     navController.navigate(RemindersRoute) { launchSingleTop = true }
@@ -1238,24 +1216,6 @@ fun TraiSmsPrimaryApp(
                             }
                         },
                         activeReminderCount = activeReminders.size,
-                        onOpenMoneyAndBills = {
-                            if (currentDestination?.hasRoute<MoneyAndBillsRoute>() != true) {
-                                navController.navigate(MoneyAndBillsRoute) { launchSingleTop = true }
-                            }
-                        },
-                        txnMoneyStrip = txnMoneyStrip,
-                        isMoneyBillsLocked = settings.moneyBillsLockEnabled && isDeviceSecure,
-                        onOpenTripsAndParcels = {
-                            if (currentDestination?.hasRoute<TripsAndParcelsRoute>() != true) {
-                                navController.navigate(TripsAndParcelsRoute) { launchSingleTop = true }
-                            }
-                        },
-                        svcHubStrip = svcHubStrip,
-                        onOpenAutomationAndDigest = {
-                            if (currentDestination?.hasRoute<AutomationAndDigestRoute>() != true) {
-                                navController.navigate(AutomationAndDigestRoute) { launchSingleTop = true }
-                            }
-                        },
                         onOpenTrash = { navigateTopLevel(TrashRoute) },
                         onOpenLockedVault = {
                             navController.navigate(LockedVaultRoute) { launchSingleTop = true }
@@ -1407,24 +1367,6 @@ fun TraiSmsPrimaryApp(
                                 viewModel.updateAppLockEnabled(false)
                             }
                         },
-                        onToggleMoneyBillsLock = { enable ->
-                            if (!enable && isDeviceSecure) {
-                                launchMoneyBillsBiometricUnlock(
-                                    activity = activity,
-                                    title = "Disable Money & Bills Lock",
-                                    subtitle = "Verify identity to turn off Money & Bills biometric protection"
-                                ) { verified ->
-                                    if (verified) {
-                                        viewModel.updateMoneyBillsLockEnabled(false)
-                                    }
-                                }
-                            } else {
-                                if (enable) {
-                                    isMoneyBillsUnlocked = false
-                                }
-                                viewModel.updateMoneyBillsLockEnabled(enable)
-                            }
-                        },
                         onUpdateReminderDestination = viewModel::updateReminderDestination,
                         onRerunCategorization = viewModel::rerunCategorizationOnAll,
                         onDeleteAllMessagesInApp = viewModel::deleteAllMessagesInApp,
@@ -1445,8 +1387,6 @@ fun TraiSmsPrimaryApp(
                         onUpdateAutoClearOtpClipboard = viewModel::updateAutoClearOtpClipboard,
                         onUpdateAutoMarkMutedRead = viewModel::updateAutoMarkMutedRead,
                         onUpdateNotificationSwipeMarksRead = viewModel::updateNotificationSwipeMarksRead,
-                        onUpdateDeliveryDayCard = viewModel::updateDeliveryDayCardEnabled,
-                        onUpdateTravelDayCard = viewModel::updateTravelDayCardEnabled,
                         onUpdateUndoSend = viewModel::updateUndoSendEnabled,
                         onUpdateBirthdayWishes = viewModel::updateBirthdayWishesEnabled,
                         onUpdateAlsoBlockCalls = viewModel::updateAlsoBlockCalls,
@@ -1579,155 +1519,6 @@ fun TraiSmsPrimaryApp(
                         onDeleteReminder = { remId -> viewModel.deleteSmsReminder(remId) },
                         reminderDestination = settings.reminderDestination,
                         onUpdateReminderDestination = viewModel::updateReminderDestination
-                    )
-                }
-
-                composable<MoneyAndBillsRoute> { entry ->
-                    // Collected here, not at the top of the app: the money, subscription and refund analyses (over every
-                    // message) then only run while this screen is open, not on every database change everywhere.
-                    val moneyRadarSnapshot by viewModel.moneyRadarSnapshot.collectAsStateWithLifecycle()
-                    val subscriptionRadarSnapshot by viewModel.subscriptionRadarSnapshot.collectAsStateWithLifecycle()
-                    val pendingRefundSnapshot by viewModel.pendingRefundSnapshot.collectAsStateWithLifecycle()
-                    val requiresMoneyBillsLock = settings.moneyBillsLockEnabled && isDeviceSecure
-                    val entryLifecycleState by entry.lifecycle.currentStateAsState()
-                    val isEntryResumed = entryLifecycleState == Lifecycle.State.RESUMED
-                    var isExiting by remember(entry.id) { mutableStateOf(false) }
-                    var wasUnlockedThisEntry by remember(entry.id, foregroundEpoch) {
-                        mutableStateOf(isMoneyBillsUnlocked)
-                    }
-                    if (isMoneyBillsUnlocked && !wasUnlockedThisEntry) {
-                        wasUnlockedThisEntry = true
-                    }
-
-                    DisposableEffect(entry.id) {
-                        onDispose {
-                            val stillOnBackStack = runCatching {
-                                navController.getBackStackEntry<MoneyAndBillsRoute>().id == entry.id
-                            }.getOrDefault(false)
-                            if (!stillOnBackStack) {
-                                isMoneyBillsUnlocked = false
-                            }
-                        }
-                    }
-
-                    val exitMoneyAndBills: () -> Unit = {
-                        isExiting = true
-                        safePopBackStack()
-                    }
-
-                    val showUnlockedContent = !requiresMoneyBillsLock ||
-                        isMoneyBillsUnlocked ||
-                        (isExiting && wasUnlockedThisEntry)
-
-                    if (!showUnlockedContent) {
-                        BackHandler(onBack = exitMoneyAndBills)
-                        MoneyBillsLockGateScreen(
-                            isActiveDestination = isEntryResumed && !isExiting,
-                            autoPromptKey = "${entry.id}_$foregroundEpoch",
-                            onUnlockRequested = {
-                                launchMoneyBillsBiometricUnlock(activity) { unlocked ->
-                                    isMoneyBillsUnlocked = unlocked
-                                }
-                            },
-                            onBack = exitMoneyAndBills
-                        )
-                    } else {
-                        BackHandler(onBack = exitMoneyAndBills)
-                        val moneyRadarReady by viewModel.moneyRadarReady.collectAsStateWithLifecycle()
-                        if (!moneyRadarReady) {
-                            AnalysisLoadingBox(testTag = "money_analysis_loading")
-                        } else MoneyAndBillsScreen(
-                            snapshot = moneyRadarSnapshot,
-                            subscriptionSnapshot = subscriptionRadarSnapshot,
-                            refundSnapshot = pendingRefundSnapshot,
-                            nicknamesBySender = senderNicknames,
-                            onBack = exitMoneyAndBills,
-                            onSelectPeriod = viewModel::selectMoneyPeriod,
-                            onSelectAccount = viewModel::selectMoneyAccount,
-                            onOpenThreadMessage = { key, msgId ->
-                                pendingFocusMessage = key to msgId
-                                navController.navigate(ThreadDetailRoute(key)) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            onMarkBillPaid = viewModel::markBillPaid,
-                            onMarkBillUnpaid = viewModel::markBillUnpaid,
-                            onClearBillOverride = viewModel::clearBillPaymentOverride,
-                            onShareSplitSms = { splitBody ->
-                                if (currentDestination?.hasRoute<ComposeSmsRoute>() != true) {
-                                    navController.navigate(ComposeSmsRoute(initialBody = splitBody)) {
-                                        launchSingleTop = true
-                                    }
-                                }
-                            },
-                            onSetSmsReminder = viewModel::setSmsReminder,
-                            onWriteExportToUri = viewModel::writeExportToUri,
-                            reminderDestination = settings.reminderDestination,
-                            onUpdateReminderDestination = viewModel::updateReminderDestination,
-                            onMarkRefundCredited = viewModel::markRefundCredited,
-                            onDismissRefund = viewModel::dismissRefund,
-                            onExcludeTransaction = { id -> viewModel.setMoneyTransactionExcluded(id, true) },
-                            onRestoreExcludedTransaction = { id -> viewModel.setMoneyTransactionExcluded(id, false) },
-                            confirmedUnusualDebitIds = settings.confirmedUnusualDebitIds,
-                            onConfirmUnusualDebit = viewModel::confirmUnusualDebit,
-                            monthlyBudgets = settings.monthlyBudgets,
-                            onSaveMonthlyBudgets = viewModel::saveMonthlyBudgets,
-                            notABillRules = settings.notABillRules,
-                            onMarkNotABill = viewModel::markNotABill,
-                            onForgetNotABill = viewModel::forgetNotABill
-                        )
-                    }
-                }
-
-                composable<TripsAndParcelsRoute> {
-                    val tripsAndParcelsSnapshot by viewModel.tripsAndParcelsSnapshot.collectAsStateWithLifecycle()
-                    val tripsReady by viewModel.tripsReady.collectAsStateWithLifecycle()
-                    if (!tripsReady) {
-                        AnalysisLoadingBox(testTag = "trips_analysis_loading")
-                    } else TripsAndParcelsScreen(
-                        snapshot = tripsAndParcelsSnapshot,
-                        nicknamesBySender = senderNicknames,
-                        onBack = safePopBackStack,
-                        onOpenThreadMessage = { key, msgId ->
-                            pendingFocusMessage = key to msgId
-                            navController.navigate(ThreadDetailRoute(key)) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onMarkParcelDelivered = viewModel::markParcelDelivered,
-                        onMarkParcelActive = viewModel::markParcelActive,
-                        onClearParcelOverride = viewModel::clearParcelDeliveryOverride,
-                        onSetSmsReminder = viewModel::setSmsReminder,
-                        onWriteExportToUri = viewModel::writeExportToUri,
-                        reminderDestination = settings.reminderDestination,
-                        onUpdateReminderDestination = viewModel::updateReminderDestination
-                    )
-                }
-
-                composable<AutomationAndDigestRoute> {
-                    val dailyDigestSummary by viewModel.dailyDigestSummary.collectAsStateWithLifecycle()
-                    AutomationAndDigestScreen(
-                        rules = automationRules,
-                        digestSummary = dailyDigestSummary,
-                        dailyDigestEnabled = settings.dailyDigestEnabled,
-                        dailyDigestHour = settings.dailyDigestHour,
-                        dailyDigestMinute = settings.dailyDigestMinute,
-                        appLockEnabled = settings.appLockEnabled,
-                        onBack = safePopBackStack,
-                        onUpsertRule = viewModel::upsertAutomationRule,
-                        onToggleRule = viewModel::setAutomationRuleEnabled,
-                        onDeleteRule = viewModel::deleteAutomationRule,
-                        onUpdateDailyDigest = viewModel::updateDailyDigest,
-                        onSendDigestNow = viewModel::sendDailyDigestPreviewNow,
-                        onOpenMoneyAndBills = {
-                            navController.navigate(MoneyAndBillsRoute) { launchSingleTop = true }
-                        },
-                        onOpenTripsAndParcels = {
-                            navController.navigate(TripsAndParcelsRoute) { launchSingleTop = true }
-                        },
-                        onOpenReminders = {
-                            navController.navigate(RemindersRoute) { launchSingleTop = true }
-                        }
                     )
                 }
 
@@ -2727,226 +2518,6 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
     Text(text = "Hello $name!", modifier = modifier)
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
-@Composable
-internal fun MoneyBillsLockGateScreen(
-    isActiveDestination: Boolean = true,
-    autoPromptKey: Any = Unit,
-    onUnlockRequested: () -> Unit,
-    onBack: () -> Unit
-) {
-    val currentOnUnlockRequested by rememberUpdatedState(onUnlockRequested)
-    var hasAutoPrompted by remember(autoPromptKey) { mutableStateOf(false) }
-    LaunchedEffect(isActiveDestination, autoPromptKey) {
-        if (isActiveDestination && !hasAutoPrompted) {
-            hasAutoPrompted = true
-            currentOnUnlockRequested()
-        }
-    }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                expandedHeight = twoLineTopAppBarHeight(),
-                title = {
-                    Column {
-                        AutoShrinkText(
-                            text = "Money & Bills",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Biometric or device PIN required",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("money_bills_lock_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
-        modifier = Modifier
-            .fillMaxSize()
-            .semantics { testTagsAsResourceId = true }
-            .testTag("money_bills_lock_gate")
-    ) { innerPadding ->
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp)
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.widthIn(max = 420.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(24.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Fingerprint,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-                    Text(
-                        text = "Money & Bills Locked",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = "Verify with fingerprint, face, or device PIN to view spend insights, bills, and subscriptions.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Button(
-                        onClick = onUnlockRequested,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("unlock_money_bills_button")
-                    ) {
-                        Text("Unlock Money & Bills")
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun launchMoneyBillsBiometricUnlock(
-    activity: ComponentActivity,
-    title: String = "Unlock Money & Bills",
-    subtitle: String = "Verify identity to view financial insights & bills",
-    onResult: (Boolean) -> Unit
-) {
-    val km = activity.getSystemService(KeyguardManager::class.java)
-    if (km?.isDeviceSecure != true) {
-        onResult(false)
-        return
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val biometricManager = activity.getSystemService(BiometricManager::class.java)
-        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.BIOMETRIC_WEAK or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-
-        if (biometricManager?.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            // OEM biometric stacks can report "unavailable" / vendor errors even with a screen lock set: confirm with
-            // the screen lock instead of locking the user out of their own app.
-            confirmWithScreenLockOrFail(activity, onResult)
-            return
-        }
-
-        val hostActivity = activity as? MainActivity
-        hostActivity?.isRequestingBiometricPrompt = true
-        runCatching {
-            val prompt = BiometricPrompt.Builder(activity)
-                .setTitle(title)
-                .setSubtitle(subtitle)
-                .setAllowedAuthenticators(authenticators)
-                .build()
-
-            prompt.authenticate(
-                CancellationSignal(),
-                ContextCompat.getMainExecutor(activity),
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                        hostActivity?.isRequestingBiometricPrompt = false
-                        onResult(true)
-                    }
-
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                        hostActivity?.isRequestingBiometricPrompt = false
-                        if (isUserCancellation(errorCode)) {
-                            onResult(false)
-                        } else {
-                            // Hardware / vendor errors or lockout: fall back to the screen lock.
-                            confirmWithScreenLockOrFail(activity, onResult)
-                        }
-                    }
-                }
-            )
-        }.onFailure {
-            hostActivity?.isRequestingBiometricPrompt = false
-            confirmWithScreenLockOrFail(activity, onResult)
-        }
-    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val hostActivity = activity as? MainActivity
-        hostActivity?.isRequestingBiometricPrompt = true
-        runCatching {
-            @Suppress("DEPRECATION")
-            val prompt = BiometricPrompt.Builder(activity)
-                .setTitle(title)
-                .setSubtitle(subtitle)
-                .setDeviceCredentialAllowed(true)
-                .build()
-
-            prompt.authenticate(
-                CancellationSignal(),
-                ContextCompat.getMainExecutor(activity),
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                        hostActivity?.isRequestingBiometricPrompt = false
-                        onResult(true)
-                    }
-
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                        hostActivity?.isRequestingBiometricPrompt = false
-                        if (isUserCancellation(errorCode)) {
-                            onResult(false)
-                        } else {
-                            // Hardware / vendor errors or lockout: fall back to the screen lock.
-                            confirmWithScreenLockOrFail(activity, onResult)
-                        }
-                    }
-                }
-            )
-        }.onFailure {
-            hostActivity?.isRequestingBiometricPrompt = false
-            confirmWithScreenLockOrFail(activity, onResult)
-        }
-    } else {
-        val host = activity as? MainActivity
-        if (host != null) {
-            host.launchLegacyDeviceCredentialConfirm(
-                title = title,
-                subtitle = subtitle,
-                onResult = onResult
-            )
-        } else {
-            onResult(false)
-        }
-    }
-}
-
 /**
  * Opens [threadKey] on top of the back stack. `launchSingleTop` alone ignores route arguments, so opening thread B
  * (from a notification, the reminder banner, or after sending from Compose) while thread A was on top *replaced*
@@ -2988,17 +2559,3 @@ private fun isUserCancellation(errorCode: Int): Boolean =
         errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED ||
         errorCode == BIOMETRIC_ERROR_NEGATIVE_BUTTON ||
         errorCode == BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT
-
-/** Shown for the moment a screen's analysis (Money, Trips) first runs, instead of a misleading empty state. */
-@Composable
-private fun AnalysisLoadingBox(testTag: String) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .testTag(testTag)
-    ) {
-        CircularProgressIndicator()
-    }
-}

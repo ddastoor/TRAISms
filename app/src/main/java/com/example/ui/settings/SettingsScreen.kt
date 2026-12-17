@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Code
@@ -49,7 +50,6 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -151,7 +151,6 @@ fun SettingsScreen(
     onUpdateBackupSchedule: (BackupSchedule, Int) -> Unit,
     onNavigateToBackupTab: () -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
-    onToggleMoneyBillsLock: (Boolean) -> Unit = {},
     onUpdateReminderDestination: (ReminderDestination) -> Unit = {},
     onToggleBlockScreenshots: (Boolean) -> Unit = {},
     onRerunCategorization: ((Int) -> Unit) -> Unit,
@@ -183,8 +182,6 @@ fun SettingsScreen(
     onUpdateAutoClearOtpClipboard: (Boolean) -> Unit = {},
     onUpdateAutoMarkMutedRead: (Boolean) -> Unit = {},
     onUpdateNotificationSwipeMarksRead: (Boolean) -> Unit = {},
-    onUpdateDeliveryDayCard: (Boolean) -> Unit = {},
-    onUpdateTravelDayCard: (Boolean) -> Unit = {},
     onUpdateUndoSend: (Boolean) -> Unit = {},
     onUpdateBirthdayWishes: (Boolean) -> Unit = {},
     onUpdateAlsoBlockCalls: (Boolean) -> Unit = {},
@@ -1096,50 +1093,21 @@ fun SettingsScreen(
                             onSelect = onUpdateAppLockGraceMinutes
                         )
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingsToggleRow(
-                        title = "Money & Bills Biometric Lock",
-                        subtitle = if (isDeviceSecure) {
-                            "Require fingerprint, face, or device PIN before opening Money & Bills and hide totals on the Txn banner."
-                        } else {
-                            "Require biometrics before opening Money & Bills. Set a device PIN or biometric lock in Android Settings to activate."
-                        },
-                        checked = settings.moneyBillsLockEnabled,
-                        onCheckedChange = onToggleMoneyBillsLock,
-                        testTag = "money_bills_lock_switch",
-                        leadingIcon = Icons.Outlined.Lock
-                    )
                 }
 
-                // DELIVERY & TRAVEL DAY CARDS
+                // BIRTHDAY WISHES
                 SettingsGroupCard(
-                    icon = Icons.Outlined.LocalShipping,
-                    title = "Delivery, Travel & Birthday Cards",
-                    subtitle = "A quiet card in your notifications with what you need on the day, built from your own SMS.",
+                    icon = Icons.Outlined.Cake,
+                    title = "Birthday Wishes",
+                    subtitle = "A quiet card in your notifications, built from your own contacts.",
                     modifier = Modifier.testTag("settings_day_cards_card")
                 ) {
-                    SettingsToggleRow(
-                        title = "Delivery-day card",
-                        subtitle = "When a parcel is out for delivery: the delivery OTP, agent's number and tracking ID. Clears when delivered.",
-                        checked = settings.deliveryDayCardEnabled,
-                        onCheckedChange = onUpdateDeliveryDayCard,
-                        testTag = "toggle_delivery_day_card"
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsToggleRow(
                         title = "Birthday wishes",
                         subtitle = "A morning note when a saved contact has a birthday, with a wish ready to review and send.",
                         checked = settings.birthdayWishesEnabled,
                         onCheckedChange = onUpdateBirthdayWishes,
                         testTag = "toggle_birthday_wishes"
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingsToggleRow(
-                        title = "Travel-day card",
-                        subtitle = "On the morning of a train, flight or show: PNR, seat and departure time.",
-                        checked = settings.travelDayCardEnabled,
-                        onCheckedChange = onUpdateTravelDayCard,
-                        testTag = "toggle_travel_day_card"
                     )
                 }
 
@@ -1552,7 +1520,7 @@ fun SettingsScreen(
                 SettingsGroupCard(
                     icon = Icons.Outlined.BatteryChargingFull,
                     title = "Background Reliability & Battery",
-                    subtitle = "Doze-proof Reminders & Daily Digest",
+                    subtitle = "Doze-proof Reminders & Birthday Wishes",
                     modifier = Modifier.testTag("settings_battery_optimization_card")
                 ) {
                     Row(
@@ -1591,9 +1559,9 @@ fun SettingsScreen(
                     }
                     Text(
                         text = if (isBatteryUnrestricted) {
-                            "Unrestricted battery mode is active. Incoming SMS/MMS, per-SMS Reminders and Daily Digest run without Doze delays."
+                            "Unrestricted battery mode is active. Incoming SMS/MMS, per-SMS Reminders and Birthday Wishes run without Doze delays."
                         } else {
-                            "Incoming SMS/MMS & per-SMS Reminders run reliably as your Default SMS App. Set MySms to Unrestricted in Android battery settings for exact-minute Reminders and Daily Digest on aggressive battery savers (Samsung, Xiaomi, OnePlus, Vivo)."
+                            "Incoming SMS/MMS & per-SMS Reminders run reliably as your Default SMS App. Set MySms to Unrestricted in Android battery settings for exact-minute Reminders and Birthday Wishes on aggressive battery savers (Samsung, Xiaomi, OnePlus, Vivo)."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1624,7 +1592,7 @@ fun SettingsScreen(
                     if (BatteryOptimizationHelper.hasOemAutostartSetting()) {
                         Text(
                             text = "On ${android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} phones also " +
-                                "allow Autostart (or background activity), or reminders and the Daily Digest stop " +
+                                "allow Autostart (or background activity), or reminders and birthday wishes stop " +
                                 "after a restart.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -1,4 +1,4 @@
-# MySms v1.0.103 — Smarter Bills: Retrained On-Device Model & "Not a Bill" (Zero Internet Permission)
+# MySms v1.0.104 — Money & Bills, Trips & Parcels and Automation & Digest Removed (Zero Internet Permission)
 
 **Package ID:** `com.traisms.app`  
 **Minimum Android Version:** Android 7.0 (API 24) • **Target SDK:** Android 16 (API 36)  
@@ -8,13 +8,13 @@
 
 ## Download & Install
 
-Download **`MySms-v1.0.103-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
+Download **`MySms-v1.0.104-release.apk`** from the [**MySms Latest Release Page**](https://ddastoor.github.io/TRAISms/) or the **Assets** section below:
 
 1. Verify the file's SHA-256 checksum against `SHA256SUMS.txt`:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
-2. Transfer `MySms-v1.0.103-release.apk` to your Android phone and open it to install.
+2. Transfer `MySms-v1.0.104-release.apk` to your Android phone and open it to install.
 3. Launch **MySms** and tap **Set MySms as Default SMS App** to import and encrypt your existing SMS/MMS inbox on-device *(existing TRAISms `v1.0.11+` installs upgrade smoothly in-place with zero data loss)*.
 
 ### Release Signing Certificate & Upgrading from `<= v1.0.10`
@@ -48,6 +48,28 @@ To unlock Default SMS access in 3 steps:
 3. **Set MySms as Default SMS App** — Return to **MySms** and tap **Set MySms as Default SMS App** (or choose **MySms** under **Settings → Apps → Default apps → SMS app**).
 
 > **Tip:** On Android 13–16, the **⋮ → Allow restricted settings** menu item in App info often appears **only after** you first tap **Set MySms as Default SMS App** once and dismiss Android's blocked dialog.
+
+---
+
+## What's New in v1.0.104 (versionCode 105)
+
+Still **zero `INTERNET` / `ACCESS_NETWORK_STATE` permissions** and no new permissions. This release removes three features.
+
+- **Removed: Money & Bills.** The Money & Bills screen (Overview, Bills, Subs and Refunds tabs) is gone, along with:
+  - the spend strip on the Transactions tab, and the "today" line on the home-screen widget;
+  - budgets and budget alerts, "Was this you?" debit checks, and the "Not a bill" button;
+  - money statement exports, the Money & Bills fingerprint lock, and its home-screen shortcut.
+- **Removed: Trips & Parcels.** The Trips & Parcels screen, the trips strip on the Service tab, and the delivery-day and travel-day cards are gone.
+- **Removed: Automation & Digest.** Inbox rules and the daily digest notification are gone. So is the **Auto-trash** button for noisy senders; **Block** and **Mute** stay.
+- **Updating keeps your messages and everything else.** Messages, reminders, notes, stars, pins, locks, blocked senders, nicknames and other settings are kept.
+  - On first launch, MySms deletes the data only these features used: bills marked paid, parcels marked delivered, inbox rules, budgets and the digest time.
+  - It also cancels their leftover background jobs and removes their notification channels.
+  - Older `.trai` backups still restore. The parts for the removed features are skipped.
+- **These stay:**
+  - a conversation's **Money** tab (amounts in that chat);
+  - **Expense pack & split** on selected messages;
+  - the **Pay** and bill-due reminder chips on messages;
+  - **Birthday Wishes** (Settings now shows it in its own group).
 
 ---
 
