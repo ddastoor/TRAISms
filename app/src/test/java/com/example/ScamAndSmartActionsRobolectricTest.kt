@@ -91,13 +91,15 @@ class ScamAndSmartActionsRobolectricTest {
     }
 
     @Test
-    fun `smart entity extractor parses bills flights irctc and awb and suppresses scams or promo`() {
+    fun `smart entity extractor parses flights irctc and awb, offers no bill chip, and suppresses scams or promo`() {
         val billChips = SmartEntityExtractor.extract(
             rawAddress = "VM-BESCOM-S",
             body = "Electricity bill of Rs. 2,450.00 is due on 25 Dec 2026. Pay before due date.",
             category = SmsCategory.SERVICE
         )
-        assertTrue(billChips.any { it.kind == SmartEntityKind.BILL_DUE && it.eventStartMillis != null })
+        // The "Remind Bill Due" chip was removed in v1.0.105 with the rest of Money & Bills.
+        assertTrue("a bill offers no calendar chip: $billChips", billChips.none { it.eventStartMillis != null })
+        assertTrue(billChips.none { it.label.contains("Bill", ignoreCase = true) })
 
         val flightChips = SmartEntityExtractor.extract(
             rawAddress = "AD-INDIGO-S",

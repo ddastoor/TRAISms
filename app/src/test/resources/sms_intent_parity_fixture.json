@@ -13,11 +13,6 @@
   "PROMOTIONAL_OFFER"
  ],
  "num_features": 897,
- "bill_labels": [
-  "FUTURE_PRE_DEBIT_NOTICE",
-  "BILL_DUE_REMINDER"
- ],
- "predebit_min_bill": 0.85,
  "cases": [
   {
    "address": "VM-HDFCBK-S",

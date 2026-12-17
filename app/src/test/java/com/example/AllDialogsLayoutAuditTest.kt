@@ -244,7 +244,6 @@ open class AllDialogsLayoutAuditTest {
                     lastMessageMillis = now,
                     mediaItems = emptyList(),
                     links = (1..4).map { ThreadLinkItem(it.toLong(), now, "https://hdfcbank.com/statement/$it?ref=482910", longMessage) },
-                    amounts = emptyList(),
                     otps = (1..3).map { ThreadOtpItem(it.toLong(), now, "48291$it", longMessage) }
                 ),
                 onJumpToMessage = {},

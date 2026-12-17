@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "appName": "MySms",
   "packageId": "com.traisms.app",
-  "version": "1.0.104",
-  "versionCode": 105,
-  "tag": "v1.0.104",
-  "headline": "MySms v1.0.104 — Money & Bills, Trips & Parcels and Automation & Digest Removed (Zero Internet Permission)",
-  "publishedAt": "2026-12-17T18:13:36Z",
-  "commit": "163e1bfb1ec3b47a3b515d6c0662d91e986471c3",
+  "version": "1.0.105",
+  "versionCode": 106,
+  "tag": "v1.0.105",
+  "headline": "MySms v1.0.105 — Conversation Money Tab & Bill-Due Chips Removed (Zero Internet Permission)",
+  "publishedAt": "2026-12-17T18:56:09Z",
+  "commit": "8114f86cde325dee9e7aad831f4fa823983e6336",
   "minSdk": "Android 7.0 (API 24)",
   "targetSdk": "Android 16 (API 36)",
   "networkPermissions": 0,
@@ -17,69 +17,62 @@
   "repoName": "TRAISms",
   "repoUrl": "https://github.com/ddastoor/TRAISms",
   "pagesUrl": "https://ddastoor.github.io/TRAISms/",
-  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.104",
+  "releaseUrl": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.105",
   "latestReleaseUrl": "https://github.com/ddastoor/TRAISms/releases/latest",
   "allReleasesUrl": "https://github.com/ddastoor/TRAISms/releases",
   "assets": {
     "releaseApk": {
-      "name": "MySms-v1.0.104-release.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.104/MySms-v1.0.104-release.apk",
+      "name": "MySms-v1.0.105-release.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.105/MySms-v1.0.105-release.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "debugApk": {
-      "name": "MySms-v1.0.104-debug.apk",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.104/MySms-v1.0.104-debug.apk",
+      "name": "MySms-v1.0.105-debug.apk",
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.105/MySms-v1.0.105-debug.apk",
       "sha256": "",
       "sizeBytes": null
     },
     "checksums": {
       "name": "SHA256SUMS.txt",
-      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.104/SHA256SUMS.txt"
+      "url": "https://github.com/ddastoor/TRAISms/releases/download/v1.0.105/SHA256SUMS.txt"
     }
   },
   "whatsNew": [
     {
-      "heading": "Removed: Money & Bills.",
+      "heading": "Removed: the Money tab",
       "bullets": [
-        "The Money & Bills screen (Overview, Bills, Subs and Refunds tabs) is gone, along with:",
-        "the spend strip on the Transactions tab, and the \"today\" line on the home-screen widget;",
-        "budgets and budget alerts, \"Was this you?\" debit checks, and the \"Not a bill\" button;",
-        "money statement exports, the Money & Bills fingerprint lock, and its home-screen shortcut."
+        "in a conversation's info (**⋮ → Thread info & media**). It now has **Media**, **Links** and **OTPs**."
       ]
     },
     {
-      "heading": "Removed: Trips & Parcels.",
+      "heading": "Removed: the \"Remind Bill Due\" chip",
       "bullets": [
-        "The Trips & Parcels screen, the trips strip on the Service tab, and the delivery-day and travel-day cards are gone."
+        "on bill messages, in the inbox and in conversations.",
+        "The other chips stay: **Pay via UPI**, **Copy UPI ID**, **Join Meet**, **Copy OTP**, and the calendar chips for flights, trains, deliveries, shows, appointments and hotels.",
+        "Calendar events you already added with the old chip stay in your calendar app."
       ]
     },
     {
-      "heading": "Removed: Automation & Digest.",
+      "heading": "Still here",
       "bullets": [
-        "Inbox rules and the daily digest notification are gone. So is the **Auto-trash** button for noisy senders; **Block** and **Mute** stay."
-      ]
-    },
-    {
-      "heading": "Updating keeps your messages and everything else.",
-      "bullets": [
-        "Messages, reminders, notes, stars, pins, locks, blocked senders, nicknames and other settings are kept.",
-        "On first launch, MySms deletes the data only these features used: bills marked paid, parcels marked delivered, inbox rules, budgets and the digest time.",
-        "It also cancels their leftover background jobs and removes their notification channels.",
-        "Older `.trai` backups still restore. The parts for the removed features are skipped."
-      ]
-    },
-    {
-      "heading": "These stay",
-      "bullets": [
-        "a conversation's **Money** tab (amounts in that chat);",
-        "**Expense pack & split** on selected messages;",
-        "the **Pay** and bill-due reminder chips on messages;",
-        "**Birthday Wishes** (Settings now shows it in its own group)."
+        "**Expense pack & split** on selected messages, and **Birthday Wishes**.",
+        "Nothing is deleted on update: neither the tab nor the chip saved anything of their own."
       ]
     }
   ],
   "recentReleases": [
+    {
+      "version": "1.0.104",
+      "tag": "v1.0.104",
+      "title": "Removed: Money & Bills.",
+      "highlights": [
+        "Removed: Money & Bills.",
+        "Removed: Trips & Parcels.",
+        "Removed: Automation & Digest."
+      ],
+      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.104"
+    },
     {
       "version": "1.0.103",
       "tag": "v1.0.103",
@@ -122,15 +115,6 @@
         "No more cut-off labels"
       ],
       "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.100"
-    },
-    {
-      "version": "1.0.99",
-      "tag": "v1.0.99",
-      "title": "Installs again",
-      "highlights": [
-        "Installs again"
-      ],
-      "url": "https://github.com/ddastoor/TRAISms/releases/tag/v1.0.99"
     }
   ]
 }

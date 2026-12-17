@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Password
-import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
@@ -62,8 +61,6 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.classifier.ExtractedContactSuggestion
 import com.example.domain.classifier.ThreadDateBucket
 import com.example.domain.classifier.ThreadInfoSnapshot
-import com.example.domain.finance.MoneyTextParser
-import com.example.domain.finance.MoneyDirection
 import com.example.ui.common.FullWidthAlertDialog
 import com.example.ui.common.copyPlainTextToClipboard
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -268,7 +265,7 @@ fun ThreadInfoAndMediaDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 3)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTabIndex.coerceIn(0, 2)) }
     val dateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
 
     fun copyToClipboard(label: String, text: String, sensitive: Boolean = false) {
@@ -349,19 +346,6 @@ fun ThreadInfoAndMediaDialog(
                     Tab(
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
-                        text = {
-                            Text(
-                                text = "Money (${snapshot.amounts.size})",
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        },
-                        modifier = Modifier.testTag("info_tab_amounts")
-                    )
-                    Tab(
-                        selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
                         text = {
                             Text(
                                 text = "OTPs (${snapshot.otps.size})",
@@ -477,66 +461,6 @@ fun ThreadInfoAndMediaDialog(
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        2 -> {
-                            if (snapshot.amounts.isEmpty()) {
-                                EmptyInfoTabHint("No currency amounts detected in this conversation.")
-                            } else {
-                                snapshot.amounts.forEach { item ->
-                                    val amtFmt = MoneyTextParser.formatMoney(item.amount, item.currencyCode, item.symbol)
-                                    val prefix = when (item.direction) {
-                                        MoneyDirection.DEBIT -> "-"
-                                        MoneyDirection.CREDIT -> "+"
-                                        MoneyDirection.INFO -> ""
-                                    }
-                                    Surface(
-                                        onClick = { onJumpToMessage(item.messageId) },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("info_amount_item_${item.messageId}")
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(10.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Payments,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = item.merchant,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = dateFmt.format(Date(item.timestampMillis)),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                            Text(
-                                                text = "$prefix$amtFmt",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                                fontWeight = FontWeight.Bold,
-                                                color = when (item.direction) {
-                                                    MoneyDirection.DEBIT -> MaterialTheme.colorScheme.error
-                                                    MoneyDirection.CREDIT -> MaterialTheme.colorScheme.tertiary
-                                                    MoneyDirection.INFO -> MaterialTheme.colorScheme.onSurface
-                                                }
-                                            )
                                         }
                                     }
                                 }

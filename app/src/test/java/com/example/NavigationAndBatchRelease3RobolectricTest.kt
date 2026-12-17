@@ -6,10 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.snapshots.ObserverHandle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.AndroidUiDispatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -135,7 +137,6 @@ class NavigationAndBatchRelease3RobolectricTest {
         assertEquals("boarding_pass.jpg", insights.mediaItems.first().attachment.fileName)
         assertEquals(1, insights.links.size)
         assertEquals("https://airline.example.com/pnr/AB12CD", insights.links.first().url)
-        assertEquals(2, insights.amounts.size)
         assertEquals(1, insights.otps.size)
         assertEquals("482910", insights.otps.first().otpCode)
 
@@ -236,7 +237,7 @@ class NavigationAndBatchRelease3RobolectricTest {
         composeRule.onNodeWithTag("thread_jump_date_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("jump_date_close_button").performClick()
 
-        // Open Thread Info & Media drawer and cycle all 4 tabs
+        // Open Thread Info & Media drawer and cycle all 3 tabs (the Money tab was removed in v1.0.105)
         composeRule.onNodeWithTag("thread_more_options_button").performClick()
         composeRule.onNodeWithTag("thread_info_drawer_action").performClick()
         composeRule.onNodeWithTag("thread_info_drawer_dialog").assertIsDisplayed()
@@ -245,8 +246,7 @@ class NavigationAndBatchRelease3RobolectricTest {
         composeRule.onNodeWithTag("info_tab_links").performClick()
         composeRule.onNodeWithTag("info_link_item_20_0").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("info_tab_amounts").performClick()
-        composeRule.onNodeWithTag("info_amount_item_20").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("info_tab_amounts").assertCountEquals(0)
 
         composeRule.onNodeWithTag("info_tab_otps").performClick()
         composeRule.onNodeWithTag("info_otp_item_21").assertIsDisplayed()
