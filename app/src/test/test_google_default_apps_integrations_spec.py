@@ -267,11 +267,12 @@ class GoogleAndDefaultAppsIntegrationsSpecTest(unittest.TestCase):
                 f"TopAppBar action {action_tag} must stay 36.dp (<= 144.dp total on 360.dp)",
             )
 
-        # Item 7: UPI Pay
-        for token in ("UPI_PAY", "upiUriRegex", "knownUpiHandles", "upi://pay?pa="):
-            self.assertIn(token, extractor)
-        self.assertIn('PACKAGE_GPAY_INDIA = "com.google.android.apps.nbu.paisa.user"', app_helper)
-        self.assertIn('smart_upi_chip_${msg.id}_$idx', thread_detail)
+        # Item 7: UPI IDs can be copied; the "Pay via UPI" chip was removed in v1.0.106
+        self.assertIn("knownUpiHandles", extractor)
+        for token in ("UPI_PAY", "upiUriRegex", "upi://pay?pa="):
+            self.assertNotIn(token, extractor)
+        self.assertNotIn("PACKAGE_GPAY_INDIA", app_helper)
+        self.assertNotIn("smart_upi_chip_", thread_detail)
 
         # Item 8: Google Maps
         for token in ("OPEN_MAPS", "mapsUrlRegex", "latLngRegex", "pinCodeRegex", "geo:0,0?q="):

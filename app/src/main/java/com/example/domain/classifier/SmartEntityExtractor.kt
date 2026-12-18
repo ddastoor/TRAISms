@@ -14,7 +14,6 @@ enum class SmartEntityKind {
     HOTEL_BOOKING,
     MEET_JOIN,
     DIAL_NUMBER,
-    UPI_PAY,
     OPEN_MAPS,
     /** One-tap copy of an identifier the user often has to paste elsewhere (UPI ID, UTR / reference, order, ticket). */
     COPY_TEXT,
@@ -44,7 +43,7 @@ data class SmartActionChip(
 /**
  * 100% offline parser extracting actionable flight bookings,
  * IRCTC train PNRs, courier AWB tracking IDs, movie/clinic/hotel events,
- * Google Meet/Zoom/Teams calls, phone numbers, UPI VPAs, and Maps/PIN locations.
+ * Google Meet/Zoom/Teams calls, phone numbers, UPI IDs and reference numbers to copy, and Maps/PIN locations.
  */
 object SmartEntityExtractor {
 
@@ -151,8 +150,7 @@ object SmartEntityExtractor {
         """(?i)\b(?:call|dial|helpline|mob(?:ile)?|phone|tel|support|care|contact)\s*(?:on|at|us|:|-)?\s*$"""
     )
 
-    // Item 7: UPI Pay URI & Indian UPI VPAs
-    private val upiUriRegex = Regex("""(?i)\bupi://pay\?[^\s<>"']+""")
+    // Indian UPI IDs (VPAs), for the "Copy UPI ID" chip.
     // A trailing "." may end the sentence ("Pay to bescom@sbi."); a dot followed by more letters is an e-mail domain.
     private val upiVpaRegex = Regex("""(?<![A-Za-z0-9._-])([A-Za-z0-9._-]{2,64}@([A-Za-z]{2,32}))(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9])""")
     private val knownUpiHandles = setOf(
@@ -433,18 +431,15 @@ object SmartEntityExtractor {
         // 7. Google Meet / Zoom / Teams Join Link (Scam-gated when isSuspiciousScam)
         extractMeetingChip(trimmedBody, isSuspiciousScam)?.let { chips.add(it) }
 
-        // 8. UPI Payment Link / Indian UPI VPA (Scam-gated when isSuspiciousScam)
-        extractUpiChip(trimmedBody, isSuspiciousScam)?.let { chips.add(it) }
-
-        // 9. Google Maps URL / Coordinates / Contextual PIN (Scam-gated when isSuspiciousScam)
+        // 8. Google Maps URL / Coordinates / Contextual PIN (Scam-gated when isSuspiciousScam)
         extractMapsChip(trimmedBody, isSuspiciousScam)?.let { chips.add(it) }
 
-        // 10. In-Body Phone / Helpline Number (only on non-scam messages)
+        // 9. In-Body Phone / Helpline Number (only on non-scam messages)
         if (!isSuspiciousScam) {
             extractDialChips(trimmedBody).forEach { chips.add(it) }
         }
 
-        // 11. Alarm before a departure / show, timer for "arriving in N mins" (Clock app; only on non-scam messages)
+        // 10. Alarm before a departure / show, timer for "arriving in N mins" (Clock app; only on non-scam messages)
         if (!isSuspiciousScam) {
             chips.firstOrNull {
                 (it.kind == SmartEntityKind.FLIGHT_TRAVEL || it.kind == SmartEntityKind.TRAIN_IRCTC ||
@@ -476,7 +471,7 @@ object SmartEntityExtractor {
             }
         }
 
-        // 12. More copy buttons: UPI ID, UTR / reference / order / ticket / tracking numbers (only on non-scam messages)
+        // 11. More copy buttons: UPI ID, UTR / reference / order / ticket / tracking numbers (only on non-scam messages)
         if (!isSuspiciousScam && category != SmsCategory.OTP) {
             val alreadyCopyable = chips.mapNotNull { it.copyValue }.toMutableSet()
             extractCopyChips(trimmedBody).forEach { chip ->
@@ -556,57 +551,6 @@ object SmartEntityExtractor {
                 kind = SmartEntityKind.MEET_JOIN,
                 label = "Join Teams",
                 actionUri = stripTrailingUrlPunctuation(teamsMatch),
-                requiresScamConfirmation = isSuspiciousScam
-            )
-        }
-        return null
-    }
-
-    private fun extractUpiChip(text: String, isSuspiciousScam: Boolean): SmartActionChip? {
-        val rawAmount = amountRegex.find(text)?.groupValues?.get(1)
-        val cleanAmount = rawAmount?.replace(",", "")?.takeIf { it.isNotBlank() }
-        val amountLabel = rawAmount?.let { "Rs. $it" }
-
-        val uriMatch = upiUriRegex.find(text)?.value
-        if (uriMatch != null) {
-            val cleanUri = stripTrailingUrlPunctuation(uriMatch)
-            val parsed = runCatching { Uri.parse(cleanUri) }.getOrNull()
-            val pa = parsed?.getQueryParameter("pa")?.trim()
-            if (!pa.isNullOrBlank() && '@' in pa) {
-                val amParam = parsed.getQueryParameter("am")?.trim()?.takeIf { it.isNotEmpty() } ?: cleanAmount
-                val label = if (amParam != null) "Pay Rs. $amParam via UPI" else "Pay $pa"
-                return SmartActionChip(
-                    kind = SmartEntityKind.UPI_PAY,
-                    label = label,
-                    actionUri = cleanUri,
-                    requiresScamConfirmation = isSuspiciousScam
-                )
-            }
-        }
-
-        for (match in upiVpaRegex.findAll(text)) {
-            val vpa = match.groupValues[1]
-            val handle = match.groupValues[2].lowercase(Locale.ROOT)
-            if (handle !in knownUpiHandles) continue
-            val afterIdx = match.range.last + 1
-            // "name@sbi.co.in" is an e-mail domain, but "Pay to bescom@sbi." just ends a sentence.
-            if (afterIdx + 1 < text.length && text[afterIdx] == '.' && text[afterIdx + 1].isLetterOrDigit()) {
-                continue
-            }
-            val upiUri = buildString {
-                append("upi://pay?pa=")
-                append(Uri.encode(vpa, "@"))
-                if (cleanAmount != null) {
-                    append("&am=")
-                    append(cleanAmount)
-                }
-                append("&cu=INR")
-            }
-            val label = if (amountLabel != null) "Pay $amountLabel via UPI" else "Pay $vpa"
-            return SmartActionChip(
-                kind = SmartEntityKind.UPI_PAY,
-                label = label,
-                actionUri = upiUri,
                 requiresScamConfirmation = isSuspiciousScam
             )
         }

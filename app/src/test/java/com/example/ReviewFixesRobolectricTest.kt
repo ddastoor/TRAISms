@@ -150,15 +150,16 @@ class ReviewFixesRobolectricTest {
     }
 
     @Test
-    fun qrNeverTurnsAScamIntoAPaymentCode() {
+    fun qrNeverTurnsAMessageIntoAPaymentCode() {
         val scamBody = "Dear SBI customer, your YONO account will be blocked today. Verify now at sbi-yono.in and pay Rs 1 to verify.kyc@ybl"
         val scam = QrContent.forMessage(scamBody, sms("+919876543210", scamBody, category = SmsCategory.UNKNOWN))
         assertFalse(scam.payload, scam.payload.startsWith("upi:"))
         assertTrue(scam.caption, scam.caption.startsWith("Possible scam"))
 
+        // Since v1.0.106 there is no UPI payment QR at all, so a genuine message is shown as text too.
         val friendBody = "Pay Rs 500 to rohan@okicici for dinner"
         val friend = QrContent.forMessage(friendBody, sms("VM-HDFCBK-T", friendBody))
-        assertTrue(friend.payload, friend.payload.startsWith("upi://pay"))
+        assertEquals(friendBody, friend.payload)
     }
 
     @Test

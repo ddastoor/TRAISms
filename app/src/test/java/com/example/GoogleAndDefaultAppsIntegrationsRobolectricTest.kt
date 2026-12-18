@@ -27,7 +27,6 @@ import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.Telephony
 import android.view.View
-import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
@@ -42,7 +41,6 @@ import androidx.compose.runtime.snapshots.ObserverHandle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.AndroidUiDispatcher
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -69,15 +67,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.crypto.AppSettings
-import com.example.data.crypto.BackupCryptoEngine
 import com.example.data.crypto.LeftSwipeAction
 import com.example.data.db.MmsAttachmentEntity
 import com.example.data.db.SmsCategory
 import com.example.data.db.SmsMessageEntity
 import com.example.data.db.ThreadSummary
 import com.example.data.sms.AppIntegrationHelper
-import com.example.data.sms.ContactLookupCache
-import com.example.data.sms.ExportFormat
 import com.example.data.sms.ExportableMessage
 import com.example.data.sms.IncomingShareHandler
 import com.example.data.sms.MessageExportEngine
@@ -87,7 +82,6 @@ import com.example.data.sms.SystemSmsHelper
 import com.example.data.sms.VcfCardParser
 import com.example.domain.classifier.SmartEntityExtractor
 import com.example.domain.classifier.SmartEntityKind
-import com.example.domain.security.ScamShieldDetector
 import com.example.ui.MainViewModel
 import com.example.ui.common.ThreadRowItem
 import com.example.ui.messages.MessagesScreen
@@ -1413,112 +1407,34 @@ class GoogleAndDefaultAppsIntegrationsRobolectricTest {
     }
 
     // -------------------------------------------------------------------------
-    // Item 7: UPI Payment Apps — Smart Bill Pay Chip & Scam Shield Gating
+    // Item 7: UPI IDs — copy only (the "Pay via UPI" chip was removed in v1.0.106)
     // -------------------------------------------------------------------------
 
     @Test
-    fun `item 7 UPI VPA extraction ignores email domains and gates suspicious pay links behind Scam Shield`(): Unit = runBlocking {
-        val vpaChips = SmartEntityExtractor.extract(
+    fun `item 7 UPI IDs can be copied but never paid and email domains are not UPI IDs`() {
+        val bill = SmartEntityExtractor.extract(
             rawAddress = "AD-BESCOM-S",
             body = "BESCOM bill Rs. 1,890 due. Pay to bescom@sbi",
             category = SmsCategory.SERVICE
-        ).filter { it.kind == SmartEntityKind.UPI_PAY }
-        assertEquals(1, vpaChips.size)
-        assertEquals("upi://pay?pa=bescom@sbi&am=1890&cu=INR", vpaChips.first().actionUri)
+        )
+        assertTrue("no chip opens a UPI app: $bill", bill.none { it.actionUri?.startsWith("upi:", ignoreCase = true) == true })
+        assertTrue(bill.none { it.label.startsWith("Pay") })
+        assertEquals("bescom@sbi", bill.single { it.label == "Copy UPI ID" }.copyValue)
 
-        val uriChips = SmartEntityExtractor.extract(
+        val payLink = SmartEntityExtractor.extract(
             rawAddress = "AD-SHOPPY-S",
             body = "Complete order: upi://pay?pa=shop@okicici&am=450.00&cu=INR",
             category = SmsCategory.SERVICE
-        ).filter { it.kind == SmartEntityKind.UPI_PAY }
-        assertEquals(1, uriChips.size)
-        assertEquals("upi://pay?pa=shop@okicici&am=450.00&cu=INR", uriChips.first().actionUri)
+        )
+        assertTrue(payLink.none { it.actionUri?.startsWith("upi:", ignoreCase = true) == true })
 
-        // Regular email addresses must never match UPI
+        // Regular email addresses are never UPI IDs
         val emailOnly = SmartEntityExtractor.extract(
             rawAddress = "AD-SUPPORT-S",
             body = "Write to helpdesk@gmail.com or care@yahoo.com with order ID.",
             category = SmsCategory.SERVICE
-        ).filter { it.kind == SmartEntityKind.UPI_PAY }
-        assertTrue(emailOnly.isEmpty())
-
-        val legitUpiMsg = SmsMessageEntity(
-            id = 701L,
-            threadKey = "AD-BESCOM-S",
-            rawAddress = "AD-BESCOM-S",
-            body = "BESCOM bill Rs. 1,890 due. Pay to bescom@sbi",
-            bodySha256 = "item7_legit_sha",
-            timestampMillis = 1_740_000_800_000L,
-            isIncoming = true,
-            isRead = false,
-            category = SmsCategory.SERVICE
         )
-        val scamUpiMsg = SmsMessageEntity(
-            id = 702L,
-            threadKey = "NUM_9922001133",
-            rawAddress = "+919922001133",
-            body = "URGENT: Your PAN KYC is suspended today! Pay Rs. 499 to fraudster@okicici immediately",
-            bodySha256 = "item7_scam_sha",
-            timestampMillis = 1_740_000_810_000L,
-            isIncoming = true,
-            isRead = false,
-            category = SmsCategory.UNKNOWN
-        )
-
-        val shadowApp = Shadows.shadowOf(app as Application)
-        withHostActivity { host ->
-            host.setContent {
-                TraiSmsTheme {
-                    Box(modifier = Modifier.size(411.dp, 914.dp)) {
-                        ThreadDetailScreen(
-                            threadKey = "AD-BESCOM-S",
-                            messages = listOf(legitUpiMsg),
-                            onBack = {},
-                            onMarkThreadRead = {},
-                            onSendReply = { _, _, cb -> cb(Result.success("AD-BESCOM-S")) },
-                            onDeleteSingleMessage = {},
-                            onToggleArchive = { _, _ -> },
-                            onAssignCategory = { _, _, _, _ -> }
-                        )
-                    }
-                }
-            }
-            composeTestRule.onNodeWithTag("smart_upi_chip_701_0").performClick()
-        }
-        waitForCondition { shadowApp.peekNextStartedActivity() != null }
-        val upiIntent = shadowApp.nextStartedActivity
-        assertEquals(Intent.ACTION_VIEW, upiIntent.action)
-        assertEquals("upi://pay?pa=bescom@sbi&am=1890&cu=INR", upiIntent.dataString)
-        // Opens the user's own UPI app (default or Android's picker); no app is forced.
-        assertNull(upiIntent.`package`)
-
-        drainStartedActivities()
-        withHostActivity { host ->
-            host.setContent {
-                TraiSmsTheme {
-                    Box(modifier = Modifier.size(411.dp, 914.dp)) {
-                        ThreadDetailScreen(
-                            threadKey = "NUM_9922001133",
-                            messages = listOf(scamUpiMsg),
-                            onBack = {},
-                            onMarkThreadRead = {},
-                            onSendReply = { _, _, cb -> cb(Result.success("NUM_9922001133")) },
-                            onDeleteSingleMessage = {},
-                            onToggleArchive = { _, _ -> },
-                            onAssignCategory = { _, _, _, _ -> }
-                        )
-                    }
-                }
-            }
-            composeTestRule.onNodeWithTag("smart_upi_chip_702_0").performClick()
-            composeTestRule.onNodeWithTag("scam_link_confirm_dialog").assertIsDisplayed()
-            assertNull(shadowApp.peekNextStartedActivity())
-            composeTestRule.onNodeWithTag("scam_link_proceed_button").performClick()
-        }
-        waitForCondition { shadowApp.peekNextStartedActivity() != null }
-        val proceededUpi = shadowApp.nextStartedActivity
-        assertEquals(Intent.ACTION_VIEW, proceededUpi.action)
-        assertEquals("upi://pay?pa=fraudster@okicici&am=499&cu=INR", proceededUpi.dataString)
+        assertTrue(emailOnly.none { it.label == "Copy UPI ID" })
     }
 
     // -------------------------------------------------------------------------

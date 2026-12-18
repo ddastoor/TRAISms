@@ -93,14 +93,14 @@ class MoreIntegrationsRobolectricTest {
     }
 
     @Test
-    fun qrCodesForUpiNumbersAndText() {
-        val bitmap = renderQrBitmap("upi://pay?pa=rohan@okicici&cu=INR")
+    fun qrCodesForNumbersAndText() {
+        val bitmap = renderQrBitmap("tel:+919876543210")
         assertNotNull(bitmap)
         assertEquals(640, bitmap!!.width)
 
+        // The UPI payment QR went with the Pay chip in v1.0.106: a message naming a UPI ID is shown as text.
         val upi = QrContent.forMessage("Pay Rs 500 to rohan@okicici for dinner", msg("Pay Rs 500 to rohan@okicici for dinner"))
-        assertTrue(upi.payload, upi.payload.startsWith("upi://pay?pa=rohan@okicici"))
-        assertEquals("Scan with any UPI app to pay", upi.caption)
+        assertEquals("Pay Rs 500 to rohan@okicici for dinner", upi.payload)
 
         val phone = QrContent.forMessage("Call our helpline 1800 202 6161", msg("Call our helpline 1800 202 6161"))
         assertTrue(phone.payload, phone.payload.startsWith("tel:"))

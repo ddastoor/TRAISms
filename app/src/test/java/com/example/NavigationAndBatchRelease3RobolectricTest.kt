@@ -255,7 +255,7 @@ class NavigationAndBatchRelease3RobolectricTest {
     }
 
     @Test
-    fun threadDetailScreen_multiSelect_supportsBatchForwardStarPackSplitAndDelete_andPreservesLongPressMenu() {
+    fun threadDetailScreen_multiSelect_supportsBatchForwardStarAndDelete_andPreservesLongPressMenu() {
         val messages = listOf(
             sampleMessage(id = 30L, body = "Rs. 2,000.00 debited at Resort", timestampMillis = fixedNow - 120_000L),
             sampleMessage(id = 31L, body = "Rs. 1,000.00 debited at Cafe", timestampMillis = fixedNow - 60_000L)
@@ -298,10 +298,12 @@ class NavigationAndBatchRelease3RobolectricTest {
         composeRule.onNodeWithTag("thread_message_bubble_31").performClick()
         composeRule.onNodeWithTag("thread_multi_select_count").assertTextContains("2 selected")
 
-        // Tap Expense Pack & Split button (visible because selected messages have amounts)
-        composeRule.onNodeWithTag("thread_batch_pack_split").assertIsDisplayed().performClick()
+        // Expense pack & split was removed in v1.0.106: no split button, even when the messages have amounts
+        composeRule.onAllNodesWithTag("thread_batch_pack_split").assertCountEquals(0)
+        composeRule.onNodeWithTag("thread_batch_forward").assertIsDisplayed().performClick()
         assertNotNull(forwardedText)
-        assertTrue(forwardedText!!.contains("Total: Rs.3,000 (2 items)"))
+        assertTrue(forwardedText!!.contains("Rs. 2,000.00 debited at Resort"))
+        assertTrue(forwardedText!!.contains("Rs. 1,000.00 debited at Cafe"))
 
         // Re-enter via overflow menu, Select All, and batch Star
         composeRule.onNodeWithTag("thread_more_options_button").performClick()

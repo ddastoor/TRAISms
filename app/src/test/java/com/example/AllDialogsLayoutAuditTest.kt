@@ -134,7 +134,7 @@ open class AllDialogsLayoutAuditTest {
             BigScreenShowDialog(senderTitle = longSender, messageText = longMessage, highlightedCode = "482910", onDismiss = {})
         },
         Case("mute_for_a_while") { MuteForAWhileDialog(onDismiss = {}, onPick = {}) },
-        Case("qr_code") { QrCodeDialog(content = QrContent("upi://pay?pa=bescom@sbi&am=1890", "UPI payment link"), onDismiss = {}) },
+        Case("qr_code") { QrCodeDialog(content = QrContent("tel:+919876543210", "Scan to call +919876543210"), onDismiss = {}) },
         Case("report_fraud") { ReportFraudDialog(reportDetails = longMessage, onDismiss = {}) },
         Case("scam_link_confirm") {
             ScamLinkConfirmDialog(url = "https://hdfc-bank-kyc-update.verify-now.example.com/login?id=482910", onDismiss = {}, onProceed = {})

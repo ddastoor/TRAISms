@@ -16,7 +16,6 @@ import com.example.data.sms.SmsNotificationActionReceiver
 import com.example.data.sms.SmsNotificationHelper
 import com.example.domain.classifier.NeedsReplyRadarEngine
 import com.example.domain.classifier.UnknownContactNameExtractor
-import com.example.domain.finance.ExpensePackAndSplitEngine
 import com.example.widget.TraiSmsHomeWidgetProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -44,7 +43,7 @@ import javax.crypto.spec.PBEKeySpec
  *   Export, Bulk Category actions, Widget OTP, and getLatestActiveOtpMessage
  * - MMS incomplete-row healing preservation for trashed & attachment-hydrated MMS
  * - Needs-Reply dismissed fingerprint backup/restore remapping
- * - Domain engine precision (UnknownContactNameExtractor, NeedsReplyRadarEngine, ExpensePackAndSplitEngine)
+ * - Domain engine precision (UnknownContactNameExtractor, NeedsReplyRadarEngine)
  * - OfflineSmsTtsSpeaker post-shutdown safety
  * - Notification Action Receiver & Widget Copy OTP App Lock / spoof hardening
  */
@@ -362,7 +361,7 @@ class ExhaustiveBugHuntFixesRobolectricTest {
     }
 
     @Test
-    fun `07 domain engines fix false positives across UnknownContactNameExtractor, NeedsReplyRadar, and ExpensePack`() {
+    fun `07 domain engines fix false positives across UnknownContactNameExtractor and NeedsReplyRadar`() {
         val now = 1_760_000_000_000L
         val dayMs = 24L * 60L * 60L * 1000L
 
@@ -422,29 +421,6 @@ class ExhaustiveBugHuntFixesRobolectricTest {
             nowMillis = now
         )
         assertTrue("Replied thread must not be flagged even if outgoing reply was categorized TRANSACTIONAL", radar.isEmpty())
-
-        // 3. ExpensePackAndSplitEngine: foreign-currency exclusion disclosure in SMS split summary
-        val inrMsg = sampleMessage(
-            threadKey = "HDFCBK",
-            body = "Rs. 1,000 debited at Taj Hotel",
-            category = SmsCategory.TRANSACTIONAL,
-            timestampMillis = now - 2_000L
-        ).copy(id = 50L)
-        val inrMsg2 = sampleMessage(
-            threadKey = "HDFCBK",
-            body = "Rs. 500 debited at Uber",
-            category = SmsCategory.TRANSACTIONAL,
-            timestampMillis = now - 1_500L
-        ).copy(id = 51L)
-        val usdMsg = sampleMessage(
-            threadKey = "HDFCBK",
-            body = "USD 20.00 debited at Airport Lounge",
-            category = SmsCategory.TRANSACTIONAL,
-            timestampMillis = now - 1_000L
-        ).copy(id = 52L)
-        val pack = ExpensePackAndSplitEngine.fromMessages(listOf(inrMsg, inrMsg2, usdMsg), title = "Trip", splitWays = 2)
-        val formatted = ExpensePackAndSplitEngine.formatSplitSmsText(pack)
-        assertTrue("Expected primary INR count & excluded foreign note in:\n$formatted", formatted.contains("2 INR items; 1 other-currency item excluded from total"))
     }
 
     @Test

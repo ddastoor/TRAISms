@@ -65,7 +65,6 @@ object AppIntegrationHelper {
     const val PACKAGE_GOOGLE_KEEP = "com.google.android.keep"
     const val PACKAGE_GOOGLE_MEET = "com.google.android.apps.tachyon"
     const val PACKAGE_GOOGLE_CALENDAR = "com.google.android.calendar"
-    const val PACKAGE_GPAY_INDIA = "com.google.android.apps.nbu.paisa.user"
     const val PACKAGE_GOOGLE_MAPS = "com.google.android.apps.maps"
     const val PACKAGE_GMAIL = "com.google.android.gm"
     const val PACKAGE_GOOGLE_TRANSLATE = "com.google.android.apps.translate"
@@ -498,36 +497,6 @@ object AppIntegrationHelper {
         val intent = buildDialIntent(context, phoneNumber) ?: return false
         return runCatching {
             context.startActivity(intent)
-            true
-        }.getOrDefault(false)
-    }
-
-    fun buildUpiPayIntent(
-        context: Context,
-        upiUriString: String,
-        targetPackage: String? = null
-    ): Intent? {
-        val trimmed = upiUriString.trim()
-        val uri = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return null
-        if (!uri.scheme.equals("upi", ignoreCase = true)) return null
-        val pa = uri.getQueryParameter("pa")?.trim()
-        if (pa.isNullOrBlank() || '@' !in pa) return null
-        return Intent(Intent.ACTION_VIEW, uri).apply {
-            if (!targetPackage.isNullOrBlank()) {
-                setPackage(targetPackage)
-            }
-            applyNewTaskIfNeeded(context, this)
-        }
-    }
-
-    /**
-     * Opens the user's UPI app (their default, or Android's picker): PhonePe, Paytm, BHIM, a bank app or Google Pay.
-     * Earlier builds forced Google Pay whenever it was installed, bypassing the app the user actually pays with.
-     */
-    fun launchUpiPay(context: Context, upiUriString: String): Boolean {
-        val upiIntent = buildUpiPayIntent(context, upiUriString, targetPackage = null) ?: return false
-        return runCatching {
-            context.startActivity(upiIntent)
             true
         }.getOrDefault(false)
     }

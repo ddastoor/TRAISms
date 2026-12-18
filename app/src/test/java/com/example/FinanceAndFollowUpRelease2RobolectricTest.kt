@@ -23,12 +23,9 @@ import com.example.data.sms.SyncProgressState
 import com.example.data.sms.SystemSmsHelper
 import com.example.domain.classifier.NeedsReplyCandidate
 import com.example.domain.classifier.NeedsReplyRadarEngine
-import com.example.domain.finance.ExpensePackAndSplitEngine
 import com.example.ui.messages.MessagesScreen
 import com.example.ui.theme.TraiSmsTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestRule
@@ -196,43 +193,6 @@ class FinanceAndFollowUpRelease2RobolectricTest {
         assertEquals("Question waiting for reply", candidates[0].reasonLabel)
         assertEquals("Rohan", candidates[1].senderDisplay)
         assertEquals("Needs confirmation", candidates[1].reasonLabel)
-    }
-
-    @Test
-    fun expensePackEngine_computesExactSplit_andProducesGsm7SafeSmsText() {
-        val msgs = listOf(
-            sampleMsg(
-                id = 21L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 3,000.00 debited from A/c XX4321 at Goa Resort on 10 Jun.",
-                timestampMillis = fixedNow - 2L * dayMs
-            ),
-            sampleMsg(
-                id = 22L,
-                threadKey = "VM_HDFCBK_T",
-                rawAddress = "VM-HDFCBK-T",
-                body = "Rs. 1,800.00 debited from A/c XX4321 at Beach Shack Cafe on 11 Jun.",
-                timestampMillis = fixedNow - 1L * dayMs
-            )
-        )
-
-        val pack = ExpensePackAndSplitEngine.fromMessages(
-            messages = msgs,
-            title = "Goa Weekend",
-            splitWays = 3
-        )
-
-        assertEquals(2, pack.items.size)
-        assertEquals(4_800.0, pack.totalPrimaryAmount, 0.01)
-        assertEquals(3, pack.splitWays)
-        assertEquals(1_600.0, pack.perPersonShare, 0.01)
-
-        val smsText = ExpensePackAndSplitEngine.formatSplitSmsText(pack)
-        assertTrue(smsText.contains("Goa Weekend - Expense Split"))
-        assertTrue(smsText.contains("Total: Rs.4,800 (2 items)"))
-        assertTrue(smsText.contains("Split 3 ways: Rs.1,600 each"))
-        assertFalse("SMS split text should stay GSM-7 safe without rupee symbol", smsText.contains('₹'))
     }
 
     @Test
