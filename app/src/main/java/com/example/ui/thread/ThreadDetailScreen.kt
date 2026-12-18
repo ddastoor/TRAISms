@@ -100,7 +100,6 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
@@ -224,7 +223,6 @@ import com.example.domain.classifier.SmartEntityKind
 import com.example.domain.classifier.ThreadInsightsAndSearchEngine
 import com.example.domain.classifier.TraiDndReporter
 import com.example.domain.classifier.UnknownContactNameExtractor
-import com.example.domain.finance.ExpensePackAndSplitEngine
 import com.example.ui.common.AutoShrinkText
 import com.example.ui.common.BigScreenShowDialog
 import com.example.ui.common.CategoryBadgePill
@@ -1081,14 +1079,6 @@ fun ThreadDetailScreen(
     val selectedMessagesList = remember(messages, selectedMessageIds) {
         messages.filter { it.id in selectedMessageIds }
     }
-    val selectedExpensePackSummary = remember(selectedMessagesList, displayHeaderTitle) {
-        if (selectedMessagesList.isEmpty()) null
-        else ExpensePackAndSplitEngine.fromMessages(
-            messages = selectedMessagesList,
-            title = displayHeaderTitle,
-            splitWays = 2
-        ).takeIf { it.items.isNotEmpty() }
-    }
 
     var hadNonEmptyMessages by remember(threadKey) { mutableStateOf(false) }
     var didInvokeBack by remember(threadKey) { mutableStateOf(false) }
@@ -1290,21 +1280,6 @@ fun ThreadDetailScreen(
                                         .testTag("thread_batch_mark_unread")
                                 ) {
                                     Icon(Icons.Outlined.MarkEmailUnread, contentDescription = "Mark selected unread", modifier = Modifier.size(20.dp))
-                                }
-                            }
-                            if (selectedExpensePackSummary != null) {
-                                IconButton(
-                                    onClick = {
-                                        val splitText = ExpensePackAndSplitEngine.formatSplitSmsText(selectedExpensePackSummary)
-                                        isMessageMultiSelectMode = false
-                                        selectedMessageIds = emptySet()
-                                        onForwardMessage(splitText)
-                                    },
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .testTag("thread_batch_pack_split")
-                                ) {
-                                    Icon(Icons.Outlined.ReceiptLong, contentDescription = "Expense pack & split", modifier = Modifier.size(20.dp))
                                 }
                             }
                             IconButton(
@@ -3439,7 +3414,6 @@ fun ThreadDetailScreen(
                                         val chipTag = when {
                                             chip.kind == SmartEntityKind.MEET_JOIN -> "smart_meet_chip_${msg.id}_$idx"
                                             chip.kind == SmartEntityKind.DIAL_NUMBER -> "smart_dial_chip_${msg.id}_$idx"
-                                            chip.kind == SmartEntityKind.UPI_PAY -> "smart_upi_chip_${msg.id}_$idx"
                                             chip.kind == SmartEntityKind.OPEN_MAPS -> "smart_maps_chip_${msg.id}_$idx"
                                             chip.kind == SmartEntityKind.SET_ALARM -> "smart_alarm_chip_${msg.id}_$idx"
                                             chip.kind == SmartEntityKind.SET_TIMER -> "smart_timer_chip_${msg.id}_$idx"

@@ -43,14 +43,11 @@ class ExhaustiveBugHuntV2SpecTest(unittest.TestCase):
         self.assertIn("AppSettings(appLockEnabled = true)", widget)
         self.assertIn("Intent.FLAG_ACTIVITY_SINGLE_TOP", widget)
 
-    def test_app_integration_upi_fallback_and_proguard_keep_rules(self):
+    def test_app_integration_never_starts_a_payment_and_proguard_keep_rules(self):
         helper = read_text("app/src/main/java/com/example/data/sms/AppIntegrationHelper.kt")
-        self.assertNotIn("getLaunchIntentForPackage(PACKAGE_GPAY_INDIA)", helper)
-        # A Pay chip needs a real UPI link: a bare "upi://pay" is rejected by every UPI app, and payments open the
-        # user's own UPI app instead of forcing Google Pay.
-        self.assertNotIn('Uri.parse("upi://pay")', helper)
-        self.assertIn("if (pa.isNullOrBlank() || '@' !in pa) return null", helper)
-        self.assertIn("buildUpiPayIntent(context, upiUriString, targetPackage = null) ?: return false", helper)
+        # The "Pay via UPI" chip was removed in v1.0.106: MySms never opens a UPI or Google Pay payment.
+        for gone in ("upi://pay", "launchUpiPay", "buildUpiPayIntent", "PACKAGE_GPAY_INDIA"):
+            self.assertNotIn(gone, helper)
 
         proguard = read_text("app/proguard-rules.pro")
         self.assertIn("-keep @kotlinx.serialization.Serializable class com.example.**", proguard)

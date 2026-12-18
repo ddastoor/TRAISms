@@ -34,24 +34,21 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
-/** What a QR code shows: a UPI payment link, a phone number or plain text, with a caption for the user. */
+/** What a QR code shows: a phone number or plain text, with a caption for the user. */
 data class QrContent(val payload: String, val caption: String) {
     companion object {
         private const val MAX_TEXT_LENGTH = 600
 
         /**
-         * Prefers the message's UPI payment link, then a phone number in it, then the text itself. A message the scam
-         * check flags is only ever shown as text, never as a scannable payment link or number.
+         * Prefers a phone number in the message, then the text itself. A message the scam check flags is only ever
+         * shown as text, never as a scannable number.
          */
         fun forMessage(text: String, message: SmsMessageEntity): QrContent {
             val scam = ScamShieldDetector.assess(message.rawAddress, text, message.contactName != null, message.category)
             if (scam.isSuspicious) {
-                return QrContent(text.take(MAX_TEXT_LENGTH), "Possible scam: shown as text only, not as a payment link")
+                return QrContent(text.take(MAX_TEXT_LENGTH), "Possible scam: shown as text only, not as a number to call")
             }
             val chips = SmartEntityExtractor.extract(message.rawAddress, text, message.category, message.timestampMillis)
-            chips.firstOrNull { it.kind == SmartEntityKind.UPI_PAY && !it.actionUri.isNullOrBlank() }?.let {
-                return QrContent(it.actionUri!!, "Scan with any UPI app to pay")
-            }
             chips.firstOrNull { it.kind == SmartEntityKind.DIAL_NUMBER && !it.actionUri.isNullOrBlank() }?.let {
                 return QrContent("tel:${it.actionUri}", "Scan to call ${it.actionUri}")
             }
@@ -75,7 +72,7 @@ fun renderQrBitmap(payload: String, sizePx: Int = 640): Bitmap? = runCatching {
     Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
 }.getOrNull()
 
-/** "Show as QR": made on the phone (ZXing), so another phone can scan a UPI link, a number or the text. */
+/** "Show as QR": made on the phone (ZXing), so another phone can scan a number or the text. */
 @Composable
 fun QrCodeDialog(content: QrContent, onDismiss: () -> Unit) {
     val bitmap = remember(content.payload) { renderQrBitmap(content.payload) }

@@ -163,6 +163,9 @@ class VaultRecoveryAndHardeningRobolectricTest {
     private class VaultFiles(val database: File, val keyFile: File, val settings: File, val attachment: File)
 
     private fun createVaultFiles(): VaultFiles {
+        // The app's start-up housekeeping loads its Tink keyset on a background thread, and loading it writes the keyset
+        // preferences. Load it now (it is cached after the first time), so that write can't land after the reset.
+        (context as TraiSmsApp).container.tinkKeyManager.getAead()
         val database = context.getDatabasePath(TinkKeyManager.DB_FILE_NAME).apply {
             parentFile?.mkdirs()
             writeText("locked")

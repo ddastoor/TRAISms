@@ -1,9 +1,9 @@
 """v1.0.104 removed Money & Bills, Automation & Digest and Trips & Parcels; v1.0.105 removed the conversation Money
-tab and the bill-due chips that were left.
+tab and the bill-due chips; v1.0.106 removed Expense pack & split and the "Pay via UPI" chip.
 
-These checks keep them gone (no screen, route, menu item, tab, chip, shortcut, worker, table or setting left
-half-wired) and keep the update from v1.0.103 safe: the tables are dropped by a migration, leftover jobs and
-notification channels are cleared at start-up, and the amount parser that Expense pack & split still uses remains.
+These checks keep them gone (no screen, route, menu item, tab, chip, action, shortcut, worker, table or setting left
+half-wired) and keep the update from v1.0.103 safe: the tables are dropped by a migration, and leftover jobs and
+notification channels are cleared at start-up.
 """
 
 from __future__ import annotations
@@ -37,6 +37,8 @@ REMOVED_FILES = [
     "data/sms/DayCardNotifier.kt",
     "worker/DailyDigestWorker.kt",
     "worker/TravelDayCardWorker.kt",
+    "domain/finance/ExpensePackAndSplitEngine.kt",
+    "domain/finance/MoneyTextParser.kt",
 ]
 REMOVED_TABLES = ["bill_payment_states", "parcel_delivery_states", "automation_rules"]
 REMOVED_SYMBOLS = [
@@ -55,6 +57,12 @@ REMOVED_SYMBOLS = [
     "monthlyBudgets",
     "notABillRules",
     "ACTION_SHORTCUT_MONEY_BILLS",
+    "ExpensePackAndSplitEngine",
+    "MoneyTextParser",
+    "UPI_PAY",
+    "launchUpiPay",
+    "buildUpiPayIntent",
+    "thread_batch_pack_split",
 ]
 
 
@@ -132,15 +140,17 @@ class RemovedMoneyTripsAutomationSpec(unittest.TestCase):
         self.assertNotIn("Remind Bill Due", extractor)
         self.assertNotIn("billContextRegex", extractor)
 
-    def test_what_expense_pack_and_split_uses_stays(self) -> None:
-        parser = read(JAVA / "domain" / "finance" / "MoneyTextParser.kt")
-        for fn in ("fun extractPrimaryAmount(", "fun extractMerchant(", "fun extractAccountLast4(", "fun extractReferenceId("):
-            self.assertIn(fn, parser)
-        # Debit / credit reading and the classifier hook served only the removed Money tab.
-        for gone in ("classifyDirection", "isFuturePreDebitNotice", "attachIntentClassifier", "MoneyDirection", "formatMoney"):
-            self.assertNotIn(gone, parser)
-        self.assertNotIn("MoneyTextParser", read(JAVA / "TraiSmsApp.kt"))
-        self.assertIn("ExpensePackAndSplitEngine.fromMessages(", read(JAVA / "ui" / "thread" / "ThreadDetailScreen.kt"))
+    def test_expense_split_and_upi_pay_chip_are_gone(self) -> None:
+        self.assertFalse((JAVA / "domain" / "finance").exists(), "nothing of the money package is left")
+        self.assertNotIn("Expense pack", read(JAVA / "ui" / "thread" / "ThreadDetailScreen.kt"))
+        extractor = read(JAVA / "domain" / "classifier" / "SmartEntityExtractor.kt")
+        for gone in ("extractUpiChip", "upiUriRegex", "upi://pay"):
+            self.assertNotIn(gone, extractor)
+        # UPI IDs can still be copied; only paying from a message is gone.
+        self.assertIn('label = "Copy UPI ID"', extractor)
+        qr = read(JAVA / "ui" / "common" / "QrCodeDialog.kt")
+        self.assertNotIn("UPI app", qr)
+        self.assertNotIn("SmartEntityKind.UPI", qr)
 
 
 if __name__ == "__main__":

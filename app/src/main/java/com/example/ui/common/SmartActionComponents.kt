@@ -39,7 +39,6 @@ import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Security
@@ -139,7 +138,6 @@ fun launchLocalCalendarInsert(context: Context, chip: SmartActionChip): Boolean 
 fun smartChipIconOverride(kind: SmartEntityKind): ImageVector? = when (kind) {
     SmartEntityKind.MEET_JOIN -> Icons.Outlined.Videocam
     SmartEntityKind.DIAL_NUMBER -> Icons.Outlined.Call
-    SmartEntityKind.UPI_PAY -> Icons.Outlined.Payments
     SmartEntityKind.OPEN_MAPS -> Icons.Outlined.LocationOn
     SmartEntityKind.SET_ALARM -> Icons.Outlined.Alarm
     SmartEntityKind.SET_TIMER -> Icons.Outlined.Timer
@@ -160,11 +158,6 @@ fun executeSmartActionChip(context: Context, chip: SmartActionChip): String? {
             val number = chip.actionUri.orEmpty()
             if (AppIntegrationHelper.launchDialer(context, number)) null
             else "No dialer app available"
-        }
-        SmartEntityKind.UPI_PAY -> {
-            val upiUri = chip.actionUri.orEmpty()
-            if (AppIntegrationHelper.launchUpiPay(context, upiUri)) null
-            else "No UPI payment app installed"
         }
         SmartEntityKind.OPEN_MAPS -> {
             val geoUri = chip.actionUri.orEmpty()

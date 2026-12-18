@@ -14,7 +14,6 @@ class FinanceAndFollowUpRelease2SpecTest(unittest.TestCase):
     def test_release2_engines_exist_and_stay_strictly_offline(self):
         engine_files = [
             JAVA_ROOT / "domain" / "classifier" / "NeedsReplyRadarEngine.kt",
-            JAVA_ROOT / "domain" / "finance" / "ExpensePackAndSplitEngine.kt",
         ]
         forbidden_net_tokens = [
             "java.net.HttpURLConnection",
@@ -70,9 +69,9 @@ class FinanceAndFollowUpRelease2SpecTest(unittest.TestCase):
         self.assertIn("needsReplyCandidates", vm_kt)
         self.assertIn("fun dismissNeedsReplyMessage(", vm_kt)
 
-        # The expense split lives on in a conversation's multi-select bar (Money & Bills was removed in v1.0.104).
-        self.assertIn("ExpensePackAndSplitEngine.fromMessages(", thread_ui_kt)
-        self.assertIn("thread_batch_pack_split", thread_ui_kt)
+        # Expense pack & split was removed in v1.0.106; selected messages can still be forwarded.
+        self.assertNotIn("thread_batch_pack_split", thread_ui_kt)
+        self.assertIn("thread_batch_forward", thread_ui_kt)
 
         self.assertIn("personal_needs_reply_filter_chip", messages_ui_kt)
         self.assertIn("needs_reply_dismiss_", messages_ui_kt)
