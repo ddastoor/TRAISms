@@ -1078,7 +1078,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 }
             }
 
-            composeTestRule.waitUntil(timeoutMillis = 15_000) {
+            waitUntilPumped {
                 composeTestRule.onAllNodesWithText("Alice Sharma").fetchSemanticsNodes().isNotEmpty()
             }
 
@@ -1095,12 +1095,12 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
             composeTestRule.onNodeWithTag("compose_toggle_subject_button").performClick()
 
             composeTestRule.onNodeWithTag("compose_attach_button").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 15_000) {
+            waitUntilPumped {
                 composeTestRule.onAllNodesWithTag("attach_option_file").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("attach_option_file").performClick()
 
-            composeTestRule.waitUntil(timeoutMillis = 15_000) {
+            waitUntilPumped {
                 Shadows.shadowOf(host).peekNextStartedActivityForResult() != null
             }
             val filePickLaunch = Shadows.shadowOf(host).nextStartedActivityForResult
@@ -1110,7 +1110,7 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
                 Intent().setData(Uri.fromFile(sampleFile))
             )
 
-            composeTestRule.waitUntil(timeoutMillis = 15_000) {
+            waitUntilPumped {
                 composeTestRule.onAllNodesWithTag("compose_pending_attachments_strip").fetchSemanticsNodes().isNotEmpty()
             }
 
@@ -2130,6 +2130,21 @@ class UiGlitchesAndUnreadPolishRobolectricTest {
         }
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertTrue("Condition was not satisfied within ${timeoutMillis}ms", predicate())
+    }
+
+    /**
+     * [composeTestRule]'s waitUntil, but also pumping Compose's UI dispatcher on every poll: under Robolectric it can
+     * miss the wake-up for work resumed from a background thread (here, contacts loaded on Dispatchers.IO), and the
+     * screen then never updates within the timeout.
+     */
+    private fun waitUntilPumped(timeoutMillis: Long = 15_000L, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            flushMainLooperAndSnapshots()
+            if (condition()) return
+            Thread.sleep(25)
+        }
+        composeTestRule.waitUntil(timeoutMillis = 1_000L, condition = condition)
     }
 
     private fun createComposeSnapshotSyncRule(): TestRule = TestRule { base, _ ->
